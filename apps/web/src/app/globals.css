@@ -196,3 +196,13 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .admin-switch{display:flex;align-items:center;gap:7px;color:#655d70;font-size:10px;white-space:nowrap}
 .admin-switch input{width:16px;height:16px;accent-color:#74539c}
 @media(max-width:800px){.admin-theme-grid{grid-template-columns:1fr}.admin-theme-preview{height:90px}.admin-feature-row{grid-template-columns:1fr 1fr;gap:12px}.admin-feature-info{grid-column:1/-1}}
+
+.admin-cms-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:18px;background:#faf9fc;border:1px solid #eeeaf2;border-radius:10px}
+.admin-cms-form label{display:grid;gap:7px;color:#554d61;font-size:11px;font-weight:700}
+.admin-cms-form input,.admin-cms-form textarea,.admin-cms-form select{width:100%;min-height:42px;padding:10px 12px;border:1px solid #e5e0e9;border-radius:7px;background:#fff;color:#302640;font:inherit}
+.admin-cms-form textarea{resize:vertical}
+.admin-cms-form button{align-self:end;min-height:42px;border:0;border-radius:7px;background:#73519a;color:white;font-weight:700;cursor:pointer}
+.admin-cms-list{display:grid;margin-top:15px}
+.admin-cms-list article{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:13px 5px;border-bottom:1px solid #f0edf3}
+.admin-cms-list article>div{display:grid;gap:5px}.admin-cms-list strong{font-size:12px}.admin-cms-list small{color:#8a8392;font-size:10px}
+@media(max-width:560px){.admin-cms-form{grid-template-columns:1fr}.admin-cms-list article{grid-template-columns:1fr auto}.admin-cms-list article button{grid-column:1/-1}}
