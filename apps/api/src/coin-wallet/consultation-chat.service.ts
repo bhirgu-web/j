@@ -8,7 +8,7 @@ type SessionRow={session_id:string;booking_id:string;customer_id:string;pandit_u
 export class ConsultationChatService {
   constructor(private readonly db:DatabaseService){}
 
-  private async getAuthorizedSession(actor:ChatActor,bookingId:string,lock=false):Promise<SessionRow>{
+  private async getAuthorizedSession(actor:ChatActor,bookingId:string):Promise<SessionRow>{
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId))throw new BadRequestException("Invalid booking ID.");
     const result=await this.db.query<SessionRow>(
       `SELECT s.id AS session_id,b.id AS booking_id,b.customer_id,p.user_id AS pandit_user_id,
