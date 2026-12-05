@@ -7,7 +7,7 @@
 - The Customer website stores the session in an HttpOnly, Secure-in-production, SameSite=Lax cookie. The raw bearer token is not exposed to browser JavaScript.
 
 ## Implemented
-- API routes: `POST /api/v1/customer/auth/send-otp`, `POST /api/v1/customer/auth/verify-otp`, `GET /api/v1/customer/auth/me`, `PATCH /api/v1/customer/auth/profile`, and `POST /api/v1/customer/auth/logout`.
+- API routes: `POST /api/v1/customer/auth/send-otp`, `POST /api/v1/customer/auth/verify-otp`, `GET /api/v1/customer/auth/me`, `PATCH /api/v1/customer/auth/profile`, `POST /api/v1/customer/auth/logout`, and customer-owned address list/create/update/delete endpoints under `/api/v1/customer/auth/addresses`.
 - MSG91 SendOTP v5 adapter: sends a cryptographically generated 6-digit OTP using the configured approved template; backend validates and stores only a keyed HMAC of the OTP.
 - Five-minute OTP expiry, single use, five verification attempts, 60-second resend cooldown.
 - Phone-based and client-network rate limits (5/hour per phone; 20/hour per IP hash).
@@ -17,6 +17,8 @@
 - Customer web login at `/login`, profile page at `/account`, same-origin server-side proxy routes and logout.
 - Customer profile fields: full name, preferred language, optional date of birth.
 - Audit event records successful mobile verification.
+- Customer address book supports owner-scoped list/create/update/delete and a single default address per customer.
+- OTP requests opportunistically remove OTP challenges and rate-limit records older than 24 hours; timestamp indexes support cleanup queries.
 
 ## MSG91 setup required before SMS can be sent
 1. Create/verify a MSG91 account and complete the required sender/DLT registration for India.
@@ -30,6 +32,6 @@ The adapter calls MSG91's official SendOTP v5 endpoint, passes the generated OTP
 - The migration `0007_customer_mobile_otp.sql` has been committed but has not been applied to any database.
 - No MSG91 account, approved template, DLT setup, or credentials have been configured; SMS delivery therefore remains disabled until the owner completes provider setup.
 - No dedicated Karma Phal Jyotish database, hosting, or domain has been provisioned.
-- Customer address create/update/delete APIs and full address UI are still pending.
+- Automated unit/integration tests and browser end-to-end tests are still pending.
 - Automated unit/integration tests and browser end-to-end tests are still pending.
 - Do not apply this migration to any database until it is confirmed to belong exclusively to Karma Phal Jyotish.
