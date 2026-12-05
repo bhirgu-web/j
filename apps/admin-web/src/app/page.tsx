@@ -8,6 +8,7 @@ type AdminUser={id:string;username:string;display_name:string;status:string;role
 type ThemeRow={code:string;name:string;description:string;is_available:boolean;is_active:boolean};
 type FeatureRow={feature_key:string;name:string;description:string;is_enabled:boolean;is_visible:boolean;sort_order:number};
 type CmsPage={id:string;slug:string;status:string;translations:{locale:string;title:string}[]};
+type CoinPackage={id:string;code:string;displayName:string;description:string|null;coinAmount:number;pricePaise:number;priceRupees:number;isActive:boolean};
 const roleLabels:Record<string,string>={admin:"Administrator",support:"Support",finance:"Finance",reviewer:"Verification Reviewer",super_admin:"Super Admin"};
 
 export default function AdminDashboardPage(){
@@ -17,6 +18,14 @@ export default function AdminDashboardPage(){
   const [themes,setThemes]=useState<ThemeRow[]>([]);
   const [features,setFeatures]=useState<FeatureRow[]>([]);
   const [pages,setPages]=useState<CmsPage[]>([]);
+  const [coinPackages,setCoinPackages]=useState<CoinPackage[]>([]);
+  const [packageCode,setPackageCode]=useState("");
+  const [packageName,setPackageName]=useState("");
+  const [packageDescription,setPackageDescription]=useState("");
+  const [packageCoins,setPackageCoins]=useState("100");
+  const [packagePrice,setPackagePrice]=useState("");
+  const [packageActive,setPackageActive]=useState(false);
+  const [editingPackageId,setEditingPackageId]=useState("");
   const [pageSlug,setPageSlug]=useState("");
   const [pageTitleHi,setPageTitleHi]=useState("");
   const [pageTitleEn,setPageTitleEn]=useState("");
@@ -55,6 +64,25 @@ export default function AdminDashboardPage(){
     finally{setLoading(false);}
   }
   useEffect(()=>{void load();},[]);
+  function resetPackageForm(){setEditingPackageId("");setPackageCode("");setPackageName("");setPackageDescription("");setPackageCoins("100");setPackagePrice("");setPackageActive(false);}
+  function editCoinPackage(item:CoinPackage){setEditingPackageId(item.id);setPackageCode(item.code);setPackageName(item.displayName);setPackageDescription(item.description??"");setPackageCoins(String(item.coinAmount));setPackagePrice(item.priceRupees.toFixed(2));setPackageActive(item.isActive);}
+  async function saveCoinPackage(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();setError("");setNotice("");setSavingKey("coin-package");
+    const price=Number(packagePrice);
+    try{
+      if(!Number.isSafeInteger(Number(packageCoins))||Number(packageCoins)<=0||!Number.isFinite(price)||price<=0)throw new Error("Coins और INR कीमत सही भरें।");
+      const body={...(editingPackageId?{}:{code:packageCode}),displayName:packageName,description:packageDescription,coinAmount:Number(packageCoins),pricePaise:Math.round(price*100),...(editingPackageId?{}:{isActive:packageActive})};
+      await api(editingPackageId?"/coin-packages/"+editingPackageId:"/coin-packages",{method:editingPackageId?"PATCH":"POST",body:JSON.stringify(body)});
+      setNotice(editingPackageId?"Coin package अपडेट हो गया।":"Coin package बन गया।");resetPackageForm();setCoinPackages(await api("/coin-packages"));
+    }catch(e){setError(e instanceof Error?e.message:"Coin package सेव नहीं हुआ।");}
+    finally{setSavingKey("");}
+  }
+  async function toggleCoinPackage(item:CoinPackage){
+    setError("");setNotice("");setSavingKey(item.id);
+    try{await api("/coin-packages/"+item.id,{method:"PATCH",body:JSON.stringify({isActive:!item.isActive})});setCoinPackages(await api("/coin-packages"));setNotice(item.isActive?"Package inactive कर दिया गया।":"Package active कर दिया गया।");}
+    catch(e){setError(e instanceof Error?e.message:"Package status अपडेट नहीं हुआ।");}
+    finally{setSavingKey("");}
+  }
   async function activateTheme(themeCode:string){
     setError("");setNotice("");setSavingKey("theme");
     try{await api("/website/themes/active",{method:"PATCH",body:JSON.stringify({themeCode})});setNotice("वेबसाइट की सक्रिय Theme अपडेट हो गई।");await load();}
@@ -116,7 +144,7 @@ export default function AdminDashboardPage(){
       <a href="#accounts">♙　Staff Accounts</a>
       <a href="#themes">◈　Website Themes</a>
       <a href="#features">☷　Feature Management</a>
-      <a href="#cms">▤　Website Content</a>
+      <a href="#cms">▤　Website Content</a>\n      <a href="#coin-packages">◉　Coin Packages</a>
       <div className="admin-sidebar-bottom"><span>Independent project</span><strong>Karma Phal Jyotish</strong><small>Phase 1 · Development</small></div>
     </aside>
     <section className="admin-main">
@@ -131,6 +159,24 @@ export default function AdminDashboardPage(){
           <article><span>Project Status</span><strong>Development</strong><small>अभी LIVE नहीं</small></article>
         </div>
         {(user?.roles?.includes("super_admin")||user?.roles?.includes("admin"))&&<>
+        {user?.roles?.some(role=>["super_admin","admin","finance"].includes(role))&&<section className="admin-panel" id="coin-packages">
+          <div className="admin-panel-heading"><div><span className="admin-eyebrow">CONSULTATION WALLET</span><h2>Coin Package Management</h2><p>Recharge packages, INR prices और availability नियंत्रित करें। Coins केवल consultation wallet के लिए हैं।</p></div><span className="admin-role-pill">Finance controlled</span></div>
+          <form className="admin-coin-form" onSubmit={saveCoinPackage}>
+            <label>Package Code<input value={packageCode} onChange={e=>setPackageCode(e.target.value)} placeholder="starter-100" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={60} disabled={!!editingPackageId} required={!editingPackageId}/></label>
+            <label>Package Name<input value={packageName} onChange={e=>setPackageName(e.target.value)} placeholder="Starter Pack" maxLength={100} required/></label>
+            <label>Coins<input type="number" min="1" step="1" value={packageCoins} onChange={e=>setPackageCoins(e.target.value)} required/></label>
+            <label>Price (INR)<input type="number" min="0.01" step="0.01" value={packagePrice} onChange={e=>setPackagePrice(e.target.value)} placeholder="Enter price" required/></label>
+            <label className="admin-coin-description">Description (optional)<input value={packageDescription} onChange={e=>setPackageDescription(e.target.value)} maxLength={500}/></label>
+            {!editingPackageId&&<label className="admin-coin-active"><input type="checkbox" checked={packageActive} onChange={e=>setPackageActive(e.target.checked)}/> Create as active</label>}
+            <div className="admin-coin-form-actions"><button disabled={savingKey==="coin-package"}>{savingKey==="coin-package"?"Saving…":editingPackageId?"Save Changes":"＋ Create Package"}</button>{editingPackageId&&<button type="button" className="admin-coin-cancel" onClick={resetPackageForm}>Cancel</button>}</div>
+          </form>
+          <div className="admin-coin-list">{coinPackages.map(item=><article key={item.id}>
+            <div><strong>{item.displayName}</strong><small>{item.code} · {item.coinAmount.toLocaleString("en-IN")} Coins · ₹{item.priceRupees.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</small>{item.description&&<small>{item.description}</small>}</div>
+            <span className={item.isActive?"status-active":"status-suspended"}>{item.isActive?"Active":"Inactive"}</span>
+            <div className="admin-coin-actions"><button className="admin-table-action" onClick={()=>editCoinPackage(item)}>Edit</button><button className="admin-table-action" disabled={savingKey===item.id} onClick={()=>void toggleCoinPackage(item)}>{item.isActive?"Deactivate":"Activate"}</button></div>
+          </article>)}{!coinPackages.length&&<p className="admin-muted">अभी कोई recharge package नहीं बना है। पहले ऊपर package बनाएं।</p>}</div>
+          <p className="admin-coin-footnote">Package price या coin amount बदलने से पहले से बने recharge orders नहीं बदलेंगे। Inactive package से नए orders नहीं बनेंगे। कोई coin expiry या coin-to-INR conversion इस स्क्रीन से तय नहीं होता।</p>
+        </section>}
           <section className="admin-panel" id="cms">
             <div className="admin-panel-heading"><div><span className="admin-eyebrow">CONTENT MANAGEMENT</span><h2>Website Pages (CMS)</h2><p>Hindi-first pages बनाएँ; English translation वैकल्पिक है। Publishing के लिए Hindi title जरूरी है।</p></div></div>
             <form className="admin-cms-form" onSubmit={createPage}>
