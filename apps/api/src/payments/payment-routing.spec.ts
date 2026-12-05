@@ -28,8 +28,8 @@ test("a known provider outage failure may fail over to Razorpay", () => {
   );
 });
 
-test("pending or unknown Cashfree attempt must be reconciled before any Razorpay attempt", () => {
-  for (const status of ["pending", "unknown"] as const) {
+test("pending, authorized or unknown attempt must be reconciled before any Razorpay attempt", () => {
+  for (const status of ["pending", "authorized", "unknown"] as const) {
     assert.deepEqual(
       decidePaymentGatewayRoute({
         primaryHealth: "down", backupHealth: "healthy", backupEnabled: true, automaticFailoverEnabled: true,
