@@ -1,5 +1,5 @@
-import "./wallet.css";
 "use client";
+import "./wallet.css";
 import Script from "next/script";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
