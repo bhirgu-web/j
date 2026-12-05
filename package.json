@@ -1,0 +1,16 @@
+{
+  "name": "karma-phal-jyotish",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.6.5",
+  "engines": {
+    "node": ">=22.11.0"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @karma-phal/web dev",
+    "dev:api": "pnpm --filter @karma-phal/api start:dev",
+    "build:web": "pnpm --filter @karma-phal/web build",
+    "build:api": "pnpm --filter @karma-phal/api build",
+    "typecheck": "pnpm -r typecheck"
+  }
+}
