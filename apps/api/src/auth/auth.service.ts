@@ -69,6 +69,10 @@ export class AuthService {
     await this.database.query("UPDATE auth_sessions SET last_used_at=now() WHERE token_hash=$1",[hashSessionToken(token)]);
     return {...user,session_audience:payload.aud};
   }
+  async logout(token:string) {
+    await this.database.query("DELETE FROM auth_sessions WHERE token_hash=$1",[hashSessionToken(token)]);
+    return {success:true};
+  }
   async changePassword(userId:string,currentPassword:unknown,newPassword:unknown) {
     if(typeof currentPassword!=="string"||typeof newPassword!=="string"||newPassword.length<12||newPassword.length>256)throw new BadRequestException("New password must contain at least 12 characters.");
     const result=await this.database.query<{password_hash:string}>("SELECT password_hash FROM users WHERE id=$1 AND status='active'",[userId]);
