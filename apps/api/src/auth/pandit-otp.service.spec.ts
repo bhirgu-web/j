@@ -32,3 +32,14 @@ test("Pandit OTP cannot enroll customer, staff, suspended, or mixed-role account
  assert.equal(canSignInAsPandit("active",["pandit","customer"]),false);
  assert.equal(canSignInAsPandit("suspended",["pandit"]),false);
 });
+
+test("verifyOtp accepts only exactly six decimal digits before touching the database",async()=>{
+ const untouched={getPool(){throw new Error("database should not be reached");}} as never;
+ const service=new PanditOtpService(untouched,{} as never);
+ for(const otp of ["12345","1234567","12a456","\\\\d1234",123456,null]){
+  await assert.rejects(()=>service.verifyOtp("9876543210",otp));
+ }
+ const reached={getPool(){return {connect:async()=>{throw new Error("database reached");}};}} as never;
+ const validService=new PanditOtpService(reached,{} as never);
+ await assert.rejects(()=>validService.verifyOtp("9876543210","123456"),/database reached/);
+});
