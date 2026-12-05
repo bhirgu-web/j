@@ -1,29 +1,34 @@
 const offerings = [
   {
+    featureKey: "jyotish",
     number: "01",
     title: "ज्योतिष परामर्श",
     description: "सत्यापित ज्योतिषाचार्यों से व्यक्तिगत मार्गदर्शन और परामर्श।",
     phase: "Phase 1",
   },
   {
+    featureKey: "kundli_manual",
     number: "02",
     title: "विशेषज्ञ कुंडली अध्ययन",
     description: "अनुभवी विशेषज्ञ द्वारा जन्म विवरण के आधार पर कुंडली का अध्ययन।",
     phase: "Phase 1",
   },
   {
+    featureKey: "muhurat",
     number: "03",
     title: "मुहूर्त परामर्श",
     description: "विवाह, गृह प्रवेश और महत्वपूर्ण कार्यों के लिए विशेषज्ञ सलाह।",
     phase: "Phase 1",
   },
   {
+    featureKey: "puja_consultation",
     number: "04",
     title: "ऑनलाइन पूजा परामर्श",
     description: "पूजा-विधि और आवश्यक तैयारियों के लिए ऑनलाइन मार्गदर्शन।",
     phase: "Phase 1",
   },
   {
+    featureKey: "puja_bookings",
     number: "05",
     title: "पूजा एवं पाठ बुकिंग",
     description: "केवल वहाँ बुकिंग जहाँ सत्यापित पंडित की उपलब्धता सुनिश्चित हो।",
@@ -31,7 +36,20 @@ const offerings = [
   },
 ];
 
-export default function HomePage() {
+async function getVisibleFeatureKeys(): Promise<Set<string> | null> {
+  const base = process.env.API_BASE_URL;
+  if (!base) return null;
+  try {
+    const response = await fetch(`${base.replace(/\\/$/, "")}/website/features`, { cache: "no-store" });
+    if (!response.ok) return null;
+    const rows = await response.json();
+    return new Set(Array.isArray(rows) ? rows.map((item: { feature_key: string }) => item.feature_key) : []);
+  } catch { return null; }
+}
+
+export default async function HomePage() {
+  const visibleKeys = await getVisibleFeatureKeys();
+  const visibleOfferings = visibleKeys ? offerings.filter((item) => visibleKeys.has(item.featureKey)) : offerings;
   return (
     <main>
       <div className="announcement">
@@ -88,7 +106,7 @@ export default function HomePage() {
           <p>हर सेवा की उपलब्धता, शुल्क और प्रक्रिया स्पष्ट रूप से बताई जाएगी।</p>
         </div>
         <div className="service-grid">
-          {offerings.map((item) => (
+          {visibleOfferings.map((item) => (
             <article className="service-card" key={item.number}>
               <div className="service-card-top">
                 <span className="service-number">{item.number}</span>
