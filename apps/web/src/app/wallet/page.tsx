@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 type Wallet = { balanceCoins: number; currency: string };
 type Package = { id: string; code: string; display_name: string; description?: string | null; coinAmount: number; priceRupees: number };
-type Order = { id: string; orderNumber: string; coinAmount: number; amountRupees: number; status: string; createdAt: string };\ntype Transaction = { id:string; direction:string; reason:string; amountCoins:number; balanceAfter:number; createdAt:string };
+type Order = { id: string; orderNumber: string; coinAmount: number; amountRupees: number; status: string; createdAt: string };
+type Transaction = { id:string; direction:string; reason:string; amountCoins:number; balanceAfter:number; createdAt:string };
 type CashfreeInstance = { checkout: (options: { paymentSessionId: string; redirectTarget: "_self" }) => Promise<unknown> };
 declare global { interface Window { Cashfree?: (options: { mode: "sandbox" | "production" }) => CashfreeInstance } }
 const money = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
@@ -14,7 +15,8 @@ export default function WalletPage() {
   const router = useRouter();
   const [wallet,setWallet] = useState<Wallet|null>(null);
   const [packages,setPackages] = useState<Package[]>([]);
-  const [orders,setOrders] = useState<Order[]>([]);\n  const [transactions,setTransactions] = useState<Transaction[]>([]);
+  const [orders,setOrders] = useState<Order[]>([]);
+  const [transactions,setTransactions] = useState<Transaction[]>([]);
   const [busy,setBusy] = useState(true);
   const [active,setActive] = useState<string|null>(null);
   const [message,setMessage] = useState("");
@@ -28,7 +30,8 @@ export default function WalletPage() {
       fetch("/api/customer/wallet/orders",{cache:"no-store"})
     ]);
     if (w.status===401 || p.status===401 || o.status===401) { router.replace("/login?next=/wallet"); return; }
-    const t=await fetch("/api/customer/wallet/transactions",{cache:"no-store"});\n    const [wd,pd,od,td] = await Promise.all([w.json(),p.json(),o.json(),t.json()]);
+    const t=await fetch("/api/customer/wallet/transactions",{cache:"no-store"});
+    const [wd,pd,od,td] = await Promise.all([w.json(),p.json(),o.json(),t.json()]);
     if(!w.ok || !p.ok || !o.ok || !t.ok) throw new Error(wd.message||pd.message||od.message||"Wallet डेटा लोड नहीं हुआ।");
     setWallet(wd); setPackages(pd); setOrders(od); setTransactions(td);
   },[router]);
