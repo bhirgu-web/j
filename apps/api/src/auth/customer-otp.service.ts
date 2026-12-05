@@ -171,8 +171,8 @@ export class CustomerOtpService {
       await client.query("INSERT INTO user_roles(user_id,role_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [userId, customerRole.rows[0].id]);
       await client.query("INSERT INTO customer_profiles(user_id) VALUES($1) ON CONFLICT(user_id) DO NOTHING", [userId]);
       await client.query(
-        "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'customer.mobile_verified','user',$1,'{}'::jsonb)",
-        [userId],
+        "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'customer.mobile_verified','user',$2,'{}'::jsonb)",
+        [userId, userId],
       );
       await client.query("COMMIT");
     } catch (error) {
