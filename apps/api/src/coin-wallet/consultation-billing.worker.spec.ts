@@ -7,13 +7,14 @@ import { ConsultationBillingWorker } from "./consultation-billing.worker";
 function fixture(input:{billingUnit?:string;lastBilledAt?:Date;balance?:string;stopRequired?:boolean}={}){
  const sql:string[]=[];
  const calls:unknown[]=[];
+ let currentBalance=BigInt(input.balance??"9");
  const session={id:"session-1",booking_id:"booking-1",customer_id:"customer-1",last_billed_at:input.lastBilledAt??new Date(Date.now()-61_000),rate_snapshot:{billingUnit:input.billingUnit??"per_minute",coinsPerUnit:3},balance_coins:input.balance??"9"};
  const lockClient={async query(q:string){sql.push(q);if(q.includes("pg_try_advisory_lock"))return {rows:[{locked:true}],rowCount:1};if(q.includes("SELECT s.id"))return {rows:[session],rowCount:1};return {rows:[],rowCount:1};},release(){}};
  const db={
   getPool:()=>({connect:async()=>lockClient}),
-  query:async(q:string,values:unknown[]=[])=>(sql.push(q),calls.push(values),q.includes("SELECT balance_coins")?{rows:[{balance_coins:input.balance??"6"}],rowCount:1}:{rows:[],rowCount:1})
+  query:async(q:string,values:unknown[]=[])=>(sql.push(q),calls.push(values),q.includes("SELECT balance_coins")?{rows:[{balance_coins:currentBalance.toString()}],rowCount:1}:{rows:[],rowCount:1})
  };
- const wallet={spendForConsultation:async(arg:unknown)=>{calls.push(arg);return {stopRequired:input.stopRequired??false};}};
+ const wallet={spendForConsultation:async(arg:unknown)=>{calls.push(arg);const debit=arg as {amountCoins:number};if(!(input.stopRequired??false))currentBalance-=BigInt(debit.amountCoins);return {stopRequired:input.stopRequired??false};}};
  return {worker:new ConsultationBillingWorker(db as unknown as DatabaseService,wallet as unknown as CoinWalletService),sql,calls};
 }
 test("charges one due per-minute unit and records one-minute warning when one unit remains",async()=>{
