@@ -33,7 +33,7 @@ test("R2 adapter rejects checksum mismatch before any network request", async ()
 });
 
 test("R2 adapter signs private PUT with checksum and declared length", async () => {
-  let request: Request | URL | undefined;
+  let request: RequestInfo | URL | undefined;
   let init: RequestInit | undefined;
   const adapter = new CloudflareR2StorageAdapter({ ...options, fetcher: async (input, requestInit) => {
     request = input; init = requestInit; return new Response(null, { status: 200 });
