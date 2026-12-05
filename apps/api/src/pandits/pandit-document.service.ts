@@ -19,7 +19,7 @@ function detectMime(bytes: Buffer): string | null {
 function safeFilename(value: unknown): string {
   if (typeof value !== "string") throw new BadRequestException("A document filename is required.");
   const name = value.trim();
-  if (!name || name.length > 160 || /[\\/\u0000-\u001f\u007f]/.test(name) || !/^[\p{L}\p{N} ._()-]+$/.test(name)) {
+  if (!name || name.length > 160 || /[\\/\u0000-\u001f\u007f]/.test(name) || !/^[\p{L}\p{N} ._()-]+$/u.test(name)) {
     throw new BadRequestException("The document filename contains unsupported characters.");
   }
   return name;
