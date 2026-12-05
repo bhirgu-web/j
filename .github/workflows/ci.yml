@@ -57,6 +57,9 @@ jobs:
       - name: Test API
         run: pnpm --filter @karma-phal/api test
 
+      - name: Test customer web request security
+        run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/lib/customer-request-security.spec.ts
+
       - name: Build web
         run: pnpm build:web
 
