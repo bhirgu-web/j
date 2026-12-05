@@ -12,7 +12,7 @@ Customer endpoints (all require the customer session):
 - `GET /api/v1/customer/wallet/orders`
 - `GET /api/v1/customer/wallet/orders/:orderId` for the authenticated customer's own order status
 - `POST /api/v1/customer/wallet/orders/:orderId/reconcile` to request a server-side Cashfree status check for that customer's order
-- `POST /api/v1/customer/wallet/checkout` with a new `Idempotency-Key` and `{ "purchaseOrderId": "..." }`
+- `GET /api/v1/customer/wallet/transactions`\n- `POST /api/v1/customer/wallet/checkout` with a new `Idempotency-Key` and `{ "purchaseOrderId": "..." }`
 
 The checkout endpoint currently creates a Cashfree order and returns its `paymentSessionId`. A frontend must use the supported Cashfree checkout SDK and must never mark an order paid based on a browser callback.
 
@@ -41,6 +41,8 @@ Never put provider secrets in browser/mobile environment variables, source code,
 - No Cashfree merchant account, webhook endpoint or production payment has been created or tested.
 - Razorpay remains the planned backup, but automatic failover is deliberately not enabled in this checkout path yet. It must wait for provider-health checks and reconciliation that can prove the original Cashfree order was not paid or left unresolved.
 - Network timeouts and provider 5xx responses are marked `needs_reconciliation`; customers are told not to pay again while the original attempt is uncertain.
-- The customer frontend checkout UI is still required. Reconciliation is now available as an authenticated API, but scheduled retry/monitoring and operational alerting are not yet implemented.
+- A customer wallet page now presents balance, active packages, recharge orders, coin ledger history, Cashfree checkout handoff and authenticated reconciliation after return. It is not production-verified until packages are configured and the full provider/browser/webhook flow passes sandbox tests.
 - Do not enable live checkout until sandbox tests, webhook delivery, duplicate/out-of-order event tests, reconciliation, merchant KYC and live credential review are complete.
-\n\nOptional customer return URL: set `PUBLIC_WEB_URL` to the public website origin (for example, the production website origin) so Cashfree can return customers to `/wallet?order_id={order_id}` after checkout. Keep `PUBLIC_API_URL` configured separately for webhook delivery.\n
+
+
+Optional customer return URL: set `PUBLIC_WEB_URL` to the public website origin (for example, the production website origin) so Cashfree can return customers to `/wallet?order_id={order_id}` after checkout. Keep `PUBLIC_API_URL` configured separately for webhook delivery.
