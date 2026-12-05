@@ -58,3 +58,12 @@ The Admin portal's Coin Package Management section uses these protected endpoint
 These endpoints require the `coins:manage` permission, granted to the `super_admin`, `admin`, and `finance` roles by migration `0015_coin_package_admin_permission.sql`. Every create/update writes an audit log. Packages are deactivated rather than deleted. Purchase orders retain their coin and INR amount snapshots, so future package edits do not alter existing orders. Admin UI is available from the Coin Packages section of the Admin dashboard.
 
 Admin UI accepts the displayed package price in rupees and sends the exact rounded paise integer to the API. New packages are inactive by default unless the Admin explicitly selects “Create as active”. Packages are deactivated, not deleted, to preserve historical purchase references.
+
+## Admin consultation coin-rate configuration
+
+Protected endpoints (permission `coins:manage`):
+- `GET /api/v1/admin/consultation-coin-rates` — list configured rates.
+- `POST /api/v1/admin/consultation-coin-rates` — create a rate.
+- `PATCH /api/v1/admin/consultation-coin-rates/:id` — update supplied fields.
+
+A rate is scoped to a service, optional Pandit profile (null means the service-wide default), and one consultation mode (`video`, `audio`, or `chat`). Admin configures `billingUnit` as an identifier, integer `coinsPerUnit`, integer `minimumStartBalanceCoins`, and activation state. The warning threshold remains database-controlled at 60 seconds. All changes are audit logged. These are configuration records only: no live booking/session billing worker or video/audio/chat transport enforcement is enabled by this API.
