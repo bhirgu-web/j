@@ -134,15 +134,27 @@ export class PanditDocumentService {
         const object = await this.storage.headObject(item.storage_key);
         await this.storage.deleteObject(item.storage_key, object?.versionId ?? null);
         const terminalStatus=item.previous_status==="intent_created"?"expired":"rejected";
-        await this.db.query(
-          "UPDATE pandit_verification_documents SET upload_status=$1,scan_status=CASE WHEN $1='rejected' THEN 'scan_failed' ELSE scan_status END,deleted_at=now(),scan_engine=CASE WHEN $1='rejected' THEN 'recovery-cleanup' ELSE scan_engine END,scan_result_reference=CASE WHEN $1='rejected' THEN 'interrupted_upload_object_deleted' ELSE scan_result_reference END WHERE id=$2 AND upload_status='cleanup_pending'",
-          [terminalStatus,item.id],
-        );
-        await this.db.query(
-          "INSERT INTO audit_logs(action,entity_type,entity_id,metadata) VALUES('pandit.document_cleanup_completed','pandit_verification_document',$1,$2)",
-          [item.id,JSON.stringify({previousStatus:item.previous_status,terminalStatus})],
-        );
-        deleted++;
+        const client = await this.db.getPool().connect();
+        try {
+          await client.query("BEGIN");
+          const finalized = await client.query(
+            "UPDATE pandit_verification_documents SET upload_status=$1,scan_status=CASE WHEN $1='rejected' THEN 'scan_failed' ELSE scan_status END,deleted_at=now(),scan_engine=CASE WHEN $1='rejected' THEN 'recovery-cleanup' ELSE scan_engine END,scan_result_reference=CASE WHEN $1='rejected' THEN 'interrupted_upload_object_deleted' ELSE scan_result_reference END WHERE id=$2 AND upload_status='cleanup_pending' RETURNING id",
+            [terminalStatus,item.id],
+          );
+          if (finalized.rowCount) {
+            await client.query(
+              "INSERT INTO audit_logs(action,entity_type,entity_id,metadata) VALUES('pandit.document_cleanup_completed','pandit_verification_document',$1,$2)",
+              [item.id,JSON.stringify({previousStatus:item.previous_status,terminalStatus})],
+            );
+          }
+          await client.query("COMMIT");
+          deleted++;
+        } catch (error) {
+          await client.query("ROLLBACK");
+          throw error;
+        } finally {
+          client.release();
+        }
       } catch {
         // Keep cleanup_pending: a later worker invocation retries object deletion.
         failed++;
