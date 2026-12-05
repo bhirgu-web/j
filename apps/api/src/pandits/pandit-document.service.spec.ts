@@ -191,7 +191,7 @@ test("successful upload commits finalized scan metadata and audit entry atomical
     assert.deepEqual(result, { documentId: "doc-10", uploadStatus: "finalized", scanStatus: "clean" });
     const finalizeIndex = statements.findIndex((sql) => sql.includes("upload_status='finalized'"));
     const auditIndex = statements.findIndex((sql) => sql.includes("pandit.document_upload_scanned"));
-    const commitIndex = statements.findIndex((sql) => sql === "COMMIT" && statements.indexOf(sql) > finalizeIndex);
+    const commitIndex = statements.findIndex((sql, index) => index > finalizeIndex && sql === "COMMIT");
     assert.ok(finalizeIndex >= 0 && auditIndex > finalizeIndex && commitIndex > auditIndex);
   } finally {
     if (env.uploads === undefined) delete process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED; else process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = env.uploads;
