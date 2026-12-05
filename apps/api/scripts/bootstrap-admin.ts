@@ -29,8 +29,8 @@ async function bootstrapAdmin() {
       if (!role.rowCount) throw new Error("super_admin role is missing; run database migrations first.");
       await client.query("INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)", [user.rows[0].id, role.rows[0].id]);
       await client.query(
-        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id) VALUES ($1, 'admin.bootstrap_created', 'user', $1)",
-        [user.rows[0].id],
+        "INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id) VALUES ($1, 'admin.bootstrap_created', 'user', $2)",
+        [user.rows[0].id, user.rows[0].id],
       );
       await client.query("COMMIT");
       console.log(`Bootstrap Super Admin '${ADMIN_BOOTSTRAP_USERNAME}' created. Change the temporary password immediately after first login.`);
