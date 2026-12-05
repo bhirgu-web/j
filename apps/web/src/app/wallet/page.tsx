@@ -74,7 +74,7 @@ export default function WalletPage() {
   }
   return <main className="wallet-page">
     <Script src="https://sdk.cashfree.com/js/v3/cashfree.js" strategy="afterInteractive" onLoad={()=>setSdkReady(true)} onError={()=>setError("Payment SDK लोड नहीं हुई। कृपया बाद में प्रयास करें।")}/>
-    <header className="wallet-header"><a href="/" className="wallet-brand"><span>ॐ</span><strong>कर्म फल ज्योतिष</strong></a><div><a href="/account">मेरा खाता</a><button onClick={()=>load().catch(e=>setError(e.message))}>रिफ्रेश</button></div></header>
+    <header className="wallet-header"><a href="/" className="wallet-brand"><span>ॐ</span><strong>कर्म फल ज्योतिष</strong></a><div><a href="/consultations">मेरे परामर्श</a><a href="/account">मेरा खाता</a><button onClick={()=>load().catch(e=>setError(e.message))}>रिफ्रेश</button></div></header>
     <section className="wallet-hero"><p className="wallet-kicker">CONSULTATION WALLET</p><h1>आपका परामर्श वॉलेट</h1><p>Coins का उपयोग केवल प्लेटफ़ॉर्म पर ज्योतिष परामर्श के लिए होगा।</p>
       <div className="wallet-balance"><span>उपलब्ध Coins</span><strong>{busy?"—":(wallet?.balanceCoins??0).toLocaleString("en-IN")}</strong><small>यह राशि INR नहीं है और सीधे उत्पाद/पूजा खरीदने के लिए उपयोग नहीं होगी।</small></div>
     </section>
