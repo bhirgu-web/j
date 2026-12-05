@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
+const API = "/api/admin";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -15,14 +15,12 @@ export default function AdminLoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setBusy(true);
     try {
-      const response = await fetch(`${API}/admin/auth/login`, {
+      const response = await fetch(`${API}/auth/login`, {
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify({username,password}),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message ?? "लॉगिन नहीं हो पाया।");
-      sessionStorage.setItem("kpfj_admin_token",data.accessToken);
-      sessionStorage.setItem("kpfj_admin_user",JSON.stringify(data.user));
       router.replace(data.mustChangePassword ? "/admin/change-password" : "/admin");
     } catch (e) { setError(e instanceof Error ? e.message : "कनेक्शन में समस्या है।"); }
     finally { setBusy(false); }
