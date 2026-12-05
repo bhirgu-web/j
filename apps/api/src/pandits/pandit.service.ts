@@ -13,9 +13,14 @@ export class PanditService {
   if(!/^\+[1-9]\d{7,14}$/.test(phoneE164))throw new BadRequestException("Enter a valid phone number in international E.164 format.");
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new BadRequestException("Enter a valid email address.");
   if(!Number.isInteger(experienceYears)||experienceYears<0||experienceYears>80)throw new BadRequestException("Experience must be between 0 and 80 years.");
-  const qualifications=Array.isArray(input.qualifications)?input.qualifications.filter((x):x is string=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,20):[];
-  const languages=Array.isArray(input.languages)?input.languages.filter((x):x is string=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,10):["hi"];
-  const address=input.address&&typeof input.address==="object"&&!Array.isArray(input.address)?input.address:{};
+  const qualifications=Array.isArray(input.qualifications)?input.qualifications.filter((x):x is string=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,20).map(x=>x.slice(0,200)):[];
+  const languages=Array.isArray(input.languages)?input.languages.filter((x):x is string=>typeof x==="string").map(x=>x.trim().slice(0,40)).filter(Boolean).slice(0,10):["hi"];
+  const rawAddress=input.address&&typeof input.address==="object"&&!Array.isArray(input.address)?input.address as Record<string,unknown>:{};
+  const address={state:textValue(rawAddress.state,100),district:textValue(rawAddress.district,100),city:textValue(rawAddress.city,100),pinCode:textValue(rawAddress.pinCode,6)};
+  if(address.pinCode&&!/^\\d{6}$/.test(address.pinCode))throw new BadRequestException("Address PIN code must contain six digits.");
+  if(Array.isArray(input.qualifications)&&input.qualifications.length>20)throw new BadRequestException("You can enter up to 20 qualifications.");
+  if(Array.isArray(input.languages)&&input.languages.length>10)throw new BadRequestException("You can enter up to 10 languages.");
+  if(Array.isArray(input.serviceAreas)&&input.serviceAreas.length>50)throw new BadRequestException("You can enter up to 50 service areas.");
   const serviceAreas=Array.isArray(input.serviceAreas)?input.serviceAreas.slice(0,50).map((area)=>{
    if(!area||typeof area!=="object"||Array.isArray(area))throw new BadRequestException("Invalid service area.");
    const a=area as Record<string,unknown>,pinCode=textValue(a.pinCode,6);
