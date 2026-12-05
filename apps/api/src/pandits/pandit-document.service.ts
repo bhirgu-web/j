@@ -24,13 +24,13 @@ function safeFilename(value: unknown): string {
   }
   return name;
 }
-async function readBounded(source: AsyncIterable<Uint8Array>): Promise<Buffer> {
+async function readBounded(source: AsyncIterable<Uint8Array>, maxBytes = MAX_BYTES): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of source) {
     if (!(chunk instanceof Uint8Array)) throw new BadRequestException("Invalid upload stream.");
     total += chunk.byteLength;
-    if (total > MAX_BYTES) throw new BadRequestException("Document exceeds the 10 MiB limit.");
+    if (total > maxBytes) throw new BadRequestException("Upload exceeds the declared document size or the 10 MiB limit.");
     if (chunk.byteLength) chunks.push(Buffer.from(chunk));
   }
   if (!total) throw new BadRequestException("The uploaded document is empty.");
@@ -98,12 +98,19 @@ export class PanditDocumentService {
 
   async uploadDocument(userId:string,documentId:string,source:AsyncIterable<Uint8Array>) {
     this.assertUploadsEnabled();
-    const bytes = await readBounded(source);
+    const preflight = await this.db.query<{storage_key:string;size_bytes:string|number;mime_type:string;upload_status:string;upload_intent_expires_at:Date}>(
+      "SELECT d.storage_key,d.size_bytes,d.mime_type,d.upload_status,d.upload_intent_expires_at FROM pandit_verification_documents d JOIN pandit_profiles p ON p.id=d.pandit_profile_id WHERE d.id=$1 AND p.user_id=$2",
+      [documentId,userId],
+    );
+    const intent = preflight.rows[0];
+    if(!intent)throw new NotFoundException("Upload intent not found.");
+    if(intent.upload_status!=="intent_created"||new Date(intent.upload_intent_expires_at).getTime()<=Date.now())throw new BadRequestException("Upload intent is expired or already used.");
+    const expectedSize = Number(intent.size_bytes);
+    const expectedMime = intent.mime_type;
+    const storageKey = intent.storage_key;
+    const bytes = await readBounded(source,Math.min(MAX_BYTES,expectedSize));
     const checksum = createHash("sha256").update(bytes).digest("hex");
     const client = await this.db.getPool().connect();
-    let storageKey = "";
-    let expectedSize = 0;
-    let expectedMime = "";
     try {
       await client.query("BEGIN");
       const found = await client.query<{
@@ -115,7 +122,7 @@ export class PanditDocumentService {
       const row=found.rows[0];
       if(!row)throw new NotFoundException("Upload intent not found.");
       if(row.upload_status!=="intent_created"||new Date(row.upload_intent_expires_at).getTime()<=Date.now())throw new BadRequestException("Upload intent is expired or already used.");
-      expectedSize=Number(row.size_bytes);expectedMime=row.mime_type;storageKey=row.storage_key;
+      if(Number(row.size_bytes)!==expectedSize||row.mime_type!==expectedMime||row.storage_key!==storageKey)throw new BadRequestException("Upload intent metadata changed; request a new upload intent.");
       if(bytes.byteLength!==expectedSize)throw new BadRequestException("Uploaded size does not match the declared size.");
       if(detectMime(bytes)!==expectedMime)throw new BadRequestException("The actual file signature does not match the declared file type.");
       await client.query("UPDATE pandit_verification_documents SET upload_status='uploaded',scan_status='scanning',scan_started_at=now() WHERE id=$1",[documentId]);
