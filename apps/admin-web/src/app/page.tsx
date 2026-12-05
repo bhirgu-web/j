@@ -112,14 +112,14 @@ export default function AdminDashboardPage(){
       <a className="admin-brand" href="/">ॐ <span>कर्म फल ज्योतिष<small>CONTROL PANEL</small></span></a>
       <div className="admin-side-label">WORKSPACE</div>
       <a className="admin-side-active" href="/">▦　Overview</a>
-      <a href="#accounts">♙　Admin Accounts</a>
+      <a href="#accounts">♙　Staff Accounts</a>
       <a href="#themes">◈　Website Themes</a>
       <a href="#features">☷　Feature Management</a>
       <a href="#cms">▤　Website Content</a>
       <div className="admin-sidebar-bottom"><span>Independent project</span><strong>Karma Phal Jyotish</strong><small>Phase 1 · Development</small></div>
     </aside>
     <section className="admin-main">
-      <header className="admin-topbar"><div><span className="admin-eyebrow">SUPER ADMINISTRATION</span><h1>नमस्कार{user?.displayName?`, ${user.displayName}`:""}</h1></div><div className="admin-top-actions"><span className="admin-role-pill">{user?.roles?.[0]??"Admin"}</span><button className="admin-ghost" onClick={logout}>Logout</button></div></header>
+      <header className="admin-topbar"><div><span className="admin-eyebrow">ADMINISTRATION</span><h1>नमस्कार{user?.displayName?`, ${user.displayName}`:""}</h1></div><div className="admin-top-actions"><span className="admin-role-pill">{user?.roles?.[0]??"Admin"}</span><button className="admin-ghost" onClick={logout}>Logout</button></div></header>
       {error&&<p className="admin-error admin-alert">{error}</p>}{notice&&<p className="admin-success">{notice}</p>}
       {loading?<p className="admin-muted">Dashboard लोड हो रहा है…</p>:<>
         <div className="admin-welcome"><div><span className="admin-eyebrow">CONTROL CENTRE</span><h2>आपकी वेबसाइट, आपका नियंत्रण।</h2><p>एक ही कंटेंट और डेटा पर तीन Themes, सुविधाएँ और प्रशासनिक अकाउंट नियंत्रित करें।</p></div><span className="admin-welcome-symbol">ॐ</span></div>
