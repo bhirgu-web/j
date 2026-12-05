@@ -2,35 +2,41 @@
 
 An independent, India-first Sanatan Dharma and Jyotish platform. This repository is separate from Silku.
 
-## Product direction
+## Workspace
 
-Build a trustworthy platform for customers, verified pandits, temples and administrators. Initial launch focuses on a secure service marketplace and real, bookable paid services; advanced Jyotish automation and wider religious services follow in phases.
+- `apps/web`: Next.js public website and future customer, pandit and admin portals.
+- `apps/api`: NestJS API foundation.
+- `docs/`: architecture, roadmap and security baselines.
 
-## Delivery phases
+## Requirements
 
-1. **Foundation and launch:** website, Hindi/English foundation, customer and pandit accounts, verification, service areas, bookings, payments, invoices, commission/payables, refunds, support and admin operations.
-2. **Jyotish:** Kundli, Panchang, consultations, Muhurat and reports using a validated calculation engine.
-3. **Ritual services:** Puja, Path, Havan, Yagya, Pitru Karma and Tirth services, subject to verified local availability.
-4. **Mandir and seva:** verified temple information, permitted bookings, Prasad and transparent donations.
-5. **Dharmic commerce and learning:** store, academy and licensed digital library.
-6. **Scale and integration:** reminders, automation, reporting, security/performance hardening and regional expansion.
+- Node.js 22.11+
+- pnpm 10+
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Local development
 
-## Important service commitments
+```bash
+pnpm install
+pnpm dev:web
+pnpm dev:api
+```
+
+The web app runs on the Next.js default development port. The API listens on port 4000 and exposes `GET /api/v1/health`.
+
+## Product commitments
 
 - Nationwide customer registration and online services are intended from launch.
 - Offline services are offered only where a verified, available pandit has confirmed coverage.
 - Pandit and temple profiles require admin verification before public activation.
-- Kundli outputs must disclose calculation settings and use tested astronomical/astrological calculations.
-- Ritual practices may vary by region, sampradaya and family tradition; service descriptions must say so.
+- Kundli outputs must disclose calculation settings and use tested calculations.
+- Ritual practices may vary by region, sampradaya and family tradition.
 - Donations, fees, commissions, refunds and pandit settlements must be transparent.
-- No claim of temple affiliation, certification, tax benefit or guaranteed spiritual outcome without evidence.
+- No unsupported claim of temple affiliation, certification, tax benefit or guaranteed spiritual outcome.
 
-## Repository status
+## Security
 
-This repository is being initialized. No production application, database, payment gateway, hosting or domain is declared live by this documentation. All deployments must be verified independently before being marked live.
+Never commit secrets, private customer birth details, identity documents, payment credentials or production data. Configure secrets through the deployment provider's secret manager. The health endpoint is an infrastructure check, not a production-readiness certification.
 
-## Development
+## Current status
 
-Implementation decisions and environment setup will be documented as the stack is selected. Never commit secrets, private customer birth details, identity documents, payment credentials or production data.
+This is an initial runnable application scaffold. Database, authentication, booking, payment, finance, production hosting and domain are not yet configured or LIVE.
