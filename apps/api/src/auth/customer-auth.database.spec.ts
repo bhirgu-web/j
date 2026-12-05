@@ -150,10 +150,13 @@ test("OTP challenge enforces five attempts and becomes unusable after consumptio
     for (let attempt = 1; attempt <= 5; attempt++) {
       await client.query("UPDATE customer_otp_challenges SET attempts=$1 WHERE id=$2", [attempt, inserted.rows[0].id]);
     }
+    await client.query("SAVEPOINT invalid_attempt_check");
     await assert.rejects(
       client.query("UPDATE customer_otp_challenges SET attempts=6 WHERE id=$1", [inserted.rows[0].id]),
       (error: unknown) => (error as { code?: string }).code === "23514",
     );
+    await client.query("ROLLBACK TO SAVEPOINT invalid_attempt_check");
+    await client.query("RELEASE SAVEPOINT invalid_attempt_check");
     await client.query("UPDATE customer_otp_challenges SET consumed_at=now() WHERE id=$1", [inserted.rows[0].id]);
     const usable = await client.query(
       "SELECT id FROM customer_otp_challenges WHERE id=$1 AND consumed_at IS NULL AND expires_at>now() AND attempts<max_attempts",
