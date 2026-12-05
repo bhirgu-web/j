@@ -59,8 +59,8 @@ export class AuthService {
   }
   async authenticate(token:string) {
     const payload=this.verify(token);
-    const session=await this.database.query<{id:string;username:string;display_name:string;roles:string[];must_change_password:boolean}>(
-      `SELECT u.id,u.username,u.display_name,u.must_change_password,
+    const session=await this.database.query<{id:string;username:string;display_name:string;phone_e164:string|null;roles:string[];must_change_password:boolean}>(
+      `SELECT u.id,u.username,u.display_name,u.phone_e164,u.must_change_password,
               COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
        FROM auth_sessions s JOIN users u ON u.id=s.user_id
        LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
