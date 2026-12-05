@@ -1,5 +1,13 @@
 # Pandit verification document storage design
 
+## Phase 1 collection policy (current)
+
+Phase 1 portal collection is intentionally limited to registration and ordinary, non-sensitive supporting documents only (for example, a profile photograph or general qualification/supporting material when necessary). Do not enable broad identity/address/experience/other document upload categories merely because the underlying API supports them.
+
+Additional documents outside this limited scope may be requested by the verification team and tracked in Admin with `email_requested`, `received`, `under_review`, `approved`, or `rejected`. Ordinary email is not an appropriate channel for Aadhaar, PAN, bank details, passwords, OTPs, or other highly sensitive identity/financial information. If such information is legally necessary, establish a dedicated secure collection channel and retention policy first; prefer not to retain copies.
+
+The existing R2/ClamAV upload implementation is a disabled technical baseline, not an approved Phase 1 document intake service. Keep every upload feature flag unset/false. No real documents may be uploaded until storage, scanner, retention, recovery, privacy and operational controls are separately approved and tested. A later expansion to broader portal uploads requires explicit review.
+
 ## Status
 
 Provider decision: **Cloudflare R2 selected by the user for the Karma Phal Jyotish project**. This is an architecture decision only: no R2 account, bucket, credentials, endpoint, or external resource has been created or connected. Do not accept real identity, address, qualification, or experience documents until upload, scanning, private retrieval, retention, and deletion controls are implemented and tested.
