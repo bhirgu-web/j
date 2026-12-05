@@ -7,7 +7,7 @@ export interface PrivateObjectStorage {
   putObject(key: string, body: Uint8Array, contentType: string, checksum: string): Promise<void>;
   headObject(key: string): Promise<StoredObjectMetadata | null>;
   openReadStream(key: string, versionId?: string | null): Promise<AsyncIterable<Uint8Array>>;
-  deleteObject(key: string): Promise<void>;
+  deleteObject(key: string, versionId?: string | null): Promise<void>;
 }
 
 type R2Options = { accountId?: string; accessKeyId?: string; secretAccessKey?: string; bucketName?: string; endpoint?: string; fetcher?: typeof fetch; now?: () => Date };
@@ -79,8 +79,8 @@ export class CloudflareR2StorageAdapter implements PrivateObjectStorage {
     return response.body;
   }
 
-  async deleteObject(key:string):Promise<void>{
-    const response=await this.signedRequest("DELETE",key);
+  async deleteObject(key:string,versionId?:string|null):Promise<void>{
+    const response=await this.signedRequest("DELETE",key,versionId);
     if(!response.ok&&response.status!==404)throw new Error(`r2_delete_failed_${response.status}`);
   }
 
