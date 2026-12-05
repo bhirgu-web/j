@@ -129,7 +129,7 @@ export class PanditService {
    if(!value||typeof value!=="object"||Array.isArray(value))throw new BadRequestException("Invalid availability slot.");
    const slot=value as Record<string,unknown>,weekday=Number(slot.weekday),start=typeof slot.startTime==="string"?slot.startTime:"",end=typeof slot.endTime==="string"?slot.endTime:"";
    if(!Number.isInteger(weekday)||weekday<0||weekday>6)throw new BadRequestException("Weekday must be between 0 (Sunday) and 6 (Saturday).");
-   if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(start)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(end)||start>=end)throw new BadRequestException("Each availability slot needs valid 24-hour times with end after start.");
+   if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(start)||!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(end)||start>=end)throw new BadRequestException("Each availability slot needs valid 24-hour times with end after start.");
    return {weekday,start,end};
   });
   for(let i=0;i<slots.length;i++)for(let j=i+1;j<slots.length;j++){
