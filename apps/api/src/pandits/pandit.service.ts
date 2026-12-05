@@ -163,8 +163,9 @@ export class PanditService {
    await client.query("BEGIN");
    // Lock the owning profile inside the same transaction so concurrent saves cannot
    // interleave their delete/insert operations and leave a mixed availability set.
-   const profile=await client.query<{id:string}>("SELECT id FROM pandit_profiles WHERE user_id=$1 FOR UPDATE",[userId]);
+   const profile=await client.query<{id:string;verification_status:string}>("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE",[userId]);
    if(!profile.rowCount)throw new NotFoundException("Submit your Pandit application before setting availability.");
+   if(profile.rows[0].verification_status!=="active")throw new ForbiddenException("Availability can be published only after Admin activates your Pandit profile.");
    const profileId=profile.rows[0].id;
    await client.query("DELETE FROM pandit_availability_rules WHERE pandit_profile_id=$1",[profileId]);
    for(const slot of slots)await client.query("INSERT INTO pandit_availability_rules(pandit_profile_id,weekday,start_time,end_time,timezone,is_active) VALUES($1,$2,$3::time,$4::time,'Asia/Kolkata',true)",[profileId,slot.weekday,slot.start,slot.end]);
