@@ -1,0 +1,89 @@
+import { BadRequestException,ForbiddenException,Injectable,NotFoundException } from "@nestjs/common";
+import { DatabaseService } from "../database/database.service";
+
+type ApplicationInput={publicName?:unknown;legalName?:unknown;phoneE164?:unknown;email?:unknown;bio?:unknown;experienceYears?:unknown;qualifications?:unknown;sampradaya?:unknown;languages?:unknown;address?:unknown;serviceAreas?:unknown};
+const textValue=(v:unknown,max:number)=>typeof v==="string"?v.trim().slice(0,max):"";
+@Injectable()
+export class PanditService {
+ constructor(private readonly db:DatabaseService){}
+ private validate(input:ApplicationInput){
+  const publicName=textValue(input.publicName,120),legalName=textValue(input.legalName,120),phoneE164=textValue(input.phoneE164,20),email=textValue(input.email,254),bio=textValue(input.bio,3000);
+  const experienceYears=Number(input.experienceYears??0);
+  if(publicName.length<2||legalName.length<2)throw new BadRequestException("Public name and legal name are required.");
+  if(!/^\+[1-9]\d{7,14}$/.test(phoneE164))throw new BadRequestException("Enter a valid phone number in international E.164 format.");
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new BadRequestException("Enter a valid email address.");
+  if(!Number.isInteger(experienceYears)||experienceYears<0||experienceYears>80)throw new BadRequestException("Experience must be between 0 and 80 years.");
+  const qualifications=Array.isArray(input.qualifications)?input.qualifications.filter((x):x is string=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,20):[];
+  const languages=Array.isArray(input.languages)?input.languages.filter((x):x is string=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,10):["hi"];
+  const address=input.address&&typeof input.address==="object"&&!Array.isArray(input.address)?input.address:{};
+  const serviceAreas=Array.isArray(input.serviceAreas)?input.serviceAreas.slice(0,50).map((area)=>{
+   if(!area||typeof area!=="object"||Array.isArray(area))throw new BadRequestException("Invalid service area.");
+   const a=area as Record<string,unknown>,pinCode=textValue(a.pinCode,6);
+   if(pinCode&&!/^\d{6}$/.test(pinCode))throw new BadRequestException("PIN code must contain six digits.");
+   return {stateCode:textValue(a.stateCode,20),district:textValue(a.district,100),city:textValue(a.city,100),pinCode,offersOffline:a.offersOffline===true};
+  }):[];
+  return {publicName,legalName,phoneE164,email:email||null,bio:bio||null,experienceYears,qualifications,sampradaya:textValue(input.sampradaya,120)||null,languages,address,serviceAreas};
+ }
+ async getMyApplication(userId:string){
+  const result=await this.db.query("SELECT p.*,COALESCE((SELECT jsonb_agg(jsonb_build_object('stateCode',sa.state_code,'district',sa.district,'city',sa.city,'pinCode',sa.pin_code,'offersOffline',sa.offers_offline)) FROM service_areas sa WHERE sa.pandit_profile_id=p.id),'[]'::jsonb) AS service_areas FROM pandit_profiles p WHERE p.user_id=$1",[userId]);
+  return result.rows[0]??null;
+ }
+ async submitApplication(userId:string,input:ApplicationInput){
+  const v=this.validate(input),client=await this.db.getPool().connect();
+  try{
+   await client.query("BEGIN");
+   const prior=await client.query<{id:string;verification_status:string}>("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE",[userId]);
+   if(prior.rowCount&& !["applied","rejected"].includes(prior.rows[0].verification_status))throw new ForbiddenException("Your application is already under review or approved. Contact support to update it.");
+   let profileId:string;
+   if(prior.rowCount){
+    profileId=prior.rows[0].id;
+    await client.query(`UPDATE pandit_profiles SET public_name=$1,legal_name=$2,phone_e164=$3,email=$4,bio=$5,experience_years=$6,qualifications=$7::jsonb,sampradaya=$8,languages=$9,address=$10::jsonb,verification_status='applied',application_submitted_at=now(),rejection_reason=NULL,updated_at=now() WHERE id=$11`,
+     [v.publicName,v.legalName,v.phoneE164,v.email,v.bio,v.experienceYears,JSON.stringify(v.qualifications),v.sampradaya,v.languages,JSON.stringify(v.address),profileId]);
+    await client.query("DELETE FROM service_areas WHERE pandit_profile_id=$1",[profileId]);
+   }else{
+    const created=await client.query<{id:string}>(`INSERT INTO pandit_profiles(user_id,public_name,legal_name,phone_e164,email,bio,experience_years,qualifications,sampradaya,languages,address,verification_status,application_submitted_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11::jsonb,'applied',now()) RETURNING id`,
+     [userId,v.publicName,v.legalName,v.phoneE164,v.email,v.bio,v.experienceYears,JSON.stringify(v.qualifications),v.sampradaya,v.languages,JSON.stringify(v.address)]);
+    profileId=created.rows[0].id;
+   }
+   for(const area of v.serviceAreas)await client.query("INSERT INTO service_areas(pandit_profile_id,state_code,district,city,pin_code,offers_offline) VALUES($1,$2,$3,$4,$5,$6)",[profileId,area.stateCode||null,area.district||null,area.city||null,area.pinCode||null,area.offersOffline]);
+   await client.query("INSERT INTO pandit_verification_events(pandit_profile_id,actor_user_id,from_status,to_status,reason) VALUES($1,$2,$3,'applied','Application submitted by Pandit')",[profileId,userId,prior.rows[0]?.verification_status??null]);
+   await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id) VALUES($1,'pandit.application_submitted','pandit_profile',$2)",[userId,profileId]);
+   await client.query("COMMIT");
+   return {success:true,profileId,verificationStatus:"applied",message:"आवेदन प्राप्त हुआ। दस्तावेज़ों की जाँच और Admin समीक्षा के बाद ही प्रोफ़ाइल सक्रिय होगी।"};
+  }catch(error){await client.query("ROLLBACK");if((error as {code?:string}).code==="23505")throw new BadRequestException("This mobile number is already associated with another Pandit profile.");throw error;}finally{client.release();}
+ }
+ async listApplications(statusInput:unknown){
+  const status=typeof statusInput==="string"?statusInput:"";
+  const allowed=["applied","under_review","verified","active","suspended","rejected"];
+  if(status&&!allowed.includes(status))throw new BadRequestException("Invalid verification status.");
+  const result=await this.db.query(`SELECT p.id,p.public_name,p.legal_name,p.phone_e164,p.email,p.experience_years,p.verification_status,p.application_submitted_at,p.created_at,u.display_name AS account_name,COALESCE((SELECT count(*)::int FROM pandit_verification_documents d WHERE d.pandit_profile_id=p.id),0) AS document_count FROM pandit_profiles p JOIN users u ON u.id=p.user_id ${status?"WHERE p.verification_status=$1":""} ORDER BY p.application_submitted_at DESC NULLS LAST,p.created_at DESC LIMIT 200`,status?[status]:[]);
+  return {items:result.rows};
+ }
+ async getApplication(profileId:string){
+  const result=await this.db.query("SELECT p.*,u.display_name AS account_name,u.status AS account_status,COALESCE((SELECT jsonb_agg(jsonb_build_object('stateCode',sa.state_code,'district',sa.district,'city',sa.city,'pinCode',sa.pin_code,'offersOffline',sa.offers_offline)) FROM service_areas sa WHERE sa.pandit_profile_id=p.id),'[]'::jsonb) AS service_areas,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'documentType',d.document_type,'filename',d.original_filename,'mimeType',d.mime_type,'sizeBytes',d.size_bytes,'reviewStatus',d.review_status,'reviewNote',d.review_note,'uploadedAt',d.uploaded_at)) FROM pandit_verification_documents d WHERE d.pandit_profile_id=p.id),'[]'::jsonb) AS documents FROM pandit_profiles p JOIN users u ON u.id=p.user_id WHERE p.id=$1",[profileId]);
+  if(!result.rowCount)throw new NotFoundException("Pandit application not found.");
+  return result.rows[0];
+ }
+ async transition(actorId:string,profileId:string,input:{status?:unknown;reason?:unknown}){
+  const next=typeof input.status==="string"?input.status:"",reason=textValue(input.reason,1000);
+  const graph:Record<string,string[]>={applied:["under_review"],under_review:["verified","rejected"],verified:["active","suspended"],active:["suspended"],suspended:["active"],rejected:["under_review"]};
+  const client=await this.db.getPool().connect();
+  try{
+   await client.query("BEGIN");
+   const found=await client.query<{id:string;verification_status:string;user_id:string}>( "SELECT id,verification_status,user_id FROM pandit_profiles WHERE id=$1 FOR UPDATE",[profileId]);
+   const p=found.rows[0];if(!p)throw new NotFoundException("Pandit application not found.");
+   if(!(graph[p.verification_status]??[]).includes(next))throw new BadRequestException(`Transition from ${p.verification_status} to ${next} is not allowed.`);
+   if(next==="verified"||next==="active"){
+    const docs=await client.query<{document_type:string}>( "SELECT document_type FROM pandit_verification_documents WHERE pandit_profile_id=$1 AND review_status='approved'",[profileId]);
+    const types=new Set(docs.rows.map(x=>x.document_type));
+    if(!types.has("identity")||!types.has("qualification"))throw new BadRequestException("Identity and qualification documents must both be approved before verification or activation.");
+   }
+   if(next==="rejected"&&!reason)throw new BadRequestException("A rejection reason is required.");
+   await client.query("UPDATE pandit_profiles SET verification_status=$1,verified_at=CASE WHEN $1='verified' THEN now() ELSE verified_at END,verified_by=CASE WHEN $1='verified' THEN $2 ELSE verified_by END,rejection_reason=CASE WHEN $1='rejected' THEN $3 ELSE NULL END,updated_at=now() WHERE id=$4",[next,actorId,reason||null,profileId]);
+   await client.query("INSERT INTO pandit_verification_events(pandit_profile_id,actor_user_id,from_status,to_status,reason) VALUES($1,$2,$3,$4,$5)",[profileId,actorId,p.verification_status,next,reason||null]);
+   await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.verification_status_changed','pandit_profile',$2,$3)",[actorId,profileId,JSON.stringify({from:p.verification_status,to:next,reason})]);
+   await client.query("COMMIT");
+   return {success:true,profileId,verificationStatus:next};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ }
+}
