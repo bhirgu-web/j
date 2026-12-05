@@ -1,4 +1,4 @@
-import { Body,Controller,Get,Param,Patch,Post,Query,Req,UseGuards,SetMetadata } from "@nestjs/common";
+import { Body,Controller,Get,Param,Patch,Post,Put,Query,Req,UseGuards,SetMetadata } from "@nestjs/common";
 import { PanditAuthGuard } from "../auth/pandit-auth.guard";
 import { AdminAuthGuard } from "../auth/admin-auth.guard";
 import { AdminPermissionGuard,ADMIN_PERMISSION_KEY } from "../auth/admin-permission.guard";
