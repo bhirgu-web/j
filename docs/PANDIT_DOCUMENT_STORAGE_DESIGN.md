@@ -91,6 +91,20 @@ Unit tests use a local fake TCP daemon and generated in-memory fixtures. They do
 
 Before enabling production scanning, provision and harden a dedicated ClamAV daemon (private network only, no public TCP exposure), keep virus definitions updated, monitor daemon health and signature age, set CPU/memory/timeout limits, and test with the standard harmless EICAR test fixture in a controlled environment. A clean verdict must be bound by the eventual orchestration layer to the immutable R2 object version and SHA-256 checksum. The adapter alone does not provide that binding or make uploads production-ready.
 
+## R2 adapter and API-proxied upload lifecycle baseline
+
+The API now has a native Node.js SigV4 R2 adapter at `apps/api/src/pandits/document-storage.ts`. It supports private object PUT, HEAD, GET stream and DELETE operations, uses HTTPS only, restricts keys to server-generated UUID paths under `pandit-documents/`, and binds each write to a SHA-256 payload hash plus server metadata. No AWS SDK dependency or browser-held R2 credential is required.
+
+The document lifecycle service and Pandit API routes are implemented in:
+- `apps/api/src/pandits/pandit-document.service.ts`
+- `apps/api/src/pandits/pandit.controller.ts`
+
+The browser does **not** receive an R2 presigned URL. It sends the file to the authenticated API as `application/octet-stream`; the API reads a bounded stream (10 MiB maximum), checks the declared byte count, checks the actual PDF/JPEG/PNG/WebP file signature, computes SHA-256, and only then writes the bytes to the private R2 adapter. After writing, the API re-reads object metadata and requires exact size, content type and SHA-256 metadata matches before scanning the object back from storage. Unique UUID object keys are never overwritten; object version ID is retained when the provider returns one.
+
+The flow creates a 15-minute one-use upload intent, allows at most five pending intents per Pandit, enforces ownership against the authenticated Pandit profile, and moves the document through intent -> uploaded/scanning -> finalized. Scan outcomes are recorded separately as clean, infected or scan_failed. Review approval now additionally requires finalized + clean. The API does not expose a document download endpoint in this baseline.
+
+**Safety gate:** all upload endpoints return service unavailable unless the private API environment explicitly sets `PANDIT_DOCUMENT_UPLOADS_ENABLED=true`. That flag is not configured in any runtime, and no R2 or ClamAV credentials are configured. Keep it unset. The adapter's real R2 network calls and scanner connection have not been exercised against provisioned services; CI uses fakes only. Do not enable real uploads until a scanner provider is explicitly approved, private R2 and scanner infrastructure are provisioned, and end-to-end security/recovery tests pass.
+
 ## Required tests before launch
 
 - Cross-pandit upload/read/delete attempts are denied.
