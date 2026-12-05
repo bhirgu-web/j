@@ -1,11 +1,9 @@
 import { createHash, createHmac } from "node:crypto";
 
-export type UploadConstraints = { contentType: string; contentLength: number; expiresAt: Date };
-export type UploadIntent = { url: string; method: "PUT"; headers: Record<string,string>; expiresAt: string };
-export type StoredObjectMetadata = { key: string; sizeBytes: number; etag: string | null; versionId: string | null; contentType: string | null };
+export type StoredObjectMetadata = { key: string; sizeBytes: number; etag: string | null; versionId: string | null; contentType: string | null; sha256Checksum: string | null };
 
 export interface PrivateObjectStorage {
-  createUploadIntent(key: string, constraints: UploadConstraints): Promise<UploadIntent>;
+  putObject(key: string, body: Uint8Array, contentType: string, checksum: string): Promise<void>;
   headObject(key: string): Promise<StoredObjectMetadata | null>;
   openReadStream(key: string): Promise<AsyncIterable<Uint8Array>>;
   deleteObject(key: string): Promise<void>;
@@ -44,25 +42,19 @@ export class CloudflareR2StorageAdapter implements PrivateObjectStorage {
     this.now=options.now??(()=>new Date());
   }
 
-  async createUploadIntent(key:string,constraints:UploadConstraints):Promise<UploadIntent>{
-    this.assertConfigured(); this.validateKey(key);
-    if(!Number.isInteger(constraints.contentLength)||constraints.contentLength<1||constraints.contentLength>10*1024*1024) throw new Error("upload_size_out_of_range");
-    if(!(constraints.expiresAt instanceof Date)||!Number.isFinite(constraints.expiresAt.getTime())||constraints.expiresAt<=this.now()) throw new Error("upload_intent_expiry_invalid");
-    const seconds=Math.floor((constraints.expiresAt.getTime()-this.now().getTime())/1000);
-    if(seconds<1||seconds>600) throw new Error("upload_intent_expiry_out_of_range");
-    const url=this.objectUrl(key),timestamp=this.timestamp(this.now()),date=timestamp.slice(0,8),scope=`${date}/auto/s3/aws4_request`;
-    const params=new URLSearchParams({
-      "X-Amz-Algorithm":"AWS4-HMAC-SHA256",
-      "X-Amz-Credential":`${this.accessKeyId}/${scope}`,
-      "X-Amz-Date":timestamp,"X-Amz-Expires":String(seconds),"X-Amz-SignedHeaders":"content-type;host"
-    });
-    const signedHeaders="content-type;host";
-    const canonicalHeaders=`content-type:${constraints.contentType}\nhost:${url.host}\n`;
-    const canonicalRequest=["PUT",url.pathname,canonicalQuery(params),canonicalHeaders,signedHeaders,"UNSIGNED-PAYLOAD"].join("\n");
+  async putObject(key:string,body:Uint8Array,contentType:string,checksum:string):Promise<void>{
+    this.assertConfigured();this.validateKey(key);
+    if(body.byteLength<1||body.byteLength>10*1024*1024)throw new Error("upload_size_out_of_range");
+    if(!/^[a-f0-9]{64}$/.test(checksum)||sha256(Buffer.from(body))!==checksum)throw new Error("upload_checksum_mismatch");
+    const url=this.objectUrl(key),timestamp=this.timestamp(this.now()),date=timestamp.slice(0,8),scope=`${date}/auto/s3/aws4_request`,payloadHash=checksum;
+    const canonicalHeaders=`content-length:${body.byteLength}\ncontent-type:${contentType}\nhost:${url.host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${timestamp}\nx-amz-meta-sha256:${checksum}\n`;
+    const signedHeaders="content-length;content-type;host;x-amz-content-sha256;x-amz-date;x-amz-meta-sha256";
+    const canonicalRequest=["PUT",url.pathname,"",canonicalHeaders,signedHeaders,payloadHash].join("\n");
     const stringToSign=["AWS4-HMAC-SHA256",timestamp,scope,sha256(canonicalRequest)].join("\n");
-    params.set("X-Amz-Signature",this.sign(stringToSign,date));
-    url.search=canonicalQuery(params);
-    return {url:url.toString(),method:"PUT",headers:{"content-type":constraints.contentType},expiresAt:constraints.expiresAt.toISOString()};
+    const signature=this.sign(stringToSign,date);
+    const authorization=`AWS4-HMAC-SHA256 Credential=${this.accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+    const response=await this.fetcher(url,{method:"PUT",body:Buffer.from(body),headers:{"content-length":String(body.byteLength),"content-type":contentType,"x-amz-content-sha256":payloadHash,"x-amz-date":timestamp,"x-amz-meta-sha256":checksum,authorization},redirect:"error",signal:AbortSignal.timeout(30000)});
+    if(!response.ok)throw new Error(`r2_put_failed_${response.status}`);
   }
 
   async headObject(key:string):Promise<StoredObjectMetadata|null>{
@@ -71,7 +63,7 @@ export class CloudflareR2StorageAdapter implements PrivateObjectStorage {
     if(!response.ok)throw new Error(`r2_head_failed_${response.status}`);
     const sizeBytes=Number(response.headers.get("content-length"));
     if(!Number.isSafeInteger(sizeBytes)||sizeBytes<0)throw new Error("r2_invalid_content_length");
-    return {key,sizeBytes,etag:response.headers.get("etag")?.replace(/^"|"$/g,"")??null,versionId:response.headers.get("x-amz-version-id"),contentType:response.headers.get("content-type")};
+    return {key,sizeBytes,etag:response.headers.get("etag")?.replace(/^"|"$/g,"")??null,versionId:response.headers.get("x-amz-version-id"),contentType:response.headers.get("content-type"),sha256Checksum:response.headers.get("x-amz-meta-sha256")};
   }
 
   async openReadStream(key:string):Promise<AsyncIterable<Uint8Array>>{
