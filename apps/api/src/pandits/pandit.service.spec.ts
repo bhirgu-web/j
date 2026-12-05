@@ -58,8 +58,8 @@ function makeTransactionalService(profileId: string | null, document?: { id: str
   const client = {
     query: async (sql: string, params?: unknown[]) => {
       statements.push({ sql, params });
-      if (sql.includes("SELECT id FROM pandit_profiles WHERE user_id=$1 FOR UPDATE")) {
-        return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId }] : [] };
+      if (sql.includes("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE")) {
+        return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: "active" }] : [] };
       }
       if (sql.includes("SELECT id,verification_status,user_id FROM pandit_profiles")) {
         return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: "under_review", user_id: "pandit-user" }] : [] };
@@ -299,4 +299,26 @@ test("application cannot replace the OTP-verified mobile number", async () => {
   );
   assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
   assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO pandit_profiles")));
+});
+
+
+test("Pandit with an applied or under-review profile cannot publish availability before activation", async () => {
+  const statements: Array<{sql:string;params?:unknown[]}> = [];
+  const client = {
+    query: async (sql:string,params?:unknown[]) => {
+      statements.push({sql,params});
+      if(sql.includes("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE")) {
+        return {rowCount:1,rows:[{id:"profile-pending",verification_status:"applied"}]};
+      }
+      return {rowCount:1,rows:[]};
+    },
+    release:()=>undefined,
+  };
+  const service = new PanditService({getPool:()=>({connect:async()=>client})} as never);
+  await assert.rejects(
+    service.replaceMyAvailability("pandit-user",[{weekday:1,startTime:"09:00",endTime:"10:00"}]),
+    (error:unknown)=>error instanceof Error&&error.message.includes("only after Admin activates"),
+  );
+  assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
+  assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO pandit_availability_rules")));
 });
