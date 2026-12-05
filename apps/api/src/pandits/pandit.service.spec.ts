@@ -229,7 +229,7 @@ test("application detail includes status and document review history scoped to t
   };
   const service = new PanditService(db as never);
   const result = await service.getApplication("profile-history");
-  assert.equal(result.id, "profile-history");
+  assert.equal((result as Record<string, unknown>).id, "profile-history");
   assert.equal(result.history.length, 1);
   assert.equal(result.history[0].event_type, "status");
   const historyQuery = calls.find((entry) => entry.sql.includes("FROM pandit_verification_events"));
