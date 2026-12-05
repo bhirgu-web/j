@@ -110,9 +110,11 @@ export class ClamAvScanner implements MalwareScanner {
       socket.on("data", (chunk: Buffer) => {
         response += chunk.toString("utf8");
         const newline = response.indexOf("\n");
-        if (newline >= 0) {
+        const nul = response.indexOf("\0");
+        const terminator = newline < 0 ? nul : nul < 0 ? newline : Math.min(newline, nul);
+        if (terminator >= 0) {
           clearTimeout(timer);
-          resolve(response.slice(0, newline).replace(/\0/g, ""));
+          resolve(response.slice(0, terminator));
         }
       });
       socket.once("error", (error) => {
@@ -120,7 +122,7 @@ export class ClamAvScanner implements MalwareScanner {
         reject(error);
       });
       socket.once("close", () => {
-        if (!response.includes("\n")) {
+        if (!response.includes("\n") && !response.includes("\0")) {
           clearTimeout(timer);
           reject(new Error("ClamAV closed without a complete response"));
         }
