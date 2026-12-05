@@ -45,7 +45,7 @@ export default function WalletPage() {
     } catch(e) { setError(e instanceof Error?e.message:"भुगतान की जाँच विफल रही।"); }
     finally { setActive(null); }
   }
-  async function buy(item:Package) {
+  useEffect(()=>{\n    const returnedOrderId = new URLSearchParams(window.location.search).get("order_id");\n    if (returnedOrderId) void refreshOrder(returnedOrderId);\n  },[]);\n  async function buy(item:Package) {
     setActive(item.id); setError(""); setMessage("");
     try {
       const key=crypto.randomUUID();
