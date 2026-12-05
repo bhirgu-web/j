@@ -36,7 +36,7 @@ export class ConsultationSessionService {
         throw new ConflictException("Booking is in progress but its session needs reconciliation. No second session was created.");
       }
       if(booking.status!=="accepted")throw new ConflictException("Only an accepted consultation booking can be started.");
-      if(booking.scheduled_at&&new Date(booking.scheduled_at).getTime()>Date.now())throw new ConflictException("This consultation is scheduled for a later time and cannot start yet.");
+      if(booking.scheduled_at&&booking.scheduled_at.getTime()>Date.now())throw new ConflictException("This consultation is scheduled for a later time and cannot start yet.");
       const prior=await client.query<{id:string;status:string}>(
         "SELECT id,status FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[bookingId]);
       if(prior.rows[0])throw new ConflictException("A session already exists for this booking. Contact support for reconciliation; it cannot be restarted automatically.");
