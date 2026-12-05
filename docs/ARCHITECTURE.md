@@ -8,20 +8,28 @@
 - Enforce authorization on the server for every privileged operation.
 - Make financial events auditable and idempotent.
 
-## Separate application surfaces
+## Separate applications and host boundaries
 
-| Surface | Purpose | Access |
-|---|---|---|
-| Root / www website | Customer discovery, content, registration, booking and support | Customer only |
-| Customer mobile app | Services, bookings, payments, profile and support | Customer only |
-| pandit subdomain | Pandit web portal | Verified Pandit |
-| Pandit mobile app | Pandit operations | Verified Pandit |
-| admin subdomain | Staff operations, CMS, reviews, bookings and finance | Admin/staff RBAC |
-| superadmin subdomain | Governance, privileged accounts, role policy and security | Super Admin only |
+| Application | Repository path | Production host | Access |
+|---|---|---|---|
+| Customer website | `apps/web` | root / `www` | Customer only |
+| Customer mobile | `apps/mobile` | Android / iOS stores | Customer only |
+| Pandit web | `apps/pandit-web` | `pandit.<domain>` | Pandit role only |
+| Pandit mobile | `apps/pandit-mobile` | Separate Android / iOS app | Pandit role only |
+| Admin web | `apps/admin-web` | `admin.<domain>` | Admin/staff roles |
+| Super Admin web | `apps/superadmin-web` | `superadmin.<domain>` | Super Admin role only |
+| Shared API | `apps/api` | Independent API host | Role and permission checked per endpoint |
 
-Customer and Pandit are separate Expo applications with unique package/bundle identifiers and release lifecycles. Admin and Super Admin are separate web portals only in the approved scope. The customer website must not expose Pandit/Admin/Super Admin login links or privileged routes.
+Customer and Pandit mobile apps are separate Expo applications with distinct application identifiers and release lifecycles. Admin and Super Admin are web-only in the approved scope. The customer website has no privileged portal UI or Admin API proxy routes.
 
-Subdomains are not an authorization control. The API validates identity, role and permission on every request. Privileged portals require MFA, short sessions, audit trails and re-authentication for sensitive actions. Pandit access is scoped to the authenticated Pandit's own records.
+### Authentication boundaries
+
+- Login endpoints issue distinct signed session audiences: `admin`, `super_admin`, and `pandit`.
+- Each web portal uses a different HttpOnly, SameSite=Strict cookie; browser JavaScript cannot read the session token.
+- API guards verify both the authenticated role and the signed session audience. A Pandit session cannot be used for Admin APIs; an Admin session cannot be used for Super Admin APIs.
+- Super Admin sessions can use permitted Admin management endpoints as the elevated role; Admin users cannot access Super Admin account-management endpoints.
+- First-login password rotation is enforced before normal portal actions. MFA, login rate limiting, recovery controls and device/session management remain required before production.
+- A subdomain is not itself a security boundary. Backend authorization is mandatory for every protected request.
 
 ## Shared backend and data
 
@@ -31,7 +39,7 @@ Subdomains are not an authorization control. The API validates identity, role an
 4. Integrations: independent Karma Phal Jyotish payment provider, email/SMS/WhatsApp and future calendar/analytics.
 5. Jyotish calculation domain: isolated module with documented ephemeris/source, timezone handling, ayanamsha and reproducible tests.
 
-Separate apps share API and business records, not UI state or authorization. Never trust a role selected in a client. Never place secrets in mobile bundles.
+Separate apps share API and business records, not UI state or client-side authorization. Never trust a role selected in a client. Never place secrets in mobile bundles.
 
 ## Suggested stack (not yet provisioned)
 
