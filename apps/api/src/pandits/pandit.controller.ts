@@ -12,9 +12,9 @@ export class PanditController {
  @Get("application") getMine(@Req() req:{panditUser:{id:string}}){return this.pandits.getMyApplication(req.panditUser.id);}
  @Post("application") submit(@Req() req:{panditUser:{id:string}},@Body() body:Record<string,unknown>){return this.pandits.submitApplication(req.panditUser.id,body);}
  @Post("documents/upload-intents") createDocumentUploadIntent(@Req() req:{panditUser:{id:string}},@Body() body:Record<string,unknown>){return this.documents.createUploadIntent(req.panditUser.id,body);}
- @Put("documents/:documentId/content") uploadDocument(@Req() req:AsyncIterable<Uint8Array>,@Req() authReq:{panditUser:{id:string}},@Param("documentId") documentId:string,@Headers("content-type") contentType?:string){
+ @Put("documents/:documentId/content") uploadDocument(@Req() req:AsyncIterable<Uint8Array> & {panditUser:{id:string}},@Param("documentId") documentId:string,@Headers("content-type") contentType?:string){
   if(contentType!=="application/octet-stream")throw new BadRequestException("Upload content must use application/octet-stream.");
-  return this.documents.uploadDocument(authReq.panditUser.id,documentId,req);
+  return this.documents.uploadDocument(req.panditUser.id,documentId,req);
  }
  @Get("availability") getAvailability(@Req() req:{panditUser:{id:string}}){return this.pandits.getMyAvailability(req.panditUser.id);}
  @Put("availability") saveAvailability(@Req() req:{panditUser:{id:string}},@Body() body:{items?:unknown}){return this.pandits.replaceMyAvailability(req.panditUser.id,body.items);}
