@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function CustomerLoginPage() {
@@ -10,6 +10,11 @@ export default function CustomerLoginPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("logout") === "server-pending") {
+      setError("इस डिवाइस से लॉगआउट किया गया है, लेकिन सर्वर सेशन रद्द होने की पुष्टि नहीं हो सकी। कृपया सहायता से संपर्क करें।");
+    }
+  }, []);
 
   async function sendOtp(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
