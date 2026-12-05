@@ -18,6 +18,26 @@ export class WebsiteAdminController {
     return this.website.activateTheme(request.adminUser.id, body.themeCode);
   }
 
+  @Get("pages")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "content:manage")
+  listPages() { return this.website.listPages(); }
+
+  @Post("pages")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "content:manage")
+  createPage(@Req() request: { adminUser:{id:string} }, @Body() body: { slug?:unknown; status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown }) {
+    return this.website.createPage(request.adminUser.id,body);
+  }
+
+  @Get("pages/:id")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "content:manage")
+  getPage(@Param("id") id:string) { return this.website.getPage(id); }
+
+  @Patch("pages/:id")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "content:manage")
+  updatePage(@Req() request: { adminUser:{id:string} }, @Param("id") id:string, @Body() body: { status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown }) {
+    return this.website.updatePage(request.adminUser.id,id,body);
+  }
+
   @Get("features")
   @SetMetadata(ADMIN_PERMISSION_KEY, "features:manage")
   getFeatures() { return this.website.getFeatures(); }
