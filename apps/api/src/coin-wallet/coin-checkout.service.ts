@@ -170,7 +170,8 @@ export class CoinCheckoutService {
       client.release();
     }
 
-    const publicApiUrl = process.env.PUBLIC_API_URL?.replace(/\/$/, "");\n    const publicWebUrl = process.env.PUBLIC_WEB_URL?.replace(/\/$/, "");
+    const publicApiUrl = process.env.PUBLIC_API_URL?.replace(/\/$/, "");
+    const publicWebUrl = process.env.PUBLIC_WEB_URL?.replace(/\/$/, "");
     const requestBody = {
       order_id: internalOrderId,
       order_amount: Number(order.amount_paise) / 100,
