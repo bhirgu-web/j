@@ -134,7 +134,7 @@ test("clean pending document can be approved and audit logged", async () => {
   assert.deepEqual(result, { success: true, documentId: "document-clean", reviewStatus: "approved" });
   const update = statements.find((entry) => entry.sql.includes("UPDATE pandit_verification_documents"));
   assert.deepEqual(update?.params, ["approved", "admin-1", null, "document-clean"]);
-  assert.ok(statements.some((entry) => entry.sql.includes("pandit.document_approved")));
+  assert.ok(statements.some((entry) => entry.sql.includes("INSERT INTO audit_logs") && entry.params?.[1] === "pandit.document_approved"));
   assert.ok(statements.some((entry) => entry.sql === "COMMIT"));
 });
 
