@@ -108,6 +108,7 @@ export class PanditService {
    }
    if(next==="rejected"&&!reason)throw new BadRequestException("A rejection reason is required.");
    await client.query("UPDATE pandit_profiles SET verification_status=$1,verified_at=CASE WHEN $1='verified' THEN now() ELSE verified_at END,verified_by=CASE WHEN $1='verified' THEN $2 ELSE verified_by END,rejection_reason=CASE WHEN $1='rejected' THEN $3 ELSE NULL END,updated_at=now() WHERE id=$4",[next,actorId,reason||null,profileId]);
+   if(next==="suspended")await client.query("UPDATE pandit_availability_rules SET is_active=false WHERE pandit_profile_id=$1",[profileId]);
    await client.query("INSERT INTO pandit_verification_events(pandit_profile_id,actor_user_id,from_status,to_status,reason) VALUES($1,$2,$3,$4,$5)",[profileId,actorId,p.verification_status,next,reason||null]);
    await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.verification_status_changed','pandit_profile',$2,$3)",[actorId,profileId,JSON.stringify({from:p.verification_status,to:next,reason})]);
    await client.query("COMMIT");
