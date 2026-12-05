@@ -2,7 +2,7 @@
 
 ## Product rule
 
-Karma Phal Jyotish has one website, one content model and one application. The three visual themes are presentation variants only:
+Karma Phal Jyotish has one customer website and one shared content model. The three visual themes are presentation variants only; Admin controls them from the separate Admin portal:
 
 - `traditional`: Premium Traditional
 - `modern`: Modern Technology
@@ -42,7 +42,10 @@ Migration `0002_website_management.sql` adds the data model. Apply it only after
 
 The API exposes administrator authentication at:
 
-- `POST /api/v1/admin/auth/login` with `{ "username": "...", "password": "..." }`.
+- Admin login: `POST /api/v1/admin/auth/login`.
+- Super Admin login: `POST /api/v1/super-admin/auth/login`.
+- Pandit login: `POST /api/v1/pandit/auth/login`.
+- Each login issues a signed audience-specific session; the separate portal proxy stores it in an HttpOnly, SameSite=Strict cookie.
 - `GET /api/v1/admin/auth/me` with a Bearer access token.
 - `POST /api/v1/admin/auth/change-password` with `currentPassword` and `newPassword`.
 
@@ -54,7 +57,9 @@ Before deployment, configure a unique random `AUTH_TOKEN_SECRET` (at least 32 ch
 
 ## Super Admin and staff management
 
-- Admin portal routes: `/admin/login`, `/admin/change-password`, and `/admin`.
+- Admin portal is a separate Next.js application at `apps/admin-web`, intended for the `admin` subdomain.
+- Super Admin portal is a separate Next.js application at `apps/superadmin-web`, intended for the `superadmin` subdomain.
+- Customer website `apps/web` contains no Admin or Super Admin UI and no privileged Admin API proxy routes.
 - API login: `POST /api/v1/admin/auth/login`.
 - The initial Super Admin bootstrap username is configured privately as `Admin`; its temporary password is supplied privately as `Sandeep` only when the dedicated database is provisioned.
 - First login forces password rotation to a unique password of at least 12 characters.
@@ -69,8 +74,8 @@ Set `NEXT_PUBLIC_API_BASE_URL` to the deployed API base including `/api/v1`. For
 
 ## Admin portal session and website controls
 
-- Browser sessions are held in an `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/admin`; the bearer token is not stored in browser JavaScript storage.
-- Next.js route handlers proxy admin requests to the API using the private server-side `API_BASE_URL` environment variable.
+- Admin and Super Admin use separate host-scoped `HttpOnly`, `SameSite=Strict` cookies; bearer tokens are not stored in browser JavaScript storage. Pandit uses a third independent cookie.
+- Each portal has a server-side Next.js route handler proxy. Set `API_INTERNAL_BASE_URL` privately for each portal deployment.
 - Temporary-password sessions may access only the current-user and password-change endpoints. All other guarded Admin APIs reject them until password rotation is complete.
 - Theme endpoints: `GET /api/v1/admin/website/themes`, `PATCH /api/v1/admin/website/themes/active`.
 - Feature endpoints: `GET /api/v1/admin/website/features`, `PATCH /api/v1/admin/website/features/:key`.
