@@ -34,7 +34,7 @@ export class CustomerAuthController {
   async updateProfile(@Req() request: { customerUser: { id: string } }, @Body() body: { fullName?: unknown; preferredLanguage?: unknown; dateOfBirth?: unknown }) {
     const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
     const language = body.preferredLanguage === "en" ? "en" : body.preferredLanguage === "hi" ? "hi" : null;
-    const dob = body.dateOfBirth === null || body.dateOfBirth === "" ? null : typeof body.dateOfBirth === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(body.dateOfBirth) && !Number.isNaN(Date.parse(body.dateOfBirth)) && new Date(body.dateOfBirth).toISOString().slice(0,10) === body.dateOfBirth ? body.dateOfBirth : undefined;
+    const dob = body.dateOfBirth === null || body.dateOfBirth === "" ? null : typeof body.dateOfBirth === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.dateOfBirth) && !Number.isNaN(Date.parse(body.dateOfBirth)) && new Date(body.dateOfBirth).toISOString().slice(0,10) === body.dateOfBirth ? body.dateOfBirth : undefined;
     if (fullName.length < 2 || fullName.length > 100 || !language || dob === undefined) throw new BadRequestException("Valid name, language and date of birth are required.");
     const client = await this.database.getPool().connect();
     try {
@@ -53,7 +53,7 @@ export class CustomerAuthController {
 
   private normalizeAddressPhone(value: unknown): string {
     if (typeof value !== "string") throw new BadRequestException("Valid Indian mobile number is required.");
-    const digits = value.replace(/[\\s()-]/g, "").replace(/^\\+/, "");
+    const digits = value.replace(/[\s()-]/g, "").replace(/^\+/, "");
     const national = digits.startsWith("91") && digits.length === 12 ? digits.slice(2) : digits;
     if (!/^[6-9][0-9]{9}$/.test(national)) throw new BadRequestException("Enter a valid 10-digit Indian mobile number.");
     return `+91${national}`;
