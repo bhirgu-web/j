@@ -147,3 +147,36 @@ test("verification cannot proceed until identity and qualification documents are
   assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
   assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
 });
+
+
+test("Pandit status transition rejects an invalid jump and rolls back", async () => {
+  const { service, statements } = makeTransactionalService("profile-1");
+  await assert.rejects(
+    service.transition("admin-1", "profile-1", { status: "active" }),
+    (error: unknown) => error instanceof Error && error.message.includes("Transition from under_review to active is not allowed"),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
+});
+
+test("Pandit rejection transition requires a reason and does not change status", async () => {
+  const { service, statements } = makeTransactionalService("profile-1");
+  await assert.rejects(
+    service.transition("admin-1", "profile-1", { status: "rejected", reason: " " }),
+    (error: unknown) => error instanceof Error && error.message.includes("A rejection reason is required"),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
+});
+
+test("document review cannot access a document belonging to another or unknown profile", async () => {
+  const { service, statements } = makeTransactionalService(null);
+  await assert.rejects(
+    service.reviewDocument("admin-1", "profile-other", "document-unknown", { status: "approved" }),
+    (error: unknown) => error instanceof Error && error.message.includes("Verification document not found"),
+  );
+  const lookup = statements.find((entry) => entry.sql.includes("SELECT id,document_type,review_status,scan_status"));
+  assert.deepEqual(lookup?.params, ["document-unknown", "profile-other"]);
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_verification_documents")));
+});
