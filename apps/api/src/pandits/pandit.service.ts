@@ -183,7 +183,7 @@ export class PanditService {
  async createExternalDocumentRequest(actorId:string,profileId:string,input:{documentLabel?:unknown;requestNote?:unknown}){
   const label=textValue(input.documentLabel,120),note=textValue(input.requestNote,500);
   if(label.length<2)throw new BadRequestException("Document name/description is required.");
-  if(/aadhaar|aadhar|pan\\b|bank|account number|ifsc|password|otp|passport|driving licence|driving license|voter.?id|आधार|पैन|बैंक|पासपोर्ट/i.test(label+" "+note)){
+  if(/aadhaar|aadhar|pan\b|bank|account number|ifsc|password|otp|passport|driving licence|driving license|voter.?id|आधार|पैन|बैंक|पासपोर्ट/i.test(label+" "+note)){
    throw new BadRequestException("Highly sensitive identity or financial information must not be requested through ordinary email. Use an approved secure collection process or avoid collecting it.");
   }
   const client=await this.db.getPool().connect();
