@@ -56,3 +56,5 @@ The Admin portal's Coin Package Management section uses these protected endpoint
 - `PATCH /api/v1/admin/coin-packages/:id` — update only supplied fields; use `isActive` to activate/deactivate.
 
 These endpoints require the `coins:manage` permission, granted to the `super_admin`, `admin`, and `finance` roles by migration `0015_coin_package_admin_permission.sql`. Every create/update writes an audit log. Packages are deactivated rather than deleted. Purchase orders retain their coin and INR amount snapshots, so future package edits do not alter existing orders. Admin UI is available from the Coin Packages section of the Admin dashboard.
+
+Admin UI accepts the displayed package price in rupees and sends the exact rounded paise integer to the API. New packages are inactive by default unless the Admin explicitly selects “Create as active”. Packages are deactivated, not deleted, to preserve historical purchase references.
