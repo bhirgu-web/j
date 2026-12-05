@@ -43,3 +43,4 @@ Never put provider secrets in browser/mobile environment variables, source code,
 - Network timeouts and provider 5xx responses are marked `needs_reconciliation`; customers are told not to pay again while the original attempt is uncertain.
 - The customer frontend checkout UI is still required. Reconciliation is now available as an authenticated API, but scheduled retry/monitoring and operational alerting are not yet implemented.
 - Do not enable live checkout until sandbox tests, webhook delivery, duplicate/out-of-order event tests, reconciliation, merchant KYC and live credential review are complete.
+\n\nOptional customer return URL: set `PUBLIC_WEB_URL` to the public website origin (for example, the production website origin) so Cashfree can return customers to `/wallet?order_id={order_id}` after checkout. Keep `PUBLIC_API_URL` configured separately for webhook delivery.\n
