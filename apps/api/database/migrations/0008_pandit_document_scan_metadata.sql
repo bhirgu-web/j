@@ -36,3 +36,13 @@ CREATE INDEX IF NOT EXISTS pandit_documents_scan_queue_idx
 CREATE INDEX IF NOT EXISTS pandit_documents_retention_idx
   ON pandit_verification_documents(retention_until)
   WHERE deleted_at IS NULL AND retention_until IS NOT NULL;
+
+-- One-hour per-Pandit upload-intent throttle; the profile row lock and UPSERT serialize concurrent requests.
+CREATE TABLE IF NOT EXISTS pandit_document_upload_limits (
+  pandit_profile_id uuid PRIMARY KEY REFERENCES pandit_profiles(id) ON DELETE CASCADE,
+  window_started_at timestamptz NOT NULL DEFAULT now(),
+  intent_count integer NOT NULL DEFAULT 0 CHECK (intent_count >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pandit_document_upload_limits_updated_idx
+  ON pandit_document_upload_limits(updated_at);
