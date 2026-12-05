@@ -10,6 +10,8 @@ export class PanditController {
  constructor(private readonly pandits:PanditService){}
  @Get("application") getMine(@Req() req:{panditUser:{id:string}}){return this.pandits.getMyApplication(req.panditUser.id);}
  @Post("application") submit(@Req() req:{panditUser:{id:string}},@Body() body:Record<string,unknown>){return this.pandits.submitApplication(req.panditUser.id,body);}
+ @Get("availability") getAvailability(@Req() req:{panditUser:{id:string}}){return this.pandits.getMyAvailability(req.panditUser.id);}
+ @Put("availability") saveAvailability(@Req() req:{panditUser:{id:string}},@Body() body:{items?:unknown}){return this.pandits.replaceMyAvailability(req.panditUser.id,body.items);}
 }
 
 @Controller("admin/pandits")
