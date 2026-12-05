@@ -1,4 +1,4 @@
-import { BadRequestException,Body,Controller,Get,Headers,Param,Patch,Post,Put,Query,Req,UseGuards,SetMetadata } from "@nestjs/common";
+import { BadRequestException,Body,Controller,Get,Headers,Param,Patch,Post,Put,Query,Req,UseGuards,SetMetadata,StreamableFile } from "@nestjs/common";
 import { PanditAuthGuard } from "../auth/pandit-auth.guard";
 import { AdminAuthGuard } from "../auth/admin-auth.guard";
 import { AdminPermissionGuard,ADMIN_PERMISSION_KEY } from "../auth/admin-permission.guard";
@@ -30,6 +30,12 @@ export class AdminPanditsController {
  @Get(":id")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  get(@Param("id") id:string){return this.pandits.getApplication(id);}
+ @Get(":id/documents/:documentId/download")
+ @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
+ async downloadDocument(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Param("documentId") documentId:string){
+  const file=await this.pandits.getAdminDocumentDownload(req.adminUser.id,id,documentId);
+  return new StreamableFile(file.bytes,{type:file.mimeType,disposition:`attachment; filename="${file.filename}"`,length:file.bytes.byteLength});
+ }
  @Patch(":id/verification")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  transition(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Body() body:{status?:unknown;reason?:unknown}){return this.pandits.transition(req.adminUser.id,id,body);}
