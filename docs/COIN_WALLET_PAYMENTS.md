@@ -80,3 +80,15 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - The selected rate, billing unit, coin amount, minimum balance and 60-second warning threshold are snapshotted on the booking so later Admin rate edits do not silently alter an existing request.
 - New requests enter `requested` status. This endpoint does not accept a booking, start a consultation, charge coins, create a communication session, or connect video/audio/chat. Those are separate workflow steps and must be implemented with Pandit acceptance, server-authoritative session start, billing ticks and transport enforcement.
 - Customer web proxy: `/api/customer/consultations/bookings`; mutations require same-origin request checks and the HttpOnly customer session cookie.
+
+
+## Consultation session start
+
+- Customer: `POST /customer/consultations/bookings/:bookingId/start`
+- Assigned Pandit: `POST /pandit/consultations/bookings/:bookingId/start`
+- Both routes require their respective authenticated session.
+- The service locks the booking and Pandit profile, verifies exact customer/Pandit ownership, requires an active Pandit and an accepted coin consultation booking, then locks and rechecks the customer's wallet against the booking's snapshotted minimum balance.
+- Session creation and booking transition to `in_progress` occur in one database transaction; the unique booking reference prevents a second session. A retry of an already active session returns that same session. Ended sessions are not silently restarted.
+- Session rate snapshot is copied from the booking. The start event is audit logged.
+- This endpoint does not debit coins, create a video/audio provider room, open a chat transport, or enforce the one-minute warning/zero-balance disconnect. Those remain separate server-side billing and transport tasks. Do not treat the session row as proof that a live call or chat is connected.
+- Customer same-origin proxy: `/api/customer/consultations/bookings/:bookingId/start`. Pandit Portal uses its authenticated Pandit API proxy.
