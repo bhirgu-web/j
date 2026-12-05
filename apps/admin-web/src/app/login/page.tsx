@@ -7,7 +7,7 @@ const API = "/api/admin";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [username,setUsername] = useState("Admin");
+  const [username,setUsername] = useState("");
   const [password,setPassword] = useState("");
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
