@@ -14,9 +14,12 @@ async function handler(req:NextRequest,ctx:Ctx){
  if(token&&!isLogin)headers.set("Authorization","Bearer "+token);
  const raw=req.method==="GET"||req.method==="HEAD"?undefined:await req.text();
  let upstream:Response;try{upstream=await fetch(API_BASE+"/"+upstreamPath,{method:req.method,headers,body:raw,cache:"no-store"});}catch{return NextResponse.json({message:"Portal API unavailable."},{status:502});}
- const payload=await upstream.text();const ct=upstream.headers.get("content-type")??"application/json";
- if(isLogin&&upstream.ok){try{const data=JSON.parse(payload) as {accessToken?:string};if(!data.accessToken)return NextResponse.json({message:"Invalid authentication response."},{status:502});const safe={...data};delete safe.accessToken;const out=NextResponse.json(safe,{status:upstream.status});out.cookies.set(COOKIE,data.accessToken,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/api/admin",maxAge:28800});return out;}catch{return NextResponse.json({message:"Invalid authentication response."},{status:502});}}
- const out=new NextResponse(payload,{status:upstream.status,headers:{"Content-Type":ct,"Cache-Control":"no-store"}});
+ const ct=upstream.headers.get("content-type")??"application/json";
+ if(isLogin&&upstream.ok){try{const payload=await upstream.text();const data=JSON.parse(payload) as {accessToken?:string};if(!data.accessToken)return NextResponse.json({message:"Invalid authentication response."},{status:502});const safe={...data};delete safe.accessToken;const out=NextResponse.json(safe,{status:upstream.status});out.cookies.set(COOKIE,data.accessToken,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/api/admin",maxAge:28800});return out;}catch{return NextResponse.json({message:"Invalid authentication response."},{status:502});}}
+ const responseHeaders=new Headers({"Content-Type":ct,"Cache-Control":"no-store"});
+ const disposition=upstream.headers.get("content-disposition");if(disposition)responseHeaders.set("Content-Disposition",disposition);
+ const contentLength=upstream.headers.get("content-length");if(contentLength)responseHeaders.set("Content-Length",contentLength);
+ const out=new NextResponse(upstream.body,{status:upstream.status,headers:responseHeaders});
  if((endpoint==="logout"||endpoint==="auth/change-password")&&upstream.ok)out.cookies.set(COOKIE,"",{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/api/admin",maxAge:0});
  return out;
 }
