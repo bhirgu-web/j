@@ -74,16 +74,50 @@ export class CoinCheckoutService {
 
     try {
       await client.query("BEGIN");
-      const priorByKey = await client.query<{ id: string; customer_id: string; coin_purchase_order_id: string }>(
-        "SELECT id,customer_id,coin_purchase_order_id FROM payments WHERE idempotency_key=$1 FOR UPDATE",
-        [idempotencyKey],
-      );
-      if (priorByKey.rows[0]) {
-        const prior = priorByKey.rows[0];
-        if (prior.customer_id !== customerId || prior.coin_purchase_order_id !== purchaseOrderId) {
+      const findReplay = async () => {
+        const prior = await client.query<{
+          id: string;
+          customer_id: string;
+          coin_purchase_order_id: string | null;
+          amount_paise: string;
+          status: string;
+          attempt_status: string | null;
+          provider_order_id: string | null;
+          payment_session_id: string | null;
+        }>(
+          `SELECT p.id,p.customer_id,p.coin_purchase_order_id,p.amount_paise,p.status,
+                  pa.status AS attempt_status,pa.provider_order_id,
+                  pa.response_metadata->>'paymentSessionId' AS payment_session_id
+           FROM payments p
+           LEFT JOIN payment_attempts pa ON pa.payment_id=p.id AND pa.provider='cashfree'
+           WHERE p.idempotency_key=$1
+           FOR UPDATE OF p`,
+          [idempotencyKey],
+        );
+        const existing = prior.rows[0];
+        if (!existing) return null;
+        if (existing.customer_id !== customerId || existing.coin_purchase_order_id !== purchaseOrderId) {
           throw new ConflictException("Idempotency key was already used for a different payment.");
         }
-        throw new ConflictException("This payment attempt already exists. Check its status before retrying.");
+        if (existing.status === "pending" && existing.attempt_status === "pending" && existing.payment_session_id) {
+          return {
+            paymentId: existing.id,
+            purchaseOrderId,
+            provider: "cashfree" as const,
+            environment: process.env.CASHFREE_ENVIRONMENT ?? "sandbox",
+            paymentSessionId: existing.payment_session_id,
+            orderId: existing.provider_order_id,
+            amountPaise: Number(existing.amount_paise),
+            currency: "INR" as const,
+            status: "pending" as const,
+          };
+        }
+        throw new ConflictException("This payment attempt is not safely replayable. Reconciliation is required before retrying.");
+      };
+      const firstReplay = await findReplay();
+      if (firstReplay) {
+        await client.query("COMMIT");
+        return firstReplay;
       }
 
       const orderResult = await client.query<CheckoutOrder>(
@@ -94,6 +128,14 @@ export class CoinCheckoutService {
       order = orderResult.rows[0];
       if (!order) throw new ConflictException("Wallet purchase order was not found.");
       if (order.status !== "pending") throw new ConflictException("Only a pending wallet purchase can be paid.");
+
+      // Recheck after locking the purchase order: concurrent requests with the same
+      // key may both have observed no payment before either acquired this lock.
+      const concurrentReplay = await findReplay();
+      if (concurrentReplay) {
+        await client.query("COMMIT");
+        return concurrentReplay;
+      }
 
       const customerResult = await client.query<{ display_name: string; phone_e164: string | null; email: string | null }>(
         "SELECT display_name,phone_e164,email FROM users WHERE id=$1",
