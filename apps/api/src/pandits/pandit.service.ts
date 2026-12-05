@@ -172,4 +172,53 @@ export class PanditService {
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
 
+ async listExternalDocumentRequests(profileId:string){
+  const profile=await this.db.query("SELECT id FROM pandit_profiles WHERE id=$1",[profileId]);
+  if(!profile.rowCount)throw new NotFoundException("Pandit application not found.");
+  const result=await this.db.query(
+   "SELECT id,document_label,request_note,status,requested_at,received_at,reviewed_at,review_note FROM pandit_external_document_requests WHERE pandit_profile_id=$1 ORDER BY requested_at DESC LIMIT 100",
+   [profileId]);
+  return {items:result.rows};
+ }
+ async createExternalDocumentRequest(actorId:string,profileId:string,input:{documentLabel?:unknown;requestNote?:unknown}){
+  const label=textValue(input.documentLabel,120),note=textValue(input.requestNote,500);
+  if(label.length<2)throw new BadRequestException("Document name/description is required.");
+  if(/aadhaar|aadhar|pan\b|bank|account number|ifsc|password|otp|पासपोर्ट नंबर|आधार|पैन|बैंक/i.test(label+" "+note)){
+   throw new BadRequestException("Highly sensitive identity or financial information must not be requested through ordinary email. Use an approved secure collection process or avoid collecting it.");
+  }
+  const result=await this.db.query(
+   "INSERT INTO pandit_external_document_requests(pandit_profile_id,document_label,request_note,requested_by) SELECT id,$2,$3,$4 FROM pandit_profiles WHERE id=$1 RETURNING id,document_label,request_note,status,requested_at,received_at,reviewed_at,review_note",
+   [profileId,label,note||null,actorId]);
+  if(!result.rowCount)throw new NotFoundException("Pandit application not found.");
+  await this.db.query(
+   "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.external_document_requested','pandit_profile',$2,$3)",
+   [actorId,profileId,JSON.stringify({requestId:result.rows[0].id,label,status:"email_requested"})]);
+  return {success:true,item:result.rows[0]};
+ }
+ async updateExternalDocumentRequest(actorId:string,profileId:string,requestId:string,input:{status?:unknown;reviewNote?:unknown}){
+  const status=typeof input.status==="string"?input.status:"",note=textValue(input.reviewNote,1000);
+  const allowed=["email_requested","received","under_review","approved","rejected"];
+  if(!allowed.includes(status))throw new BadRequestException("Invalid external document request status.");
+  if(status==="rejected"&&!note)throw new BadRequestException("A reason is required when rejecting a received document.");
+  const client=await this.db.getPool().connect();
+  try{
+   await client.query("BEGIN");
+   const found=await client.query<{id:string;status:string;document_label:string}>(
+    "SELECT id,status,document_label FROM pandit_external_document_requests WHERE id=$1 AND pandit_profile_id=$2 FOR UPDATE",
+    [requestId,profileId]);
+   const item=found.rows[0];
+   if(!item)throw new NotFoundException("External document request not found.");
+   const transitions:Record<string,string[]>={email_requested:["received"],received:["under_review"],under_review:["approved","rejected"],rejected:["email_requested"],approved:[]};
+   if(status!==item.status&&!(transitions[item.status]??[]).includes(status))throw new BadRequestException("This external document request status transition is not allowed.");
+   await client.query(
+    "UPDATE pandit_external_document_requests SET status=$1,received_at=CASE WHEN $1='received' THEN COALESCE(received_at,now()) ELSE received_at END,reviewed_by=CASE WHEN $1 IN ('approved','rejected') THEN $2 ELSE reviewed_by END,reviewed_at=CASE WHEN $1 IN ('approved','rejected') THEN now() ELSE reviewed_at END,review_note=CASE WHEN $1 IN ('approved','rejected') THEN $3 ELSE review_note END,updated_at=now() WHERE id=$4",
+    [status,actorId,note||null,requestId]);
+   await client.query(
+    "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.external_document_status_changed','pandit_profile',$2,$3)",
+    [actorId,profileId,JSON.stringify({requestId,label:item.document_label,from:item.status,to:status,reviewNote:note||null})]);
+   await client.query("COMMIT");
+   return {success:true,requestId,status};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ }
+
 }
