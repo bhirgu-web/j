@@ -11,7 +11,6 @@ import {
 } from "react-native";
 
 type Tab = "home" | "services" | "bookings" | "account";
-type Workspace = "customer" | "pandit";
 
 const services = [
   { key: "jyotish", title: "ज्योतिष परामर्श", subtitle: "Verified ज्योतिष विशेषज्ञ से सलाह", icon: "✦", phase: "Phase 1" },
@@ -24,7 +23,6 @@ const services = [
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("home");
-  const [workspace, setWorkspace] = useState<Workspace>("customer");
   const [selectedService, setSelectedService] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [apiStatus, setApiStatus] = useState<"unknown" | "online" | "offline">("unknown");
@@ -104,27 +102,8 @@ export default function App() {
 
         {tab === "account" && (
           <View style={styles.accountPanel}>
-            <Text style={styles.accountTitle}>एक ऐप, अलग-अलग सुरक्षित कार्यक्षेत्र</Text>
-            <Text style={styles.helper}>Customer और सत्यापित Pandit एक ही ऐप इस्तेमाल करेंगे। वास्तविक अधिकार सर्वर पर लॉगिन और भूमिका के आधार पर तय होंगे।</Text>
-            <View style={styles.workspaceChoices}>
-              <Pressable onPress={() => setWorkspace("customer")} style={[styles.workspaceChoice, workspace === "customer" && styles.workspaceChoiceActive]}>
-                <Text style={styles.workspaceTitle}>ग्राहक</Text>
-                <Text style={styles.workspaceDescription}>सेवाएँ, बुकिंग, भुगतान और प्रोफ़ाइल</Text>
-              </Pressable>
-              <Pressable onPress={() => setWorkspace("pandit")} style={[styles.workspaceChoice, workspace === "pandit" && styles.workspaceChoiceActive]}>
-                <Text style={styles.workspaceTitle}>पंडित</Text>
-                <Text style={styles.workspaceDescription}>प्रोफ़ाइल, उपलब्धता और सेवा-बुकिंग</Text>
-              </Pressable>
-            </View>
-            {workspace === "customer" ? (
-              <Text style={styles.apiStatus}>ग्राहक कार्यक्षेत्र: वेबसाइट और ऐप के लिए एक साझा अकाउंट और बुकिंग इतिहास रहेगा।</Text>
-            ) : (
-              <Text style={styles.apiStatus}>पंडित कार्यक्षेत्र: केवल Admin द्वारा सत्यापित और सक्रिय पंडित को अनुमति मिलेगी। Pandit लॉगिन/API जुड़ने तक यह पूर्वावलोकन है; अभी कोई लॉगिन या बुकिंग कार्रवाई सक्रिय नहीं है।</Text>
-            )}
-            <View style={styles.adminNotice}>
-              <Text style={styles.adminNoticeTitle}>Admin Dashboard</Text>
-              <Text style={styles.adminNoticeText}>सुरक्षा और पूर्ण प्रबंधन के लिए Admin Panel फिलहाल वेबसाइट पर उपलब्ध रहेगा। मोबाइल ऐप में Admin access बाद के चरण में जोड़ा जा सकता है।</Text>
-            </View>
+            <Text style={styles.accountTitle}>आपका ग्राहक अकाउंट</Text>
+            <Text style={styles.helper}>अपनी प्रोफ़ाइल, जन्म विवरण, पते, बुकिंग, भुगतान और सहायता को एक सुरक्षित ग्राहक अकाउंट से प्रबंधित करें। इस Customer App में Pandit या Admin workspace उपलब्ध नहीं है।</Text>
             <Pressable style={styles.outlineButton} onPress={() => void checkApi()}>
               {checking ? <ActivityIndicator color="#d8b879" /> : <Text style={styles.outlineButtonText}>Backend कनेक्शन जाँचें</Text>}
             </Pressable>
@@ -218,14 +197,6 @@ const styles = StyleSheet.create({
   helper: { color: "#766e79", fontSize: 12, lineHeight: 19, marginBottom: 7 },
   accountPanel: { backgroundColor: "#30243a", borderRadius: 15, padding: 18 },
   accountTitle: { color: "#fff8eb", fontSize: 16, fontWeight: "800", lineHeight: 24, marginBottom: 8 },
-  workspaceChoices: { flexDirection: "row", gap: 9, marginTop: 14 },
-  workspaceChoice: { flex: 1, backgroundColor: "#403449", borderColor: "#66566d", borderWidth: 1, borderRadius: 10, padding: 11 },
-  workspaceChoiceActive: { borderColor: "#d8b879", backgroundColor: "#514158" },
-  workspaceTitle: { color: "#f7e9d1", fontSize: 12, fontWeight: "800" },
-  workspaceDescription: { color: "#d7c8d9", fontSize: 9, lineHeight: 14, marginTop: 5 },
-  adminNotice: { backgroundColor: "#403449", borderRadius: 10, padding: 12, marginTop: 14 },
-  adminNoticeTitle: { color: "#f2d8a5", fontSize: 11, fontWeight: "800" },
-  adminNoticeText: { color: "#d7c8d9", fontSize: 10, lineHeight: 16, marginTop: 4 },
   outlineButton: { borderColor: "#d8b879", borderWidth: 1, borderRadius: 8, padding: 12, alignItems: "center", marginTop: 16 },
   outlineButtonText: { color: "#f1d7a6", fontWeight: "800", fontSize: 11 },
   apiStatus: { color: "#d7c8d9", fontSize: 10, marginTop: 10 },
