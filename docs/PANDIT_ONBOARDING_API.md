@@ -1,0 +1,19 @@
+# Pandit onboarding API
+
+All endpoints require a dedicated Pandit or Admin audience session. Do not accept a user-supplied user ID as the acting identity.
+
+## Pandit endpoints
+- `GET /api/v1/pandit/application` — read the signed-in Pandit's application.
+- `POST /api/v1/pandit/application` — submit/update application data while status is `applied` or `rejected`.
+- Identity is derived from the authenticated Pandit session; another profile cannot be selected by request payload.
+
+## Admin / Reviewer endpoints
+Require Admin audience and `pandits:manage` permission:
+- `GET /api/v1/admin/pandits?status=applied`
+- `GET /api/v1/admin/pandits/:id`
+- `PATCH /api/v1/admin/pandits/:id/verification` with `{ "status": "under_review" | "verified" | "active" | "suspended" | "rejected", "reason": "..." }`
+
+Allowed transitions are enforced server-side and every transition writes an immutable event and audit record. Rejection requires a reason. Verification/activation is blocked until both identity and qualification document records are approved.
+
+## Important limitations
+This API does not yet implement account self-registration/OTP, private object-storage upload, malware scanning, document review actions, or booking availability. Do not create public Pandit profiles or accept bookings based solely on an application. Document metadata is never returned with storage keys; the detailed admin response returns review metadata only. Those workflows are next.
