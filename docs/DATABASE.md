@@ -13,6 +13,7 @@ The repository includes a PostgreSQL connection service, a migration runner with
 - `0003_admin_auth.sql`: usernames, first-login password rotation and hashed server-side auth sessions.
 - `0004_admin_permissions.sql`: permission vocabulary, role-permission assignments and granular Admin/Super Admin access.
 - `0005_staff_role_permissions.sql`: least-privilege starter permissions for Support, Finance and Verification Reviewer roles.
+- `0013_payment_gateway_foundation.sql`: canonical payments, immutable provider attempts, webhook inbox, refunds, payment-linked ledger entries and fixed Cashfree-primary/Razorpay-backup settings.
 
 Money is stored as integer paise, never floating-point rupees. The initial schema uses INR and Asia/Kolkata defaults, with timezone-aware timestamps.
 
@@ -25,11 +26,11 @@ Money is stored as integer paise, never floating-point rupees. The initial schem
 - Never seed real customer or pandit personal data.
 - Do not store raw identity documents in database rows; use private object storage with controlled access.
 - Payment status must be driven by verified provider webhooks and reconciliation, not a browser redirect.
-- Ledger entries require unique idempotency keys.
+- Ledger entries require unique idempotency keys. New payment flows use the canonical `payments` + `payment_attempts` domain; the legacy `payment_transactions` table remains for compatibility.
 - Commission, pandit payable, gateway fees, taxes and refunds are separate entry types.
 - Restrict audit-log access and never store passwords, OTPs, secrets or full payment credentials in metadata.
 - Review every migration on a non-production database and test backup/restore before production use.
 
 ## Not yet implemented / not LIVE
 
-No database has been provisioned or migrated. No customer/pandit booking or payment workflow is live. Production authentication requires additional MFA, rate limiting, recovery, cross-audience authorization tests and security review. The existing migration and auth code must be tested against a dedicated development database before any LIVE deployment.
+No database has been provisioned or migrated. Migration `0013` and the pure gateway-routing decision module are committed on the feature branch, but no provider adapters, health monitor, checkout endpoint, webhook processor or customer/pandit payment workflow is live. Production authentication requires additional MFA, rate limiting, recovery, cross-audience authorization tests and security review. The existing migration and auth code must be tested against a dedicated development database before any LIVE deployment.
