@@ -1,8 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
+import { QueryResultRow } from "pg";
 
 type PackageInput = { code?: unknown; displayName?: unknown; description?: unknown; coinAmount?: unknown; pricePaise?: unknown; isActive?: unknown };
-type PackageRow = { id: string; code: string; display_name: string; description: string | null; coin_amount: string | number; price_paise: string | number; currency: string; is_active: boolean; created_at: Date | string; updated_at: Date | string };
+type PackageRow = QueryResultRow & { id: string; code: string; display_name: string; description: string | null; coin_amount: string | number; price_paise: string | number; currency: string; is_active: boolean; created_at: Date | string; updated_at: Date | string };
 @Injectable()
 export class CoinPackageAdminService {
   constructor(private readonly database: DatabaseService) {}
