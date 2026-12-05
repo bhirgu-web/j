@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { PanditDocumentService } from "./pandit-document.service";
 
 const db = {} as ConstructorParameters<typeof PanditDocumentService>[0];
-const storage = {} as ConstructorParameters<typeof PanditDocumentService>[1];
-const scanner = {} as ConstructorParameters<typeof PanditDocumentService>[2];
+const storage = { isConfigured: () => true } as ConstructorParameters<typeof PanditDocumentService>[1];
+const scanner = { isConfigured: () => true } as ConstructorParameters<typeof PanditDocumentService>[2];
 
 test("Pandit document upload intents are disabled unless explicitly enabled", async () => {
   const previous = process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED;
@@ -17,12 +17,16 @@ test("Pandit document upload intents are disabled unless explicitly enabled", as
   } finally {
     if (previous === undefined) delete process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED;
     else process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = previous;
+    if (previousScanner === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER;
+    else process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = previousScanner;
   }
 });
 
 test("Pandit raw document upload rejects oversized streams before database or storage access", async () => {
   const previous = process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED;
+  const previousScanner = process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER;
   process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = "true";
+  process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = "clamav";
   try {
     const service = new PanditDocumentService(db, storage, scanner);
     async function* oversized() {
