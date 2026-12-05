@@ -37,3 +37,7 @@ All surfaces use the same Karma Phal Jyotish API and PostgreSQL business records
 Customer app foundation includes Hindi-first home, service catalogue, booking and account tabs. Pandit app and web portal foundations include onboarding/verification, availability and assigned-booking sections clearly marked as staged. Portal login endpoints are audience-scoped, but actual Pandit account provisioning, profile verification, real booking/payment and payout workflows must be implemented and tested against APIs before release.
 
 No Play Console account, signing key, release build, store listing, production domain or portal deployment has been created. No app or portal is LIVE.
+
+## Related web portal separation
+
+The main website is customer-facing only. Pandit web workspace is served on the Pandit subdomain, while Admin and Super Admin have distinct subdomains and role-restricted sessions. Admin and Super Admin are web-only in the current approved scope. See `docs/ARCHITECTURE.md` for host routing and authorization boundaries.
