@@ -49,7 +49,7 @@ export class PanditDocumentService {
     if (process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED !== "true") {
       throw new ServiceUnavailableException("Pandit document uploads are not enabled.");
     }
-    if (process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER !== "clamav" || !this.storage.isConfigured() || !this.scanner.isConfigured()) {
+    if (process.env.PANDIT_DOCUMENT_SCANNER_APPROVED !== "true" || process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER !== "clamav" || !this.storage.isConfigured() || !this.scanner.isConfigured()) {
       throw new ServiceUnavailableException("Private storage and an explicitly configured malware scanner are required before uploads can be enabled.");
     }
   }
