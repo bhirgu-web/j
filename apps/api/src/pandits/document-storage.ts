@@ -6,7 +6,7 @@ export interface PrivateObjectStorage {
   isConfigured(): boolean;
   putObject(key: string, body: Uint8Array, contentType: string, checksum: string): Promise<void>;
   headObject(key: string): Promise<StoredObjectMetadata | null>;
-  openReadStream(key: string): Promise<AsyncIterable<Uint8Array>>;
+  openReadStream(key: string, versionId?: string | null): Promise<AsyncIterable<Uint8Array>>;
   deleteObject(key: string): Promise<void>;
 }
 
@@ -84,7 +84,7 @@ export class CloudflareR2StorageAdapter implements PrivateObjectStorage {
     if(!response.ok&&response.status!==404)throw new Error(`r2_delete_failed_${response.status}`);
   }
 
-  private async signedRequest(method:"HEAD"|"GET"|"DELETE",key:string):Promise<Response>{
+  private async signedRequest(method:"HEAD"|"GET"|"DELETE",key:string,versionId?:string|null):Promise<Response>{
     this.assertConfigured();this.validateKey(key);
     const url=this.objectUrl(key),timestamp=this.timestamp(this.now()),date=timestamp.slice(0,8),scope=`${date}/auto/s3/aws4_request`,payloadHash="UNSIGNED-PAYLOAD";
     const canonicalHeaders=`host:${url.host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${timestamp}\n`;
