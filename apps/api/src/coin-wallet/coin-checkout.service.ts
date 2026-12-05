@@ -4,7 +4,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
 import { CoinWalletService } from "./coin-wallet.service";
 
@@ -244,7 +244,7 @@ export class CoinCheckoutService {
       throw new BadRequestException("Cashfree webhook is missing payment identifiers.");
     }
     const eventId = `${cfPaymentId}:${paymentStatus}`;
-    const eventPayloadHash = createHmac("sha256", webhookSecret).update(input.rawBody).digest("hex");
+    const eventPayloadHash = createHash("sha256").update(input.rawBody).digest("hex");
 
     const inbox = await this.database.query<{ id: string; processing_status: string }>(
       `INSERT INTO payment_webhook_events(provider,provider_event_id,payload_sha256,payload)
