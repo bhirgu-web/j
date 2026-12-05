@@ -1,0 +1,374 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  ServiceUnavailableException,
+} from "@nestjs/common";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { DatabaseService } from "../database/database.service";
+import { CoinWalletService } from "./coin-wallet.service";
+
+type CheckoutOrder = {
+  id: string;
+  order_number: string;
+  customer_id: string;
+  coin_amount: string;
+  amount_paise: string;
+  currency: string;
+  status: string;
+};
+
+type CashfreeOrderResponse = {
+  order_id?: string;
+  cf_order_id?: string;
+  payment_session_id?: string;
+  order_status?: string;
+};
+
+@Injectable()
+export class CoinCheckoutService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly wallet: CoinWalletService,
+  ) {}
+
+  private cashfreeConfig() {
+    const clientId = process.env.CASHFREE_CLIENT_ID;
+    const clientSecret = process.env.CASHFREE_CLIENT_SECRET;
+    const environment = process.env.CASHFREE_ENVIRONMENT ?? "sandbox";
+    const apiVersion = process.env.CASHFREE_API_VERSION ?? "2025-01-01";
+    if (!clientId || !clientSecret || !["sandbox", "production"].includes(environment)) {
+      throw new ServiceUnavailableException("Cashfree checkout is not configured for this environment.");
+    }
+    return {
+      clientId,
+      clientSecret,
+      apiVersion,
+      baseUrl: environment === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg",
+    };
+  }
+
+  private validSignature(rawBody: Buffer, timestamp: string, signature: string, secret: string) {
+    if (!timestamp || !signature || !/^[A-Za-z0-9+/]+={0,2}$/.test(signature)) return false;
+    const expected = createHmac("sha256", secret).update(timestamp + rawBody.toString("utf8")).digest();
+    let received: Buffer;
+    try {
+      received = Buffer.from(signature, "base64");
+    } catch {
+      return false;
+    }
+    return received.length === expected.length && timingSafeEqual(received, expected);
+  }
+
+  async createCashfreeCheckout(customerId: string, purchaseOrderId: string, idempotencyKey: string) {
+    if (!idempotencyKey || idempotencyKey.length > 200) {
+      throw new BadRequestException("A valid Idempotency-Key header is required.");
+    }
+    const config = this.cashfreeConfig();
+    const client = await this.database.getPool().connect();
+    let paymentId: string;
+    let attemptId: string;
+    let order: CheckoutOrder;
+    let customer: { display_name: string; phone_e164: string | null; email: string | null };
+    const internalOrderId = `KPFJ-${randomUUID().replace(/-/g, "").slice(0, 20).toUpperCase()}`;
+
+    try {
+      await client.query("BEGIN");
+      const priorByKey = await client.query<{ id: string; customer_id: string; coin_purchase_order_id: string }>(
+        "SELECT id,customer_id,coin_purchase_order_id FROM payments WHERE idempotency_key=$1 FOR UPDATE",
+        [idempotencyKey],
+      );
+      if (priorByKey.rows[0]) {
+        const prior = priorByKey.rows[0];
+        if (prior.customer_id !== customerId || prior.coin_purchase_order_id !== purchaseOrderId) {
+          throw new ConflictException("Idempotency key was already used for a different payment.");
+        }
+        throw new ConflictException("This payment attempt already exists. Check its status before retrying.");
+      }
+
+      const orderResult = await client.query<CheckoutOrder>(
+        `SELECT id,order_number,customer_id,coin_amount,amount_paise,currency,status
+         FROM coin_purchase_orders WHERE id=$1 AND customer_id=$2 FOR UPDATE`,
+        [purchaseOrderId, customerId],
+      );
+      order = orderResult.rows[0];
+      if (!order) throw new ConflictException("Wallet purchase order was not found.");
+      if (order.status !== "pending") throw new ConflictException("Only a pending wallet purchase can be paid.");
+
+      const customerResult = await client.query<{ display_name: string; phone_e164: string | null; email: string | null }>(
+        "SELECT display_name,phone_e164,email FROM users WHERE id=$1",
+        [customerId],
+      );
+      customer = customerResult.rows[0];
+      if (!customer?.phone_e164) {
+        throw new BadRequestException("A verified customer mobile number is required for payment.");
+      }
+
+      const paymentResult = await client.query<{ id: string }>(
+        `INSERT INTO payments
+          (booking_id,customer_id,amount_paise,currency,status,idempotency_key,purpose,coin_purchase_order_id)
+         VALUES(NULL,$1,$2,$3,'created',$4,'coin_purchase',$5)
+         RETURNING id`,
+        [customerId, order.amount_paise, order.currency, idempotencyKey, order.id],
+      );
+      paymentId = paymentResult.rows[0].id;
+      const attemptResult = await client.query<{ id: string }>(
+        `INSERT INTO payment_attempts
+          (payment_id,provider,provider_order_id,status,idempotency_key,request_metadata)
+         VALUES($1,'cashfree',$2,'created',$3,$4::jsonb)
+         RETURNING id`,
+        [paymentId, internalOrderId, `cf-${idempotencyKey}`, JSON.stringify({ purpose: "coin_purchase", purchaseOrderId: order.id })],
+      );
+      attemptId = attemptResult.rows[0].id;
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const publicApiUrl = process.env.PUBLIC_API_URL?.replace(/\/$/, "");
+    const requestBody = {
+      order_id: internalOrderId,
+      order_amount: Number(order.amount_paise) / 100,
+      order_currency: "INR",
+      customer_details: {
+        customer_id: customerId,
+        customer_name: customer.display_name,
+        customer_phone: customer.phone_e164.replace(/^\+91/, ""),
+        ...(customer.email ? { customer_email: customer.email } : {}),
+      },
+      ...(publicApiUrl ? { order_meta: { notify_url: `${publicApiUrl}/api/v1/webhooks/cashfree` } } : {}),
+      order_note: `Consultation coins ${order.order_number}`,
+    };
+
+    let response: Response;
+    let responseBody: CashfreeOrderResponse & { message?: string };
+    try {
+      response = await fetch(`${config.baseUrl}/orders`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-client-id": config.clientId,
+          "x-client-secret": config.clientSecret,
+          "x-api-version": config.apiVersion,
+          "x-idempotency-key": `kpfj-${paymentId}`,
+        },
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(15000),
+      });
+      responseBody = await response.json() as CashfreeOrderResponse & { message?: string };
+    } catch {
+      await this.markNeedsReconciliation(paymentId, attemptId, "cashfree_request_outcome_unknown");
+      throw new ServiceUnavailableException("Payment status is being reconciled. Do not retry or pay again yet.");
+    }
+
+    if (!response.ok) {
+      if (response.status >= 500) {
+        await this.markNeedsReconciliation(paymentId, attemptId, "cashfree_provider_error");
+        throw new ServiceUnavailableException("Payment provider response is uncertain. Reconciliation is required before another attempt.");
+      }
+      await this.database.query(
+        "UPDATE payment_attempts SET status='failed',failure_kind='validation',response_metadata=$1::jsonb,completed_at=now() WHERE id=$2",
+        [JSON.stringify({ httpStatus: response.status, message: responseBody?.message ?? "Cashfree rejected the order" }), attemptId],
+      );
+      await this.database.query("UPDATE payments SET status='failed',updated_at=now() WHERE id=$1", [paymentId]);
+      await this.database.query("UPDATE coin_purchase_orders SET status='failed',updated_at=now() WHERE id=$1", [purchaseOrderId]);
+      throw new BadRequestException("Payment provider could not create this checkout.");
+    }
+
+    if (!responseBody.payment_session_id || responseBody.order_id !== internalOrderId) {
+      await this.markNeedsReconciliation(paymentId, attemptId, "cashfree_invalid_create_order_response");
+      throw new ServiceUnavailableException("Payment provider response requires reconciliation.");
+    }
+
+    await this.database.query(
+      `UPDATE payment_attempts
+       SET status='pending',response_metadata=$1::jsonb
+       WHERE id=$2 AND payment_id=$3`,
+      [JSON.stringify({ paymentSessionId: responseBody.payment_session_id, cfOrderId: responseBody.cf_order_id ?? null }), attemptId, paymentId],
+    );
+    await this.database.query("UPDATE payments SET status='pending',updated_at=now() WHERE id=$1", [paymentId]);
+
+    return {
+      paymentId,
+      purchaseOrderId,
+      provider: "cashfree",
+      environment: process.env.CASHFREE_ENVIRONMENT ?? "sandbox",
+      paymentSessionId: responseBody.payment_session_id,
+      orderId: internalOrderId,
+      amountPaise: Number(order.amount_paise),
+      currency: "INR",
+      status: "pending",
+    };
+  }
+
+  private async markNeedsReconciliation(paymentId: string, attemptId: string, reason: string) {
+    await this.database.query(
+      "UPDATE payment_attempts SET status='needs_reconciliation',response_metadata=$1::jsonb WHERE id=$2 AND payment_id=$3",
+      [JSON.stringify({ reconciliationReason: reason }), attemptId, paymentId],
+    );
+    await this.database.query(
+      "UPDATE payments SET status='needs_reconciliation',updated_at=now() WHERE id=$1",
+      [paymentId],
+    );
+  }
+
+  async handleCashfreeWebhook(input: { rawBody: Buffer; signature: string; timestamp: string }) {
+    const config = this.cashfreeConfig();
+    const webhookSecret = process.env.CASHFREE_WEBHOOK_SECRET;
+    if (!webhookSecret) throw new ServiceUnavailableException("Cashfree webhook secret is not configured.");
+    if (!this.validSignature(input.rawBody, input.timestamp, input.signature, webhookSecret)) {
+      throw new BadRequestException("Invalid Cashfree webhook signature.");
+    }
+
+    let payload: {
+      type?: string;
+      data?: {
+        order?: { order_id?: string; order_amount?: number; order_currency?: string };
+        payment?: { cf_payment_id?: string | number; payment_status?: string; payment_amount?: number; payment_currency?: string };
+      };
+      event_time?: string;
+    };
+    try {
+      payload = JSON.parse(input.rawBody.toString("utf8"));
+    } catch {
+      throw new BadRequestException("Invalid Cashfree webhook payload.");
+    }
+
+    const orderId = payload.data?.order?.order_id;
+    const cfPaymentId = String(payload.data?.payment?.cf_payment_id ?? "");
+    const paymentStatus = payload.data?.payment?.payment_status;
+    if (!orderId || !cfPaymentId || !paymentStatus) {
+      throw new BadRequestException("Cashfree webhook is missing payment identifiers.");
+    }
+    const eventId = `${cfPaymentId}:${paymentStatus}`;
+    const eventPayloadHash = createHmac("sha256", webhookSecret).update(input.rawBody).digest("hex");
+
+    const inbox = await this.database.query<{ id: string; processing_status: string }>(
+      `INSERT INTO payment_webhook_events(provider,provider_event_id,payload_sha256,payload)
+       VALUES('cashfree',$1,$2,$3::jsonb)
+       ON CONFLICT(provider,provider_event_id) DO NOTHING
+       RETURNING id,processing_status`,
+      [eventId, eventPayloadHash, input.rawBody.toString("utf8")],
+    );
+    let event = inbox.rows[0];
+    if (!event) {
+      const existing = await this.database.query<{ id: string; processing_status: string; payload_sha256: string }>(
+        "SELECT id,processing_status,payload_sha256 FROM payment_webhook_events WHERE provider='cashfree' AND provider_event_id=$1",
+        [eventId],
+      );
+      event = existing.rows[0];
+      if (!event || event.payload_sha256 !== eventPayloadHash) {
+        throw new ConflictException("Conflicting duplicate Cashfree webhook event.");
+      }
+      if (event.processing_status === "processed") return { received: true, duplicate: true };
+    }
+
+    const attemptResult = await this.database.query<{
+      id: string; payment_id: string; status: string;
+    }>(
+      "SELECT id,payment_id,status FROM payment_attempts WHERE provider='cashfree' AND provider_order_id=$1",
+      [orderId],
+    );
+    const attempt = attemptResult.rows[0];
+    if (!attempt) throw new ConflictException("Cashfree order is not associated with a known payment.");
+
+    if (paymentStatus !== "SUCCESS") {
+      if (paymentStatus === "FAILED") {
+        await this.database.query(
+          "UPDATE payment_attempts SET status='failed',failure_kind='other',provider_payment_id=$1,completed_at=now() WHERE id=$2 AND status <> 'captured'",
+          [cfPaymentId, attempt.id],
+        );
+        await this.database.query(
+          "UPDATE payments SET status='failed',updated_at=now() WHERE id=$1 AND status <> 'captured'",
+          [attempt.payment_id],
+        );
+      }
+      await this.database.query(
+        "UPDATE payment_webhook_events SET processing_status='processed',processed_at=now() WHERE id=$1",
+        [event.id],
+      );
+      return { received: true, paymentStatus };
+    }
+
+    // Confirm the payment against Cashfree's server API before recording capture.
+    const verifyResponse = await fetch(`${config.baseUrl}/orders/${encodeURIComponent(orderId)}/payments`, {
+      headers: {
+        "x-client-id": config.clientId,
+        "x-client-secret": config.clientSecret,
+        "x-api-version": config.apiVersion,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!verifyResponse.ok) throw new ServiceUnavailableException("Cashfree payment confirmation is temporarily unavailable.");
+    const verifiedPayments = await verifyResponse.json() as Array<{
+      cf_payment_id?: number | string; payment_status?: string; payment_amount?: number; payment_currency?: string;
+    }>;
+    const verified = Array.isArray(verifiedPayments)
+      ? verifiedPayments.find((payment) => String(payment.cf_payment_id) === cfPaymentId)
+      : undefined;
+    if (!verified || verified.payment_status !== "SUCCESS" || verified.payment_currency !== "INR") {
+      throw new ConflictException("Cashfree payment could not be verified as successful.");
+    }
+
+    const client = await this.database.getPool().connect();
+    let payment: { id: string; customer_id: string; coin_purchase_order_id: string; amount_paise: string };
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query<{
+        id: string; payment_id: string; provider_order_id: string | null;
+      }>(
+        "SELECT id,payment_id,provider_order_id FROM payment_attempts WHERE id=$1 FOR UPDATE",
+        [attempt.id],
+      );
+      if (!locked.rows[0] || locked.rows[0].provider_order_id !== orderId) {
+        throw new ConflictException("Payment attempt changed during webhook processing.");
+      }
+      const paymentResult = await client.query<{
+        id: string; customer_id: string; coin_purchase_order_id: string; amount_paise: string; status: string;
+      }>(
+        "SELECT id,customer_id,coin_purchase_order_id,amount_paise,status FROM payments WHERE id=$1 FOR UPDATE",
+        [attempt.payment_id],
+      );
+      payment = paymentResult.rows[0] as typeof payment;
+      if (!payment?.coin_purchase_order_id) throw new ConflictException("This payment is not a wallet top-up.");
+      const orderResult = await client.query<{ amount_paise: string; currency: string }>(
+        "SELECT amount_paise,currency FROM coin_purchase_orders WHERE id=$1 FOR UPDATE",
+        [payment.coin_purchase_order_id],
+      );
+      const purchase = orderResult.rows[0];
+      if (
+        !purchase || purchase.currency !== "INR" || purchase.amount_paise !== payment.amount_paise ||
+        Math.round(Number(verified.payment_amount) * 100) !== Number(payment.amount_paise)
+      ) throw new ConflictException("Verified Cashfree amount does not match the wallet purchase.");
+      if (payment.status !== "captured") {
+        await client.query(
+          "UPDATE payment_attempts SET status='captured',provider_payment_id=$1,completed_at=now() WHERE id=$2",
+          [cfPaymentId, attempt.id],
+        );
+        await client.query("UPDATE payments SET status='captured',captured_at=now(),updated_at=now() WHERE id=$1", [payment.id]);
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    await this.wallet.creditCapturedPurchase({
+      customerId: payment.customer_id,
+      purchaseOrderId: payment.coin_purchase_order_id,
+      paymentId: payment.id,
+      idempotencyKey: `cashfree-purchase-credit-${payment.id}`,
+    });
+    await this.database.query(
+      "UPDATE payment_webhook_events SET processing_status='processed',processed_at=now() WHERE id=$1",
+      [event.id],
+    );
+    return { received: true, paymentStatus: "SUCCESS", credited: true };
+  }
+}
