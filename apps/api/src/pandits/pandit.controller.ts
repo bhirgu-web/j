@@ -30,6 +30,15 @@ export class AdminPanditsController {
  @Get(":id")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  get(@Param("id") id:string){return this.pandits.getApplication(id);}
+ @Get(":id/external-document-requests")
+ @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
+ listExternalDocumentRequests(@Param("id") id:string){return this.pandits.listExternalDocumentRequests(id);}
+ @Post(":id/external-document-requests")
+ @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
+ createExternalDocumentRequest(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Body() body:{documentLabel?:unknown;requestNote?:unknown}){return this.pandits.createExternalDocumentRequest(req.adminUser.id,id,body);}
+ @Patch(":id/external-document-requests/:requestId")
+ @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
+ updateExternalDocumentRequest(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Param("requestId") requestId:string,@Body() body:{status?:unknown;reviewNote?:unknown}){return this.pandits.updateExternalDocumentRequest(req.adminUser.id,id,requestId,body);}
  @Get(":id/documents/:documentId/download")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  async downloadDocument(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Param("documentId") documentId:string){
