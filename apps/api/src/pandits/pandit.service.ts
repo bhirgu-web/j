@@ -102,7 +102,7 @@ export class PanditService {
    if(next==="verified"||next==="active"){
     const docs=await client.query<{document_type:string}>( "SELECT document_type FROM pandit_verification_documents WHERE pandit_profile_id=$1 AND review_status='approved' AND upload_status='finalized' AND scan_status='clean'",[profileId]);
     const types=new Set(docs.rows.map(x=>x.document_type));
-    if(!types.has("identity")||!types.has("qualification"))throw new BadRequestException("Identity and qualification documents must both be approved before verification or activation.");
+    if(!types.has("qualification"))throw new BadRequestException("At least one approved qualification document is required before verification or activation. Identity documents are not required for Phase 1 email-based onboarding.");
    }
    if(next==="rejected"&&!reason)throw new BadRequestException("A rejection reason is required.");
    await client.query("UPDATE pandit_profiles SET verification_status=$1,verified_at=CASE WHEN $1='verified' THEN now() ELSE verified_at END,verified_by=CASE WHEN $1='verified' THEN $2 ELSE verified_by END,rejection_reason=CASE WHEN $1='rejected' THEN $3 ELSE NULL END,updated_at=now() WHERE id=$4",[next,actorId,reason||null,profileId]);
