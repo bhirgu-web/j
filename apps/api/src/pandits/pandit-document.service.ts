@@ -74,6 +74,11 @@ export class PanditDocumentService {
       await client.query("BEGIN");
       const profile = await client.query<{id:string}>("SELECT id FROM pandit_profiles WHERE user_id=$1 FOR UPDATE",[userId]);
       if (!profile.rowCount) throw new NotFoundException("Submit your Pandit application before uploading documents.");
+      const rate = await client.query<{intent_count:number}>(
+        "INSERT INTO pandit_document_upload_limits(pandit_profile_id,window_started_at,intent_count,updated_at) VALUES($1,now(),1,now()) ON CONFLICT(pandit_profile_id) DO UPDATE SET window_started_at=CASE WHEN pandit_document_upload_limits.window_started_at<=now()-interval '1 hour' THEN now() ELSE pandit_document_upload_limits.window_started_at END,intent_count=CASE WHEN pandit_document_upload_limits.window_started_at<=now()-interval '1 hour' THEN 1 ELSE pandit_document_upload_limits.intent_count+1 END,updated_at=now() RETURNING intent_count",
+        [profile.rows[0].id],
+      );
+      if(rate.rows[0].intent_count>10)throw new BadRequestException("You can request at most ten document uploads per hour.");
       const pending = await client.query<{count:number}>(
         "SELECT count(*)::int AS count FROM pandit_verification_documents WHERE pandit_profile_id=$1 AND upload_status IN ('intent_created','uploaded') AND upload_intent_expires_at>now()",
         [profile.rows[0].id],
