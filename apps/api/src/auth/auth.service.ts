@@ -5,7 +5,7 @@ import {
   BadRequestException,
   ConflictException,
 } from "@nestjs/common";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
 import { hashPassword, hashSessionToken, verifyPassword } from "./password";
 
@@ -40,7 +40,7 @@ export class AuthService {
   async login(usernameInput: unknown, passwordInput: unknown) {
     if (typeof usernameInput !== "string" || typeof passwordInput !== "string") throw new BadRequestException("Username and password are required.");
     const username = usernameInput.trim();
-    if (!username || passwordInput.length > 256) throw new BadRequestException("Invalid credentials.");
+    if (!username || username.length > 40 || passwordInput.length > 256) throw new BadRequestException("Invalid credentials.");
     const result = await this.database.query<AuthUser>(
       `SELECT u.id, u.username, u.display_name, u.password_hash, u.must_change_password,
               COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL), '{}') AS roles
