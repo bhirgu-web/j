@@ -23,8 +23,10 @@ test("Pandit document upload intents are disabled unless explicitly enabled", as
 test("Pandit raw document upload rejects oversized streams before database or storage access", async () => {
   const previous = process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED;
   const previousScanner = process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER;
+  const previousScannerApproval = process.env.PANDIT_DOCUMENT_SCANNER_APPROVED;
   process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = "true";
   process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = "clamav";
+  process.env.PANDIT_DOCUMENT_SCANNER_APPROVED = "true";
   try {
     const testDb = {
       query: async () => ({ rowCount: 1, rows: [{ storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174000", size_bytes: 5, mime_type: "application/pdf", upload_status: "intent_created", upload_intent_expires_at: new Date(Date.now()+60_000) }] }),
@@ -41,6 +43,8 @@ test("Pandit raw document upload rejects oversized streams before database or st
     else process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = previous;
     if (previousScanner === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER;
     else process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = previousScanner;
+    if (previousScannerApproval === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_APPROVED;
+    else process.env.PANDIT_DOCUMENT_SCANNER_APPROVED = previousScannerApproval;
   }
 });
 
