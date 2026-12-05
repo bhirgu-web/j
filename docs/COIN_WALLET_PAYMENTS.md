@@ -12,7 +12,8 @@ Customer endpoints (all require the customer session):
 - `GET /api/v1/customer/wallet/orders`
 - `GET /api/v1/customer/wallet/orders/:orderId` for the authenticated customer's own order status
 - `POST /api/v1/customer/wallet/orders/:orderId/reconcile` to request a server-side Cashfree status check for that customer's order
-- `GET /api/v1/customer/wallet/transactions`\n- `POST /api/v1/customer/wallet/checkout` with a new `Idempotency-Key` and `{ "purchaseOrderId": "..." }`
+- `GET /api/v1/customer/wallet/transactions`
+- `POST /api/v1/customer/wallet/checkout` with a new `Idempotency-Key` and `{ "purchaseOrderId": "..." }`
 
 The checkout endpoint currently creates a Cashfree order and returns its `paymentSessionId`. A frontend must use the supported Cashfree checkout SDK and must never mark an order paid based on a browser callback.
 
@@ -46,3 +47,12 @@ Never put provider secrets in browser/mobile environment variables, source code,
 
 
 Optional customer return URL: set `PUBLIC_WEB_URL` to the public website origin (for example, the production website origin) so Cashfree can return customers to `/wallet?order_id={order_id}` after checkout. Keep `PUBLIC_API_URL` configured separately for webhook delivery.
+
+## Admin coin package management
+
+The Admin portal's Coin Package Management section uses these protected endpoints:
+- `GET /api/v1/admin/coin-packages` — list all packages, including inactive packages.
+- `POST /api/v1/admin/coin-packages` — create a package with `code`, `displayName`, optional `description`, integer `coinAmount`, integer `pricePaise`, and optional `isActive` (defaults to false).
+- `PATCH /api/v1/admin/coin-packages/:id` — update only supplied fields; use `isActive` to activate/deactivate.
+
+These endpoints require the `coins:manage` permission, granted to the `super_admin`, `admin`, and `finance` roles by migration `0015_coin_package_admin_permission.sql`. Every create/update writes an audit log. Packages are deactivated rather than deleted. Purchase orders retain their coin and INR amount snapshots, so future package edits do not alter existing orders. Admin UI is available from the Coin Packages section of the Admin dashboard.
