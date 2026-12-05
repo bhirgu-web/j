@@ -117,8 +117,8 @@ export class PanditDocumentService {
             OR (upload_status='intent_created' AND upload_intent_expires_at<=now())
             OR (upload_status='uploaded' AND scan_started_at<=now()-interval '30 minutes')
          ORDER BY COALESCE(upload_intent_expires_at,scan_started_at),id
-         FOR UPDATE SKIP LOCKED
          LIMIT $1
+         FOR UPDATE SKIP LOCKED
        )
        UPDATE pandit_verification_documents d
        SET upload_status='cleanup_pending'
