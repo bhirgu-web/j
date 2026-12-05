@@ -49,7 +49,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" backgroundColor="#241b2d" />
+      <StatusBar barStyle="light-content" />
       <View style={styles.header}>
         <View style={styles.brandMark}><Text style={styles.om}>ॐ</Text></View>
         <View style={styles.brandCopy}>
