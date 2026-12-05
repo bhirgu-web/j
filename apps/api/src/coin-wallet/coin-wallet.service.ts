@@ -165,7 +165,12 @@ export class CoinWalletService {
           Number(existing.amount_coins) !== input.amountCoins
         ) throw new ConflictException("Idempotency key was already used for a different wallet operation.");
         await client.query("COMMIT");
-        return { transactionId: existing.id, debitedCoins: Number(existing.amount_coins), balanceAfter: Number(existing.balance_after), duplicate: true };
+        return {
+          transactionId: existing.id, debitedCoins: Number(existing.amount_coins),
+          balanceAfter: Number(existing.balance_after), duplicate: true,
+          stopRequired: existing.balance_after === "0",
+          stopReason: existing.balance_after === "0" ? "balance_exhausted" : null,
+        };
       }
 
       const bookingResult = await client.query<{ customer_id: string; status: string }>(
