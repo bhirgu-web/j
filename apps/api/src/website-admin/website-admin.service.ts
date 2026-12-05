@@ -5,6 +5,16 @@ import { DatabaseService } from "../database/database.service";
 export class WebsiteAdminService {
   constructor(private readonly database: DatabaseService) {}
 
+  async getActiveTheme() {
+    const result = await this.database.query<{ theme_code:string }>("SELECT theme_code FROM site_theme_activation WHERE singleton=true");
+    return { themeCode: result.rows[0]?.theme_code ?? "hybrid" };
+  }
+
+  async getPublicFeatures() {
+    const result = await this.database.query("SELECT feature_key,name,description,is_enabled,is_visible,sort_order FROM site_features WHERE is_enabled=true AND is_visible=true ORDER BY sort_order,name");
+    return result.rows;
+  }
+
   async getThemes() {
     const result = await this.database.query(
       `SELECT t.code, t.name, t.description, t.is_available,
