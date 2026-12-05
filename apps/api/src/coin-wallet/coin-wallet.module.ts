@@ -10,11 +10,13 @@ import { CoinWalletController, PaymentWebhookController } from "./coin-wallet.co
 import { CoinWalletService } from "./coin-wallet.service";
 import { CoinPackageAdminController } from "./coin-package-admin.controller";
 import { CoinPackageAdminService } from "./coin-package-admin.service";
+import { ConsultationCoinRateAdminController } from "./consultation-coin-rate-admin.controller";
+import { ConsultationCoinRateAdminService } from "./consultation-coin-rate-admin.service";
 
 @Module({
   imports: [AuthModule, DatabaseModule],
-  controllers: [CoinWalletController, PaymentWebhookController, CoinPackageAdminController],
-  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, CustomerAuthGuard, AdminAuthGuard, AdminPermissionGuard],
+  controllers: [CoinWalletController, PaymentWebhookController, CoinPackageAdminController, ConsultationCoinRateAdminController],
+  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, CustomerAuthGuard, AdminAuthGuard, AdminPermissionGuard],
   exports: [CoinWalletService, CoinPurchaseService, CoinCheckoutService],
 })
 export class CoinWalletModule {}
