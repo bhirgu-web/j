@@ -121,3 +121,16 @@ The flow creates a 15-minute one-use upload intent, allows at most five pending 
 ## Release gate
 
 R2 is selected but not provisioned. Do not enable the upload UI or collect real identity documents until a dedicated private R2 bucket and least-privilege credentials are configured, a malware scanner is selected and integrated, all tests pass, privacy/retention policy is approved, and an operational incident/recovery procedure exists.
+
+## Cleanup and crash-recovery baseline
+
+A private worker hook, `PanditDocumentService.cleanupStaleUploads()`, now claims up to 100 cleanup candidates with PostgreSQL row locking and `SKIP LOCKED`:
+- expired, never-uploaded intents become `expired`;
+- uploads left in `uploaded/scanning` for more than 30 minutes are treated as interrupted, deleted from private storage, and become `rejected/scan_failed`;
+- objects are HEAD-checked first and, when R2 returns a version ID, deletion targets that exact immutable version;
+- a failed storage deletion remains `cleanup_pending` for a later retry;
+- successful cleanup is audit logged.
+
+Migration `0009_pandit_document_cleanup_recovery.sql` adds the durable `cleanup_pending` state and queue index. This is a callable worker/service hook only: **no cron, scheduler, public endpoint, or hosted worker has been configured**, so cleanup is not running automatically yet. A deployment must add a private scheduled worker and monitor retries before uploads can be enabled. A crash after a file is stored but before its object version is persisted is handled by HEAD-then-delete during recovery.
+
+The upload safety gate now additionally requires `PANDIT_DOCUMENT_SCANNER_APPROVED=true`, as well as the scanner provider and upload feature flags. This prevents a ClamAV prototype from becoming the production scanner merely because its host variables exist. The user has not yet approved ClamAV as the production scanner.
