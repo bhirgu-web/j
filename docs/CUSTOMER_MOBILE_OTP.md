@@ -1,37 +1,35 @@
 # Customer mobile number + OTP authentication
 
-## Approved customer sign-in method
-- Mobile number + one-time password (OTP) only.
-- Email/password login is not part of the Customer sign-in experience.
-- Normalize Indian mobile numbers to E.164 (+91...) and validate before sending.
-- A verified mobile number is the customer's primary sign-in identifier.
+## Approved sign-in method
+- Customer sign-in is exclusively Indian mobile number + 6-digit OTP.
+- No email/password login is exposed for customers.
+- Mobile numbers are normalized to E.164 (+91xxxxxxxxxx).
+- The Customer website stores the session in an HttpOnly, Secure-in-production, SameSite=Lax cookie. The raw bearer token is not exposed to browser JavaScript.
 
-## Data model
-Migration `0007_customer_mobile_otp.sql` adds:
-- `users.phone_verified_at` and `users.last_login_at`.
-- `customer_profiles` for customer-specific profile information.
-- `customer_addresses` for multiple Indian delivery/service addresses and one default address.
-- `customer_otp_challenges` for short-lived, single-use OTP challenges with attempt limits.
-- `customer_otp_rate_limits` for server-side throttling.
+## Implemented
+- API routes: `POST /api/v1/customer/auth/send-otp`, `POST /api/v1/customer/auth/verify-otp`, `GET /api/v1/customer/auth/me`, `PATCH /api/v1/customer/auth/profile`, and `POST /api/v1/customer/auth/logout`.
+- MSG91 SendOTP v5 adapter: sends a cryptographically generated 6-digit OTP using the configured approved template; backend validates and stores only a keyed HMAC of the OTP.
+- Five-minute OTP expiry, single use, five verification attempts, 60-second resend cooldown.
+- Phone-based and client-network rate limits (5/hour per phone; 20/hour per IP hash).
+- Advisory lock serializes concurrent sends to the same mobile number.
+- Customer account/role/profile are created on successful verification; existing non-customer or suspended accounts cannot be taken over.
+- Signed 8-hour customer session is persisted as a token hash in `auth_sessions`.
+- Customer web login at `/login`, profile page at `/account`, same-origin server-side proxy routes and logout.
+- Customer profile fields: full name, preferred language, optional date of birth.
+- Audit event records successful mobile verification.
 
-## Security requirements before enabling OTP
-- Generate OTPs with a cryptographically secure random generator.
-- Store only an HMAC/keyed hash of each OTP; never store or log the plaintext OTP.
-- OTP expires after 5 minutes, is single-use, and permits at most 5 verification attempts.
-- Enforce resend cooldown and rate limits by both phone number and client network identity.
-- Return generic responses that do not reveal whether a phone number already has an account.
-- Consume OTP and create/resolve the customer account in one database transaction.
-- Issue a random session token; store only its hash in the database; use short-lived, revocable sessions.
-- Never trust a customer ID supplied by the browser; derive identity from the authenticated session.
-- Use HTTPS and a vetted SMS gateway. Do not expose OTP in production responses, browser storage, analytics or logs.
-- Add CAPTCHA or equivalent abuse controls before public launch.
+## MSG91 setup required before SMS can be sent
+1. Create/verify a MSG91 account and complete the required sender/DLT registration for India.
+2. Create an OTP template in MSG91's OTP section with the `##OTP##` placeholder and complete template/DLT mapping.
+3. Set the private API runtime variables `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, `AUTH_TOKEN_SECRET` (32+ random characters), and a separate `OTP_HASH_SECRET` (32+ random characters).
+4. Never place these secrets in GitHub, browser environment variables, or frontend bundles.
 
-## SMS provider decision
-The schema is provider-neutral. No SMS gateway has been selected or connected yet. Before real OTP delivery, select an India-compliant provider and configure its credentials privately in the dedicated Karma Phal Jyotish runtime. Do not reuse any credentials or services from Silku.
-The provider adapter must have delivery receipts/error handling, timeout/retry policy, template/DLT configuration where applicable, and masked phone-number logging.
+The adapter calls MSG91's official SendOTP v5 endpoint, passes the generated OTP, and requires a `type: success` response before reporting delivery accepted. MSG91 documentation: [SendOTP](https://docs.msg91.com/otp/sendotp), [Verify OTP](https://docs.msg91.com/en/otp/verify-otp), [India DLT checklist](https://msg91.com/en/help/dlt-registration-in-india/dlt-debugging-checklist).
 
-## Delivery status
-- Approved: mobile number + OTP only.
-- Added: database migration foundation for OTP challenges, customer profiles and addresses.
-- Not yet implemented: OTP API, SMS provider adapter, Customer web login/registration screens, session proxy, profile/address APIs, automated abuse/security tests.
-- Not LIVE: no dedicated database, SMS provider, hosting or domain has been provisioned. Do not apply migrations to any database until it is confirmed to belong exclusively to Karma Phal Jyotish.
+## Not yet complete / not LIVE
+- The migration `0007_customer_mobile_otp.sql` has been committed but has not been applied to any database.
+- No MSG91 account, approved template, DLT setup, or credentials have been configured; SMS delivery therefore remains disabled until the owner completes provider setup.
+- No dedicated Karma Phal Jyotish database, hosting, or domain has been provisioned.
+- Customer address create/update/delete APIs and full address UI are still pending.
+- Automated unit/integration tests and browser end-to-end tests are still pending.
+- Do not apply this migration to any database until it is confirmed to belong exclusively to Karma Phal Jyotish.
