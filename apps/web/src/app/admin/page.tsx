@@ -113,9 +113,9 @@ export default function AdminDashboardPage(){
       <div className="admin-side-label">WORKSPACE</div>
       <a className="admin-side-active" href="/admin">▦　Overview</a>
       <a href="#accounts">♙　Admin Accounts</a>
-      <a href="/admin">◈　Website Themes <small>अगला चरण</small></a>
-      <a href="/admin">☷　Feature Management <small>अगला चरण</small></a>
-      <a href="/admin">▤　Website Content <small>अगला चरण</small></a>
+      <a href="#themes">◈　Website Themes</a>
+      <a href="#features">☷　Feature Management</a>
+      <a href="#cms">▤　Website Content</a>
       <div className="admin-sidebar-bottom"><span>Independent project</span><strong>Karma Phal Jyotish</strong><small>Phase 1 · Development</small></div>
     </aside>
     <section className="admin-main">
@@ -124,9 +124,9 @@ export default function AdminDashboardPage(){
       {loading?<p className="admin-muted">Dashboard लोड हो रहा है…</p>:<>
         <div className="admin-welcome"><div><span className="admin-eyebrow">CONTROL CENTRE</span><h2>आपकी वेबसाइट, आपका नियंत्रण।</h2><p>एक ही कंटेंट और डेटा पर तीन Themes, सुविधाएँ और प्रशासनिक अकाउंट नियंत्रित करें।</p></div><span className="admin-welcome-symbol">ॐ</span></div>
         <div className="admin-stat-grid">
-          <article><span>Active Theme</span><strong>Hybrid</strong><small>Premium + Modern</small></article>
-          <article><span>Available Themes</span><strong>03</strong><small>एक ही वेबसाइट, तीन रूप</small></article>
-          <article><span>Admin Accounts</span><strong>{users.length||"—"}</strong><small>अधिकृत उपयोगकर्ता</small></article>
+          <article><span>Active Theme</span><strong>{themes.find(t=>t.is_active)?.name??"—"}</strong><small>Shared website appearance</small></article>
+          <article><span>Available Themes</span><strong>{String(themes.length).padStart(2,"0")}</strong><small>एक ही वेबसाइट, तीन रूप</small></article>
+          <article><span>Admin Accounts</span><strong>{users.length}</strong><small>अधिकृत उपयोगकर्ता</small></article>
           <article><span>Project Status</span><strong>Development</strong><small>अभी LIVE नहीं</small></article>
         </div>
         {(user?.roles?.includes("super_admin")||user?.roles?.includes("admin"))&&<>
@@ -149,7 +149,7 @@ export default function AdminDashboardPage(){
               {!pages.length&&<p className="admin-muted">अभी कोई CMS page नहीं है। ऊपर से पहला पेज बनाएँ।</p>}
             </div>
           </section>
-          <section className="admin-panel">
+          <section className="admin-panel" id="themes">
             <div className="admin-panel-heading"><div><span className="admin-eyebrow">WEBSITE APPEARANCE</span><h2>Theme Settings</h2><p>तीनों Themes एक ही वेबसाइट और कंटेंट पर काम करती हैं।</p></div><span className="admin-role-pill">One active theme</span></div>
             <div className="admin-theme-grid">
               {themes.map(theme=><article className={theme.is_active?"admin-theme-card active":"admin-theme-card"} key={theme.code}>
@@ -160,7 +160,7 @@ export default function AdminDashboardPage(){
               </article>)}
             </div>
           </section>
-          <section className="admin-panel">
+          <section className="admin-panel" id="features">
             <div className="admin-panel-heading"><div><span className="admin-eyebrow">FEATURE MANAGEMENT</span><h2>Website Features</h2><p>Enable/Disable सुविधा की उपलब्धता नियंत्रित करता है। Show/Hide सार्वजनिक वेबसाइट पर दृश्यता नियंत्रित करता है।</p></div></div>
             <div className="admin-feature-list">
               {features.map(feature=><article className="admin-feature-row" key={feature.feature_key}>
