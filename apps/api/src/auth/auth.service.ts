@@ -50,7 +50,8 @@ export class AuthService {
        WHERE lower(u.username)=lower($1) AND u.status='active' GROUP BY u.id`,[username]);
     const user=result.rows[0];
     if(!user?.password_hash||!(await verifyPassword(passwordInput,user.password_hash)))throw new UnauthorizedException("Username or password is incorrect.");
-    if(!user.roles.some(role=>PORTAL_ROLES[audience].includes(role)))throw new ForbiddenException("This account is not authorized for this portal.");
+    const authorized=audience==="pandit"?user.roles.length===1&&user.roles[0]==="pandit":user.roles.some(role=>PORTAL_ROLES[audience].includes(role));
+    if(!authorized)throw new ForbiddenException("This account is not authorized for this portal.");
     const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
     const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:audience});
     await this.database.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
