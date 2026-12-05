@@ -71,7 +71,24 @@ export class PanditService {
  async getApplication(profileId:string){
   const result=await this.db.query("SELECT p.*,u.display_name AS account_name,u.status AS account_status,COALESCE((SELECT jsonb_agg(jsonb_build_object('stateCode',sa.state_code,'district',sa.district,'city',sa.city,'pinCode',sa.pin_code,'offersOffline',sa.offers_offline)) FROM service_areas sa WHERE sa.pandit_profile_id=p.id),'[]'::jsonb) AS service_areas,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'documentType',d.document_type,'filename',d.original_filename,'mimeType',d.mime_type,'sizeBytes',d.size_bytes,'reviewStatus',d.review_status,'scanStatus',d.scan_status,'reviewNote',d.review_note,'uploadedAt',d.uploaded_at)) FROM pandit_verification_documents d WHERE d.pandit_profile_id=p.id),'[]'::jsonb) AS documents FROM pandit_profiles p JOIN users u ON u.id=p.user_id WHERE p.id=$1",[profileId]);
   if(!result.rowCount)throw new NotFoundException("Pandit application not found.");
-  return result.rows[0];
+  const history=await this.db.query(
+   `SELECT 'status' AS event_type,e.id,e.from_status,e.to_status,e.reason,
+      u.display_name AS actor_name,e.created_at,NULL::text AS document_type,NULL::text AS action
+    FROM pandit_verification_events e
+    LEFT JOIN users u ON u.id=e.actor_user_id
+    WHERE e.pandit_profile_id=$1
+    UNION ALL
+    SELECT 'document' AS event_type,a.id,NULL::text AS from_status,NULL::text AS to_status,
+      a.metadata->>'reason' AS reason,u.display_name AS actor_name,a.created_at,
+      a.metadata->>'documentType' AS document_type,a.action
+    FROM audit_logs a
+    LEFT JOIN users u ON u.id=a.actor_user_id
+    WHERE a.entity_type='pandit_verification_document'
+      AND a.entity_id IN (SELECT d.id::text FROM pandit_verification_documents d WHERE d.pandit_profile_id=$1)
+    ORDER BY created_at DESC
+    LIMIT 100`
+   ,[profileId]);
+  return {...result.rows[0],history:history.rows};
  }
  async transition(actorId:string,profileId:string,input:{status?:unknown;reason?:unknown}){
   const next=typeof input.status==="string"?input.status:"",reason=textValue(input.reason,1000);
