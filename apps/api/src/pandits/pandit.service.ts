@@ -65,7 +65,7 @@ export class PanditService {
   return {items:result.rows};
  }
  async getApplication(profileId:string){
-  const result=await this.db.query("SELECT p.*,u.display_name AS account_name,u.status AS account_status,COALESCE((SELECT jsonb_agg(jsonb_build_object('stateCode',sa.state_code,'district',sa.district,'city',sa.city,'pinCode',sa.pin_code,'offersOffline',sa.offers_offline)) FROM service_areas sa WHERE sa.pandit_profile_id=p.id),'[]'::jsonb) AS service_areas,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'documentType',d.document_type,'filename',d.original_filename,'mimeType',d.mime_type,'sizeBytes',d.size_bytes,'reviewStatus',d.review_status,'reviewNote',d.review_note,'uploadedAt',d.uploaded_at)) FROM pandit_verification_documents d WHERE d.pandit_profile_id=p.id),'[]'::jsonb) AS documents FROM pandit_profiles p JOIN users u ON u.id=p.user_id WHERE p.id=$1",[profileId]);
+  const result=await this.db.query("SELECT p.*,u.display_name AS account_name,u.status AS account_status,COALESCE((SELECT jsonb_agg(jsonb_build_object('stateCode',sa.state_code,'district',sa.district,'city',sa.city,'pinCode',sa.pin_code,'offersOffline',sa.offers_offline)) FROM service_areas sa WHERE sa.pandit_profile_id=p.id),'[]'::jsonb) AS service_areas,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'documentType',d.document_type,'filename',d.original_filename,'mimeType',d.mime_type,'sizeBytes',d.size_bytes,'reviewStatus',d.review_status,'scanStatus',d.scan_status,'reviewNote',d.review_note,'uploadedAt',d.uploaded_at)) FROM pandit_verification_documents d WHERE d.pandit_profile_id=p.id),'[]'::jsonb) AS documents FROM pandit_profiles p JOIN users u ON u.id=p.user_id WHERE p.id=$1",[profileId]);
   if(!result.rowCount)throw new NotFoundException("Pandit application not found.");
   return result.rows[0];
  }
@@ -99,12 +99,13 @@ export class PanditService {
   const client=await this.db.getPool().connect();
   try{
    await client.query("BEGIN");
-   const found=await client.query<{id:string;document_type:string;review_status:string}>(
-    "SELECT id,document_type,review_status FROM pandit_verification_documents WHERE id=$1 AND pandit_profile_id=$2 FOR UPDATE",
+   const found=await client.query<{id:string;document_type:string;review_status:string;scan_status:string}>(
+    "SELECT id,document_type,review_status,scan_status FROM pandit_verification_documents WHERE id=$1 AND pandit_profile_id=$2 FOR UPDATE",
     [documentId,profileId]);
    const document=found.rows[0];
    if(!document)throw new NotFoundException("Verification document not found for this application.");
    if(document.review_status!=="pending")throw new BadRequestException("Only pending documents can be reviewed.");
+   if(document.scan_status!=="clean")throw new BadRequestException("A document cannot be approved or rejected until the malware scanner marks it clean.");
    await client.query("UPDATE pandit_verification_documents SET review_status=$1,reviewed_by=$2,reviewed_at=now(),review_note=$3 WHERE id=$4",
     [status,actorId,reason||null,documentId]);
    await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'pandit_verification_document',$3,$4)",
