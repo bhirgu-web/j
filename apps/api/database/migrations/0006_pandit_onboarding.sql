@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS pandit_verification_documents (
   size_bytes bigint NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 10485760),
   review_status text NOT NULL DEFAULT 'pending'
     CHECK (review_status IN ('pending','approved','rejected')),
+  scan_status text NOT NULL DEFAULT 'pending'
+    CHECK (scan_status IN ('pending','clean','infected')),
+  scan_completed_at timestamptz,
   reviewed_by uuid REFERENCES users(id) ON DELETE SET NULL,
   reviewed_at timestamptz,
   review_note text,
