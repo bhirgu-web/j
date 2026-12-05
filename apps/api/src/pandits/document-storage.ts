@@ -3,6 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 export type StoredObjectMetadata = { key: string; sizeBytes: number; etag: string | null; versionId: string | null; contentType: string | null; sha256Checksum: string | null };
 
 export interface PrivateObjectStorage {
+  isConfigured(): boolean;
   putObject(key: string, body: Uint8Array, contentType: string, checksum: string): Promise<void>;
   headObject(key: string): Promise<StoredObjectMetadata | null>;
   openReadStream(key: string): Promise<AsyncIterable<Uint8Array>>;
@@ -41,6 +42,11 @@ export class CloudflareR2StorageAdapter implements PrivateObjectStorage {
     this.endpoint=options.endpoint??process.env.R2_ENDPOINT??(this.accountId?`https://${this.accountId}.r2.cloudflarestorage.com`:undefined);
     this.fetcher=options.fetcher??fetch;
     this.now=options.now??(()=>new Date());
+  }
+
+  isConfigured():boolean{
+    if(!this.accountId||!this.accessKeyId||!this.secretAccessKey||!this.bucketName||!this.endpoint)return false;
+    try{const endpoint=new URL(this.endpoint);return endpoint.protocol==="https:"&&!endpoint.username&&!endpoint.password;}catch{return false;}
   }
 
   async putObject(key:string,body:Uint8Array,contentType:string,checksum:string):Promise<void>{
@@ -104,8 +110,6 @@ export class CloudflareR2StorageAdapter implements PrivateObjectStorage {
     if(!key||key.length>512||key.startsWith("/")||key.includes("\\")||key.split("/").some(p=>!p||p==="."||p==="..")||!/^pandit-documents\/[a-f0-9-]{36}$/.test(key))throw new Error("invalid_storage_key");
   }
   private assertConfigured():void{
-    if(!this.accountId||!this.accessKeyId||!this.secretAccessKey||!this.bucketName||!this.endpoint)throw new Error("r2_storage_not_configured");
-    const endpoint=new URL(this.endpoint);
-    if(endpoint.protocol!=="https:"||endpoint.username||endpoint.password)throw new Error("r2_endpoint_must_be_https_without_embedded_credentials");
+    if(!this.isConfigured())throw new Error("r2_storage_not_configured_or_invalid_endpoint");
   }
 }
