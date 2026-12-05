@@ -45,6 +45,14 @@ export class CoinWalletController {
     return this.purchases.getOrderStatus(request.customerUser.id, orderId);
   }
 
+  @Post("orders/:orderId/reconcile")
+  reconcilePurchaseOrder(
+    @Req() request: { customerUser: { id: string } },
+    @Param("orderId") orderId: string,
+  ) {
+    return this.checkout.reconcileCashfreePurchase(request.customerUser.id, orderId);
+  }
+
   @Post("checkout")
   createCheckout(
     @Req() request: { customerUser: { id: string } },
