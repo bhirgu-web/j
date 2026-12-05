@@ -58,8 +58,6 @@ CREATE INDEX IF NOT EXISTS customer_otp_expiry_idx
   ON customer_otp_challenges(expires_at) WHERE consumed_at IS NULL;
 CREATE INDEX IF NOT EXISTS customer_otp_created_at_idx
   ON customer_otp_challenges(created_at);
-CREATE INDEX IF NOT EXISTS customer_otp_rate_limits_updated_at_idx
-  ON customer_otp_rate_limits(updated_at);
 
 CREATE TABLE IF NOT EXISTS customer_otp_rate_limits (
   rate_key text PRIMARY KEY,
@@ -67,6 +65,8 @@ CREATE TABLE IF NOT EXISTS customer_otp_rate_limits (
   request_count integer NOT NULL DEFAULT 0 CHECK (request_count >= 0),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS customer_otp_rate_limits_updated_at_idx
+  ON customer_otp_rate_limits(updated_at);
 
 COMMENT ON TABLE customer_otp_challenges IS
   'Short-lived, single-use OTP challenges. Store keyed hashes only; never log OTPs.';
