@@ -7,6 +7,10 @@ All endpoints require a dedicated Pandit or Admin audience session. Do not accep
 - `POST /api/v1/pandit/application` — submit/update application data while status is `applied` or `rejected`.
 - Identity is derived from the authenticated Pandit session; another profile cannot be selected by request payload.
 
+## Pandit availability endpoints
+- `GET /api/v1/pandit/availability` — read the signed-in Pandit's weekly slots.
+- `PUT /api/v1/pandit/availability` with `{ "items": [{ "weekday": 1, "startTime": "09:00", "endTime": "17:00" }] }` — replace the complete weekly schedule. Weekday uses 0=Sunday through 6=Saturday; times are 24-hour `HH:MM` in `Asia/Kolkata`. Overlapping slots and invalid times are rejected. An empty list clears all slots. Every update is audit logged.
+
 ## Admin / Reviewer endpoints
 Require Admin audience and `pandits:manage` permission:
 - `GET /api/v1/admin/pandits?status=applied`
@@ -17,4 +21,4 @@ Require Admin audience and `pandits:manage` permission:
 Allowed transitions are enforced server-side and every transition writes an immutable event and audit record. Rejection requires a reason. Verification/activation is blocked until both identity and qualification document records are approved.
 
 ## Important limitations
-This API does not yet implement account self-registration/OTP, private object-storage upload, the trusted scanner integration that marks files clean/infected, authenticated document download, or booking availability. The Admin portal now exposes pending document approve/reject actions for document records already present in the database; this is not a substitute for secure file upload, content inspection or malware scanning. Do not create public Pandit profiles or accept bookings based solely on an application. Document metadata is never returned with storage keys; the detailed admin response returns review metadata only. Secure private object-storage upload, file inspection/scanning and short-lived authenticated downloads must be completed before accepting real identity documents.
+This API does not yet implement account self-registration/OTP, private object-storage upload, the trusted scanner integration that marks files clean/infected, authenticated document download, or customer booking availability. Pandit weekly availability settings are implemented, but they do not create or accept bookings. The Admin portal now exposes pending document approve/reject actions for document records already present in the database; this is not a substitute for secure file upload, content inspection or malware scanning. Do not create public Pandit profiles or accept bookings based solely on an application. Document metadata is never returned with storage keys; the detailed admin response returns review metadata only. Secure private object-storage upload, file inspection/scanning and short-lived authenticated downloads must be completed before accepting real identity documents.
