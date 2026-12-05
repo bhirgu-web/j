@@ -7,11 +7,12 @@ import { hashPassword, hashSessionToken, verifyPassword } from "./password";
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 type AuthUser = { id:string; username:string; display_name:string; password_hash:string; must_change_password:boolean; roles:string[] };
-export type PortalAudience = "admin" | "super_admin" | "pandit";
+export type PortalAudience = "admin" | "super_admin" | "pandit" | "customer";
 const PORTAL_ROLES: Record<PortalAudience,string[]> = {
   admin:["admin","support","finance","reviewer"],
   super_admin:["super_admin"],
   pandit:["pandit"],
+  customer:["customer"],
 };
 @Injectable()
 export class AuthService {
@@ -34,7 +35,7 @@ export class AuthService {
     if(actual.length!==expected.length||!timingSafeEqual(actual,expected))throw new UnauthorizedException("Invalid session.");
     try {
       const payload=JSON.parse(Buffer.from(body,"base64url").toString("utf8"));
-      if(typeof payload.sub!=="string"||typeof payload.exp!=="number"||payload.exp<Date.now()||!["admin","super_admin","pandit"].includes(payload.aud))throw new UnauthorizedException("Session expired.");
+      if(typeof payload.sub!=="string"||typeof payload.exp!=="number"||payload.exp<Date.now()||!["admin","super_admin","pandit","customer"].includes(payload.aud))throw new UnauthorizedException("Session expired.");
       return payload;
     } catch { throw new UnauthorizedException("Invalid session."); }
   }
@@ -68,6 +69,21 @@ export class AuthService {
     if(!user)throw new UnauthorizedException("Session is invalid or expired.");
     await this.database.query("UPDATE auth_sessions SET last_used_at=now() WHERE token_hash=$1",[hashSessionToken(token)]);
     return {...user,session_audience:payload.aud};
+  }
+  async issueCustomerSession(userId:string) {
+    const result=await this.database.query<{id:string;phone_e164:string;display_name:string;roles:string[]}>(
+      `SELECT u.id,u.phone_e164,u.display_name,
+              COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
+       FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
+       WHERE u.id=$1 AND u.status='active' AND u.phone_verified_at IS NOT NULL
+       GROUP BY u.id`,[userId]);
+    const user=result.rows[0];
+    if(!user||!user.roles.includes("customer"))throw new UnauthorizedException("Customer account is not active.");
+    const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
+    const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:"customer"});
+    await this.database.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
+    await this.database.query("UPDATE users SET last_login_at=now() WHERE id=$1",[user.id]);
+    return {accessToken,expiresAt:expiresAt.toISOString(),user:{id:user.id,phoneNumber:user.phone_e164,displayName:user.display_name}};
   }
   async logout(token:string) {
     await this.database.query("DELETE FROM auth_sessions WHERE token_hash=$1",[hashSessionToken(token)]);
