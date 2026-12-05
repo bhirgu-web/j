@@ -1,6 +1,6 @@
 export type Gateway = "cashfree" | "razorpay";
 export type GatewayHealth = "healthy" | "degraded" | "down" | "unknown";
-export type PriorAttemptStatus = "none" | "pending" | "unknown" | "succeeded" | "failed";
+export type PriorAttemptStatus = "none" | "pending" | "authorized" | "unknown" | "succeeded" | "failed";
 export type FailureKind = "provider_unavailable" | "customer_declined" | "validation" | "other" | null;
 
 export type GatewayRouteDecision =
@@ -31,7 +31,7 @@ export function decidePaymentGatewayRoute(input: GatewayRouteInput): GatewayRout
   if (priorStatus === "succeeded") {
     return { action: "already_paid", provider: priorProvider, reason: "prior_attempt_succeeded" };
   }
-  if (priorStatus === "pending" || priorStatus === "unknown") {
+  if (priorStatus === "pending" || priorStatus === "authorized" || priorStatus === "unknown") {
     return { action: "reconcile", provider: priorProvider, reason: "prior_attempt_unresolved" };
   }
   if (priorStatus === "failed" && input.priorFailureKind === "customer_declined") {
