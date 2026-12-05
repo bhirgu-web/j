@@ -8,7 +8,7 @@ export type GatewayRouteDecision =
   | { action: "reconcile"; provider: Gateway; reason: "prior_attempt_unresolved" }
   | { action: "already_paid"; provider: Gateway; reason: "prior_attempt_succeeded" }
   | { action: "do_not_retry"; provider: Gateway; reason: "customer_declined" | "non_retryable_failure" }
-  | { action: "unavailable"; reason: "both_gateways_unavailable" | "backup_disabled" };
+  | { action: "unavailable"; reason: "both_gateways_unavailable" | "backup_disabled" | "failover_disabled" };
 
 export interface GatewayRouteInput {
   primaryHealth: GatewayHealth;
@@ -44,8 +44,14 @@ export function decidePaymentGatewayRoute(input: GatewayRouteInput): GatewayRout
   if (input.primaryHealth !== "down") {
     return { action: "use_gateway", provider: "cashfree", reason: "primary_healthy" };
   }
-  if (!input.automaticFailoverEnabled || !input.backupEnabled || input.backupHealth === "down") {
-    return { action: "unavailable", reason: input.backupEnabled ? "both_gateways_unavailable" : "backup_disabled" };
+  if (!input.automaticFailoverEnabled) {
+    return { action: "unavailable", reason: "failover_disabled" };
+  }
+  if (!input.backupEnabled) {
+    return { action: "unavailable", reason: "backup_disabled" };
+  }
+  if (input.backupHealth !== "healthy") {
+    return { action: "unavailable", reason: "both_gateways_unavailable" };
   }
 
   return {
