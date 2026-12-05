@@ -62,7 +62,7 @@ export default function CustomerAccountPage() {
     const data=await response.json(); if(!response.ok) { setError(data.message||"डिफ़ॉल्ट पता अपडेट नहीं हुआ।"); return; }
     await loadAddresses(); setMessage("डिफ़ॉल्ट पता अपडेट हो गया है।");
   }
-  async function logout() { await fetch("/api/customer/auth/logout",{method:"POST"}); router.replace("/"); router.refresh(); }
+  async function logout() { try { const response=await fetch("/api/customer/auth/logout",{method:"POST"}); if(!response.ok) { router.replace("/login?logout=server-pending"); router.refresh(); return; } router.replace("/"); router.refresh(); } catch { router.replace("/login?logout=server-pending"); router.refresh(); } }
   if (busy && !profile) return <main className="customer-account-page"><p>आपकी जानकारी लोड हो रही है…</p></main>;
   if (!profile) return null;
   return <main className="customer-account-page">
