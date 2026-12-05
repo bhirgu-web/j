@@ -17,8 +17,6 @@ test("Pandit document upload intents are disabled unless explicitly enabled", as
   } finally {
     if (previous === undefined) delete process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED;
     else process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = previous;
-    if (previousScanner === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER;
-    else process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = previousScanner;
   }
 });
 
@@ -37,5 +35,7 @@ test("Pandit raw document upload rejects oversized streams before database or st
   } finally {
     if (previous === undefined) delete process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED;
     else process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = previous;
+    if (previousScanner === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER;
+    else process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = previousScanner;
   }
 });
