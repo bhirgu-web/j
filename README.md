@@ -4,14 +4,17 @@ An independent, India-first Sanatan Dharma and Jyotish platform. This repository
 
 ## Workspace
 
-- `apps/web`: Next.js public website and future customer, pandit and admin portals.
-- `apps/api`: NestJS API foundation.
-- `apps/mobile`: Expo / React Native Android-first customer app.
-- `docs/`: architecture, roadmap and security baselines.
+- apps/web: customer-facing Next.js website foundation.
+- apps/api: shared NestJS API foundation.
+- apps/mobile: dedicated Expo / React Native Customer app.
+- apps/pandit-mobile: separate Expo / React Native Pandit app.
+- docs/: architecture, roadmap, security and app plans.
+
+Production surfaces: customer website on root/www; Pandit web portal on pandit; Admin portal on admin; Super Admin portal on superadmin. Admin and Super Admin are web-only in the approved scope. Customer and Pandit have separate mobile apps.
 
 ## Requirements
 
-- Node.js 22.11+
+- Node.js 22.13+
 - pnpm 10+
 
 ## Local development
@@ -20,9 +23,11 @@ An independent, India-first Sanatan Dharma and Jyotish platform. This repository
 pnpm install
 pnpm dev:web
 pnpm dev:api
+pnpm dev:mobile
+pnpm dev:pandit-mobile
 ```
 
-The web app runs on the Next.js default development port. The API listens on port 4000 and exposes `GET /api/v1/health`.
+The API listens on port 4000 and exposes GET /api/v1/health/live and GET /api/v1/health/ready.
 
 ## Product commitments
 
@@ -34,12 +39,12 @@ The web app runs on the Next.js default development port. The API listens on por
 - Donations, fees, commissions, refunds and pandit settlements must be transparent.
 - No unsupported claim of temple affiliation, certification, tax benefit or guaranteed spiritual outcome.
 
-See [Mobile App plan](docs/MOBILE_APP.md) for the Android app architecture and Google Play release checklist.
+See docs/MOBILE_APP.md for the separate Customer and Pandit app architecture and release checklist.
 
 ## Security
 
-Never commit secrets, private customer birth details, identity documents, payment credentials or production data. Configure secrets through the deployment provider's secret manager. The health endpoint is an infrastructure check, not a production-readiness certification.
+Never commit secrets, private customer birth details, identity documents, payment credentials or production data. Configure secrets through the deployment provider's secret manager. Health endpoints are infrastructure checks, not production-readiness certification.
 
 ## Current status
 
-This is an initial runnable application scaffold. Database, authentication, booking, payment, finance, production hosting and domain are not yet configured or LIVE.
+This is an initial runnable scaffold. Database, authentication, booking, payment, finance, production hosting and domain are not yet configured or LIVE. Separate app/portal foundations must pass CI and security review before release.
