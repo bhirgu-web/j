@@ -1,0 +1,87 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { ConflictException } from "@nestjs/common";
+import { DatabaseService } from "../database/database.service";
+import { CoinWalletService } from "./coin-wallet.service";
+
+function makeWalletService(initialBalance: number) {
+  let balance = initialBalance;
+  const transactions = new Map<string, Record<string, unknown>>();
+  let transactionCounter = 0;
+  const client = {
+    async query(sql: string, values: unknown[] = []) {
+      if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [], rowCount: 0 };
+      if (sql.includes("FROM coin_transactions WHERE idempotency_key")) {
+        const row = transactions.get(String(values[0]));
+        return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
+      }
+      if (sql.includes("FROM bookings WHERE id=$1")) {
+        return { rows: [{ customer_id: "customer-1", status: "in_progress" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM consultation_coin_sessions")) {
+        return { rows: [{ id: "session-1" }], rowCount: 1 };
+      }
+      if (sql.startsWith("INSERT INTO coin_wallets")) return { rows: [], rowCount: 0 };
+      if (sql.includes("FROM coin_wallets WHERE customer_id")) {
+        return { rows: [{ id: "wallet-1", customer_id: "customer-1", balance_coins: String(balance), version: "0" }], rowCount: 1 };
+      }
+      if (sql.startsWith("UPDATE coin_wallets SET balance_coins")) {
+        balance = Number(values[0]);
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO coin_transactions")) {
+        const row = {
+          id: `tx-${++transactionCounter}`,
+          customer_id: "customer-1",
+          booking_id: String(values[4]),
+          direction: "debit",
+          reason: "consultation_spend",
+          amount_coins: String(values[2]),
+          balance_after: String(values[3]),
+          idempotency_key: String(values[5]),
+        };
+        transactions.set(String(values[5]), row);
+        return { rows: [row], rowCount: 1 };
+      }
+      throw new Error(`Unexpected SQL in test: ${sql}`);
+    },
+    release() {},
+  };
+  const database = {
+    getPool: () => ({ connect: async () => client }),
+  } as unknown as DatabaseService;
+  return { service: new CoinWalletService(database), getBalance: () => balance };
+}
+
+test("consultation debit is atomic and records resulting balance", async () => {
+  const fixture = makeWalletService(100);
+  const result = await fixture.service.spendForConsultation({
+    customerId: "customer-1", bookingId: "booking-1", amountCoins: 30, idempotencyKey: "consult-1-tick-1",
+  });
+  assert.equal(result.debitedCoins, 30);
+  assert.equal(result.balanceAfter, 70);
+  assert.equal(result.duplicate, false);
+  assert.equal(fixture.getBalance(), 70);
+});
+
+test("repeated consultation debit with the same idempotency key is not charged twice", async () => {
+  const fixture = makeWalletService(100);
+  const input = { customerId: "customer-1", bookingId: "booking-1", amountCoins: 30, idempotencyKey: "consult-1-tick-1" };
+  const first = await fixture.service.spendForConsultation(input);
+  const second = await fixture.service.spendForConsultation(input);
+  assert.equal(first.balanceAfter, 70);
+  assert.equal(second.balanceAfter, 70);
+  assert.equal(second.duplicate, true);
+  assert.equal(fixture.getBalance(), 70);
+});
+
+test("insufficient balance rejects a consultation debit", async () => {
+  const fixture = makeWalletService(5);
+  await assert.rejects(
+    fixture.service.spendForConsultation({
+      customerId: "customer-1", bookingId: "booking-1", amountCoins: 6, idempotencyKey: "consult-1-tick-2",
+    }),
+    ConflictException,
+  );
+  assert.equal(fixture.getBalance(), 5);
+});
