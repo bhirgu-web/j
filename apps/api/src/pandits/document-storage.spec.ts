@@ -66,3 +66,13 @@ test("R2 adapter signs GET against the exact immutable object version", async ()
   assert.equal(requestUrl?.searchParams.get("versionId"), "version/with space");
   assert.match(authorization, /SignedHeaders=host;x-amz-content-sha256;x-amz-date/);
 });
+
+test("R2 adapter signs DELETE for the exact immutable object version", async () => {
+  let requestUrl: URL | undefined;
+  const adapter = new CloudflareR2StorageAdapter({ ...options, fetcher: async (input) => {
+    requestUrl = new URL(input instanceof Request ? input.url : String(input));
+    return new Response(null, { status: 204 });
+  }});
+  await adapter.deleteObject("pandit-documents/123e4567-e89b-12d3-a456-426614174000", "version/with space");
+  assert.equal(requestUrl?.searchParams.get("versionId"), "version/with space");
+});
