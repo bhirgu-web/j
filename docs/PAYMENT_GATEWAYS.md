@@ -113,3 +113,20 @@ Consultations with verified Pandits use a prepaid customer coin wallet. The wall
 - On network interruption/reconnect, reconcile the authoritative session and ledger state before allowing continuation; never double-charge for the same interval.
 
 The exact minimum starting balance, coin-to-INR valuation, rate granularity, rounding, warning threshold calculation, refunds/cancellations and Pandit earnings conversion remain configurable/policy decisions and must not be hardcoded until approved. This rule applies to video, voice and chat in Phase 1.
+
+
+## Phase 1 private consultation communication policy (approved)
+
+All customer–Pandit consultation communication must remain inside the Karma Phal Jyotish website or official mobile applications.
+
+- Provide video, voice/audio and text messaging only through the platform's authenticated consultation experience.
+- Do not reveal either party's personal phone number, email address or other direct contact details to the other party through profiles, booking details, call/chat UI, notifications, receipts or support surfaces.
+- Do not provide direct phone/email exchange, personal WhatsApp/Telegram handles, external calling links or off-platform contact handoffs as part of a consultation.
+- Use platform-mediated session identifiers and in-app notifications. Where a communication provider requires a phone number or email behind the scenes, keep it server-side and never expose it to the other participant.
+- Apply server-side authorization so only the customer and assigned Pandit can join/read/send within their consultation; staff access must be permission-controlled and audited.
+- Add reasonable safeguards to chat for phone numbers, email addresses, messaging handles and obvious attempts to move the conversation off-platform. Warn the sender and prevent or mask detected contact details where reliable. Do not claim perfect detection: users may try obfuscation, images, spoken details or coded text.
+- Do not record or transcribe calls by default. Any future recording/transcription requires a separate explicit policy, lawful basis, notice and consent.
+- Provide an in-platform report/block/escalation route for privacy or off-platform solicitation concerns, with moderation and audit workflow.
+- This restriction applies to video, audio/voice and messages for all Phase 1 consultations. It does not prevent legitimate platform customer support from contacting a user through the user's separately held account contact details.
+
+The platform must not promise that all spoken or visual contact-sharing can be technically prevented. Phase 1 controls should protect account data, limit exposure, moderate detectable chat attempts and provide reporting/enforcement.
