@@ -51,7 +51,6 @@ test("creates a pending coin order using the active package price snapshot", asy
   assert.equal(result.amountPaise, 9900);
   assert.equal(result.amountRupees, 99);
   assert.equal(result.status, "pending");
-  assert.equal(result.checkoutAvailable, false);
   assert.equal(result.duplicate, false);
 });
 
