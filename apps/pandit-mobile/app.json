@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Karma Phal Jyotish Pandit",
+    "slug": "karma-phal-jyotish-pandit",
+    "scheme": "karmaphaljyotish-pandit",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.karmaphaljyotish.pandit",
+      "versionCode": 1
+    },
+    "ios": {
+      "bundleIdentifier": "com.karmaphaljyotish.pandit",
+      "supportsTablet": true
+    },
+    "extra": {
+      "apiBaseUrl": "http://localhost:4000/api/v1"
+    }
+  }
+}
