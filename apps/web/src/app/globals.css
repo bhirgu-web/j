@@ -237,3 +237,14 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .customer-account-header>button{padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);cursor:pointer}
 .customer-account-card{max-width:600px;margin:35px auto}
 @media(max-width:560px){.customer-auth-card,.customer-account-card{padding:25px 20px}.customer-auth-card h1,.customer-account-card h1{font-size:25px}}
+
+.customer-address-section{max-width:980px;margin:30px auto}.customer-address-section>h2{font-size:25px;margin:0 0 8px}.customer-address-section>p{color:var(--muted);font-size:13px;margin-bottom:20px}
+.customer-address-card{display:flex;justify-content:space-between;gap:20px;padding:18px 20px;margin:12px 0;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.customer-address-card strong{font-size:14px}.customer-address-card strong span{margin-left:8px;padding:4px 8px;border-radius:15px;background:var(--cream);color:var(--saffron);font-size:10px}.customer-address-card p{color:var(--muted);font-size:12px;line-height:1.8}
+.customer-address-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.customer-address-actions button{padding:8px 11px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--saffron);font-size:11px;cursor:pointer}
+.customer-address-form{margin-top:20px;padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}.customer-address-form h3{margin:0 0 18px;font-size:17px}
+.customer-address-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.customer-address-grid label{display:grid;gap:7px;color:var(--ink);font-size:11px;font-weight:700}.customer-address-grid input{width:100%;height:42px;padding:0 11px;border:1px solid var(--line);border-radius:7px;background:var(--paper);font:inherit;color:var(--ink)}
+.customer-default-check{display:flex;align-items:center;gap:8px;margin:15px 0;color:var(--muted);font-size:12px}.customer-default-check input{accent-color:var(--saffron)}
+.customer-address-form>button{height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--saffron);color:white;font-weight:700;cursor:pointer}.customer-address-form>button:disabled{opacity:.6}
+.customer-feedback{max-width:600px;margin:12px auto}
+@media(max-width:600px){.customer-address-card{flex-direction:column}.customer-address-grid{grid-template-columns:1fr}.customer-address-form{padding:17px}}
