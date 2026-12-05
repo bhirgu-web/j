@@ -61,10 +61,15 @@ export class CoinPurchaseService {
       attempt_status: string | null;
       provider_order_id: string | null;
       updated_at: Date | string | null;
+      coins_credited: boolean;
     }>(
       `SELECT o.id,o.order_number,o.coin_amount,o.amount_paise,o.currency,o.status,o.created_at,o.paid_at,
               p.id AS payment_id,p.status AS payment_status,
-              pa.provider,pa.status AS attempt_status,pa.provider_order_id,p.updated_at
+              pa.provider,pa.status AS attempt_status,p.updated_at,
+              EXISTS (
+                SELECT 1 FROM coin_transactions ct
+                WHERE ct.coin_purchase_order_id=o.id AND ct.reason='purchase'
+              ) AS coins_credited
        FROM coin_purchase_orders o
        LEFT JOIN payments p ON p.coin_purchase_order_id=o.id
        LEFT JOIN LATERAL (
@@ -90,11 +95,13 @@ export class CoinPurchaseService {
         status: order.payment_status,
         provider: order.provider,
         attemptStatus: order.attempt_status,
-        providerOrderId: order.provider_order_id,
       } : null,
       paidAt: order.paid_at,
       createdAt: order.created_at,
       updatedAt: order.updated_at,
+      coinsCredited: order.coins_credited,
+      actionRequired: order.payment_status === "needs_reconciliation" ||
+        order.attempt_status === "needs_reconciliation" || order.attempt_status === "unknown",
     };
   }
 
