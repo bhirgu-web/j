@@ -230,6 +230,14 @@ test("customer OTP delivery, verification, session authentication and logout wor
     assert.equal(sent.success, true);
     assert.match(deliveredOtp ?? "", /^\d{6}$/);
 
+    const incorrectOtp = deliveredOtp === "000000" ? "000001" : "000000";
+    await assert.rejects(() => otpService.verifyOtp(phone, incorrectOtp));
+    const attemptState = await pool!.query<{ attempts: number }>(
+      "SELECT attempts FROM customer_otp_challenges WHERE phone_e164=$1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1",
+      [phone],
+    );
+    assert.equal(Number(attemptState.rows[0]?.attempts), 1, "a failed OTP attempt must be persisted");
+
     const verified = await otpService.verifyOtp(phone, deliveredOtp!);
     createdUserId = verified.user.id;
     assert.equal(verified.user.phoneNumber, phone);
