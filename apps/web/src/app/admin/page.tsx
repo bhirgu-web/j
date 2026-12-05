@@ -7,6 +7,7 @@ const API="/api/admin";
 type AdminUser={id:string;username:string;display_name:string;status:string;roles:string[];created_at:string};
 type ThemeRow={code:string;name:string;description:string;is_available:boolean;is_active:boolean};
 type FeatureRow={feature_key:string;name:string;description:string;is_enabled:boolean;is_visible:boolean;sort_order:number};
+type CmsPage={id:string;slug:string;status:string;translations:{locale:string;title:string}[]};
 const roleLabels:Record<string,string>={admin:"Administrator",support:"Support",finance:"Finance",reviewer:"Verification Reviewer",super_admin:"Super Admin"};
 
 export default function AdminDashboardPage(){
@@ -15,6 +16,12 @@ export default function AdminDashboardPage(){
   const [users,setUsers]=useState<AdminUser[]>([]);
   const [themes,setThemes]=useState<ThemeRow[]>([]);
   const [features,setFeatures]=useState<FeatureRow[]>([]);
+  const [pages,setPages]=useState<CmsPage[]>([]);
+  const [pageSlug,setPageSlug]=useState("");
+  const [pageTitleHi,setPageTitleHi]=useState("");
+  const [pageTitleEn,setPageTitleEn]=useState("");
+  const [pageDescriptionHi,setPageDescriptionHi]=useState("");
+  const [pageStatus,setPageStatus]=useState("draft");
   const [savingKey,setSavingKey]=useState("");
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(true);
@@ -41,8 +48,8 @@ export default function AdminDashboardPage(){
       const roles: string[]=me.roles??[];
       if(roles.includes("super_admin"))setUsers(await api("/auth/users"));
       if(roles.includes("super_admin")||roles.includes("admin")){
-        const [themeRows,featureRows]=await Promise.all([api("/website/themes"),api("/website/features")]);
-        setThemes(themeRows);setFeatures(featureRows);
+        const [themeRows,featureRows,pageRows]=await Promise.all([api("/website/themes"),api("/website/features"),api("/website/pages")]);
+        setThemes(themeRows);setFeatures(featureRows);setPages(pageRows);
       }
     }catch(e){setError(e instanceof Error?e.message:"डेटा लोड नहीं हुआ।");}
     finally{setLoading(false);}
@@ -61,6 +68,24 @@ export default function AdminDashboardPage(){
       setFeatures(current=>current.map(item=>item.feature_key===feature.feature_key?updated:item));
       setNotice(`${feature.name} की सेटिंग अपडेट हो गई।`);
     }catch(e){setError(e instanceof Error?e.message:"Feature सेटिंग अपडेट नहीं हुई।");}
+    finally{setSavingKey("");}
+  }
+  async function createPage(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();setError("");setNotice("");setSavingKey("cms");
+    try{
+      await api("/website/pages",{method:"POST",body:JSON.stringify({slug:pageSlug,titleHi:pageTitleHi,descriptionHi:pageDescriptionHi,titleEn:pageTitleEn,status:pageStatus})});
+      setPageSlug("");setPageTitleHi("");setPageTitleEn("");setPageDescriptionHi("");setPageStatus("draft");
+      setNotice("CMS पेज सेव हो गया।");await load();
+    }catch(e){setError(e instanceof Error?e.message:"CMS पेज सेव नहीं हुआ।");}
+    finally{setSavingKey("");}
+  }
+  async function togglePageStatus(page:CmsPage){
+    setError("");setNotice("");setSavingKey(page.id);
+    try{
+      const status=page.status==="published"?"draft":"published";
+      await api(`/website/pages/${page.id}`,{method:"PATCH",body:JSON.stringify({status})});
+      setNotice(`पेज की स्थिति ${status} कर दी गई।`);await load();
+    }catch(e){setError(e instanceof Error?e.message:"पेज की स्थिति अपडेट नहीं हुई।");}
     finally{setSavingKey("");}
   }
   async function createUser(e:FormEvent<HTMLFormElement>){
@@ -105,6 +130,25 @@ export default function AdminDashboardPage(){
           <article><span>Project Status</span><strong>Development</strong><small>अभी LIVE नहीं</small></article>
         </div>
         {(user?.roles?.includes("super_admin")||user?.roles?.includes("admin"))&&<>
+          <section className="admin-panel" id="cms">
+            <div className="admin-panel-heading"><div><span className="admin-eyebrow">CONTENT MANAGEMENT</span><h2>Website Pages (CMS)</h2><p>Hindi-first pages बनाएँ; English translation वैकल्पिक है। Publishing के लिए Hindi title जरूरी है।</p></div></div>
+            <form className="admin-cms-form" onSubmit={createPage}>
+              <label>Page URL Slug<input value={pageSlug} onChange={e=>setPageSlug(e.target.value)} placeholder="about-us" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={80} required /></label>
+              <label>Hindi Page Title<input value={pageTitleHi} onChange={e=>setPageTitleHi(e.target.value)} maxLength={180} required /></label>
+              <label>English Page Title (optional)<input value={pageTitleEn} onChange={e=>setPageTitleEn(e.target.value)} maxLength={180} /></label>
+              <label>Hindi Description<textarea value={pageDescriptionHi} onChange={e=>setPageDescriptionHi(e.target.value)} rows={2}/></label>
+              <label>Initial Status<select value={pageStatus} onChange={e=>setPageStatus(e.target.value)}><option value="draft">Draft</option><option value="published">Published</option></select></label>
+              <button disabled={savingKey==="cms"}>{savingKey==="cms"?"Saving…":"＋ Create CMS Page"}</button>
+            </form>
+            <div className="admin-cms-list">
+              {pages.map(page=><article key={page.id}>
+                <div><strong>{page.translations.find(t=>t.locale==="hi")?.title??page.translations[0]?.title??page.slug}</strong><small>/{page.slug} · {page.translations.map(t=>t.locale.toUpperCase()).join(" / ")}</small></div>
+                <span className={page.status==="published"?"status-active":"status-suspended"}>{page.status}</span>
+                <button className="admin-table-action" disabled={savingKey===page.id} onClick={()=>void togglePageStatus(page)}>{page.status==="published"?"Move to Draft":"Publish"}</button>
+              </article>)}
+              {!pages.length&&<p className="admin-muted">अभी कोई CMS page नहीं है। ऊपर से पहला पेज बनाएँ।</p>}
+            </div>
+          </section>
           <section className="admin-panel">
             <div className="admin-panel-heading"><div><span className="admin-eyebrow">WEBSITE APPEARANCE</span><h2>Theme Settings</h2><p>तीनों Themes एक ही वेबसाइट और कंटेंट पर काम करती हैं।</p></div><span className="admin-role-pill">One active theme</span></div>
             <div className="admin-theme-grid">
