@@ -39,8 +39,62 @@ export class CoinPurchaseService {
       currency: order.currency,
       status: order.status,
       createdAt: order.created_at,
-      checkoutAvailable: false,
-      checkoutMessage: "Payment checkout is not enabled yet. No payment has been initiated.",
+    };
+  }
+
+  async getOrderStatus(customerId: string, orderId: string) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) {
+      throw new BadRequestException("A valid wallet purchase order ID is required.");
+    }
+    const result = await this.database.query<{
+      id: string;
+      order_number: string;
+      coin_amount: string;
+      amount_paise: string;
+      currency: string;
+      status: string;
+      created_at: Date | string;
+      paid_at: Date | string | null;
+      payment_id: string | null;
+      payment_status: string | null;
+      provider: string | null;
+      attempt_status: string | null;
+      provider_order_id: string | null;
+      updated_at: Date | string | null;
+    }>(
+      `SELECT o.id,o.order_number,o.coin_amount,o.amount_paise,o.currency,o.status,o.created_at,o.paid_at,
+              p.id AS payment_id,p.status AS payment_status,
+              pa.provider,pa.status AS attempt_status,pa.provider_order_id,p.updated_at
+       FROM coin_purchase_orders o
+       LEFT JOIN payments p ON p.coin_purchase_order_id=o.id
+       LEFT JOIN LATERAL (
+         SELECT provider,status,provider_order_id
+         FROM payment_attempts WHERE payment_id=p.id
+         ORDER BY created_at DESC LIMIT 1
+       ) pa ON true
+       WHERE o.id=$1 AND o.customer_id=$2`,
+      [orderId, customerId],
+    );
+    const order = result.rows[0];
+    if (!order) throw new NotFoundException("Wallet purchase order not found.");
+    return {
+      id: order.id,
+      orderNumber: order.order_number,
+      coinAmount: Number(order.coin_amount),
+      amountPaise: Number(order.amount_paise),
+      amountRupees: Number(order.amount_paise) / 100,
+      currency: order.currency,
+      status: order.status,
+      payment: order.payment_id ? {
+        id: order.payment_id,
+        status: order.payment_status,
+        provider: order.provider,
+        attemptStatus: order.attempt_status,
+        providerOrderId: order.provider_order_id,
+      } : null,
+      paidAt: order.paid_at,
+      createdAt: order.created_at,
+      updatedAt: order.updated_at,
     };
   }
 
