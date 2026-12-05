@@ -53,3 +53,16 @@ test("R2 HEAD returns server-observed size and checksum metadata", async () => {
   const result = await adapter.headObject("pandit-documents/123e4567-e89b-12d3-a456-426614174000");
   assert.deepEqual(result, { key: "pandit-documents/123e4567-e89b-12d3-a456-426614174000", sizeBytes: fixture.byteLength, etag: "abc123", versionId: null, contentType: "application/pdf", sha256Checksum: checksum });
 });
+
+test("R2 adapter signs GET against the exact immutable object version", async () => {
+  let requestUrl: URL | undefined;
+  let authorization = "";
+  const adapter = new CloudflareR2StorageAdapter({ ...options, fetcher: async (input, init) => {
+    requestUrl = new URL(input instanceof Request ? input.url : String(input));
+    authorization = new Headers(init?.headers).get("authorization") ?? "";
+    return new Response(new ReadableStream({ start(controller) { controller.close(); } }), { status: 200 });
+  }});
+  await adapter.openReadStream("pandit-documents/123e4567-e89b-12d3-a456-426614174000", "version/with space");
+  assert.equal(requestUrl?.searchParams.get("versionId"), "version/with space");
+  assert.match(authorization, /SignedHeaders=host;x-amz-content-sha256;x-amz-date/);
+});
