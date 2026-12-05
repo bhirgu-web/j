@@ -277,4 +277,20 @@ export class CoinWalletService {
       client.release();
     }
   }
+  async listTransactions(customerId: string) {
+    const result = await this.database.query(
+      `SELECT id,direction,reason,amount_coins,balance_after,created_at
+       FROM coin_transactions WHERE customer_id=$1
+       ORDER BY created_at DESC LIMIT 50`,
+      [customerId],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      direction: row.direction,
+      reason: row.reason,
+      amountCoins: Number(row.amount_coins),
+      balanceAfter: Number(row.balance_after),
+      createdAt: row.created_at,
+    }));
+  }
 }
