@@ -4,7 +4,7 @@ const apiBase = () => (process.env.API_INTERNAL_BASE_URL || process.env.API_BASE
 type Context = { params: Promise<{ path: string[] }> };
 async function proxy(request: NextRequest, context: Context) {
   const segments = (await context.params).path;
-  const allowed = new Set(["packages", "orders", "checkout"]);
+  const allowed = new Set(["packages", "orders", "checkout", "transactions"]);
   if (!segments.length || !allowed.has(segments[0])) return NextResponse.json({ message: "यह wallet endpoint उपलब्ध नहीं है।" }, { status: 404 });
   if (request.method !== "GET" && !isSameOriginMutation(request)) return customerOriginDenied();
   const token = request.cookies.get("kfj_customer_session")?.value;
