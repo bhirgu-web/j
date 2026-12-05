@@ -135,7 +135,7 @@ test("document review rejects a document until malware scanning marks it clean",
   });
   await assert.rejects(
     service.reviewDocument("admin-1", "profile-1", "document-1", { status: "approved" }),
-    (error: unknown) => error instanceof Error && error.message.includes("malware scanner"),
+    (error: unknown) => error instanceof Error && error.message.includes("malware scan"),
   );
   assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
   assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_verification_documents")));
