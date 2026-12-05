@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import { after, test } from "node:test";
+import { randomInt } from "node:crypto";
 import { Pool } from "pg";
 
 const connectionString = process.env.DATABASE_URL;
@@ -54,4 +55,84 @@ test("customer OTP rate-limit schema has an update timestamp index", { skip: !po
     "SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename='customer_otp_rate_limits'",
   );
   assert.ok(result.rows.some((row) => row.indexname === "customer_otp_rate_limits_updated_at_idx"));
+});
+
+test("address ownership query cannot delete another customer's address", { skip: !pool }, async () => {
+  const client = await pool!.connect();
+  try {
+    await client.query("BEGIN");
+    const role = await client.query<{ id: string }>("SELECT id FROM roles WHERE code='customer'");
+    const createCustomer = async () => {
+      const phone = `+91${randomInt(6000000000, 9999999999)}`;
+      const user = await client.query<{ id: string }>(
+        `INSERT INTO users(phone_e164,display_name,status,phone_verified_at)
+         VALUES($1,'CI customer','active',now()) RETURNING id`, [phone],
+      );
+      await client.query("INSERT INTO user_roles(user_id,role_id) VALUES($1,$2)", [user.rows[0].id, role.rows[0].id]);
+      const profile = await client.query<{ id: string }>(
+        "INSERT INTO customer_profiles(user_id) VALUES($1) RETURNING id", [user.rows[0].id],
+      );
+      return { userId: user.rows[0].id, profileId: profile.rows[0].id };
+    };
+    const owner = await createCustomer();
+    const other = await createCustomer();
+    const address = await client.query<{ id: string }>(
+      `INSERT INTO customer_addresses(customer_id,recipient_name,phone_e164,address_line1,state,city,pin_code,is_default)
+       VALUES($1,'Owner','+919876543210','Test Road','Rajasthan','Jaipur','302001',true) RETURNING id`,
+      [owner.profileId],
+    );
+    const denied = await client.query(
+      `DELETE FROM customer_addresses a USING customer_profiles cp
+       WHERE a.id=$1 AND a.customer_id=cp.id AND cp.user_id=$2 RETURNING a.id`,
+      [address.rows[0].id, other.userId],
+    );
+    assert.equal(denied.rowCount, 0);
+    const stillExists = await client.query("SELECT id FROM customer_addresses WHERE id=$1", [address.rows[0].id]);
+    assert.equal(stillExists.rowCount, 1);
+    const allowed = await client.query(
+      `DELETE FROM customer_addresses a USING customer_profiles cp
+       WHERE a.id=$1 AND a.customer_id=cp.id AND cp.user_id=$2 RETURNING a.id`,
+      [address.rows[0].id, owner.userId],
+    );
+    assert.equal(allowed.rowCount, 1);
+    await client.query("ROLLBACK");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+});
+
+test("customer can replace the default address without leaving two defaults", { skip: !pool }, async () => {
+  const client = await pool!.connect();
+  try {
+    await client.query("BEGIN");
+    const phone = `+91${randomInt(6000000000, 9999999999)}`;
+    const user = await client.query<{ id: string }>(
+      `INSERT INTO users(phone_e164,display_name,status,phone_verified_at)
+       VALUES($1,'CI customer','active',now()) RETURNING id`, [phone],
+    );
+    const profile = await client.query<{ id: string }>(
+      "INSERT INTO customer_profiles(user_id) VALUES($1) RETURNING id", [user.rows[0].id],
+    );
+    const first = await client.query<{ id: string }>(
+      `INSERT INTO customer_addresses(customer_id,recipient_name,phone_e164,address_line1,state,city,pin_code,is_default)
+       VALUES($1,'First','+919876543210','First Road','Rajasthan','Jaipur','302001',true) RETURNING id`,
+      [profile.rows[0].id],
+    );
+    await client.query("UPDATE customer_addresses SET is_default=false WHERE customer_id=$1", [profile.rows[0].id]);
+    const second = await client.query<{ id: string }>(
+      `INSERT INTO customer_addresses(customer_id,recipient_name,phone_e164,address_line1,state,city,pin_code,is_default)
+       VALUES($1,'Second','+919876543210','Second Road','Rajasthan','Jaipur','302002',true) RETURNING id`,
+      [profile.rows[0].id],
+    );
+    const defaults = await client.query<{ id: string }>(
+      "SELECT id FROM customer_addresses WHERE customer_id=$1 AND is_default=true", [profile.rows[0].id],
+    );
+    assert.deepEqual(defaults.rows.map((row) => row.id), [second.rows[0].id]);
+    assert.notEqual(first.rows[0].id, second.rows[0].id);
+    await client.query("ROLLBACK");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
 });
