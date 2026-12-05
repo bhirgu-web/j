@@ -79,6 +79,18 @@ A provider adapter is configured only in the private API runtime. The selected a
 
 R2 does not provide malware scanning as part of object storage. The scanner provider/engine has not been selected or approved. Keep all uploads disabled until a scanner is chosen and integrated. Scanner must process quarantined objects, bind its verdict to the immutable object version/checksum, authenticate callbacks/results, and fail closed (`scan_failed` is never clean). Do not silently choose a scanner or enable a mock scanner in production.
 
+## Malware scanner implementation baseline
+
+The API now contains a provider-independent `MalwareScanner` contract and a ClamAV `INSTREAM` adapter at `apps/api/src/pandits/document-scanner.ts`. The adapter:
+- streams bytes to a private ClamAV daemon over TCP (no file written to a public web directory);
+- accepts only explicit `stream: OK` as clean and explicit `FOUND` as infected;
+- fails closed when the daemon is not configured/unavailable, times out, returns an unknown response, or the stream exceeds the 10 MiB default limit;
+- reads `CLAMAV_HOST` and `CLAMAV_PORT` only in the private API runtime; never place these settings in browser code.
+
+Unit tests use a local fake TCP daemon and generated in-memory fixtures. They do not upload real documents or require an external scanner. The scanner is registered as an API provider but is not connected to any upload route or document state transition. **Document uploads remain disabled.**
+
+Before enabling production scanning, provision and harden a dedicated ClamAV daemon (private network only, no public TCP exposure), keep virus definitions updated, monitor daemon health and signature age, set CPU/memory/timeout limits, and test with the standard harmless EICAR test fixture in a controlled environment. A clean verdict must be bound by the eventual orchestration layer to the immutable R2 object version and SHA-256 checksum. The adapter alone does not provide that binding or make uploads production-ready.
+
 ## Required tests before launch
 
 - Cross-pandit upload/read/delete attempts are denied.
