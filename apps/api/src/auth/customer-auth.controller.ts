@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { CustomerOtpService } from "./customer-otp.service";
 import { CustomerAuthGuard } from "./customer-auth.guard";
 import { AuthService } from "./auth.service";
@@ -35,7 +35,7 @@ export class CustomerAuthController {
     const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
     const language = body.preferredLanguage === "en" ? "en" : body.preferredLanguage === "hi" ? "hi" : null;
     const dob = body.dateOfBirth === null || body.dateOfBirth === "" ? null : typeof body.dateOfBirth === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.dateOfBirth) ? body.dateOfBirth : undefined;
-    if (fullName.length < 2 || fullName.length > 100 || !language || dob === undefined) throw new Error("Valid name, language and date of birth are required.");
+    if (fullName.length < 2 || fullName.length > 100 || !language || dob === undefined) throw new BadRequestException("Valid name, language and date of birth are required.");
     const result = await this.database.query(
       `UPDATE customer_profiles SET full_name=$1,preferred_language=$2,date_of_birth=$3,updated_at=now()
        WHERE user_id=$4 RETURNING id,user_id,full_name,preferred_language,date_of_birth`,
