@@ -14,9 +14,9 @@
     "typecheck": "pnpm -r typecheck",
     "dev:mobile": "pnpm --filter @karma-phal/mobile start",
     "dev:pandit-mobile": "pnpm --filter @karma-phal/pandit-mobile start",
-    "dev:admin": "pnpm --filter @karma-phal/admin-web dev",
-    "dev:superadmin": "pnpm --filter @karma-phal/superadmin-web dev",
-    "dev:pandit-web": "pnpm --filter @karma-phal/pandit-web dev",
+    "dev:admin": "pnpm --filter @karma-phal/admin-web dev -- -p 3001",
+    "dev:superadmin": "pnpm --filter @karma-phal/superadmin-web dev -- -p 3002",
+    "dev:pandit-web": "pnpm --filter @karma-phal/pandit-web dev -- -p 3003",
     "build:admin": "pnpm --filter @karma-phal/admin-web build",
     "build:superadmin": "pnpm --filter @karma-phal/superadmin-web build",
     "build:pandit-web": "pnpm --filter @karma-phal/pandit-web build"
