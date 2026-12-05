@@ -3,6 +3,7 @@ import { customerOriginDenied, isSameOriginMutation } from "../../../../../lib/c
 const apiBase = () => (process.env.API_INTERNAL_BASE_URL || process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000/api/v1").replace(/\/$/, "");
 type Context = { params: Promise<{ id: string }> };
 export async function PATCH(request: NextRequest, context: Context) {
+  if (!isSameOriginMutation(request)) return customerOriginDenied();
   const token = request.cookies.get("kfj_customer_session")?.value;
   if (!token) return NextResponse.json({ message: "कृपया पहले लॉगिन करें।" }, { status: 401 });
   const { id } = await context.params;
