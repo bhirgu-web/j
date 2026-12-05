@@ -76,7 +76,7 @@ export class AuthService {
     const passwordHash = await hashPassword(newPassword);
     await this.database.query("UPDATE users SET password_hash = $1, must_change_password = false, updated_at = now() WHERE id = $2", [passwordHash, userId]);
     await this.database.query("DELETE FROM auth_sessions WHERE user_id = $1", [userId]);
-    await this.database.query("INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id) VALUES ($1, 'auth.password_changed', 'user', $1)", [userId]);
+    await this.database.query("INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id) VALUES ($1, 'auth.password_changed', 'user', $2)", [userId, userId]);
     return { success: true, message: "Password changed. Please sign in again." };
   }
   async listAdministrators() {
