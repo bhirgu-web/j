@@ -46,7 +46,7 @@ export class PanditService {
      await client.query("UPDATE pandit_verification_documents SET review_status='rejected',reviewed_by=$1,reviewed_at=now(),review_note='Superseded by a resubmitted Pandit application; upload fresh documents for review.' WHERE pandit_profile_id=$2 AND review_status<>'rejected'",[userId,profileId]);
      await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.documents_invalidated_on_resubmission','pandit_profile',$2,$3)",[userId,profileId,JSON.stringify({reason:"rejected_application_resubmitted"})]);
     }
-    await client.query(\`UPDATE pandit_profiles SET public_name=$1,legal_name=$2,phone_e164=$3,email=$4,bio=$5,experience_years=$6,qualifications=$7::jsonb,sampradaya=$8,languages=$9,address=$10::jsonb,verification_status='applied',application_submitted_at=now(),rejection_reason=NULL,updated_at=now() WHERE id=$11`,
+    await client.query(`UPDATE pandit_profiles SET public_name=$1,legal_name=$2,phone_e164=$3,email=$4,bio=$5,experience_years=$6,qualifications=$7::jsonb,sampradaya=$8,languages=$9,address=$10::jsonb,verification_status='applied',application_submitted_at=now(),rejection_reason=NULL,updated_at=now() WHERE id=$11`,
      [v.publicName,v.legalName,v.phoneE164,v.email,v.bio,v.experienceYears,JSON.stringify(v.qualifications),v.sampradaya,v.languages,JSON.stringify(v.address),profileId]);
     await client.query("DELETE FROM service_areas WHERE pandit_profile_id=$1",[profileId]);
    }else{
