@@ -69,7 +69,7 @@ export class PanditOtpService {
   }
   async verifyOtp(phoneInput:unknown,otpInput:unknown){
     const phone=this.normalizePhone(phoneInput);
-    if(typeof otpInput!=="string"||!/^\\d{6}$/.test(otpInput))throw new BadRequestException("Enter the 6-digit OTP.");
+    if(typeof otpInput!=="string"||!/^[0-9]{6}$/.test(otpInput))throw new BadRequestException("Enter the 6-digit OTP.");
     const client=await this.db.getPool().connect();let userId:string|undefined;
     try{
       await client.query("BEGIN");
