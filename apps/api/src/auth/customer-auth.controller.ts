@@ -152,7 +152,6 @@ export class CustomerAuthController {
   }
 
   @UseGuards(CustomerAuthGuard)
-  @UseGuards(CustomerAuthGuard)
   @Post("logout")
   logout(@Req() request: { headers: { authorization?: string } }) {
     const authorization = request.headers.authorization;
