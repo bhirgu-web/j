@@ -17,7 +17,7 @@ export class PanditService {
   const languages=Array.isArray(input.languages)?input.languages.filter((x):x is string=>typeof x==="string").map(x=>x.trim().slice(0,40)).filter(Boolean).slice(0,10):["hi"];
   const rawAddress=input.address&&typeof input.address==="object"&&!Array.isArray(input.address)?input.address as Record<string,unknown>:{};
   const address={state:textValue(rawAddress.state,100),district:textValue(rawAddress.district,100),city:textValue(rawAddress.city,100),pinCode:textValue(rawAddress.pinCode,6)};
-  if(address.pinCode&&!/^\\d{6}$/.test(address.pinCode))throw new BadRequestException("Address PIN code must contain six digits.");
+  if(address.pinCode&&!/^[0-9]{6}$/.test(address.pinCode))throw new BadRequestException("Address PIN code must contain six digits.");
   if(Array.isArray(input.qualifications)&&input.qualifications.length>20)throw new BadRequestException("You can enter up to 20 qualifications.");
   if(Array.isArray(input.languages)&&input.languages.length>10)throw new BadRequestException("You can enter up to 10 languages.");
   if(Array.isArray(input.serviceAreas)&&input.serviceAreas.length>50)throw new BadRequestException("You can enter up to 50 service areas.");
@@ -91,4 +91,27 @@ export class PanditService {
    return {success:true,profileId,verificationStatus:next};
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
+ async reviewDocument(actorId:string,profileId:string,documentId:string,input:{status?:unknown;reason?:unknown}){
+  const status=typeof input.status==="string"?input.status:"";
+  const reason=textValue(input.reason,1000);
+  if(!["approved","rejected"].includes(status))throw new BadRequestException("Document review status must be approved or rejected.");
+  if(status==="rejected"&&!reason)throw new BadRequestException("A rejection reason is required.");
+  const client=await this.db.getPool().connect();
+  try{
+   await client.query("BEGIN");
+   const found=await client.query<{id:string;document_type:string;review_status:string}>(
+    "SELECT id,document_type,review_status FROM pandit_verification_documents WHERE id=$1 AND pandit_profile_id=$2 FOR UPDATE",
+    [documentId,profileId]);
+   const document=found.rows[0];
+   if(!document)throw new NotFoundException("Verification document not found for this application.");
+   if(document.review_status!=="pending")throw new BadRequestException("Only pending documents can be reviewed.");
+   await client.query("UPDATE pandit_verification_documents SET review_status=$1,reviewed_by=$2,reviewed_at=now(),review_note=$3 WHERE id=$4",
+    [status,actorId,reason||null,documentId]);
+   await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'pandit_verification_document',$3,$4)",
+    [actorId,"pandit.document_"+status,documentId,JSON.stringify({profileId,documentType:document.document_type,reason:reason||null})]);
+   await client.query("COMMIT");
+   return {success:true,documentId,reviewStatus:status};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ }
+
 }
