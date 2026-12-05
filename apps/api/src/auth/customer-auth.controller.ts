@@ -152,8 +152,13 @@ export class CustomerAuthController {
   }
 
   @UseGuards(CustomerAuthGuard)
+  @UseGuards(CustomerAuthGuard)
   @Post("logout")
-  logout(@Req() request: { headers: { authorization: string } }) {
-    return this.auth.logout(request.headers.authorization.slice(7));
+  logout(@Req() request: { headers: { authorization?: string } }) {
+    const authorization = request.headers.authorization;
+    if (typeof authorization !== "string" || !authorization.startsWith("Bearer ")) {
+      throw new BadRequestException("Customer session is required.");
+    }
+    return this.auth.logout(authorization.slice(7));
   }
 }
