@@ -67,3 +67,5 @@ Protected endpoints (permission `coins:manage`):
 - `PATCH /api/v1/admin/consultation-coin-rates/:id` — update supplied fields.
 
 A rate is scoped to a service, optional Pandit profile (null means the service-wide default), and one consultation mode (`video`, `audio`, or `chat`). Admin configures `billingUnit` as an identifier, integer `coinsPerUnit`, integer `minimumStartBalanceCoins`, and activation state. The warning threshold remains database-controlled at 60 seconds. All changes are audit logged. These are configuration records only: no live booking/session billing worker or video/audio/chat transport enforcement is enabled by this API.
+
+The Admin rate editor loads service choices from the `services` table and Pandit overrides from verified/active Pandit profiles. An empty Pandit selection is the service-wide default. Migration `0016_consultation_coin_rate_scope_unique.sql` enforces one rate record per service + Pandit scope + consultation mode; duplicate scopes must be edited rather than duplicated.
