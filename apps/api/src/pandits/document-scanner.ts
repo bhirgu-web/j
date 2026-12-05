@@ -49,7 +49,6 @@ export class ClamAvScanner implements MalwareScanner {
     let socket: Socket | undefined;
     try {
       socket = await this.connect();
-      const response = this.readResponse(socket);
       await this.write(socket, Buffer.from("zINSTREAM\0", "ascii"));
 
       let totalBytes = 0;
@@ -66,6 +65,7 @@ export class ClamAvScanner implements MalwareScanner {
         await this.write(socket, Buffer.from(chunk));
       }
 
+      const response = this.readResponse(socket);
       await this.write(socket, Buffer.alloc(4));
       socket.end();
       const line = await response;
