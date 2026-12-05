@@ -51,3 +51,18 @@ The first Super Admin is created only by the one-time `pnpm --filter @karma-phal
 The initial password is intentionally temporary and weak by normal security standards. Change it immediately on first sign-in to a unique password of at least 12 characters. Password changes revoke all active sessions. The bootstrap command refuses to overwrite an existing username. Never use this shared bootstrap credential for additional administrators; create separate accounts with individual credentials once user administration is implemented.
 
 Before deployment, configure a unique random `AUTH_TOKEN_SECRET` (at least 32 characters) and HTTPS. The bootstrap command cannot run until a dedicated Karma Phal Jyotish database has been provisioned and migrations have been applied.
+
+## Super Admin and staff management
+
+- Admin portal routes: `/admin/login`, `/admin/change-password`, and `/admin`.
+- API login: `POST /api/v1/admin/auth/login`.
+- The initial Super Admin bootstrap username is configured privately as `Admin`; its temporary password is supplied privately as `Sandeep` only when the dedicated database is provisioned.
+- First login forces password rotation to a unique password of at least 12 characters.
+- Super Admin can create separate Administrator, Support, Finance and Verification Reviewer accounts, list them, and suspend/reactivate non-Super-Admin accounts.
+- New staff accounts must change their temporary password on first login.
+- Super Admin account suspension through the ordinary staff endpoint is prohibited to reduce accidental lockout risk.
+- Passwords are scrypt-hashed; signed bearer sessions are stored by SHA-256 token hash and revoked when a password changes or an account is suspended.
+- Admin account creation/status changes and password changes are written to `audit_logs`.
+- Granular permission vocabulary is seeded in migration `0004_admin_permissions.sql`. Role-specific enforcement must be applied to each future module endpoint before that module is exposed to staff.
+
+Set `NEXT_PUBLIC_API_BASE_URL` to the deployed API base including `/api/v1`. For local development it defaults to `http://localhost:4000/api/v1`. Set `WEB_ORIGIN` privately to the exact trusted frontend origin(s) in production; production CORS is closed when it is absent.
