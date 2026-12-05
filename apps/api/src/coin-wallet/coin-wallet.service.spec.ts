@@ -23,7 +23,7 @@ function makeWalletService(initialBalance: number) {
       }
       if (sql.startsWith("INSERT INTO consultation_session_events")) return { rows: [], rowCount: 1 };
       if (sql.startsWith("UPDATE consultation_coin_sessions")) {
-        sessionStopped = true;
+        if (sql.includes("status=") && sql.includes("ended")) sessionStopped = true;
         return { rows: [], rowCount: 1 };
       }
       if (sql.startsWith("UPDATE bookings SET status='completed'")) return { rows: [], rowCount: 1 };
@@ -76,7 +76,7 @@ test("consultation debit records the resulting balance", async () => {
 
 test("repeated consultation debit with the same key is not charged twice", async () => {
   const fixture = makeWalletService(100);
-  const input = { customerId: "customer-1", bookingId: "booking-1", amountCoins: 30, idempotencyKey: "consult-1-tick-1" };
+  const input = { customerId: "customer-1", bookingId: "booking-1", amountCoins: 30, idempotencyKey: "consult-1-tick-1", billingPeriodEndAt: new Date("2026-01-01T00:01:00.000Z") };
   await fixture.service.spendForConsultation(input);
   const second = await fixture.service.spendForConsultation(input);
   assert.equal(second.balanceAfter, 70);
