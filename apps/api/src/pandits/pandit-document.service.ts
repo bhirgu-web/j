@@ -242,10 +242,26 @@ export class PanditDocumentService {
       }
       objectVersion=metadata.versionId;
     } catch(error) {
-      await this.db.query(
-        "UPDATE pandit_verification_documents SET upload_status='rejected',scan_status='scan_failed',scan_engine='cloudflare-r2',scan_result_reference='storage_write_or_integrity_failure' WHERE id=$1 AND upload_status='uploaded'",
-        [documentId],
-      );
+      const recoveryClient=await this.db.getPool().connect();
+      try {
+        await recoveryClient.query("BEGIN");
+        const marked=await recoveryClient.query(
+          "UPDATE pandit_verification_documents SET upload_status='cleanup_pending',scan_status='scan_failed',scan_engine='cloudflare-r2',scan_result_reference='storage_write_or_integrity_failure',cleanup_attempted_at=NULL WHERE id=$1 AND upload_status='uploaded' RETURNING id",
+          [documentId],
+        );
+        if(marked.rowCount) {
+          await recoveryClient.query(
+            "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.document_storage_failed','pandit_verification_document',$2,$3)",
+            [userId,documentId,JSON.stringify({reason:"storage_write_or_integrity_failure"})],
+          );
+        }
+        await recoveryClient.query("COMMIT");
+      } catch(recoveryError) {
+        await recoveryClient.query("ROLLBACK");
+        throw recoveryError;
+      } finally {
+        recoveryClient.release();
+      }
       throw new ServiceUnavailableException("Private document storage could not safely accept this upload.");
     }
 
@@ -256,14 +272,25 @@ export class PanditDocumentService {
     } catch {
       verdict={status:"scan_failed",engine:"clamav",reason:"scanner_or_storage_read_failed"};
     }
-    await this.db.query(
-      "UPDATE pandit_verification_documents SET upload_status='finalized',storage_provider='cloudflare-r2',object_version=$1,sha256_checksum=$2,scan_status=$3,scanned_at=now(),scan_engine=$4,scan_result_reference=$5,finalized_at=now() WHERE id=$6 AND upload_status='uploaded'",
-      [objectVersion,checksum,verdict.status,verdict.engine,verdict.status==="clean"?"clean":verdict.status==="infected"?verdict.signature:verdict.reason,documentId],
-    );
-    await this.db.query(
-      "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.document_upload_scanned','pandit_verification_document',$2,$3)",
-      [userId,documentId,JSON.stringify({scanStatus:verdict.status,engine:verdict.engine,sha256:checksum,objectVersion,sizeBytes:expectedSize})],
-    );
+    const finalizeClient=await this.db.getPool().connect();
+    try {
+      await finalizeClient.query("BEGIN");
+      const finalized=await finalizeClient.query(
+        "UPDATE pandit_verification_documents SET upload_status='finalized',storage_provider='cloudflare-r2',object_version=$1,sha256_checksum=$2,scan_status=$3,scanned_at=now(),scan_engine=$4,scan_result_reference=$5,finalized_at=now() WHERE id=$6 AND upload_status='uploaded' RETURNING id",
+        [objectVersion,checksum,verdict.status,verdict.engine,verdict.status==="clean"?"clean":verdict.status==="infected"?verdict.signature:verdict.reason,documentId],
+      );
+      if(!finalized.rowCount) throw new ServiceUnavailableException("The upload was claimed for recovery before finalization; retry with a new upload intent.");
+      await finalizeClient.query(
+        "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.document_upload_scanned','pandit_verification_document',$2,$3)",
+        [userId,documentId,JSON.stringify({scanStatus:verdict.status,engine:verdict.engine,sha256:checksum,objectVersion,sizeBytes:expectedSize})],
+      );
+      await finalizeClient.query("COMMIT");
+    } catch(error) {
+      await finalizeClient.query("ROLLBACK");
+      throw error;
+    } finally {
+      finalizeClient.release();
+    }
     return {documentId,uploadStatus:"finalized",scanStatus:verdict.status};
   }
 }
