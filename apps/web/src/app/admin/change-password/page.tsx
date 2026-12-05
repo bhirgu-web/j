@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
+const API = "/api/admin";
 
 export default function ChangePasswordPage() {
   const router=useRouter();
@@ -16,14 +16,11 @@ export default function ChangePasswordPage() {
     e.preventDefault();setError("");
     if(newPassword!==confirm){setError("नया पासवर्ड और पुष्टि मेल नहीं खाते।");return;}
     if(newPassword.length<12){setError("नया पासवर्ड कम से कम 12 अक्षरों का होना चाहिए।");return;}
-    const token=sessionStorage.getItem("kpfj_admin_token");
-    if(!token){router.replace("/admin/login");return;}
     setBusy(true);
     try {
-      const response=await fetch(`${API}/admin/auth/change-password`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({currentPassword,newPassword})});
+      const response=await fetch(`${API}/auth/change-password`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({currentPassword,newPassword})});
       const data=await response.json();
       if(!response.ok)throw new Error(data.message??"पासवर्ड नहीं बदला जा सका।");
-      sessionStorage.removeItem("kpfj_admin_token");sessionStorage.removeItem("kpfj_admin_user");
       router.replace("/admin/login");
     } catch(err){setError(err instanceof Error?err.message:"समस्या आई।");}
     finally{setBusy(false);}
