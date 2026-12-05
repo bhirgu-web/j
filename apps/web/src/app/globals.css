@@ -206,3 +206,34 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .admin-cms-list article{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:13px 5px;border-bottom:1px solid #f0edf3}
 .admin-cms-list article>div{display:grid;gap:5px}.admin-cms-list strong{font-size:12px}.admin-cms-list small{color:#8a8392;font-size:10px}
 @media(max-width:560px){.admin-cms-form{grid-template-columns:1fr}.admin-cms-list article{grid-template-columns:1fr auto}.admin-cms-list article button{grid-column:1/-1}}
+
+/* Customer mobile OTP login and account pages */
+.customer-auth-page,.customer-account-page{min-height:100vh;padding:35px 20px;display:grid;place-items:center;background:radial-gradient(circle at 15% 10%,color-mix(in srgb,var(--gold) 20%,transparent),transparent 35%),var(--cream)}
+.customer-auth-card,.customer-account-card{width:min(100%,470px);padding:clamp(25px,5vw,43px);border:1px solid var(--line);border-radius:18px;background:var(--paper);box-shadow:0 24px 70px rgba(40,30,60,.08)}
+.customer-auth-brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-size:17px}
+.customer-auth-brand span{display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--gold);border-radius:50%;color:var(--saffron);font-size:25px}
+.customer-auth-eyebrow{margin-top:32px;color:var(--saffron);font-size:10px;font-weight:800;letter-spacing:1.6px}
+.customer-auth-card h1,.customer-account-card h1{margin:9px 0;font-size:30px;font-weight:600}
+.customer-auth-copy,.customer-account-phone{color:var(--muted);font-size:13px;line-height:1.8}
+.customer-auth-form{display:grid;gap:12px;margin-top:26px}
+.customer-auth-form label{color:var(--ink);font-size:12px;font-weight:700}
+.customer-auth-form input,.customer-auth-form select{width:100%;height:48px;padding:0 13px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;outline:none}
+.customer-auth-form input:focus,.customer-auth-form select:focus{border-color:var(--saffron);box-shadow:0 0 0 3px color-mix(in srgb,var(--saffron) 12%,transparent)}
+.customer-phone-input{display:flex;align-items:center;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.customer-phone-input span{padding:0 13px;color:var(--muted);font-size:14px;border-right:1px solid var(--line)}
+.customer-phone-input input{border:0;border-radius:0;box-shadow:none!important}
+.customer-otp-input{text-align:center;font-size:24px;letter-spacing:12px}
+.customer-auth-form>button:not(.customer-link-button){height:49px;margin-top:7px;border:0;border-radius:8px;background:var(--saffron);color:white;font-size:14px;font-weight:700;cursor:pointer}
+.customer-auth-form button:disabled{opacity:.55;cursor:not-allowed}
+.customer-link-button{justify-self:center;padding:8px;border:0;background:transparent;color:var(--saffron);font-size:12px;font-weight:700;cursor:pointer}
+.customer-phone-summary{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px}
+.customer-phone-summary button{border:0;background:transparent;color:var(--saffron);font-weight:700;cursor:pointer}
+.customer-auth-success,.customer-auth-error{margin-top:15px;padding:11px 13px;border-radius:8px;font-size:12px;line-height:1.6}
+.customer-auth-success{background:#edf8f0;color:#176b37}.customer-auth-error{background:#fff0ee;color:#a93226}
+.customer-auth-footnote{margin-top:25px;color:var(--muted);font-size:10px;line-height:1.8}
+.customer-back-link{display:inline-block;margin-top:14px;color:var(--saffron);font-size:12px;font-weight:700}
+.customer-account-page{display:block;padding:0 20px 60px}
+.customer-account-header{max-width:980px;margin:auto;padding:25px 0;display:flex;justify-content:space-between;align-items:center}
+.customer-account-header>button{padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);cursor:pointer}
+.customer-account-card{max-width:600px;margin:35px auto}
+@media(max-width:560px){.customer-auth-card,.customer-account-card{padding:25px 20px}.customer-auth-card h1,.customer-account-card h1{font-size:25px}}
