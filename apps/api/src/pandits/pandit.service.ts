@@ -183,17 +183,22 @@ export class PanditService {
  async createExternalDocumentRequest(actorId:string,profileId:string,input:{documentLabel?:unknown;requestNote?:unknown}){
   const label=textValue(input.documentLabel,120),note=textValue(input.requestNote,500);
   if(label.length<2)throw new BadRequestException("Document name/description is required.");
-  if(/aadhaar|aadhar|pan\b|bank|account number|ifsc|password|otp|पासपोर्ट नंबर|आधार|पैन|बैंक/i.test(label+" "+note)){
+  if(/aadhaar|aadhar|pan\\b|bank|account number|ifsc|password|otp|passport|driving licence|driving license|voter.?id|आधार|पैन|बैंक|पासपोर्ट/i.test(label+" "+note)){
    throw new BadRequestException("Highly sensitive identity or financial information must not be requested through ordinary email. Use an approved secure collection process or avoid collecting it.");
   }
-  const result=await this.db.query(
-   "INSERT INTO pandit_external_document_requests(pandit_profile_id,document_label,request_note,requested_by) SELECT id,$2,$3,$4 FROM pandit_profiles WHERE id=$1 RETURNING id,document_label,request_note,status,requested_at,received_at,reviewed_at,review_note",
-   [profileId,label,note||null,actorId]);
-  if(!result.rowCount)throw new NotFoundException("Pandit application not found.");
-  await this.db.query(
-   "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.external_document_requested','pandit_profile',$2,$3)",
-   [actorId,profileId,JSON.stringify({requestId:result.rows[0].id,label,status:"email_requested"})]);
-  return {success:true,item:result.rows[0]};
+  const client=await this.db.getPool().connect();
+  try{
+   await client.query("BEGIN");
+   const result=await client.query(
+    "INSERT INTO pandit_external_document_requests(pandit_profile_id,document_label,request_note,requested_by) SELECT id,$2,$3,$4 FROM pandit_profiles WHERE id=$1 RETURNING id,document_label,request_note,status,requested_at,received_at,reviewed_at,review_note",
+    [profileId,label,note||null,actorId]);
+   if(!result.rowCount)throw new NotFoundException("Pandit application not found.");
+   await client.query(
+    "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.external_document_requested','pandit_profile',$2,$3)",
+    [actorId,profileId,JSON.stringify({requestId:result.rows[0].id,label,status:"email_requested"})]);
+   await client.query("COMMIT");
+   return {success:true,item:result.rows[0]};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
  async updateExternalDocumentRequest(actorId:string,profileId:string,requestId:string,input:{status?:unknown;reviewNote?:unknown}){
   const status=typeof input.status==="string"?input.status:"",note=textValue(input.reviewNote,1000);
