@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-const API=process.env.NEXT_PUBLIC_API_BASE_URL??"http://localhost:4000/api/v1";
+const API="/api/admin";
 type AdminUser={id:string;username:string;display_name:string;status:string;roles:string[];created_at:string};
 const roleLabels:Record<string,string>={admin:"Administrator",support:"Support",finance:"Finance",reviewer:"Verification Reviewer",super_admin:"Super Admin"};
 
@@ -21,21 +21,19 @@ export default function AdminDashboardPage(){
   const [notice,setNotice]=useState("");
 
   async function api(path:string,init:RequestInit={}) {
-    const token=sessionStorage.getItem("kpfj_admin_token");
-    if(!token){router.replace("/admin/login");throw new Error("कृपया दोबारा लॉगिन करें।");}
-    const response=await fetch(`${API}${path}`,{...init,headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`,...(init.headers??{})}});
+    const response=await fetch(`${API}${path}`,{...init,headers:{"Content-Type":"application/json",...(init.headers??{})}});
     const data=await response.json().catch(()=>({}));
-    if(response.status===401){sessionStorage.removeItem("kpfj_admin_token");router.replace("/admin/login");}
+    if(response.status===401){router.replace("/admin/login");}
     if(!response.ok)throw new Error(data.message??"अनुरोध पूरा नहीं हुआ।");
     return data;
   }
   async function load(){
     setLoading(true);setError("");
     try{
-      const me=await api("/admin/auth/me");
+      const me=await api("/auth/me");
       if(me.must_change_password){router.replace("/admin/change-password");return;}
       setUser({username:me.username,displayName:me.display_name,roles:me.roles??[]});
-      if((me.roles??[]).includes("super_admin"))setUsers(await api("/admin/auth/users"));
+      if((me.roles??[]).includes("super_admin"))setUsers(await api("/auth/users"));
     }catch(e){setError(e instanceof Error?e.message:"डेटा लोड नहीं हुआ।");}
     finally{setLoading(false);}
   }
@@ -43,7 +41,7 @@ export default function AdminDashboardPage(){
   async function createUser(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setError("");setNotice("");setCreating(true);
     try{
-      await api("/admin/auth/users",{method:"POST",body:JSON.stringify({username,displayName,password,role})});
+      await api("/auth/users",{method:"POST",body:JSON.stringify({username,displayName,password,role})});
       setUsername("");setDisplayName("");setPassword("");setRole("admin");
       setNotice("नया Admin अकाउंट बन गया। पहले लॉगिन पर पासवर्ड बदलना अनिवार्य होगा।");
       await load();
@@ -53,11 +51,11 @@ export default function AdminDashboardPage(){
   async function toggleStatus(target:AdminUser){
     setError("");setNotice("");
     try{
-      await api(`/admin/auth/users/${target.id}/status`,{method:"PATCH",body:JSON.stringify({status:target.status==="active"?"suspended":"active"})});
+      await api(`/auth/users/${target.id}/status`,{method:"PATCH",body:JSON.stringify({status:target.status==="active"?"suspended":"active"})});
       setNotice(`${target.username} अकाउंट की स्थिति अपडेट हो गई।`);await load();
     }catch(e){setError(e instanceof Error?e.message:"स्थिति नहीं बदली जा सकी।");}
   }
-  function logout(){sessionStorage.removeItem("kpfj_admin_token");sessionStorage.removeItem("kpfj_admin_user");router.replace("/admin/login");}
+  async function logout(){await fetch("/api/admin/logout",{method:"POST"});router.replace("/admin/login");}
 
   return <main className="admin-shell">
     <aside className="admin-sidebar">
