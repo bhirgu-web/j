@@ -24,9 +24,9 @@ Admin and Super Admin are web-only in the approved scope. Each portal has its ow
 ```bash
 pnpm install
 pnpm dev:web          # customer website :3000
-pnpm dev:admin        # admin portal :3000 (run on separate port)
-pnpm dev:superadmin   # super admin portal
-pnpm dev:pandit-web   # pandit portal
+pnpm dev:admin        # admin portal :3001
+pnpm dev:superadmin   # super admin portal :3002
+pnpm dev:pandit-web   # pandit portal :3003
 pnpm dev:api
 pnpm dev:mobile
 pnpm dev:pandit-mobile
