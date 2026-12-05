@@ -104,3 +104,14 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - When the remaining wallet funds at most one further minute, one unique `balance_warning` event is added to the outbox. This is a durable event, not proof that the customer has received a push/in-app/SMS notification.
 - **Notification delivery is not yet implemented.** Outbox events remain pending until a separately configured delivery adapter/worker is added. Video/audio provider disconnection and chat-send blocking are also not yet implemented; do not enable live consultations until those transport controls and notification delivery are tested.
 - The worker is disabled by default. Do not set `CONSULTATION_BILLING_WORKER_ENABLED=true` in production until the payment/coin rates, provider transport, event delivery, reconciliation and end-to-end session tests are approved.
+
+
+## In-app consultation notifications
+
+- Migration: `0019_consultation_session_notifications.sql` creates recipient-scoped inbox rows and a database trigger that creates one notification for the customer and one for the assigned Pandit whenever a consultation session event is inserted.
+- Customer API: `GET /customer/consultations/notifications`, `POST /customer/consultations/notifications/:notificationId/read`.
+- Pandit API: `GET /pandit/consultations/notifications`, `POST /pandit/consultations/notifications/:notificationId/read`.
+- Both APIs require their respective authenticated session. Queries and read updates are scoped to the authenticated recipient; another user's notification ID returns not found.
+- Customer wallet and Pandit booking inbox poll the notification inbox every 15 seconds and display balance-warning, balance-exhausted and billing-error notices. This is in-app polling, not push notification, SMS, email or a real-time WebSocket.
+- A warning event appears only after the billing worker records it. The one-minute warning is therefore a durable in-app alert event, but not a guarantee that the user sees it at the exact 60-second boundary if the app is closed or disconnected.
+- Balance exhaustion event is persisted transactionally with the session stop. The actual media provider disconnect and chat message rejection still require transport integration.
