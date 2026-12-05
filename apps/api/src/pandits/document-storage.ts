@@ -10,7 +10,7 @@ export interface PrivateObjectStorage {
 }
 
 type R2Options = { accountId?: string; accessKeyId?: string; secretAccessKey?: string; bucketName?: string; endpoint?: string; fetcher?: typeof fetch; now?: () => Date };
-const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+const sha256 = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
 const hmac = (key: Buffer | string, value: string): Buffer => createHmac("sha256", key).update(value).digest();
 const hmacHex = (key: Buffer | string, value: string): string => createHmac("sha256", key).update(value).digest("hex");
 function awsEncode(value: string): string {
