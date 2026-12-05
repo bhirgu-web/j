@@ -3,8 +3,6 @@ import { randomUUID } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
 
 type CreateInput = { serviceId?: unknown; panditProfileId?: unknown; consultationMode?: unknown; customerNotes?: unknown; scheduledAt?: unknown; timezone?: unknown };
-type Queryable = { query<T=Record<string,unknown>>(sql:string,values?:unknown[]):Promise<{rows:T[];rowCount:number|null}> };
-
 @Injectable()
 export class ConsultationBookingService {
   constructor(private readonly db:DatabaseService) {}
