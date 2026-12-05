@@ -162,24 +162,7 @@ export default function AdminDashboardPage(){
           <article><span>Project Status</span><strong>Development</strong><small>अभी LIVE नहीं</small></article>
         </div>
         {(user?.roles?.includes("super_admin")||user?.roles?.includes("admin"))&&<>
-        {user?.roles?.some(role=>["super_admin","admin","finance"].includes(role))&&<section className="admin-panel" id="coin-packages">
-          <div className="admin-panel-heading"><div><span className="admin-eyebrow">CONSULTATION WALLET</span><h2>Coin Package Management</h2><p>Recharge packages, INR prices और availability नियंत्रित करें। Coins केवल consultation wallet के लिए हैं।</p></div><span className="admin-role-pill">Finance controlled</span></div>
-          <form className="admin-coin-form" onSubmit={saveCoinPackage}>
-            <label>Package Code<input value={packageCode} onChange={e=>setPackageCode(e.target.value)} placeholder="starter-100" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={60} disabled={!!editingPackageId} required={!editingPackageId}/></label>
-            <label>Package Name<input value={packageName} onChange={e=>setPackageName(e.target.value)} placeholder="Starter Pack" maxLength={100} required/></label>
-            <label>Coins<input type="number" min="1" step="1" value={packageCoins} onChange={e=>setPackageCoins(e.target.value)} required/></label>
-            <label>Price (INR)<input type="number" min="0.01" step="0.01" value={packagePrice} onChange={e=>setPackagePrice(e.target.value)} placeholder="Enter price" required/></label>
-            <label className="admin-coin-description">Description (optional)<input value={packageDescription} onChange={e=>setPackageDescription(e.target.value)} maxLength={500}/></label>
-            {!editingPackageId&&<label className="admin-coin-active"><input type="checkbox" checked={packageActive} onChange={e=>setPackageActive(e.target.checked)}/> Create as active</label>}
-            <div className="admin-coin-form-actions"><button disabled={savingKey==="coin-package"}>{savingKey==="coin-package"?"Saving…":editingPackageId?"Save Changes":"＋ Create Package"}</button>{editingPackageId&&<button type="button" className="admin-coin-cancel" onClick={resetPackageForm}>Cancel</button>}</div>
-          </form>
-          <div className="admin-coin-list">{coinPackages.map(item=><article key={item.id}>
-            <div><strong>{item.displayName}</strong><small>{item.code} · {item.coinAmount.toLocaleString("en-IN")} Coins · ₹{item.priceRupees.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</small>{item.description&&<small>{item.description}</small>}</div>
-            <span className={item.isActive?"status-active":"status-suspended"}>{item.isActive?"Active":"Inactive"}</span>
-            <div className="admin-coin-actions"><button className="admin-table-action" onClick={()=>editCoinPackage(item)}>Edit</button><button className="admin-table-action" disabled={savingKey===item.id} onClick={()=>void toggleCoinPackage(item)}>{item.isActive?"Deactivate":"Activate"}</button></div>
-          </article>)}{!coinPackages.length&&<p className="admin-muted">अभी कोई recharge package नहीं बना है। पहले ऊपर package बनाएं।</p>}</div>
-          <p className="admin-coin-footnote">Package price या coin amount बदलने से पहले से बने recharge orders नहीं बदलेंगे। Inactive package से नए orders नहीं बनेंगे। कोई coin expiry या coin-to-INR conversion इस स्क्रीन से तय नहीं होता।</p>
-        </section>}
+
           <section className="admin-panel" id="cms">
             <div className="admin-panel-heading"><div><span className="admin-eyebrow">CONTENT MANAGEMENT</span><h2>Website Pages (CMS)</h2><p>Hindi-first pages बनाएँ; English translation वैकल्पिक है। Publishing के लिए Hindi title जरूरी है।</p></div></div>
             <form className="admin-cms-form" onSubmit={createPage}>
@@ -222,6 +205,24 @@ export default function AdminDashboardPage(){
             </div>
           </section>
         </>}
+        {user?.roles?.some(role=>["super_admin","admin","finance"].includes(role))&&<section className="admin-panel" id="coin-packages">
+          <div className="admin-panel-heading"><div><span className="admin-eyebrow">CONSULTATION WALLET</span><h2>Coin Package Management</h2><p>Recharge packages, INR prices और availability नियंत्रित करें। Coins केवल consultation wallet के लिए हैं।</p></div><span className="admin-role-pill">Finance controlled</span></div>
+          <form className="admin-coin-form" onSubmit={saveCoinPackage}>
+            <label>Package Code<input value={packageCode} onChange={e=>setPackageCode(e.target.value)} placeholder="starter-100" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={60} disabled={!!editingPackageId} required={!editingPackageId}/></label>
+            <label>Package Name<input value={packageName} onChange={e=>setPackageName(e.target.value)} placeholder="Starter Pack" maxLength={100} required/></label>
+            <label>Coins<input type="number" min="1" step="1" value={packageCoins} onChange={e=>setPackageCoins(e.target.value)} required/></label>
+            <label>Price (INR)<input type="number" min="0.01" step="0.01" value={packagePrice} onChange={e=>setPackagePrice(e.target.value)} placeholder="Enter price" required/></label>
+            <label className="admin-coin-description">Description (optional)<input value={packageDescription} onChange={e=>setPackageDescription(e.target.value)} maxLength={500}/></label>
+            {!editingPackageId&&<label className="admin-coin-active"><input type="checkbox" checked={packageActive} onChange={e=>setPackageActive(e.target.checked)}/> Create as active</label>}
+            <div className="admin-coin-form-actions"><button disabled={savingKey==="coin-package"}>{savingKey==="coin-package"?"Saving…":editingPackageId?"Save Changes":"＋ Create Package"}</button>{editingPackageId&&<button type="button" className="admin-coin-cancel" onClick={resetPackageForm}>Cancel</button>}</div>
+          </form>
+          <div className="admin-coin-list">{coinPackages.map(item=><article key={item.id}>
+            <div><strong>{item.displayName}</strong><small>{item.code} · {item.coinAmount.toLocaleString("en-IN")} Coins · ₹{item.priceRupees.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</small>{item.description&&<small>{item.description}</small>}</div>
+            <span className={item.isActive?"status-active":"status-suspended"}>{item.isActive?"Active":"Inactive"}</span>
+            <div className="admin-coin-actions"><button className="admin-table-action" onClick={()=>editCoinPackage(item)}>Edit</button><button className="admin-table-action" disabled={savingKey===item.id} onClick={()=>void toggleCoinPackage(item)}>{item.isActive?"Deactivate":"Activate"}</button></div>
+          </article>)}{!coinPackages.length&&<p className="admin-muted">अभी कोई recharge package नहीं बना है। पहले ऊपर package बनाएं।</p>}</div>
+          <p className="admin-coin-footnote">Package price या coin amount बदलने से पहले से बने recharge orders नहीं बदलेंगे। Inactive package से नए orders नहीं बनेंगे। कोई coin expiry या coin-to-INR conversion इस स्क्रीन से तय नहीं होता।</p>
+        </section>}
         {user?.roles?.includes("super_admin")&&<section className="admin-panel" id="accounts">
           <div className="admin-panel-heading"><div><span className="admin-eyebrow">ACCESS CONTROL</span><h2>Admin & Staff Accounts</h2><p>हर व्यक्ति के लिए अलग अकाउंट और सीमित भूमिका रखें।</p></div><span className="admin-role-pill">Super Admin only</span></div>
           <form className="admin-create-grid" onSubmit={createUser}>
