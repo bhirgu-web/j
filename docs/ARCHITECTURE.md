@@ -70,3 +70,11 @@ For a ₹1,000 service with ₹800 payable to the pandit and ₹200 platform com
 ## Deployment
 
 Use separate development, staging and production environments with distinct credentials and databases. Use independent Karma Phal Jyotish hosting, storage, payment configuration and secrets; never reuse Silku resources. Production requires reviewed migrations, backups, health checks, rollback instructions and smoke tests.
+
+## Host isolation implementation notes
+
+The Next.js web app uses a host-aware proxy. Configure `APP_DOMAIN` (for example, `your-domain.example`) or explicit `ADMIN_HOST`, `SUPERADMIN_HOST` and `PANDIT_HOST` values in the web hosting environment. The proxy rewrites each subdomain to its own internal route tree and returns 404 for privileged portal paths on the customer host. Unknown/unconfigured privileged subdomains do not get portal access. Localhost path access is intentionally allowed only in non-production development.
+
+Admin and Super Admin use distinct HttpOnly, SameSite=Strict cookies with separate API proxy paths. Each proxy validates the session role against the backend before forwarding protected requests; Admin sessions explicitly reject Super Admin accounts, and the Super Admin proxy accepts only the super_admin role. The upstream API still enforces its own guards. Pandit portal UI is currently a non-authenticated foundation only: Pandit identity, verification and booking APIs must be implemented before granting partner access.
+
+This is defense in depth, not a substitute for production review. Configure trusted reverse-proxy host handling, HTTPS, CSRF protections for cookie-authenticated mutations, rate limits, MFA, audit review and end-to-end authorization tests before LIVE deployment.
