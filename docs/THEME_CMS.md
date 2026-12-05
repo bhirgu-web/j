@@ -66,3 +66,15 @@ Before deployment, configure a unique random `AUTH_TOKEN_SECRET` (at least 32 ch
 - Granular permission vocabulary is seeded in migration `0004_admin_permissions.sql`. Role-specific enforcement must be applied to each future module endpoint before that module is exposed to staff.
 
 Set `NEXT_PUBLIC_API_BASE_URL` to the deployed API base including `/api/v1`. For local development it defaults to `http://localhost:4000/api/v1`. Set `WEB_ORIGIN` privately to the exact trusted frontend origin(s) in production; production CORS is closed when it is absent.
+
+## Admin portal session and website controls
+
+- Browser sessions are held in an `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/admin`; the bearer token is not stored in browser JavaScript storage.
+- Next.js route handlers proxy admin requests to the API using the private server-side `API_BASE_URL` environment variable.
+- Temporary-password sessions may access only the current-user and password-change endpoints. All other guarded Admin APIs reject them until password rotation is complete.
+- Theme endpoints: `GET /api/v1/admin/website/themes`, `PATCH /api/v1/admin/website/themes/active`.
+- Feature endpoints: `GET /api/v1/admin/website/features`, `PATCH /api/v1/admin/website/features/:key`.
+- Public website configuration endpoints: `GET /api/v1/website/theme` and `GET /api/v1/website/features`.
+- Theme changes are stored in `site_theme_activation`; the shared site layout reads the active theme setting.
+- Feature changes are stored in `site_features`; homepage service visibility is filtered by enabled and visible flags.
+- Theme and feature changes are recorded in `audit_logs`.
