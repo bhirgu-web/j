@@ -14,7 +14,7 @@ test("Super Admin proxy rejects mutation without Origin before authentication or
 test("Super Admin proxy rejects sibling-subdomain Origin", async () => {
   const response = await POST(new NextRequest("https://superadmin.example.test/api/admin/auth/login", {
     method: "POST",
-    headers: { origin: "https://supersuperadmin.example.test", "sec-fetch-site": "same-site" },
+    headers: { origin: "https://admin.example.test", "sec-fetch-site": "same-site" },
   }), ctx);
   assert.equal(response.status, 403);
 });
@@ -22,7 +22,7 @@ test("Super Admin proxy rejects sibling-subdomain Origin", async () => {
 test("Super Admin proxy accepts exact same-origin login request and reaches auth guard", async () => {
   const response = await POST(new NextRequest("https://superadmin.example.test/api/admin/auth/login", {
     method: "POST",
-    headers: { origin: "https://admin.example.test", "sec-fetch-site": "same-origin", "content-type": "application/json" },
+    headers: { origin: "https://superadmin.example.test", "sec-fetch-site": "same-origin", "content-type": "application/json" },
     body: "{}",
   }), ctx);
   assert.notEqual(response.status, 403);
