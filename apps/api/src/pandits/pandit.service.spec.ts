@@ -61,6 +61,12 @@ function makeTransactionalService(profileId: string | null, document?: { id: str
       if (sql.includes("SELECT id FROM pandit_profiles WHERE user_id=$1 FOR UPDATE")) {
         return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId }] : [] };
       }
+      if (sql.includes("SELECT id,verification_status,user_id FROM pandit_profiles")) {
+        return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: "under_review", user_id: "pandit-user" }] : [] };
+      }
+      if (sql.includes("SELECT document_type FROM pandit_verification_documents")) {
+        return { rowCount: 0, rows: [] };
+      }
       if (sql.includes("SELECT id,document_type,review_status,scan_status")) {
         return { rowCount: document ? 1 : 0, rows: document ? [document] : [] };
       }
@@ -117,4 +123,27 @@ test("document review requires a reason when rejecting", async () => {
     service.reviewDocument("admin-1", "profile-1", "document-1", { status: "rejected", reason: " " }),
     BadRequestException,
   );
+});
+
+
+test("clean pending document can be approved and audit logged", async () => {
+  const { service, statements } = makeTransactionalService(null, {
+    id: "document-clean", document_type: "identity", review_status: "pending", scan_status: "clean",
+  });
+  const result = await service.reviewDocument("admin-1", "profile-1", "document-clean", { status: "approved" });
+  assert.deepEqual(result, { success: true, documentId: "document-clean", reviewStatus: "approved" });
+  const update = statements.find((entry) => entry.sql.includes("UPDATE pandit_verification_documents"));
+  assert.deepEqual(update?.params, ["approved", "admin-1", null, "document-clean"]);
+  assert.ok(statements.some((entry) => entry.sql.includes("pandit.document_approved")));
+  assert.ok(statements.some((entry) => entry.sql === "COMMIT"));
+});
+
+test("verification cannot proceed until identity and qualification documents are approved", async () => {
+  const { service, statements } = makeTransactionalService("profile-1");
+  await assert.rejects(
+    service.transition("admin-1", "profile-1", { status: "verified" }),
+    (error: unknown) => error instanceof Error && error.message.includes("Identity and qualification"),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
 });
