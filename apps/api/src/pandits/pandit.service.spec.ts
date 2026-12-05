@@ -53,7 +53,7 @@ test("rejects more than 42 weekly availability slots", async () => {
 });
 
 
-function makeTransactionalService(profileId: string | null, document?: { id: string; document_type: string; review_status: string; scan_status: string; upload_status: string }, approvedDocumentTypes: string[] = []) {
+function makeTransactionalService(profileId: string | null, document?: { id: string; document_type: string; review_status: string; scan_status: string; upload_status: string }, approvedDocumentTypes: string[] = [], currentStatus = "under_review") {
   const statements: Array<{ sql: string; params?: unknown[] }> = [];
   const client = {
     query: async (sql: string, params?: unknown[]) => {
@@ -62,7 +62,7 @@ function makeTransactionalService(profileId: string | null, document?: { id: str
         return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: "active" }] : [] };
       }
       if (sql.includes("SELECT id,verification_status,user_id FROM pandit_profiles")) {
-        return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: "under_review", user_id: "pandit-user" }] : [] };
+        return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: currentStatus, user_id: "pandit-user" }] : [] };
       }
       if (sql.includes("SELECT document_type FROM pandit_verification_documents")) {
         return { rowCount: approvedDocumentTypes.length, rows: approvedDocumentTypes.map((document_type) => ({ document_type })) };
@@ -321,4 +321,13 @@ test("Pandit with an applied or under-review profile cannot publish availability
   );
   assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
   assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO pandit_availability_rules")));
+});
+
+
+test("suspending an active Pandit immediately unpublishes all availability slots", async () => {
+  const {service,statements}=makeTransactionalService("profile-active",undefined,[],"active");
+  const result=await service.transition("admin-1","profile-active",{status:"suspended",reason:"Verification concern"});
+  assert.deepEqual(result,{success:true,profileId:"profile-active",verificationStatus:"suspended"});
+  assert.ok(statements.some(x=>x.sql==="UPDATE pandit_availability_rules SET is_active=false WHERE pandit_profile_id=$1"&&x.params?.[0]==="profile-active"));
+  assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
