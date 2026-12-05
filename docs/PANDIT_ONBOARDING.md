@@ -38,3 +38,17 @@ Service coverage is India-first (state, district, city and six-digit PIN). Offli
 
 ## Current implementation boundary
 Migration 0006 creates the database foundation for Pandit application data, private document metadata, review history and weekly availability. The API workflows, private file upload integration, reviewer UI and end-to-end verification tests are subsequent implementation work. No migration has been applied to a live database because project hosting/database are not provisioned.
+
+
+## Phase 1 Pandit mobile OTP registration
+
+Pandit self-registration uses a dedicated OTP audience and is separate from customer OTP:
+- `POST /api/v1/pandit/auth/send-otp` with `{ "phoneNumber": "9876543210" }`
+- `POST /api/v1/pandit/auth/verify-otp` with `{ "phoneNumber": "9876543210", "otp": "123456" }`
+- Successful verification creates a Pandit-only account (or signs in an existing Pandit-only account) and issues an 8-hour Pandit-audience session.
+- The Pandit portal proxy stores the token in its HttpOnly, Secure-in-production, SameSite=Strict cookie; the browser does not receive or persist the bearer token.
+- Customer, staff, mixed-role and suspended accounts cannot be converted or used through Pandit OTP.
+- OTP is six digits, expires in five minutes, is single-use, permits at most five attempts, has a 60-second resend delay, and uses hashed phone/IP rate-limit keys (5 requests/hour/phone; 20/hour/IP).
+- Challenges and rate limits use Pandit-specific tables; raw OTP values are never persisted or logged.
+- MSG91 delivery requires private API environment values `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`; delivery is unavailable until configured. `OTP_HASH_SECRET` (or the existing strong `AUTH_TOKEN_SECRET` fallback) must be at least 32 characters.
+- OTP verification creates only the account. The Pandit must still submit the full application and required qualification evidence; Admin review controls verification and activation. No account is automatically marked verified or active.
