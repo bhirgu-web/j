@@ -92,3 +92,15 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - Session rate snapshot is copied from the booking. The start event is audit logged.
 - This endpoint does not debit coins, create a video/audio provider room, open a chat transport, or enforce the one-minute warning/zero-balance disconnect. Those remain separate server-side billing and transport tasks. Do not treat the session row as proof that a live call or chat is connected.
 - Customer same-origin proxy: `/api/customer/consultations/bookings/:bookingId/start`. Pandit Portal uses its authenticated Pandit API proxy.
+
+
+## Server-side consultation billing worker
+
+- Migration: `0018_consultation_session_event_outbox.sql` creates a durable event outbox for one-minute balance warnings, balance exhaustion and billing errors.
+- Worker: `ConsultationBillingWorker` polls every 10 seconds when `CONSULTATION_BILLING_WORKER_ENABLED=true`. It uses a PostgreSQL advisory lock so only one worker cycle across API replicas processes sessions at a time.
+- Initial supported billing unit is `per_minute` for video, audio and chat. Session start rejects other billing units rather than allowing an unbilled session. Other units such as per-message chat need a separately designed event-based billing implementation.
+- Each completed minute debits the snapshotted `coinsPerUnit`. The stable session/minute idempotency key, booking lock, session lock, wallet lock and atomic `last_billed_at` update prevent duplicate debit after concurrent cycles or process restart.
+- If the wallet cannot cover the next full billing unit, the session and booking are ended without a negative balance; any remaining coins are preserved. An exact zero balance also ends the session. Both outcomes enqueue one unique `balance_exhausted` event in the same transaction as the stop.
+- When the remaining wallet funds at most one further minute, one unique `balance_warning` event is added to the outbox. This is a durable event, not proof that the customer has received a push/in-app/SMS notification.
+- **Notification delivery is not yet implemented.** Outbox events remain pending until a separately configured delivery adapter/worker is added. Video/audio provider disconnection and chat-send blocking are also not yet implemented; do not enable live consultations until those transport controls and notification delivery are tested.
+- The worker is disabled by default. Do not set `CONSULTATION_BILLING_WORKER_ENABLED=true` in production until the payment/coin rates, provider transport, event delivery, reconciliation and end-to-end session tests are approved.
