@@ -34,7 +34,7 @@ export class ClamAvScanner implements MalwareScanner {
   private readonly timeoutMs: number;
   private readonly maxBytes: number;
 
-  constructor(@Optional() @Inject("CLAMAV_OPTIONS") options?: ClamAvOptions) {
+  constructor(@Optional() @Inject("CLAMAV_OPTIONS") options: ClamAvOptions = {}) {
     this.host = options.host ?? process.env.CLAMAV_HOST;
     this.port = options.port ?? Number(process.env.CLAMAV_PORT ?? 3310);
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
