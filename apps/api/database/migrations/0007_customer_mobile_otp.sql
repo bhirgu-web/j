@@ -56,6 +56,10 @@ CREATE INDEX IF NOT EXISTS customer_otp_phone_created_idx
   ON customer_otp_challenges(phone_e164, created_at DESC);
 CREATE INDEX IF NOT EXISTS customer_otp_expiry_idx
   ON customer_otp_challenges(expires_at) WHERE consumed_at IS NULL;
+CREATE INDEX IF NOT EXISTS customer_otp_created_at_idx
+  ON customer_otp_challenges(created_at);
+CREATE INDEX IF NOT EXISTS customer_otp_rate_limits_updated_at_idx
+  ON customer_otp_rate_limits(updated_at);
 
 CREATE TABLE IF NOT EXISTS customer_otp_rate_limits (
   rate_key text PRIMARY KEY,
