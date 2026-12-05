@@ -37,6 +37,8 @@ export class PanditService {
   const v=this.validate(input),client=await this.db.getPool().connect();
   try{
    await client.query("BEGIN");
+   const owner=await client.query<{phone_e164:string;phone_verified_at:Date|null}>("SELECT phone_e164,phone_verified_at FROM users WHERE id=$1 AND status='active' FOR UPDATE",[userId]);
+   if(!owner.rows[0]?.phone_verified_at||owner.rows[0].phone_e164!==v.phoneE164)throw new ForbiddenException("Application mobile number must match the verified Pandit account number.");
    const prior=await client.query<{id:string;verification_status:string}>("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE",[userId]);
    if(prior.rowCount&& !["applied","rejected"].includes(prior.rows[0].verification_status))throw new ForbiddenException("Your application is already under review or approved. Contact support to update it.");
    let profileId:string;
