@@ -1,0 +1,157 @@
+import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException, Inject } from "@nestjs/common";
+import { createHash, randomUUID } from "node:crypto";
+import { DatabaseService } from "../database/database.service";
+import { ClamAvScanner } from "./document-scanner";
+import { PrivateObjectStorage } from "./document-storage";
+
+const MAX_BYTES = 10 * 1024 * 1024;
+const ALLOWED_TYPES = new Set(["application/pdf","image/jpeg","image/png","image/webp"]);
+const ALLOWED_DOCUMENTS = new Set(["identity","address","qualification","experience","other"]);
+type UploadIntentInput = { documentType?: unknown; filename?: unknown; mimeType?: unknown; sizeBytes?: unknown };
+
+function detectMime(bytes: Buffer): string | null {
+  if (bytes.length >= 5 && bytes.subarray(0,5).toString("ascii") === "%PDF-") return "application/pdf";
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes.subarray(0,8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]))) return "image/png";
+  if (bytes.length >= 12 && bytes.subarray(0,4).toString("ascii") === "RIFF" && bytes.subarray(8,12).toString("ascii") === "WEBP") return "image/webp";
+  return null;
+}
+function safeFilename(value: unknown): string {
+  if (typeof value !== "string") throw new BadRequestException("A document filename is required.");
+  const name = value.trim();
+  if (!name || name.length > 160 || /[\\/\u0000-\u001f\u007f]/.test(name) || !/^[\p{L}\p{N} ._()-]+$/.test(name)) {
+    throw new BadRequestException("The document filename contains unsupported characters.");
+  }
+  return name;
+}
+async function readBounded(source: AsyncIterable<Uint8Array>): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of source) {
+    if (!(chunk instanceof Uint8Array)) throw new BadRequestException("Invalid upload stream.");
+    total += chunk.byteLength;
+    if (total > MAX_BYTES) throw new BadRequestException("Document exceeds the 10 MiB limit.");
+    if (chunk.byteLength) chunks.push(Buffer.from(chunk));
+  }
+  if (!total) throw new BadRequestException("The uploaded document is empty.");
+  return Buffer.concat(chunks,total);
+}
+
+@Injectable()
+export class PanditDocumentService {
+  constructor(
+    private readonly db: DatabaseService,
+    @Inject("PRIVATE_OBJECT_STORAGE") private readonly storage: PrivateObjectStorage,
+    private readonly scanner: ClamAvScanner,
+  ) {}
+
+  private assertUploadsEnabled(): void {
+    if (process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED !== "true") {
+      throw new ServiceUnavailableException("Pandit document uploads are not enabled.");
+    }
+  }
+
+  async createUploadIntent(userId: string, input: UploadIntentInput) {
+    this.assertUploadsEnabled();
+    const documentType = typeof input.documentType === "string" ? input.documentType : "";
+    const mimeType = typeof input.mimeType === "string" ? input.mimeType.toLowerCase() : "";
+    const filename = safeFilename(input.filename);
+    const sizeBytes = Number(input.sizeBytes);
+    if (!ALLOWED_DOCUMENTS.has(documentType)) throw new BadRequestException("Unsupported document type.");
+    if (!ALLOWED_TYPES.has(mimeType)) throw new BadRequestException("Only PDF, JPEG, PNG and WebP documents are accepted.");
+    if (!Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_BYTES) throw new BadRequestException("Document size must be between 1 byte and 10 MiB.");
+    const extension = filename.toLowerCase().split(".").pop();
+    const expectedExtension: Record<string,string> = {"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+    if (extension !== expectedExtension[mimeType] && !(mimeType === "image/jpeg" && extension === "jpeg")) {
+      throw new BadRequestException("Filename extension does not match the declared document type.");
+    }
+
+    const client = await this.db.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const profile = await client.query<{id:string}>("SELECT id FROM pandit_profiles WHERE user_id=$1 FOR UPDATE",[userId]);
+      if (!profile.rowCount) throw new NotFoundException("Submit your Pandit application before uploading documents.");
+      const pending = await client.query<{count:number}>(
+        "SELECT count(*)::int AS count FROM pandit_verification_documents WHERE pandit_profile_id=$1 AND upload_status IN ('intent_created','uploaded') AND upload_intent_expires_at>now()",
+        [profile.rows[0].id],
+      );
+      if (pending.rows[0].count >= 5) throw new BadRequestException("You have reached the limit of five pending document uploads.");
+      const documentId = randomUUID();
+      const storageKey = "pandit-documents/" + documentId;
+      const expiresAt = new Date(Date.now()+15*60*1000);
+      await client.query(
+        "INSERT INTO pandit_verification_documents(id,pandit_profile_id,document_type,storage_key,original_filename,mime_type,size_bytes,upload_status,scan_status,upload_intent_expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,'intent_created','pending',$8)",
+        [documentId,profile.rows[0].id,documentType,storageKey,filename,mimeType,sizeBytes,expiresAt],
+      );
+      await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.document_upload_intent_created','pandit_verification_document',$2,$3)",
+        [userId,documentId,JSON.stringify({documentType,sizeBytes,mimeType})]);
+      await client.query("COMMIT");
+      return {documentId,expiresAt:expiresAt.toISOString(),maxBytes:MAX_BYTES,uploadPath:"/api/v1/pandit/documents/"+documentId+"/content",contentType:"application/octet-stream"};
+    } catch(error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async uploadDocument(userId:string,documentId:string,source:AsyncIterable<Uint8Array>) {
+    this.assertUploadsEnabled();
+    const bytes = await readBounded(source);
+    const checksum = createHash("sha256").update(bytes).digest("hex");
+    const client = await this.db.getPool().connect();
+    let storageKey = "";
+    let expectedSize = 0;
+    let expectedMime = "";
+    try {
+      await client.query("BEGIN");
+      const found = await client.query<{
+        id:string;storage_key:string;size_bytes:string|number;mime_type:string;upload_status:string;upload_intent_expires_at:Date;
+      }>(
+        "SELECT d.id,d.storage_key,d.size_bytes,d.mime_type,d.upload_status,d.upload_intent_expires_at FROM pandit_verification_documents d JOIN pandit_profiles p ON p.id=d.pandit_profile_id WHERE d.id=$1 AND p.user_id=$2 FOR UPDATE OF d",
+        [documentId,userId],
+      );
+      const row=found.rows[0];
+      if(!row)throw new NotFoundException("Upload intent not found.");
+      if(row.upload_status!=="intent_created"||new Date(row.upload_intent_expires_at).getTime()<=Date.now())throw new BadRequestException("Upload intent is expired or already used.");
+      expectedSize=Number(row.size_bytes);expectedMime=row.mime_type;storageKey=row.storage_key;
+      if(bytes.byteLength!==expectedSize)throw new BadRequestException("Uploaded size does not match the declared size.");
+      if(detectMime(bytes)!==expectedMime)throw new BadRequestException("The actual file signature does not match the declared file type.");
+      await client.query("UPDATE pandit_verification_documents SET upload_status='uploaded',scan_status='scanning',scan_started_at=now() WHERE id=$1",[documentId]);
+      await client.query("COMMIT");
+    } catch(error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
+
+    try {
+      await this.storage.putObject(storageKey,bytes,expectedMime,checksum);
+      const metadata=await this.storage.headObject(storageKey);
+      if(!metadata||metadata.sizeBytes!==expectedSize||metadata.sha256Checksum!==checksum||metadata.contentType!==expectedMime) {
+        await this.storage.deleteObject(storageKey);
+        throw new Error("r2_object_integrity_check_failed");
+      }
+    } catch(error) {
+      await this.db.query(
+        "UPDATE pandit_verification_documents SET upload_status='rejected',scan_status='scan_failed',scan_engine='cloudflare-r2',scan_result_reference='storage_write_or_integrity_failure' WHERE id=$1 AND upload_status='uploaded'",
+        [documentId],
+      );
+      throw new ServiceUnavailableException("Private document storage could not safely accept this upload.");
+    }
+
+    let verdict: Awaited<ReturnType<ClamAvScanner["scan"]>>;
+    try {
+      const stream=await this.storage.openReadStream(storageKey);
+      verdict=await this.scanner.scan(stream);
+    } catch {
+      verdict={status:"scan_failed",engine:"clamav",reason:"scanner_or_storage_read_failed"};
+    }
+    await this.db.query(
+      "UPDATE pandit_verification_documents SET upload_status='finalized',storage_provider='cloudflare-r2',sha256_checksum=$1,scan_status=$2,scanned_at=now(),scan_engine=$3,scan_result_reference=$4,finalized_at=now() WHERE id=$5 AND upload_status='uploaded'",
+      [checksum,verdict.status,verdict.engine,verdict.status==="clean"?"clean":verdict.status==="infected"?verdict.signature:verdict.reason,documentId],
+    );
+    await this.db.query(
+      "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.document_upload_scanned','pandit_verification_document',$2,$3)",
+      [userId,documentId,JSON.stringify({scanStatus:verdict.status,engine:verdict.engine,sha256:checksum,sizeBytes:expectedSize})],
+    );
+    return {documentId,uploadStatus:"finalized",scanStatus:verdict.status};
+  }
+}
