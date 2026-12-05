@@ -27,7 +27,7 @@ export default function HomePage() {
         <nav aria-label="मुख्य नेविगेशन">
           <a href="#services">सेवाएँ</a>
           <a href="#about">हमारे बारे में</a>
-          <a className="nav-cta" href="mailto: support@karmaphaljyotish.in">संपर्क करें</a>
+          <a className="nav-cta" href="#contact">संपर्क करें</a>
         </nav>
       </header>
 
@@ -70,7 +70,7 @@ export default function HomePage() {
         <span>पंडित सत्यापन, पारदर्शी शुल्क और सेवा उपलब्धता की स्पष्ट जानकारी हमारी प्राथमिकता है।</span>
       </section>
 
-      <footer className="site-footer">
+      <section className="trust-band" id="contact">\n        <p>संपर्क एवं सहायता</p>\n        <h2>हमारी सेवाएँ व्यवस्थित रूप से तैयार की जा रही हैं</h2>\n        <span>सेवा बुकिंग और सहायता चैनल सक्रिय होने पर यहाँ आधिकारिक संपर्क विवरण प्रकाशित किए जाएँगे।</span>\n      </section>\n\n      <footer className="site-footer">
         <span>© {new Date().getFullYear()} कर्म फल ज्योतिष</span>
         <span>श्रद्धा के साथ, जिम्मेदारी से।</span>
       </footer>
