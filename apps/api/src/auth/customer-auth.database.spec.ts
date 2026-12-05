@@ -2,6 +2,8 @@ import { strict as assert } from "node:assert";
 import { after, test } from "node:test";
 import { randomInt } from "node:crypto";
 import { Pool } from "pg";
+import { AuthService } from "./auth.service";
+import { CustomerOtpService } from "./customer-otp.service";
 
 const connectionString = process.env.DATABASE_URL;
 const pool = connectionString ? new Pool({ connectionString, max: 2, ssl: process.env.DATABASE_SSL === "false" ? false : undefined }) : null;
@@ -190,4 +192,75 @@ test("expired OTP challenges are not eligible for verification", { skip: !pool }
     await client.query("ROLLBACK");
     throw error;
   } finally { client.release(); }
+});
+
+
+test("customer OTP delivery, verification, session authentication and logout work end to end", { skip: !pool }, async () => {
+  const originalFetch = globalThis.fetch;
+  const envKeys = ["AUTH_TOKEN_SECRET", "OTP_HASH_SECRET", "MSG91_AUTH_KEY", "MSG91_OTP_TEMPLATE_ID"] as const;
+  const previousEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+  const phone = `+91${randomInt(6000000000, 9999999999)}`;
+  const ip = "127.0.0.77";
+  let deliveredOtp: string | null = null;
+  let createdUserId: string | undefined;
+  const secret = "ci-customer-auth-secret-that-is-at-least-32-characters";
+  process.env.AUTH_TOKEN_SECRET = secret;
+  process.env.OTP_HASH_SECRET = secret;
+  process.env.MSG91_AUTH_KEY = "ci-msg91-auth-key";
+  process.env.MSG91_OTP_TEMPLATE_ID = "ci-template-id";
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    deliveredOtp = url.searchParams.get("otp");
+    return new Response(JSON.stringify({ type: "success" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+
+  const database = {
+    getPool: () => pool!,
+    query: (sql: string, params?: unknown[]) => pool!.query(sql, params),
+  } as never;
+  const auth = new AuthService(database);
+  const otpService = new CustomerOtpService(database, auth);
+  const keyedHash = (otpService as unknown as { keyedHash(value: string): string }).keyedHash.bind(otpService);
+
+  try {
+    const sent = await otpService.requestOtp(phone, ip);
+    assert.equal(sent.success, true);
+    assert.match(deliveredOtp ?? "", /^\\d{6}$/);
+
+    const verified = await otpService.verifyOtp(phone, deliveredOtp!);
+    createdUserId = verified.user.id;
+    assert.equal(verified.user.phoneNumber, phone);
+    assert.ok(verified.accessToken);
+
+    const authenticated = await auth.authenticate(verified.accessToken);
+    assert.equal(authenticated.id, createdUserId);
+    assert.equal(authenticated.session_audience, "customer");
+    assert.ok(authenticated.roles.includes("customer"));
+
+    const loggedOut = await auth.logout(verified.accessToken);
+    assert.equal(loggedOut.success, true);
+    await assert.rejects(() => auth.authenticate(verified.accessToken));
+  } finally {
+    if (createdUserId) {
+      await pool!.query("DELETE FROM auth_sessions WHERE user_id=$1", [createdUserId]);
+      await pool!.query("DELETE FROM audit_logs WHERE actor_user_id=$1", [createdUserId]);
+      await pool!.query("DELETE FROM customer_profiles WHERE user_id=$1", [createdUserId]);
+      await pool!.query("DELETE FROM user_roles WHERE user_id=$1", [createdUserId]);
+      await pool!.query("DELETE FROM users WHERE id=$1", [createdUserId]);
+    }
+    await pool!.query("DELETE FROM customer_otp_challenges WHERE phone_e164=$1", [phone]);
+    await pool!.query(
+      "DELETE FROM customer_otp_rate_limits WHERE rate_key IN ($1,$2)",
+      [keyedHash(`phone:${phone}`), keyedHash(`ip:${ip}`)],
+    );
+    globalThis.fetch = originalFetch;
+    for (const key of envKeys) {
+      const value = previousEnv[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
