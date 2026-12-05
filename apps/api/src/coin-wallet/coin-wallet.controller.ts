@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Headers, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Headers, Post, Req, UseGuards } from "@nestjs/common";
 import { CustomerAuthGuard } from "../auth/customer-auth.guard";
+import { CoinCheckoutService } from "./coin-checkout.service";
 import { CoinPurchaseService } from "./coin-purchase.service";
 import { CoinWalletService } from "./coin-wallet.service";
 
@@ -9,6 +10,7 @@ export class CoinWalletController {
   constructor(
     private readonly wallet: CoinWalletService,
     private readonly purchases: CoinPurchaseService,
+    private readonly checkout: CoinCheckoutService,
   ) {}
 
   @Get()
@@ -33,5 +35,35 @@ export class CoinWalletController {
   @Get("orders")
   listPurchaseOrders(@Req() request: { customerUser: { id: string } }) {
     return this.purchases.listOrders(request.customerUser.id);
+  }
+
+  @Post("checkout")
+  createCheckout(
+    @Req() request: { customerUser: { id: string } },
+    @Body() body: { purchaseOrderId?: string },
+    @Headers("idempotency-key") idempotencyKey: string,
+  ) {
+    return this.checkout.createCashfreeCheckout(
+      request.customerUser.id,
+      body?.purchaseOrderId ?? "",
+      idempotencyKey ?? "",
+    );
+  }
+}
+
+@Controller("webhooks")
+export class PaymentWebhookController {
+  constructor(private readonly checkout: CoinCheckoutService) {}
+
+  @Post("cashfree")
+  async cashfree(@Req() request: { rawBody?: Buffer }, @Headers("x-webhook-signature") signature: string, @Headers("x-webhook-timestamp") timestamp: string) {
+    if (!Buffer.isBuffer(request.rawBody)) {
+      throw new BadRequestException("Raw webhook body is unavailable; signature cannot be verified.");
+    }
+    return this.checkout.handleCashfreeWebhook({
+      rawBody: request.rawBody,
+      signature: signature ?? "",
+      timestamp: timestamp ?? "",
+    });
   }
 }
