@@ -79,15 +79,14 @@ export class AuthService {
     if (!user.roles.some((role) => ["admin", "super_admin"].includes(role))) {
       throw new ForbiddenException("Administrator access required.");
     }
-    const rawToken = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    const accessToken = this.sign({ sub: user.id, exp: expiresAt.getTime() });
     await this.database.query(
       "INSERT INTO auth_sessions (user_id, token_hash, expires_at) VALUES ($1, $2, $3)",
-      [user.id, hashSessionToken(rawToken), expiresAt],
+      [user.id, hashSessionToken(accessToken), expiresAt],
     );
     return {
-      accessToken: this.sign({ sub: user.id, exp: expiresAt.getTime() }),
-      sessionToken: rawToken,
+      accessToken,
       expiresAt: expiresAt.toISOString(),
       mustChangePassword: user.must_change_password,
       user: { id: user.id, username: user.username, displayName: user.display_name, roles: user.roles },
