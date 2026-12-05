@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Headers, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Headers, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { CustomerAuthGuard } from "../auth/customer-auth.guard";
 import { CoinCheckoutService } from "./coin-checkout.service";
 import { CoinPurchaseService } from "./coin-purchase.service";
@@ -35,6 +35,14 @@ export class CoinWalletController {
   @Get("orders")
   listPurchaseOrders(@Req() request: { customerUser: { id: string } }) {
     return this.purchases.listOrders(request.customerUser.id);
+  }
+
+  @Get("orders/:orderId")
+  getPurchaseOrderStatus(
+    @Req() request: { customerUser: { id: string } },
+    @Param("orderId") orderId: string,
+  ) {
+    return this.purchases.getOrderStatus(request.customerUser.id, orderId);
   }
 
   @Post("checkout")
