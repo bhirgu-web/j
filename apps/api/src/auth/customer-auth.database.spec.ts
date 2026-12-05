@@ -136,3 +136,55 @@ test("customer can replace the default address without leaving two defaults", { 
     throw error;
   } finally { client.release(); }
 });
+
+test("OTP challenge enforces five attempts and becomes unusable after consumption", { skip: !pool }, async () => {
+  const client = await pool!.connect();
+  try {
+    await client.query("BEGIN");
+    const phone = `+91${randomInt(6000000000, 9999999999)}`;
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO customer_otp_challenges(phone_e164,otp_hash,expires_at,resend_after)
+       VALUES($1,repeat('a',64),now()+interval '5 minutes',now()+interval '60 seconds') RETURNING id`,
+      [phone],
+    );
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      await client.query("UPDATE customer_otp_challenges SET attempts=$1 WHERE id=$2", [attempt, inserted.rows[0].id]);
+    }
+    await assert.rejects(
+      client.query("UPDATE customer_otp_challenges SET attempts=6 WHERE id=$1", [inserted.rows[0].id]),
+      (error: unknown) => (error as { code?: string }).code === "23514",
+    );
+    await client.query("UPDATE customer_otp_challenges SET consumed_at=now() WHERE id=$1", [inserted.rows[0].id]);
+    const usable = await client.query(
+      "SELECT id FROM customer_otp_challenges WHERE id=$1 AND consumed_at IS NULL AND expires_at>now() AND attempts<max_attempts",
+      [inserted.rows[0].id],
+    );
+    assert.equal(usable.rowCount, 0);
+    await client.query("ROLLBACK");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+});
+
+test("expired OTP challenges are not eligible for verification", { skip: !pool }, async () => {
+  const client = await pool!.connect();
+  try {
+    await client.query("BEGIN");
+    const phone = `+91${randomInt(6000000000, 9999999999)}`;
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO customer_otp_challenges(phone_e164,otp_hash,expires_at,resend_after)
+       VALUES($1,repeat('b',64),now()-interval '1 second',now()) RETURNING id`,
+      [phone],
+    );
+    const eligible = await client.query(
+      "SELECT id FROM customer_otp_challenges WHERE id=$1 AND consumed_at IS NULL AND expires_at>now() AND attempts<max_attempts",
+      [inserted.rows[0].id],
+    );
+    assert.equal(eligible.rowCount, 0);
+    await client.query("ROLLBACK");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+});
