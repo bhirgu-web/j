@@ -11,7 +11,8 @@ export interface PrivateObjectStorage {
 
 type R2Options = { accountId?: string; accessKeyId?: string; secretAccessKey?: string; bucketName?: string; endpoint?: string; fetcher?: typeof fetch; now?: () => Date };
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
-const hmac = (key: Buffer | string, value: string, encoding?: "hex") => createHmac("sha256", key).update(value).digest(encoding);
+const hmac = (key: Buffer | string, value: string): Buffer => createHmac("sha256", key).update(value).digest();
+const hmacHex = (key: Buffer | string, value: string): string => createHmac("sha256", key).update(value).digest("hex");
 function awsEncode(value: string): string {
   return encodeURIComponent(value).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
 }
@@ -92,7 +93,7 @@ export class CloudflareR2StorageAdapter implements PrivateObjectStorage {
   private sign(value:string,date:string):string{
     const dateKey=hmac(`AWS4${this.secretAccessKey}`,date) as Buffer;
     const regionKey=hmac(dateKey,"auto") as Buffer,serviceKey=hmac(regionKey,"s3") as Buffer,signingKey=hmac(serviceKey,"aws4_request") as Buffer;
-    return hmac(signingKey,value,"hex") as string;
+    return hmacHex(signingKey,value);
   }
   private objectUrl(key:string):URL{
     const endpoint=new URL(this.endpoint!),prefix=endpoint.pathname.replace(/\/+$/,""),encodedKey=key.split("/").map(awsEncode).join("/");
