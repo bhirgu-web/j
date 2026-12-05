@@ -138,7 +138,7 @@ export class PanditDocumentService {
         try {
           await client.query("BEGIN");
           const finalized = await client.query(
-            "UPDATE pandit_verification_documents SET upload_status=$1,scan_status=CASE WHEN $1='rejected' THEN 'scan_failed' ELSE scan_status END,deleted_at=now(),scan_engine=CASE WHEN $1='rejected' THEN 'recovery-cleanup' ELSE scan_engine END,scan_result_reference=CASE WHEN $1='rejected' THEN 'interrupted_upload_object_deleted' ELSE scan_result_reference END WHERE id=$2 AND upload_status='cleanup_pending' RETURNING id",
+            "UPDATE pandit_verification_documents SET upload_status=$1,scan_status=CASE WHEN $1='rejected' THEN 'scan_failed' ELSE scan_status END,review_status=CASE WHEN $1='rejected' THEN 'rejected' ELSE review_status END,reviewed_at=CASE WHEN $1='rejected' THEN now() ELSE reviewed_at END,review_note=CASE WHEN $1='rejected' THEN 'Upload interrupted; quarantined object was removed during recovery.' ELSE review_note END,deleted_at=now(),scan_engine=CASE WHEN $1='rejected' THEN 'recovery-cleanup' ELSE scan_engine END,scan_result_reference=CASE WHEN $1='rejected' THEN 'interrupted_upload_object_deleted' ELSE scan_result_reference END WHERE id=$2 AND upload_status='cleanup_pending' RETURNING id",
             [terminalStatus,item.id],
           );
           if (finalized.rowCount) {
