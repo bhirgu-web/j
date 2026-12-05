@@ -241,3 +241,6 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .admin-coin-actions button:disabled{opacity:.5;cursor:wait}
 .admin-coin-footnote{margin-top:16px;color:#827a8c;font-size:10px;line-height:1.7}
 @media(max-width:600px){.admin-coin-form{grid-template-columns:1fr}.admin-coin-description{grid-column:auto}.admin-coin-list article{grid-template-columns:1fr auto}.admin-coin-actions{grid-column:1/-1}}
+
+.admin-coin-form select{width:100%;min-height:42px;padding:10px 12px;border:1px solid #e5e0e9;border-radius:7px;background:#fff;color:#302640;font:inherit}
+.admin-coin-form select:focus,.admin-coin-form input:focus{outline:2px solid #c5a66b;outline-offset:1px}
