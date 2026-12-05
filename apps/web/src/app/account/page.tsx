@@ -46,7 +46,7 @@ export default function CustomerAccountPage() {
   function editAddress(item: Address) {
     setEditingAddressId(item.id);
     setAddress({
-      label: item.label, recipientName: item.recipient_name, phoneNumber: item.phone_e164.replace(/^\\+91/, ""),
+      label: item.label, recipientName: item.recipient_name, phoneNumber: item.phone_e164.replace(/^\+91/, ""),
       addressLine1: item.address_line1, addressLine2: item.address_line2 || "", landmark: item.landmark || "",
       state: item.state, district: item.district || "", city: item.city, pinCode: item.pin_code, isDefault: item.is_default,
     });
