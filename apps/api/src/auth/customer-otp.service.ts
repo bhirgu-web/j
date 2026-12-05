@@ -6,6 +6,10 @@ import { AuthService } from "./auth.service";
 const MAX_PHONE_REQUESTS_PER_HOUR = 5;
 const MAX_IP_REQUESTS_PER_HOUR = 20;
 
+export function canSignInAsCustomer(status: string, roles: string[]): boolean {
+  return status === "active" && roles.length === 1 && roles[0] === "customer";
+}
+
 @Injectable()
 export class CustomerOtpService {
   constructor(private readonly database: DatabaseService, private readonly auth: AuthService) {}
@@ -149,7 +153,7 @@ export class CustomerOtpService {
         );
         existingRoles = roleResult.rows.map((role) => role.code);
       }
-      if (existingUser.rows[0] && (existingUser.rows[0].status !== "active" || (existingRoles.length > 0 && !existingRoles.includes("customer")))) {
+      if (existingUser.rows[0] && !canSignInAsCustomer(existingUser.rows[0].status, existingRoles)) {
         throw new UnauthorizedException("This mobile number is not enabled for customer sign-in.");
       }
       if (existingUser.rows[0]) {
