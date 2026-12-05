@@ -7,7 +7,7 @@ Phase 1 partner onboarding is designed for in-house and verified external Pandit
 - Verified mobile number and optional email
 - Address and service coverage (state, district, city, PIN)
 - Qualifications, experience, areas of expertise, languages and Sampradaya/lineage where voluntarily supplied
-- Identity, address and qualification document metadata only where necessary and proportionate
+- Qualification and general supporting documents only where necessary and proportionate; avoid collecting identity/financial document copies
 - Service list, delivery mode, price and weekly availability
 
 ## Phase 1 document collection policy
@@ -31,7 +31,7 @@ The limited Phase 1 policy does not authorize broad document uploads. R2 and mal
 A reviewer may instead move an application to `rejected`; an active profile may be `suspended`. A Pandit must never be able to set their own verification status. Only an authorized reviewer/Admin API may approve, reject, activate or suspend a profile. Every transition must be recorded with actor, prior status, new status, reason and timestamp.
 
 ## Document security
-Migration 0006 stores private object-storage keys and review metadata, not public document URLs or file bytes. Any future portal upload must use private storage, server-issued upload authorization, strict MIME/size validation, malware scanning and short-lived authorized downloads. Do not expose identity documents on public Pandit profiles. Phase 1 collection restrictions above take precedence over the broader future storage design.
+Migration 0006 stores private object-storage keys and review metadata, not public document URLs or file bytes. Any future portal upload must use private storage, server-issued upload authorization, strict MIME/size validation, malware scanning and short-lived authorized downloads. Phase 1 portal upload categories are limited to qualification/general documents; identity, address and experience upload categories remain disallowed. Verification requires an approved qualification document, not an identity-document copy. Do not expose documents on public Pandit profiles. Phase 1 collection restrictions above take precedence over the broader future storage design.
 
 ## Availability and service areas
 Service coverage is India-first (state, district, city and six-digit PIN). Offline services must only be offered in areas where an active, verified Pandit has explicitly enabled offline availability. Online services may be offered nationwide where operationally supported.
