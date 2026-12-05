@@ -4,13 +4,14 @@
   "private": true,
   "packageManager": "pnpm@10.6.5",
   "engines": {
-    "node": ">=22.11.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev:web": "pnpm --filter @karma-phal/web dev",
     "dev:api": "pnpm --filter @karma-phal/api start:dev",
     "build:web": "pnpm --filter @karma-phal/web build",
     "build:api": "pnpm --filter @karma-phal/api build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "dev:mobile": "pnpm --filter @karma-phal/mobile start"
   }
 }
