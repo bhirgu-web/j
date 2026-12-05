@@ -170,7 +170,7 @@ export class CoinCheckoutService {
       client.release();
     }
 
-    const publicApiUrl = process.env.PUBLIC_API_URL?.replace(/\/$/, "");
+    const publicApiUrl = process.env.PUBLIC_API_URL?.replace(/\/$/, "");\n    const publicWebUrl = process.env.PUBLIC_WEB_URL?.replace(/\/$/, "");
     const requestBody = {
       order_id: internalOrderId,
       order_amount: Number(order.amount_paise) / 100,
@@ -181,7 +181,7 @@ export class CoinCheckoutService {
         customer_phone: customer.phone_e164.replace(/^\+91/, ""),
         ...(customer.email ? { customer_email: customer.email } : {}),
       },
-      ...(publicApiUrl ? { order_meta: { notify_url: `${publicApiUrl}/api/v1/webhooks/cashfree` } } : {}),
+      ...((publicApiUrl || publicWebUrl) ? { order_meta: { ...(publicApiUrl ? { notify_url: `${publicApiUrl}/api/v1/webhooks/cashfree` } : {}), ...(publicWebUrl ? { return_url: `${publicWebUrl}/wallet?order_id={order_id}` } : {}) } } : {}),
       order_note: `Consultation coins ${order.order_number}`,
     };
 
