@@ -21,6 +21,7 @@ function makeWalletService(initialBalance: number) {
       if (sql.includes("FROM consultation_coin_sessions")) {
         return { rows: [{ id: "session-1" }], rowCount: 1 };
       }
+      if (sql.startsWith("INSERT INTO consultation_session_events")) return { rows: [], rowCount: 1 };
       if (sql.startsWith("UPDATE consultation_coin_sessions")) {
         sessionStopped = true;
         return { rows: [], rowCount: 1 };
@@ -63,7 +64,7 @@ function makeWalletService(initialBalance: number) {
 test("consultation debit records the resulting balance", async () => {
   const fixture = makeWalletService(100);
   const result = await fixture.service.spendForConsultation({
-    customerId: "customer-1", bookingId: "booking-1", amountCoins: 30, idempotencyKey: "consult-1-tick-1",
+    customerId: "customer-1", bookingId: "booking-1", amountCoins: 30, idempotencyKey: "consult-1-tick-1", billingPeriodEndAt: new Date("2026-01-01T00:01:00.000Z"),
   });
   assert.equal(result.debitedCoins, 30);
   assert.equal(result.balanceAfter, 70);
@@ -87,7 +88,7 @@ test("repeated consultation debit with the same key is not charged twice", async
 test("insufficient balance ends the consultation without allowing a negative balance", async () => {
   const fixture = makeWalletService(5);
   const result = await fixture.service.spendForConsultation({
-    customerId: "customer-1", bookingId: "booking-1", amountCoins: 6, idempotencyKey: "consult-1-tick-2",
+    customerId: "customer-1", bookingId: "booking-1", amountCoins: 6, idempotencyKey: "consult-1-tick-2", billingPeriodEndAt: new Date("2026-01-01T00:01:00.000Z"),
   });
   assert.equal(result.debitedCoins, 0);
   assert.equal(result.balanceAfter, 5);
@@ -100,7 +101,7 @@ test("insufficient balance ends the consultation without allowing a negative bal
 test("spending the exact remaining balance ends the consultation", async () => {
   const fixture = makeWalletService(30);
   const result = await fixture.service.spendForConsultation({
-    customerId: "customer-1", bookingId: "booking-1", amountCoins: 30, idempotencyKey: "consult-1-final-tick",
+    customerId: "customer-1", bookingId: "booking-1", amountCoins: 30, idempotencyKey: "consult-1-final-tick", billingPeriodEndAt: new Date("2026-01-01T00:01:00.000Z"),
   });
   assert.equal(result.balanceAfter, 0);
   assert.equal(result.stopRequired, true);
