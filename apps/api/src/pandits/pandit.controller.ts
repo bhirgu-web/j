@@ -34,7 +34,9 @@ export class AdminPanditsController {
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  async downloadDocument(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Param("documentId") documentId:string){
   const file=await this.documents.getAdminDocumentDownload(req.adminUser.id,id,documentId);
-  return new StreamableFile(file.bytes,{type:file.mimeType,disposition:`attachment; filename="${file.filename}"`,length:file.bytes.byteLength});
+  const fallback=file.filename.replace(/[^\x20-\x7e]/g,"_").replace(/["\\]/g,"_");
+  const disposition="attachment; filename=\""+fallback+"\"; filename*=UTF-8''"+encodeURIComponent(file.filename);
+  return new StreamableFile(file.bytes,{type:file.mimeType,disposition,length:file.bytes.byteLength});
  }
  @Patch(":id/verification")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
