@@ -85,6 +85,21 @@ export class AuthService {
     await this.database.query("UPDATE users SET last_login_at=now() WHERE id=$1",[user.id]);
     return {accessToken,expiresAt:expiresAt.toISOString(),user:{id:user.id,phoneNumber:user.phone_e164,displayName:user.display_name}};
   }
+  async issuePanditSession(userId:string) {
+    const result=await this.database.query<{id:string;phone_e164:string;display_name:string;roles:string[]}>(
+      `SELECT u.id,u.phone_e164,u.display_name,
+              COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
+       FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
+       WHERE u.id=$1 AND u.status='active' AND u.phone_verified_at IS NOT NULL
+       GROUP BY u.id`,[userId]);
+    const user=result.rows[0];
+    if(!user||user.roles.length!==1||user.roles[0]!=="pandit")throw new UnauthorizedException("Pandit account is not active or has an incompatible role.");
+    const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
+    const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:"pandit"});
+    await this.database.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
+    await this.database.query("UPDATE users SET last_login_at=now() WHERE id=$1",[user.id]);
+    return {accessToken,expiresAt:expiresAt.toISOString(),user:{id:user.id,phoneNumber:user.phone_e164,displayName:user.display_name}};
+  }
   async logout(token:string) {
     await this.database.query("DELETE FROM auth_sessions WHERE token_hash=$1",[hashSessionToken(token)]);
     return {success:true};
