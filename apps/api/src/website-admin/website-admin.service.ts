@@ -73,4 +73,85 @@ export class WebsiteAdminService {
       [actorId,key,JSON.stringify({isEnabled:enabled,isVisible:visible})]);
     return updated.rows[0];
   }
+
+  async listPages() {
+    const result = await this.database.query(
+      `SELECT p.id,p.slug,p.status,p.created_at,p.updated_at,
+              COALESCE(json_agg(json_build_object('locale',t.locale,'title',t.title,'description',t.description) ORDER BY t.locale)
+                FILTER (WHERE t.id IS NOT NULL),'[]'::json) AS translations
+       FROM cms_pages p LEFT JOIN cms_page_translations t ON t.page_id=p.id
+       GROUP BY p.id ORDER BY p.updated_at DESC`);
+    return result.rows;
+  }
+
+  async getPage(id: string) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BadRequestException("Invalid page id.");
+    const page = await this.database.query(
+      "SELECT id,slug,status,created_at,updated_at FROM cms_pages WHERE id=$1", [id]);
+    if (!page.rowCount) throw new NotFoundException("Page not found.");
+    const [translations,sections] = await Promise.all([
+      this.database.query("SELECT locale,title,description,seo_title,seo_description FROM cms_page_translations WHERE page_id=$1 ORDER BY locale",[id]),
+      this.database.query("SELECT id,section_key,section_type,content,is_visible,sort_order,updated_at FROM cms_sections WHERE page_id=$1 ORDER BY sort_order",[id]),
+    ]);
+    return { ...page.rows[0], translations:translations.rows, sections:sections.rows };
+  }
+
+  async createPage(actorId: string, input: { slug?:unknown; status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown }) {
+    const slug=typeof input.slug==="string"?input.slug.trim().toLowerCase():"";
+    const status=input.status==="published"?"published":"draft";
+    const titleHi=typeof input.titleHi==="string"?input.titleHi.trim():"";
+    const titleEn=typeof input.titleEn==="string"?input.titleEn.trim():"";
+    const descriptionHi=typeof input.descriptionHi==="string"?input.descriptionHi.trim():"";
+    const descriptionEn=typeof input.descriptionEn==="string"?input.descriptionEn.trim():"";
+    if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||slug.length>80)throw new BadRequestException("Page slug must use lowercase letters, numbers and hyphens.");
+    if(!titleHi&&!titleEn)throw new BadRequestException("At least one Hindi or English page title is required.");
+    if(status==="published"&&!titleHi)throw new BadRequestException("Hindi title is required before publishing.");
+    const client=await this.database.getPool().connect();
+    try{
+      await client.query("BEGIN");
+      const created=await client.query("INSERT INTO cms_pages (slug,status) VALUES ($1,$2) RETURNING id,slug,status,created_at,updated_at",[slug,status]);
+      const id=created.rows[0].id;
+      if(titleHi)await client.query("INSERT INTO cms_page_translations (page_id,locale,title,description) VALUES ($1,'hi',$2,$3)",[id,titleHi,descriptionHi||null]);
+      if(titleEn)await client.query("INSERT INTO cms_page_translations (page_id,locale,title,description) VALUES ($1,'en',$2,$3)",[id,titleEn,descriptionEn||null]);
+      await client.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'cms.page_created','cms_page',$2,$3)",[actorId,id,JSON.stringify({slug,status})]);
+      await client.query("COMMIT");
+      return created.rows[0];
+    }catch(error){await client.query("ROLLBACK");throw error;}
+    finally{client.release();}
+  }
+
+  async updatePage(actorId: string, id: string, input: { status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown }) {
+    if(!/^[0-9a-f-]{36}$/i.test(id))throw new BadRequestException("Invalid page id.");
+    const status=input.status==="published"?"published":input.status==="draft"?"draft":input.status==="archived"?"archived":null;
+    const titleHi=typeof input.titleHi==="string"?input.titleHi.trim():null;
+    const titleEn=typeof input.titleEn==="string"?input.titleEn.trim():null;
+    const descriptionHi=typeof input.descriptionHi==="string"?input.descriptionHi.trim():null;
+    const descriptionEn=typeof input.descriptionEn==="string"?input.descriptionEn.trim():null;
+    const client=await this.database.getPool().connect();
+    try{
+      await client.query("BEGIN");
+      const current=await client.query("SELECT id,status FROM cms_pages WHERE id=$1 FOR UPDATE",[id]);
+      if(!current.rowCount)throw new NotFoundException("Page not found.");
+      const nextStatus=status??current.rows[0].status;
+      const currentHi=await client.query("SELECT title FROM cms_page_translations WHERE page_id=$1 AND locale='hi'",[id]);
+      const nextHi=titleHi!==null?titleHi:currentHi.rows[0]?.title??"";
+      if(nextStatus==="published"&&!nextHi)throw new BadRequestException("Hindi title is required before publishing.");
+      if(status)await client.query("UPDATE cms_pages SET status=$1,updated_at=now() WHERE id=$2",[status,id]);
+      if(titleHi!==null)await client.query(
+        `INSERT INTO cms_page_translations (page_id,locale,title,description) VALUES ($1,'hi',$2,$3)
+         ON CONFLICT (page_id,locale) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description`,
+        [id,titleHi,descriptionHi]);
+      else if(descriptionHi!==null)await client.query("UPDATE cms_page_translations SET description=$1 WHERE page_id=$2 AND locale='hi'",[descriptionHi,id]);
+      if(titleEn!==null)await client.query(
+        `INSERT INTO cms_page_translations (page_id,locale,title,description) VALUES ($1,'en',$2,$3)
+         ON CONFLICT (page_id,locale) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description`,
+        [id,titleEn,descriptionEn]);
+      else if(descriptionEn!==null)await client.query("UPDATE cms_page_translations SET description=$1 WHERE page_id=$2 AND locale='en'",[descriptionEn,id]);
+      await client.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'cms.page_updated','cms_page',$2,$3)",[actorId,id,JSON.stringify({status,titleHiChanged:titleHi!==null,titleEnChanged:titleEn!==null})]);
+      await client.query("COMMIT");
+      return {success:true};
+    }catch(error){await client.query("ROLLBACK");throw error;}
+    finally{client.release();}
+  }
+
 }
