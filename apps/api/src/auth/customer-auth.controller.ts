@@ -34,14 +34,21 @@ export class CustomerAuthController {
   async updateProfile(@Req() request: { customerUser: { id: string } }, @Body() body: { fullName?: unknown; preferredLanguage?: unknown; dateOfBirth?: unknown }) {
     const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
     const language = body.preferredLanguage === "en" ? "en" : body.preferredLanguage === "hi" ? "hi" : null;
-    const dob = body.dateOfBirth === null || body.dateOfBirth === "" ? null : typeof body.dateOfBirth === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.dateOfBirth) ? body.dateOfBirth : undefined;
+    const dob = body.dateOfBirth === null || body.dateOfBirth === "" ? null : typeof body.dateOfBirth === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(body.dateOfBirth) && !Number.isNaN(Date.parse(body.dateOfBirth)) && new Date(body.dateOfBirth).toISOString().slice(0,10) === body.dateOfBirth ? body.dateOfBirth : undefined;
     if (fullName.length < 2 || fullName.length > 100 || !language || dob === undefined) throw new BadRequestException("Valid name, language and date of birth are required.");
-    const result = await this.database.query(
-      `UPDATE customer_profiles SET full_name=$1,preferred_language=$2,date_of_birth=$3,updated_at=now()
-       WHERE user_id=$4 RETURNING id,user_id,full_name,preferred_language,date_of_birth`,
-      [fullName, language, dob, request.customerUser.id],
-    );
-    return result.rows[0];
+    const client = await this.database.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query(
+        `UPDATE customer_profiles SET full_name=$1,preferred_language=$2,date_of_birth=$3,updated_at=now()
+         WHERE user_id=$4 RETURNING id,user_id,full_name,preferred_language,date_of_birth`,
+        [fullName, language, dob, request.customerUser.id],
+      );
+      await client.query("UPDATE users SET display_name=$1,updated_at=now() WHERE id=$2", [fullName, request.customerUser.id]);
+      await client.query("COMMIT");
+      return result.rows[0];
+    } catch (error) { await client.query("ROLLBACK"); throw error; }
+    finally { client.release(); }
   }
 
   private normalizeAddressPhone(value: unknown): string {
