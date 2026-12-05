@@ -2,7 +2,7 @@
 
 ## Phase 1 collection policy (current)
 
-Phase 1 portal collection is intentionally limited to registration and ordinary, non-sensitive supporting documents only (for example, a profile photograph or general qualification/supporting material when necessary). Do not enable broad identity/address/experience/other document upload categories merely because the underlying API supports them.
+Phase 1 portal collection is intentionally limited to registration and ordinary, non-sensitive supporting documents only (for example, a profile photograph or general qualification/supporting material when necessary). Do not enable broad identity/address/experience/other document upload categories merely because the underlying API supports them. The API allowlist and database constraint use only `qualification`, `general`, and `profile_photo`; ambiguous `other` and identity/address/experience categories are rejected.
 
 Additional documents outside this limited scope may be requested by the verification team and tracked in Admin with `email_requested`, `received`, `under_review`, `approved`, or `rejected`. Ordinary email is not an appropriate channel for Aadhaar, PAN, bank details, passwords, OTPs, or other highly sensitive identity/financial information. If such information is legally necessary, establish a dedicated secure collection channel and retention policy first; prefer not to retain copies.
 
