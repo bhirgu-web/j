@@ -96,3 +96,20 @@ Canonical states: `created`, `pending`, `authorized`, `captured`, `failed`, `can
 8. Only then configure merchant credentials and plan live verification.
 
 No gateway account, credentials, webhooks, payment request or external resource is created by this repository change.
+
+
+## Phase 1 consultation coin controls (approved)
+
+Consultations with verified Pandits use a prepaid customer coin wallet. The wallet is separate from direct INR checkout for products and other paid services.
+
+- The customer must have a configured minimum coin balance before a consultation can start.
+- During an active consultation, the server is authoritative for balance and usage across video call, voice call and chat/message modes.
+- Send the customer a low-balance warning **one minute before the currently funded consultation time is expected to end**. The warning is based on the configured consultation rate and remaining coin balance.
+- When the available consultation balance reaches zero, automatically stop the active consultation in every mode: end the video/voice session and disable further chat message sending. Notify both customer and Pandit of the automatic stop.
+- Do not allow a client-side timer, reconnect, stale balance or concurrent request to extend a consultation beyond its funded balance. Enforce debits and stop decisions server-side with transactional, idempotent ledger operations.
+- Record consultation start/end, mode, applicable rate, coin debits, warning and stop reason in an auditable consultation ledger.
+- A customer may recharge and start a new consultation; a recharge does not silently resume or extend a consultation that has already ended.
+- Handle low-balance warning delivery failure safely: the zero-balance stop still occurs at the funded boundary.
+- On network interruption/reconnect, reconcile the authoritative session and ledger state before allowing continuation; never double-charge for the same interval.
+
+The exact minimum starting balance, coin-to-INR valuation, rate granularity, rounding, warning threshold calculation, refunds/cancellations and Pandit earnings conversion remain configurable/policy decisions and must not be hardcoded until approved. This rule applies to video, voice and chat in Phase 1.
