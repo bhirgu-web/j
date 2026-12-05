@@ -99,13 +99,22 @@ test("cleanup worker expires stale intents and rejects interrupted uploads after
     { id: "intent-1", storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174000", previous_status: "intent_created" as const },
     { id: "upload-1", storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174001", previous_status: "uploaded" as const },
   ];
-  const testDb = { query: async (sql: string) => {
-    sqlCalls.push(sql);
-    if (sql.includes("WITH candidates AS")) return { rowCount: rows.length, rows };
-    return { rowCount: 1, rows: [] };
-  }};
+  const testDb = {
+    query: async (sql: string) => {
+      sqlCalls.push(sql);
+      if (sql.includes("WITH candidates AS")) return { rowCount: rows.length, rows };
+      return { rowCount: 1, rows: [] };
+    },
+    getPool: () => ({
+      connect: async () => ({
+        query: async (sql: string) => { sqlCalls.push(sql); return { rowCount: 1, rows: [{ id: "doc" }] }; },
+        release: () => undefined,
+      }),
+    }),
+  };
   const testStorage = {
     isConfigured: () => true,
+    headObject: async () => null,
     deleteObject: async (key: string) => { deleted.push(key); },
   };
   const service = new PanditDocumentService(testDb as never, testStorage as never, scanner);
@@ -123,7 +132,7 @@ test("cleanup worker leaves failed object deletions pending for retry", async ()
     }] };
     return { rowCount: 1, rows: [] };
   }};
-  const testStorage = { isConfigured: () => true, deleteObject: async () => { throw new Error("storage unavailable"); } };
+  const testStorage = { isConfigured: () => true, headObject: async () => null, deleteObject: async () => { throw new Error("storage unavailable"); } };
   const service = new PanditDocumentService(testDb as never, testStorage as never, scanner);
   const result = await service.cleanupStaleUploads();
   assert.deepEqual(result, { claimed: 1, deleted: 0, failed: 1 });
