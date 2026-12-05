@@ -53,7 +53,7 @@ test("rejects more than 42 weekly availability slots", async () => {
 });
 
 
-function makeTransactionalService(profileId: string | null, document?: { id: string; document_type: string; review_status: string; scan_status: string; upload_status: string }) {
+function makeTransactionalService(profileId: string | null, document?: { id: string; document_type: string; review_status: string; scan_status: string; upload_status: string }, approvedDocumentTypes: string[] = []) {
   const statements: Array<{ sql: string; params?: unknown[] }> = [];
   const client = {
     query: async (sql: string, params?: unknown[]) => {
@@ -178,14 +178,22 @@ test("clean pending document can be approved and audit logged", async () => {
   assert.ok(statements.some((entry) => entry.sql === "COMMIT"));
 });
 
-test("verification cannot proceed until identity and qualification documents are approved", async () => {
+test("Phase 1 verification requires an approved qualification document, not identity documents", async () => {
   const { service, statements } = makeTransactionalService("profile-1");
   await assert.rejects(
     service.transition("admin-1", "profile-1", { status: "verified" }),
-    (error: unknown) => error instanceof Error && error.message.includes("Identity and qualification"),
+    (error: unknown) => error instanceof Error && error.message.includes("At least one approved qualification document"),
   );
   assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
   assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
+});
+
+test("Phase 1 allows verification with a clean approved qualification document alone", async () => {
+  const { service, statements } = makeTransactionalService("profile-1", undefined, ["qualification"]);
+  const result = await service.transition("admin-1", "profile-1", { status: "verified" });
+  assert.deepEqual(result, { success: true, profileId: "profile-1", verificationStatus: "verified" });
+  assert.ok(statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
+  assert.ok(statements.some((entry) => entry.sql === "COMMIT"));
 });
 
 
