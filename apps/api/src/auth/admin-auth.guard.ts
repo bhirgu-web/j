@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException, ForbiddenException } from "@nestjs/common";
 import { AuthService } from "./auth.service";
 
 @Injectable()
@@ -12,6 +12,11 @@ export class AdminAuthGuard implements CanActivate {
       throw new UnauthorizedException("Bearer session token required.");
     }
     request.adminUser = await this.auth.authenticate(header.slice(7));
+    const path = String(request.originalUrl ?? request.url ?? "");
+    const passwordChangeAllowed = path.includes("/admin/auth/me") || path.includes("/admin/auth/change-password");
+    if (request.adminUser.must_change_password && !passwordChangeAllowed) {
+      throw new ForbiddenException("Change your temporary password before continuing.");
+    }
     return true;
   }
 }
