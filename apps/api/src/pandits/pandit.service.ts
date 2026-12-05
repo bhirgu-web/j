@@ -123,8 +123,6 @@ export class PanditService {
  }
  async replaceMyAvailability(userId:string,input:unknown){
   if(!Array.isArray(input)||input.length>42)throw new BadRequestException("Provide at most 42 weekly availability slots.");
-  const profile=await this.db.query<{id:string}>("SELECT id FROM pandit_profiles WHERE user_id=$1",[userId]);
-  if(!profile.rowCount)throw new NotFoundException("Submit your Pandit application before setting availability.");
   const slots=input.map((value)=>{
    if(!value||typeof value!=="object"||Array.isArray(value))throw new BadRequestException("Invalid availability slot.");
    const slot=value as Record<string,unknown>,weekday=Number(slot.weekday),start=typeof slot.startTime==="string"?slot.startTime:"",end=typeof slot.endTime==="string"?slot.endTime:"";
@@ -139,9 +137,14 @@ export class PanditService {
   const client=await this.db.getPool().connect();
   try{
    await client.query("BEGIN");
-   await client.query("DELETE FROM pandit_availability_rules WHERE pandit_profile_id=$1",[profile.rows[0].id]);
-   for(const slot of slots)await client.query("INSERT INTO pandit_availability_rules(pandit_profile_id,weekday,start_time,end_time,timezone,is_active) VALUES($1,$2,$3::time,$4::time,'Asia/Kolkata',true)",[profile.rows[0].id,slot.weekday,slot.start,slot.end]);
-   await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.availability_updated','pandit_profile',$2,$3)",[userId,profile.rows[0].id,JSON.stringify({slotCount:slots.length})]);
+   // Lock the owning profile inside the same transaction so concurrent saves cannot
+   // interleave their delete/insert operations and leave a mixed availability set.
+   const profile=await client.query<{id:string}>("SELECT id FROM pandit_profiles WHERE user_id=$1 FOR UPDATE",[userId]);
+   if(!profile.rowCount)throw new NotFoundException("Submit your Pandit application before setting availability.");
+   const profileId=profile.rows[0].id;
+   await client.query("DELETE FROM pandit_availability_rules WHERE pandit_profile_id=$1",[profileId]);
+   for(const slot of slots)await client.query("INSERT INTO pandit_availability_rules(pandit_profile_id,weekday,start_time,end_time,timezone,is_active) VALUES($1,$2,$3::time,$4::time,'Asia/Kolkata',true)",[profileId,slot.weekday,slot.start,slot.end]);
+   await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.availability_updated','pandit_profile',$2,$3)",[userId,profileId,JSON.stringify({slotCount:slots.length})]);
    await client.query("COMMIT");
    return {success:true,slotCount:slots.length,timezone:"Asia/Kolkata"};
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
