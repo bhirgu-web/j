@@ -101,11 +101,11 @@ export default function CustomerAccountPage() {
         <label>प्राप्तकर्ता का नाम<input value={address.recipientName} onChange={e=>setAddress({...address,recipientName:e.target.value})} required maxLength={100}/></label>
         <label>मोबाइल नंबर<input value={address.phoneNumber} onChange={e=>setAddress({...address,phoneNumber:e.target.value.replace(/[^0-9]/g,"").slice(0,10)})} required inputMode="numeric" maxLength={10}/></label>
         <label>मकान / गली / पता<input value={address.addressLine1} onChange={e=>setAddress({...address,addressLine1:e.target.value})} required maxLength={200}/></label>
-        <label>पता (वैकल्पिक)<input value={address.addressLine2} onChange={e=>setAddress({...address,addressLine2:e.target.value})}/></label>
-        <label>नज़दीकी स्थान<input value={address.landmark} onChange={e=>setAddress({...address,landmark:e.target.value})}/></label>
-        <label>राज्य<input value={address.state} onChange={e=>setAddress({...address,state:e.target.value})} required/></label>
-        <label>ज़िला<input value={address.district} onChange={e=>setAddress({...address,district:e.target.value})}/></label>
-        <label>शहर<input value={address.city} onChange={e=>setAddress({...address,city:e.target.value})} required/></label>
+        <label>पता (वैकल्पिक)<input value={address.addressLine2} onChange={e=>setAddress({...address,addressLine2:e.target.value})} maxLength={200}/></label>
+        <label>नज़दीकी स्थान<input value={address.landmark} onChange={e=>setAddress({...address,landmark:e.target.value})} maxLength={120}/></label>
+        <label>राज्य<input value={address.state} onChange={e=>setAddress({...address,state:e.target.value})} required maxLength={80}/></label>
+        <label>ज़िला<input value={address.district} onChange={e=>setAddress({...address,district:e.target.value})} maxLength={80}/></label>
+        <label>शहर<input value={address.city} onChange={e=>setAddress({...address,city:e.target.value})} required maxLength={80}/></label>
         <label>PIN कोड<input value={address.pinCode} onChange={e=>setAddress({...address,pinCode:e.target.value.replace(/[^0-9]/g,"").slice(0,6)})} required inputMode="numeric" maxLength={6}/></label>
       </div><label className="customer-default-check"><input type="checkbox" checked={address.isDefault} onChange={e=>setAddress({...address,isDefault:e.target.checked})}/> इसे डिफ़ॉल्ट पता बनाएँ</label><div className="customer-address-actions"><button disabled={savingAddress}>{savingAddress?"सेव हो रहा है…":editingAddressId?"बदलाव सेव करें":"पता सेव करें"}</button>{editingAddressId&&<button type="button" disabled={savingAddress} onClick={cancelAddressEdit}>रद्द करें</button>}</div></form>
     </section>
