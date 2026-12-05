@@ -163,6 +163,11 @@ test("successful upload commits finalized scan metadata and audit entry atomical
       connect: async () => ({
         query: async (sql: string) => {
           statements.push(sql);
+          if (sql.includes("FOR UPDATE OF d")) return { rowCount: 1, rows: [{
+            id: "doc-10", storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174010",
+            size_bytes: bytes.length, mime_type: "application/pdf", upload_status: "intent_created",
+            upload_intent_expires_at: new Date(Date.now() + 60_000),
+          }] };
           if (sql.includes("RETURNING id")) return { rowCount: 1, rows: [{ id: "doc-10" }] };
           return { rowCount: 1, rows: [] };
         },
@@ -219,7 +224,15 @@ test("ambiguous R2 write failure enters cleanup recovery instead of terminal rej
     }] }),
     getPool: () => ({
       connect: async () => ({
-        query: async (sql: string) => { statements.push(sql); return { rowCount: 1, rows: [{ id: "doc-11" }] }; },
+        query: async (sql: string) => {
+          statements.push(sql);
+          if (sql.includes("FOR UPDATE OF d")) return { rowCount: 1, rows: [{
+            id: "doc-11", storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174011",
+            size_bytes: bytes.length, mime_type: "application/pdf", upload_status: "intent_created",
+            upload_intent_expires_at: new Date(Date.now() + 60_000),
+          }] };
+          return { rowCount: 1, rows: [{ id: "doc-11" }] };
+        },
         release: () => undefined,
       }),
     }),
