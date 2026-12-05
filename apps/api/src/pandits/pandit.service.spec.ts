@@ -59,7 +59,7 @@ function makeTransactionalService(profileId: string | null, document?: { id: str
     query: async (sql: string, params?: unknown[]) => {
       statements.push({ sql, params });
       if (sql.includes("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE")) {
-        return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: "active" }] : [] };
+        return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: currentStatus }] : [] };
       }
       if (sql.includes("SELECT id,verification_status,user_id FROM pandit_profiles")) {
         return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: currentStatus, user_id: "pandit-user" }] : [] };
@@ -79,12 +79,12 @@ function makeTransactionalService(profileId: string | null, document?: { id: str
 }
 
 test("availability replacement is scoped to the authenticated Pandit profile and records an audit event", async () => {
-  const { service, statements } = makeTransactionalService("profile-123");
+  const { service, statements } = makeTransactionalService("profile-123", undefined, [], "active");
   const result = await service.replaceMyAvailability("user-456", [
     { weekday: 1, startTime: "09:00", endTime: "10:00" },
   ]);
   assert.deepEqual(result, { success: true, slotCount: 1, timezone: "Asia/Kolkata" });
-  const ownerLock = statements.find((entry) => entry.sql.includes("SELECT id FROM pandit_profiles WHERE user_id=$1 FOR UPDATE"));
+  const ownerLock = statements.find((entry) => entry.sql.includes("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE"));
   assert.deepEqual(ownerLock?.params, ["user-456"]);
   assert.ok(statements.some((entry) => entry.sql.includes("DELETE FROM pandit_availability_rules WHERE pandit_profile_id=$1") && entry.params?.[0] === "profile-123"));
   assert.ok(statements.some((entry) => entry.sql.includes("INSERT INTO pandit_availability_rules") && entry.params?.[0] === "profile-123"));
