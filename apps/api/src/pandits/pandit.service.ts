@@ -231,3 +231,45 @@ export class PanditService {
  }
 
 }
+
+ async listMyConsultationBookings(userId:string){
+  const result=await this.db.query(
+   `SELECT b.id,b.booking_number,b.status,b.service_id,s.name AS service_name,
+     b.customer_id,u.display_name AS customer_name,b.consultation_mode,
+     b.minimum_start_balance_coins,b.coin_rate_snapshot,b.scheduled_at,
+     b.customer_timezone,b.customer_notes,b.created_at
+    FROM bookings b
+    JOIN pandit_profiles p ON p.id=b.pandit_profile_id
+    JOIN services s ON s.id=b.service_id
+    JOIN users u ON u.id=b.customer_id
+    WHERE p.user_id=$1 AND b.consultation_mode IS NOT NULL
+    ORDER BY CASE b.status WHEN 'requested' THEN 0 WHEN 'accepted' THEN 1 WHEN 'scheduled' THEN 2 ELSE 3 END,b.scheduled_at NULLS FIRST,b.created_at DESC
+    LIMIT 200`,[userId]);
+  return {items:result.rows};
+ }
+ async respondToConsultationBooking(userId:string,bookingId:string,input:{decision?:unknown;reason?:unknown}){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId))throw new BadRequestException("Invalid booking ID.");
+  const decision=typeof input.decision==="string"?input.decision:"";
+  const reason=textValue(input.reason,500);
+  if(!["accept","decline"].includes(decision))throw new BadRequestException("Choose accept or decline.");
+  if(decision==="decline"&&!reason)throw new BadRequestException("A short reason is required when declining a booking.");
+  const client=await this.db.getPool().connect();
+  try{
+   await client.query("BEGIN");
+   const found=await client.query<{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string}>(
+    `SELECT b.id,b.status,b.booking_number,b.customer_id,b.pandit_profile_id,p.verification_status
+     FROM bookings b JOIN pandit_profiles p ON p.id=b.pandit_profile_id
+     WHERE b.id=$1 AND p.user_id=$2 FOR UPDATE OF b,p`,[bookingId,userId]);
+   const booking=found.rows[0];
+   if(!booking)throw new NotFoundException("Consultation booking not found.");
+   if(booking.verification_status!=="active")throw new ForbiddenException("Only an active Pandit can respond to consultation bookings.");
+   if(booking.status!=="requested")throw new BadRequestException("Only requested bookings can be accepted or declined.");
+   const next=decision==="accept"?"accepted":"cancelled";
+   await client.query("UPDATE bookings SET status=$1,updated_at=now() WHERE id=$2",[next,bookingId]);
+   await client.query(
+    "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'booking',$3,$4)",
+    [userId,decision==="accept"?"consultation.booking_accepted":"consultation.booking_declined",bookingId,JSON.stringify({bookingNumber:booking.booking_number,customerId:booking.customer_id,reason:reason||null})]);
+   await client.query("COMMIT");
+   return {success:true,bookingId,status:next,message:decision==="accept"?"Booking स्वीकार हुई। Consultation अभी शुरू नहीं हुई है।":"Booking decline कर दी गई।"};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ }
