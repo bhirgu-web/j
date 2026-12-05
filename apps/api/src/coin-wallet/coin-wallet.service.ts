@@ -184,7 +184,23 @@ export class CoinWalletService {
       const wallet = await this.getOrCreateWallet(client, input.customerId);
       const balance = BigInt(wallet.balance_coins);
       const debit = BigInt(input.amountCoins);
-      if (balance < debit) throw new ConflictException("Insufficient consultation coin balance.");
+      if (balance < debit) {
+        await client.query(
+          `UPDATE consultation_coin_sessions
+           SET status='ended',ended_at=now(),stop_reason='balance_exhausted',version=version+1,updated_at=now()
+           WHERE booking_id=$1 AND customer_id=$2 AND status='active'`,
+          [input.bookingId,input.customerId],
+        );
+        await client.query(
+          "UPDATE bookings SET status='completed',updated_at=now() WHERE id=$1 AND status='in_progress'",
+          [input.bookingId],
+        );
+        await client.query("COMMIT");
+        return {
+          transactionId: null, debitedCoins: 0, balanceAfter: Number(balance),
+          duplicate: false, stopRequired: true, stopReason: "balance_exhausted",
+        };
+      }
       const nextBalance = balance - debit;
       await client.query(
         "UPDATE coin_wallets SET balance_coins=$1,version=version+1,updated_at=now() WHERE id=$2",
@@ -197,8 +213,25 @@ export class CoinWalletService {
          RETURNING id,direction,reason,amount_coins,balance_after,idempotency_key`,
         [wallet.id,input.customerId,input.amountCoins,nextBalance.toString(),input.bookingId,input.idempotencyKey],
       );
+      const stopRequired = nextBalance === 0n;
+      if (stopRequired) {
+        await client.query(
+          `UPDATE consultation_coin_sessions
+           SET status='ended',ended_at=now(),stop_reason='balance_exhausted',version=version+1,updated_at=now()
+           WHERE booking_id=$1 AND customer_id=$2 AND status='active'`,
+          [input.bookingId,input.customerId],
+        );
+        await client.query(
+          "UPDATE bookings SET status='completed',updated_at=now() WHERE id=$1 AND status='in_progress'",
+          [input.bookingId],
+        );
+      }
       await client.query("COMMIT");
-      return { transactionId: transaction.rows[0].id, debitedCoins: input.amountCoins, balanceAfter: Number(nextBalance), duplicate: false };
+      return {
+        transactionId: transaction.rows[0].id, debitedCoins: input.amountCoins,
+        balanceAfter: Number(nextBalance), duplicate: false, stopRequired,
+        stopReason: stopRequired ? "balance_exhausted" : null,
+      };
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
