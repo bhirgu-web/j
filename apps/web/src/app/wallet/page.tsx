@@ -33,7 +33,7 @@ export default function WalletPage() {
     setWallet(wd); setPackages(pd); setOrders(od); setTransactions(td);
   },[router]);
   useEffect(()=>{ load().catch(e=>setError(e instanceof Error?e.message:"Wallet लोड नहीं हुआ।")).finally(()=>setBusy(false)); },[load]);
-  async function refreshOrder(id:string) {
+  const refreshOrder = useCallback(async (id:string) => {
     setActive(id); setError(""); setMessage("");
     try {
       const response=await fetch("/api/customer/wallet/orders/"+encodeURIComponent(id)+"/reconcile",{method:"POST",headers:{"content-type":"application/json"},body:"{}"});
@@ -44,8 +44,12 @@ export default function WalletPage() {
       await load();
     } catch(e) { setError(e instanceof Error?e.message:"भुगतान की जाँच विफल रही।"); }
     finally { setActive(null); }
-  }
-  useEffect(()=>{\n    const returnedOrderId = new URLSearchParams(window.location.search).get("order_id");\n    if (returnedOrderId) void refreshOrder(returnedOrderId);\n  },[]);\n  async function buy(item:Package) {
+  },[load]);
+  useEffect(()=>{
+    const returnedOrderId = new URLSearchParams(window.location.search).get("order_id");
+    if (returnedOrderId) void refreshOrder(returnedOrderId);
+  },[refreshOrder]);
+  async function buy(item:Package) {
     setActive(item.id); setError(""); setMessage("");
     try {
       const key=crypto.randomUUID();
