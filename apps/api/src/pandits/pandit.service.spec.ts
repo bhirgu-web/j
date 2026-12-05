@@ -189,6 +189,16 @@ test("Phase 1 verification requires an approved qualification document, not iden
   assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
 });
 
+test("Admin cannot activate a verified Pandit without a clean approved qualification document", async () => {
+  const { service, statements } = makeTransactionalService("profile-verified", undefined, [], "verified");
+  await assert.rejects(
+    service.transition("admin-1", "profile-verified", { status: "active" }),
+    (error: unknown) => error instanceof Error && error.message.includes("At least one approved qualification document"),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
+});
+
 test("Phase 1 allows verification with a clean approved qualification document alone", async () => {
   const { service, statements } = makeTransactionalService("profile-1", undefined, ["qualification"]);
   const result = await service.transition("admin-1", "profile-1", { status: "verified" });
