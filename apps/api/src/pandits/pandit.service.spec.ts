@@ -151,7 +151,7 @@ test("infected pending document can be rejected with a reason but never approved
   assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_verification_documents")));
   const accepted = await service.reviewDocument("admin-1", "profile-1", "document-infected", { status: "rejected", reason: "Malware detected" });
   assert.deepEqual(accepted, { success: true, documentId: "document-infected", reviewStatus: "rejected" });
-  assert.ok(statements.some((entry) => entry.sql.includes("pandit.document_rejected")));
+  assert.ok(statements.some((entry) => entry.sql.includes("INSERT INTO audit_logs") && entry.params?.[1] === "pandit.document_rejected"));
 });
 
 test("document review requires a reason when rejecting", async () => {
