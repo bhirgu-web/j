@@ -41,6 +41,10 @@ export class ClamAvScanner implements MalwareScanner {
     this.maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   }
 
+  isConfigured(): boolean {
+    return !!this.host && Number.isInteger(this.port) && this.port >= 1 && this.port <= 65535;
+  }
+
   async scan(source: AsyncIterable<Uint8Array>): Promise<MalwareScanVerdict> {
     if (!this.host || !Number.isInteger(this.port) || this.port < 1 || this.port > 65535) {
       return { status: "scan_failed", engine: "clamav", reason: "scanner_not_configured" };
