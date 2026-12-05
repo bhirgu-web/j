@@ -87,3 +87,40 @@ test("Admin download refuses infected or scan_failed documents", async () => {
   await assert.rejects(() => service.getAdminDocumentDownload("admin-1", "profile-1", "doc-infected"), /clean malware scan/);
   assert.equal(storageTouched, false);
 });
+
+test("cleanup worker expires stale intents and rejects interrupted uploads after deleting private objects", async () => {
+  const deleted: string[] = [];
+  const sqlCalls: string[] = [];
+  const rows = [
+    { id: "intent-1", storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174000", previous_status: "intent_created" as const },
+    { id: "upload-1", storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174001", previous_status: "uploaded" as const },
+  ];
+  const testDb = { query: async (sql: string) => {
+    sqlCalls.push(sql);
+    if (sql.includes("WITH candidates AS")) return { rowCount: rows.length, rows };
+    return { rowCount: 1, rows: [] };
+  }};
+  const testStorage = {
+    isConfigured: () => true,
+    deleteObject: async (key: string) => { deleted.push(key); },
+  };
+  const service = new PanditDocumentService(testDb as never, testStorage as never, scanner);
+  const result = await service.cleanupStaleUploads(500);
+  assert.deepEqual(result, { claimed: 2, deleted: 2, failed: 0 });
+  assert.equal(deleted.length, 2);
+  assert.ok(sqlCalls.some((sql) => sql.includes("upload_status='cleanup_pending'")));
+  assert.ok(sqlCalls.some((sql) => sql.includes("'pandit.document_cleanup_completed'")));
+});
+
+test("cleanup worker leaves failed object deletions pending for retry", async () => {
+  const testDb = { query: async (sql: string) => {
+    if (sql.includes("WITH candidates AS")) return { rowCount: 1, rows: [{
+      id: "upload-retry", storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174002", previous_status: "uploaded",
+    }] };
+    return { rowCount: 1, rows: [] };
+  }};
+  const testStorage = { isConfigured: () => true, deleteObject: async () => { throw new Error("storage unavailable"); } };
+  const service = new PanditDocumentService(testDb as never, testStorage as never, scanner);
+  const result = await service.cleanupStaleUploads();
+  assert.deepEqual(result, { claimed: 1, deleted: 0, failed: 1 });
+});
