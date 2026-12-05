@@ -29,7 +29,7 @@ test("creates a rate with a fixed 60-second warning and records audit",async()=>
  const {service,statements}=fixture();
  const result=await service.create("admin-1",{serviceId,panditProfileId:null,consultationMode:"video",billingUnit:"per_minute",coinsPerUnit:3,minimumStartBalanceCoins:30,isActive:false});
  assert.equal(result.warningBeforeEndSeconds,60);assert.equal(result.coinsPerUnit,3);assert.equal(result.isActive,false);
- assert.ok(statements.some(x=>x.sql.includes("consultation_coin_rate.created")));
+ assert.ok(statements.some(x=>x.sql.includes("INSERT INTO audit_logs")&&x.values[1]==="consultation_coin_rate.created"));
 });
 test("rejects invalid consultation modes, non-integer coin rates and duplicate scopes",async()=>{
  const {service}=fixture();
