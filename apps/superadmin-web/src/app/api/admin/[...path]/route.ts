@@ -4,6 +4,7 @@ type Ctx={params:Promise<{path:string[]}>};
 async function handler(req:NextRequest,ctx:Ctx){
  const {path}=await ctx.params;const endpoint=path.join("/");
  if(!endpoint||endpoint.includes(".."))return NextResponse.json({message:"Invalid API path."},{status:400});
+ const mutation=!["GET","HEAD","OPTIONS"].includes(req.method);if(mutation){const origin=req.headers.get("origin");let sameOrigin=false;try{sameOrigin=!!origin&&origin!=="null"&&new URL(origin).origin===req.nextUrl.origin;}catch{sameOrigin=false;}if(!sameOrigin||req.headers.get("sec-fetch-site")==="cross-site")return NextResponse.json({message:"यह अनुरोध सुरक्षित स्रोत से नहीं आया है। पेज रीफ़्रेश करके पुनः प्रयास करें।"},{status:403,headers:{"Cache-Control":"no-store"}});}
  const isLogin=endpoint==="auth/login"&&req.method==="POST",token=req.cookies.get(COOKIE)?.value;
  if(!isLogin&&!token)return NextResponse.json({message:"Please sign in."},{status:401});
  let upstreamPath="admin/"+endpoint;
