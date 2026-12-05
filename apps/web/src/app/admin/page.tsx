@@ -33,7 +33,7 @@ export default function AdminDashboardPage(){
     setLoading(true);setError("");
     try{
       const me=await api("/admin/auth/me");
-      setUser({username:me.username,displayName:me.display_name,roles:me.roles??[]});
+      if(me.must_change_password){router.replace("/admin/change-password");return;}\n      setUser({username:me.username,displayName:me.display_name,roles:me.roles??[]});
       if((me.roles??[]).includes("super_admin"))setUsers(await api("/admin/auth/users"));
     }catch(e){setError(e instanceof Error?e.message:"डेटा लोड नहीं हुआ।");}
     finally{setLoading(false);}
