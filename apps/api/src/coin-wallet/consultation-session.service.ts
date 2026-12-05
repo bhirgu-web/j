@@ -26,6 +26,7 @@ export class ConsultationSessionService {
       if(actor.kind==="pandit"&&booking.pandit_user_id!==actor.userId)throw new ForbiddenException("This consultation is not assigned to your Pandit account.");
       if(booking.pandit_status!=="active")throw new ForbiddenException("Consultation cannot start because the assigned Pandit is not active.");
       if(!booking.consultation_mode||!booking.coin_rate_snapshot||!booking.minimum_start_balance_coins)throw new ConflictException("This booking is not configured for coin consultation.");
+      if(booking.coin_rate_snapshot.billingUnit!=="per_minute")throw new ConflictException("This consultation billing unit is not yet supported for live sessions. Configure per_minute billing before starting.");
       if(booking.status==="in_progress"){
         const active=await client.query<{id:string;started_at:Date;status:string}>(
           "SELECT id,started_at,status FROM consultation_coin_sessions WHERE booking_id=$1 AND status='active' FOR UPDATE",[bookingId]);
