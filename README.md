@@ -6,6 +6,7 @@ An independent, India-first Sanatan Dharma and Jyotish platform. This repository
 
 - `apps/web`: Next.js public website and future customer, pandit and admin portals.
 - `apps/api`: NestJS API foundation.
+- `apps/mobile`: Expo / React Native Android-first customer app.
 - `docs/`: architecture, roadmap and security baselines.
 
 ## Requirements
@@ -32,6 +33,8 @@ The web app runs on the Next.js default development port. The API listens on por
 - Ritual practices may vary by region, sampradaya and family tradition.
 - Donations, fees, commissions, refunds and pandit settlements must be transparent.
 - No unsupported claim of temple affiliation, certification, tax benefit or guaranteed spiritual outcome.
+
+See [Mobile App plan](docs/MOBILE_APP.md) for the Android app architecture and Google Play release checklist.
 
 ## Security
 
