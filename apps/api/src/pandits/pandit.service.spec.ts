@@ -117,6 +117,20 @@ test("document review rejects a document until malware scanning marks it clean",
   assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_verification_documents")));
 });
 
+test("infected pending document can be rejected with a reason but never approved", async () => {
+  const { service, statements } = makeTransactionalService(null, {
+    id: "document-infected", document_type: "identity", review_status: "pending", scan_status: "infected",
+  });
+  await assert.rejects(
+    service.reviewDocument("admin-1", "profile-1", "document-infected", { status: "approved" }),
+    (error: unknown) => error instanceof Error && error.message.includes("cannot be approved"),
+  );
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_verification_documents")));
+  const accepted = await service.reviewDocument("admin-1", "profile-1", "document-infected", { status: "rejected", reason: "Malware detected" });
+  assert.deepEqual(accepted, { success: true, documentId: "document-infected", reviewStatus: "rejected" });
+  assert.ok(statements.some((entry) => entry.sql.includes("pandit.document_rejected")));
+});
+
 test("document review requires a reason when rejecting", async () => {
   const service = makeService();
   await assert.rejects(
