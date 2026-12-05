@@ -9,6 +9,8 @@ type ThemeRow={code:string;name:string;description:string;is_available:boolean;i
 type FeatureRow={feature_key:string;name:string;description:string;is_enabled:boolean;is_visible:boolean;sort_order:number};
 type CmsPage={id:string;slug:string;status:string;translations:{locale:string;title:string}[]};
 type CoinPackage={id:string;code:string;displayName:string;description:string|null;coinAmount:number;pricePaise:number;priceRupees:number;isActive:boolean};
+type CoinRate={id:string;serviceId:string;panditProfileId:string|null;consultationMode:"video"|"audio"|"chat";billingUnit:string;coinsPerUnit:number;minimumStartBalanceCoins:number;warningBeforeEndSeconds:number;isActive:boolean};
+type RateOptions={services:{id:string;name:string;slug:string;isPublished:boolean}[];pandits:{id:string;publicName:string;status:string}[]};
 const roleLabels:Record<string,string>={admin:"Administrator",support:"Support",finance:"Finance",reviewer:"Verification Reviewer",super_admin:"Super Admin"};
 
 export default function AdminDashboardPage(){
@@ -26,6 +28,16 @@ export default function AdminDashboardPage(){
   const [packagePrice,setPackagePrice]=useState("");
   const [packageActive,setPackageActive]=useState(false);
   const [editingPackageId,setEditingPackageId]=useState("");
+  const [coinRates,setCoinRates]=useState<CoinRate[]>([]);
+  const [rateOptions,setRateOptions]=useState<RateOptions>({services:[],pandits:[]});
+  const [editingRateId,setEditingRateId]=useState("");
+  const [rateServiceId,setRateServiceId]=useState("");
+  const [ratePanditId,setRatePanditId]=useState("");
+  const [rateMode,setRateMode]=useState<"video"|"audio"|"chat">("video");
+  const [rateBillingUnit,setRateBillingUnit]=useState("per_minute");
+  const [rateCoins,setRateCoins]=useState("1");
+  const [rateMinimum,setRateMinimum]=useState("10");
+  const [rateActive,setRateActive]=useState(false);
   const [pageSlug,setPageSlug]=useState("");
   const [pageTitleHi,setPageTitleHi]=useState("");
   const [pageTitleEn,setPageTitleEn]=useState("");
@@ -61,7 +73,7 @@ export default function AdminDashboardPage(){
         setThemes(themeRows);setFeatures(featureRows);setPages(pageRows);
       }
       if(roles.some(role=>["super_admin","admin","finance"].includes(role))){
-        setCoinPackages(await api("/coin-packages"));
+        const [packages,rates,options]=await Promise.all([api("/coin-packages"),api("/consultation-coin-rates"),api("/consultation-coin-rates/options")]);\n        setCoinPackages(packages);setCoinRates(rates);setRateOptions(options);
       }
     }catch(e){setError(e instanceof Error?e.message:"डेटा लोड नहीं हुआ।");}
     finally{setLoading(false);}
@@ -84,6 +96,26 @@ export default function AdminDashboardPage(){
     setError("");setNotice("");setSavingKey(item.id);
     try{await api("/coin-packages/"+item.id,{method:"PATCH",body:JSON.stringify({isActive:!item.isActive})});setCoinPackages(await api("/coin-packages"));setNotice(item.isActive?"Package inactive कर दिया गया।":"Package active कर दिया गया।");}
     catch(e){setError(e instanceof Error?e.message:"Package status अपडेट नहीं हुआ।");}
+    finally{setSavingKey("");}
+  }
+  function resetRateForm(){setEditingRateId("");setRateServiceId("");setRatePanditId("");setRateMode("video");setRateBillingUnit("per_minute");setRateCoins("1");setRateMinimum("10");setRateActive(false);}
+  function editCoinRate(item:CoinRate){setEditingRateId(item.id);setRateServiceId(item.serviceId);setRatePanditId(item.panditProfileId??"");setRateMode(item.consultationMode);setRateBillingUnit(item.billingUnit);setRateCoins(String(item.coinsPerUnit));setRateMinimum(String(item.minimumStartBalanceCoins));setRateActive(item.isActive);}
+  async function saveCoinRate(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();setError("");setNotice("");setSavingKey("coin-rate");
+    try{
+      if(!rateServiceId)throw new Error("कृपया सेवा चुनें।");
+      if(!/^[a-z][a-z0-9_]{1,39}$/.test(rateBillingUnit.trim()))throw new Error("Billing Unit में lowercase identifier लिखें, जैसे per_minute।");
+      if(!Number.isSafeInteger(Number(rateCoins))||Number(rateCoins)<=0||!Number.isSafeInteger(Number(rateMinimum))||Number(rateMinimum)<=0)throw new Error("Coins और Minimum Balance positive whole numbers होने चाहिए।");
+      const body={serviceId:rateServiceId,panditProfileId:ratePanditId||null,consultationMode:rateMode,billingUnit:rateBillingUnit.trim(),coinsPerUnit:Number(rateCoins),minimumStartBalanceCoins:Number(rateMinimum),...(editingRateId?{}:{isActive:rateActive})};
+      await api(editingRateId?"/consultation-coin-rates/"+editingRateId:"/consultation-coin-rates",{method:editingRateId?"PATCH":"POST",body:JSON.stringify(body)});
+      setNotice(editingRateId?"Consultation rate अपडेट हो गया।":"Consultation rate बन गया।");resetRateForm();setCoinRates(await api("/consultation-coin-rates"));
+    }catch(e){setError(e instanceof Error?e.message:"Consultation rate सेव नहीं हुआ।");}
+    finally{setSavingKey("");}
+  }
+  async function toggleCoinRate(item:CoinRate){
+    setError("");setNotice("");setSavingKey(item.id);
+    try{await api("/consultation-coin-rates/"+item.id,{method:"PATCH",body:JSON.stringify({isActive:!item.isActive})});setCoinRates(await api("/consultation-coin-rates"));setNotice(item.isActive?"Rate inactive कर दिया गया।":"Rate active कर दिया गया।");}
+    catch(e){setError(e instanceof Error?e.message:"Rate status अपडेट नहीं हुआ।");}
     finally{setSavingKey("");}
   }
   async function activateTheme(themeCode:string){
@@ -147,7 +179,7 @@ export default function AdminDashboardPage(){
       <a href="#accounts">♙　Staff Accounts</a>
       <a href="#themes">◈　Website Themes</a>
       <a href="#features">☷　Feature Management</a>
-      <a href="#cms">▤　Website Content</a>\n      <a href="#coin-packages">◉　Coin Packages</a>
+      <a href="#cms">▤　Website Content</a>\n      <a href="#coin-packages">◉　Coin Packages</a>\n      <a href="#consultation-rates">◷　Consultation Rates</a>
       <div className="admin-sidebar-bottom"><span>Independent project</span><strong>Karma Phal Jyotish</strong><small>Phase 1 · Development</small></div>
     </aside>
     <section className="admin-main">
@@ -222,6 +254,25 @@ export default function AdminDashboardPage(){
             <div className="admin-coin-actions"><button className="admin-table-action" onClick={()=>editCoinPackage(item)}>Edit</button><button className="admin-table-action" disabled={savingKey===item.id} onClick={()=>void toggleCoinPackage(item)}>{item.isActive?"Deactivate":"Activate"}</button></div>
           </article>)}{!coinPackages.length&&<p className="admin-muted">अभी कोई recharge package नहीं बना है। पहले ऊपर package बनाएं।</p>}</div>
           <p className="admin-coin-footnote">Package price या coin amount बदलने से पहले से बने recharge orders नहीं बदलेंगे। Inactive package से नए orders नहीं बनेंगे। कोई coin expiry या coin-to-INR conversion इस स्क्रीन से तय नहीं होता।</p>
+        </section>}
+        {user?.roles?.some(role=>["super_admin","admin","finance"].includes(role))&&<section className="admin-panel" id="consultation-rates">
+          <div className="admin-panel-heading"><div><span className="admin-eyebrow">PANDIT CONSULTATION BILLING</span><h2>Consultation Coin Rates</h2><p>Service, Pandit और Video / Audio / Chat के अनुसार coins rate तय करें।</p></div><span className="admin-role-pill">Finance controlled</span></div>
+          <form className="admin-coin-form" onSubmit={saveCoinRate}>
+            <label>Service<select value={rateServiceId} onChange={e=>setRateServiceId(e.target.value)} required><option value="">सेवा चुनें</option>{rateOptions.services.map(item=><option key={item.id} value={item.id}>{item.name}{item.isPublished?"":" (Draft)"}</option>)}</select></label>
+            <label>Pandit (optional)<select value={ratePanditId} onChange={e=>setRatePanditId(e.target.value)}><option value="">सभी योग्य Pandits के लिए default</option>{rateOptions.pandits.map(item=><option key={item.id} value={item.id}>{item.publicName} · {item.status}</option>)}</select></label>
+            <label>Consultation Mode<select value={rateMode} onChange={e=>setRateMode(e.target.value as "video"|"audio"|"chat")}><option value="video">Video Call</option><option value="audio">Voice / Audio Call</option><option value="chat">Chat / Message</option></select></label>
+            <label>Billing Unit<input value={rateBillingUnit} onChange={e=>setRateBillingUnit(e.target.value)} placeholder="per_minute" pattern="[a-z][a-z0-9_]{1,39}" maxLength={40} required/></label>
+            <label>Coins per Unit<input type="number" min="1" step="1" value={rateCoins} onChange={e=>setRateCoins(e.target.value)} required/></label>
+            <label>Minimum Starting Balance (Coins)<input type="number" min="1" step="1" value={rateMinimum} onChange={e=>setRateMinimum(e.target.value)} required/></label>
+            {!editingRateId&&<label className="admin-coin-active"><input type="checkbox" checked={rateActive} onChange={e=>setRateActive(e.target.checked)}/> Create as active</label>}
+            <div className="admin-coin-form-actions"><button disabled={savingKey==="coin-rate"}>{savingKey==="coin-rate"?"Saving…":editingRateId?"Save Rate Changes":"＋ Create Rate"}</button>{editingRateId&&<button type="button" className="admin-coin-cancel" onClick={resetRateForm}>Cancel</button>}</div>
+          </form>
+          <div className="admin-coin-list">{coinRates.map(item=><article key={item.id}>
+            <div><strong>{rateOptions.services.find(s=>s.id===item.serviceId)?.name??"Service"} · {item.consultationMode.toUpperCase()}</strong><small>{item.panditProfileId?(rateOptions.pandits.find(p=>p.id===item.panditProfileId)?.publicName??"Specific Pandit")+" · ":"Default rate · "}{item.coinsPerUnit} Coins / {item.billingUnit} · Minimum {item.minimumStartBalanceCoins} Coins · Warning {item.warningBeforeEndSeconds}s</small></div>
+            <span className={item.isActive?"status-active":"status-suspended"}>{item.isActive?"Active":"Inactive"}</span>
+            <div className="admin-coin-actions"><button className="admin-table-action" onClick={()=>editCoinRate(item)}>Edit</button><button className="admin-table-action" disabled={savingKey===item.id} onClick={()=>void toggleCoinRate(item)}>{item.isActive?"Deactivate":"Activate"}</button></div>
+          </article>)}{!coinRates.length&&<p className="admin-muted">अभी कोई consultation rate configured नहीं है। पहले service और rate चुनें।</p>}</div>
+          <p className="admin-coin-footnote">60-second warning database rule से fixed है। Rate configuration अभी केवल pricing settings है; actual live call/chat billing, countdown, transport disconnect और zero-balance auto-stop अलग integration में बाकी हैं।</p>
         </section>}
         {user?.roles?.includes("super_admin")&&<section className="admin-panel" id="accounts">
           <div className="admin-panel-heading"><div><span className="admin-eyebrow">ACCESS CONTROL</span><h2>Admin & Staff Accounts</h2><p>हर व्यक्ति के लिए अलग अकाउंट और सीमित भूमिका रखें।</p></div><span className="admin-role-pill">Super Admin only</span></div>
