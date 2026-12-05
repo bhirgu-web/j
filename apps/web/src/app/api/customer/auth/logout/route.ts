@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
         headers: { authorization: `Bearer ${token}` },
         cache: "no-store",
       });
-      revoked = upstream.ok;
+      revoked = upstream.ok || upstream.status === 401;
     } catch {
       revoked = false;
     }
