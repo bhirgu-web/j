@@ -6,7 +6,7 @@ import { PrivateObjectStorage } from "./document-storage";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["application/pdf","image/jpeg","image/png","image/webp"]);
-const ALLOWED_DOCUMENTS = new Set(["identity","address","qualification","experience","other"]);
+const ALLOWED_DOCUMENTS = new Set(["qualification","other"]);
 type UploadIntentInput = { documentType?: unknown; filename?: unknown; mimeType?: unknown; sizeBytes?: unknown };
 
 function detectMime(bytes: Buffer): string | null {
