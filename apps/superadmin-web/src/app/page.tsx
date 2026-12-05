@@ -111,7 +111,7 @@ export default function AdminDashboardPage(){
     <aside className="admin-sidebar">
       <a className="admin-brand" href="/">ॐ <span>कर्म फल ज्योतिष<small>CONTROL PANEL</small></span></a>
       <div className="admin-side-label">WORKSPACE</div>
-      <a className="admin-side-active" href="/admin">▦　Overview</a>
+      <a className="admin-side-active" href="/">▦　Overview</a>
       <a href="#accounts">♙　Admin & Staff Accounts</a>
       <a href="#themes">◈　Website Themes</a>
       <a href="#features">☷　Feature Management</a>
