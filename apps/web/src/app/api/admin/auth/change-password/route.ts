@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     });
     const data = await upstream.json().catch(() => ({}));
     const response = NextResponse.json(data, { status: upstream.status });
-    if (upstream.ok) response.cookies.delete(COOKIE);
+    if (upstream.ok) response.cookies.set(COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/api/admin", maxAge: 0 });
     return response;
   } catch { return NextResponse.json({ message: "Authentication service unavailable." }, { status: 503 }); }
 }
