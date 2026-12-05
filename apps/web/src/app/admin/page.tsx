@@ -5,12 +5,17 @@ import { useRouter } from "next/navigation";
 
 const API="/api/admin";
 type AdminUser={id:string;username:string;display_name:string;status:string;roles:string[];created_at:string};
+type ThemeRow={code:string;name:string;description:string;is_available:boolean;is_active:boolean};
+type FeatureRow={feature_key:string;name:string;description:string;is_enabled:boolean;is_visible:boolean;sort_order:number};
 const roleLabels:Record<string,string>={admin:"Administrator",support:"Support",finance:"Finance",reviewer:"Verification Reviewer",super_admin:"Super Admin"};
 
 export default function AdminDashboardPage(){
   const router=useRouter();
   const [user,setUser]=useState<{username:string;displayName:string;roles:string[]}|null>(null);
   const [users,setUsers]=useState<AdminUser[]>([]);
+  const [themes,setThemes]=useState<ThemeRow[]>([]);
+  const [features,setFeatures]=useState<FeatureRow[]>([]);
+  const [savingKey,setSavingKey]=useState("");
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(true);
   const [creating,setCreating]=useState(false);
@@ -33,11 +38,31 @@ export default function AdminDashboardPage(){
       const me=await api("/auth/me");
       if(me.must_change_password){router.replace("/admin/change-password");return;}
       setUser({username:me.username,displayName:me.display_name,roles:me.roles??[]});
-      if((me.roles??[]).includes("super_admin"))setUsers(await api("/auth/users"));
+      const roles: string[]=me.roles??[];
+      if(roles.includes("super_admin"))setUsers(await api("/auth/users"));
+      if(roles.includes("super_admin")||roles.includes("admin")){
+        const [themeRows,featureRows]=await Promise.all([api("/website/themes"),api("/website/features")]);
+        setThemes(themeRows);setFeatures(featureRows);
+      }
     }catch(e){setError(e instanceof Error?e.message:"डेटा लोड नहीं हुआ।");}
     finally{setLoading(false);}
   }
   useEffect(()=>{void load();},[]);
+  async function activateTheme(themeCode:string){
+    setError("");setNotice("");setSavingKey("theme");
+    try{await api("/website/themes",{method:"PATCH",body:JSON.stringify({themeCode})});setNotice("वेबसाइट की सक्रिय Theme अपडेट हो गई।");await load();}
+    catch(e){setError(e instanceof Error?e.message:"Theme अपडेट नहीं हुई।");}
+    finally{setSavingKey("");}
+  }
+  async function updateFeature(feature:FeatureRow,field:"isEnabled"|"isVisible",value:boolean){
+    setError("");setNotice("");setSavingKey(feature.feature_key);
+    try{
+      const updated=await api(`/website/features/${feature.feature_key}`,{method:"PATCH",body:JSON.stringify({[field]:value})});
+      setFeatures(current=>current.map(item=>item.feature_key===feature.feature_key?updated:item));
+      setNotice(`${feature.name} की सेटिंग अपडेट हो गई।`);
+    }catch(e){setError(e instanceof Error?e.message:"Feature सेटिंग अपडेट नहीं हुई।");}
+    finally{setSavingKey("");}
+  }
   async function createUser(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setError("");setNotice("");setCreating(true);
     try{
@@ -79,6 +104,30 @@ export default function AdminDashboardPage(){
           <article><span>Admin Accounts</span><strong>{users.length||"—"}</strong><small>अधिकृत उपयोगकर्ता</small></article>
           <article><span>Project Status</span><strong>Development</strong><small>अभी LIVE नहीं</small></article>
         </div>
+        {(user?.roles?.includes("super_admin")||user?.roles?.includes("admin"))&&<>
+          <section className="admin-panel">
+            <div className="admin-panel-heading"><div><span className="admin-eyebrow">WEBSITE APPEARANCE</span><h2>Theme Settings</h2><p>तीनों Themes एक ही वेबसाइट और कंटेंट पर काम करती हैं।</p></div><span className="admin-role-pill">One active theme</span></div>
+            <div className="admin-theme-grid">
+              {themes.map(theme=><article className={theme.is_active?"admin-theme-card active":"admin-theme-card"} key={theme.code}>
+                <div className={`admin-theme-preview theme-preview-${theme.code}`}><span>ॐ</span><i/><i/><i/></div>
+                <div className="admin-theme-card-copy"><strong>{theme.name}</strong><small>{theme.description}</small>
+                  {theme.is_active?<span className="theme-active-label">● Active theme</span>:<button className="admin-table-action" disabled={savingKey==="theme"||!theme.is_available} onClick={()=>void activateTheme(theme.code)}>{savingKey==="theme"?"Saving…":"Activate theme"}</button>}
+                </div>
+              </article>)}
+            </div>
+          </section>
+          <section className="admin-panel">
+            <div className="admin-panel-heading"><div><span className="admin-eyebrow">FEATURE MANAGEMENT</span><h2>Website Features</h2><p>Enable/Disable सुविधा की उपलब्धता नियंत्रित करता है। Show/Hide सार्वजनिक वेबसाइट पर दृश्यता नियंत्रित करता है।</p></div></div>
+            <div className="admin-feature-list">
+              {features.map(feature=><article className="admin-feature-row" key={feature.feature_key}>
+                <div className="admin-feature-info"><strong>{feature.name}</strong><small>{feature.description}</small><code>{feature.feature_key}</code></div>
+                <label className="admin-switch"><input type="checkbox" checked={feature.is_enabled} disabled={savingKey===feature.feature_key} onChange={e=>void updateFeature(feature,"isEnabled",e.target.checked)}/><span>Enabled</span></label>
+                <label className="admin-switch"><input type="checkbox" checked={feature.is_visible} disabled={savingKey===feature.feature_key} onChange={e=>void updateFeature(feature,"isVisible",e.target.checked)}/><span>Visible</span></label>
+              </article>)}
+              {!features.length&&<p className="admin-muted">Feature सूची उपलब्ध नहीं है। Database migrations लागू होने के बाद सूची दिखाई देगी।</p>}
+            </div>
+          </section>
+        </>}
         {user?.roles?.includes("super_admin")&&<section className="admin-panel" id="accounts">
           <div className="admin-panel-heading"><div><span className="admin-eyebrow">ACCESS CONTROL</span><h2>Admin & Staff Accounts</h2><p>हर व्यक्ति के लिए अलग अकाउंट और सीमित भूमिका रखें।</p></div><span className="admin-role-pill">Super Admin only</span></div>
           <form className="admin-create-grid" onSubmit={createUser}>
