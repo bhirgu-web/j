@@ -25,7 +25,7 @@ const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
  *
  * It fails closed when clamd is not configured, unavailable, times out,
  * returns an unknown response, or the input exceeds the configured limit.
- * This adapter is deliberately not wired to an upload endpoint yet.
+ * The adapter is wired into the quarantined upload flow; uploads remain feature-flagged off by default.
  */
 @Injectable()
 export class ClamAvScanner implements MalwareScanner {
