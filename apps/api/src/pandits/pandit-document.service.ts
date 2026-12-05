@@ -237,7 +237,7 @@ export class PanditDocumentService {
       await this.storage.putObject(storageKey,bytes,expectedMime,checksum);
       const metadata=await this.storage.headObject(storageKey);
       if(!metadata||metadata.sizeBytes!==expectedSize||metadata.sha256Checksum!==checksum||metadata.contentType!==expectedMime) {
-        await this.storage.deleteObject(storageKey);
+        await this.storage.deleteObject(storageKey,metadata?.versionId??null);
         throw new Error("r2_object_integrity_check_failed");
       }
       objectVersion=metadata.versionId;
