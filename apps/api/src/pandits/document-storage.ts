@@ -46,7 +46,13 @@ export class CloudflareR2StorageAdapter implements PrivateObjectStorage {
 
   isConfigured():boolean{
     if(!this.accountId||!this.accessKeyId||!this.secretAccessKey||!this.bucketName||!this.endpoint)return false;
-    try{const endpoint=new URL(this.endpoint);return endpoint.protocol==="https:"&&!endpoint.username&&!endpoint.password;}catch{return false;}
+    try {
+      const endpoint=new URL(this.endpoint);
+      const expectedHost=`${this.accountId}.r2.cloudflarestorage.com`.toLowerCase();
+      return endpoint.protocol==="https:" && endpoint.hostname.toLowerCase()===expectedHost &&
+        !endpoint.username && !endpoint.password && !endpoint.port &&
+        (endpoint.pathname==="" || endpoint.pathname==="/") && !endpoint.search && !endpoint.hash;
+    } catch { return false; }
   }
 
   async putObject(key:string,body:Uint8Array,contentType:string,checksum:string):Promise<void>{
