@@ -121,7 +121,7 @@ export class PanditDocumentService {
       throw new ServiceUnavailableException("Stored document integrity could not be verified.");
     }
     let bytes:Buffer;
-    try { bytes=await readBounded(await this.storage.openReadStream(document.storage_key),expectedSize); }
+    try { bytes=await readBounded(await this.storage.openReadStream(document.storage_key,document.object_version),expectedSize); }
     catch { throw new ServiceUnavailableException("Stored document could not be read safely."); }
     const checksum=createHash("sha256").update(bytes).digest("hex");
     if(bytes.byteLength!==expectedSize||checksum!==document.sha256_checksum) {
@@ -189,7 +189,7 @@ export class PanditDocumentService {
 
     let verdict: Awaited<ReturnType<ClamAvScanner["scan"]>>;
     try {
-      const stream=await this.storage.openReadStream(storageKey);
+      const stream=await this.storage.openReadStream(storageKey,objectVersion);
       verdict=await this.scanner.scan(stream);
     } catch {
       verdict={status:"scan_failed",engine:"clamav",reason:"scanner_or_storage_read_failed"};
