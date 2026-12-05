@@ -12,6 +12,7 @@
     "build:web": "pnpm --filter @karma-phal/web build",
     "build:api": "pnpm --filter @karma-phal/api build",
     "typecheck": "pnpm -r typecheck",
-    "dev:mobile": "pnpm --filter @karma-phal/mobile start"
+    "dev:mobile": "pnpm --filter @karma-phal/mobile start",
+    "dev:pandit-mobile": "pnpm --filter @karma-phal/pandit-mobile start"
   }
 }
