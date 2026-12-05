@@ -6,7 +6,7 @@ import { ConsultationChatService } from "./consultation-chat.service";
 
 function makeDb(rows:unknown[]=[]){
  const calls:{sql:string;values:unknown[]}[]=[];
- const db={query:async(sql:string,values:unknown[]=[])=>{calls.push({sql,values});return {rows,rowCount:rows.length};}};
+ const db={query:async(sql:string,values:unknown[]=[])=>{calls.push({sql,values});const selected=sql.includes("FROM consultation_coin_sessions s")?rows.slice(0,1):rows.slice(1);return {rows:selected,rowCount:selected.length};}};
  return {db:db as unknown as DatabaseService,calls};
 }
 const session={session_id:"session-1",booking_id:"booking-1",customer_id:"customer-1",pandit_user_id:"pandit-1",session_status:"active",booking_status:"in_progress"};
