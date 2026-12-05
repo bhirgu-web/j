@@ -18,7 +18,7 @@ Require Admin audience and `pandits:manage` permission:
 - `PATCH /api/v1/admin/pandits/:id/verification` with `{ "status": "under_review" | "verified" | "active" | "suspended" | "rejected", "reason": "..." }`
 - `PATCH /api/v1/admin/pandits/:id/documents/:documentId/review` with `{ "status": "approved" | "rejected", "reason": "..." }`; only pending documents belonging to that Pandit application can be reviewed. A trusted scanner must first set `scan_status=clean`; rejection requires a reason and every decision is audit logged.
 
-Allowed transitions are enforced server-side and every transition writes an immutable event and audit record. Rejection requires a reason. Verification/activation is blocked until both identity and qualification document records are approved.
+Allowed transitions are enforced server-side and every transition writes an immutable event and audit record. Rejection requires a reason. Verification/activation is blocked until at least one qualification document is approved. Phase 1 does not require an identity-document copy.
 
 ## External document requests (Phase 1)
 
