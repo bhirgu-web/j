@@ -3,8 +3,6 @@ import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
 import { AuthService } from "./auth.service";
 
-const OTP_TTL_MS = 5 * 60 * 1000;
-const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_PHONE_REQUESTS_PER_HOUR = 5;
 const MAX_IP_REQUESTS_PER_HOUR = 20;
 
@@ -64,10 +62,14 @@ export class CustomerOtpService {
     const phoneRateKey = this.keyedHash(`phone:${phone}`);
     const ipRateKey = this.keyedHash(`ip:${ip || "unknown"}`);
     const client = await this.database.getPool().connect();
+    let challengeId: string | undefined;
+    let lockAcquired = false;
     try {
+      await client.query("SELECT pg_advisory_lock(hashtext($1))", [`customer-otp:${phone}`]);
+      lockAcquired = true;
       await client.query("BEGIN");
       const latest = await client.query<{ resend_after: Date }>(
-        "SELECT resend_after FROM customer_otp_challenges WHERE phone_e164=$1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE",
+        "SELECT resend_after FROM customer_otp_challenges WHERE phone_e164=$1 ORDER BY created_at DESC LIMIT 1",
         [phone],
       );
       if (latest.rows[0] && new Date(latest.rows[0].resend_after).getTime() > Date.now()) {
@@ -86,22 +88,24 @@ export class CustomerOtpService {
         );
         if (Number(rate.rows[0]?.request_count ?? 0) > limit) throw new BadRequestException("Too many OTP requests. Please try again later.");
       }
+      const otp = String(randomInt(100000, 1000000));
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO customer_otp_challenges(phone_e164,otp_hash,expires_at,resend_after,request_ip_hash)
+         VALUES($1,$2,now()+interval '5 minutes',now()+interval '60 seconds',$3) RETURNING id`,
+        [phone, this.keyedHash(`${phone}:${otp}`), ipHash],
+      );
+      challengeId = inserted.rows[0].id;
       await client.query("COMMIT");
+      await this.sendWithMsg91(phone, otp);
+      return { success: true, message: "If this number can receive SMS, an OTP has been sent.", expiresInSeconds: 300, resendAfterSeconds: 60 };
     } catch (error) {
-      await client.query("ROLLBACK");
+      await client.query("ROLLBACK").catch(() => undefined);
+      if (challengeId) await this.database.query("DELETE FROM customer_otp_challenges WHERE id=$1 AND consumed_at IS NULL", [challengeId]).catch(() => undefined);
       throw error;
     } finally {
+      if (lockAcquired) await client.query("SELECT pg_advisory_unlock(hashtext($1))", [`customer-otp:${phone}`]).catch(() => undefined);
       client.release();
     }
-
-    const otp = String(randomInt(100000, 1000000));
-    await this.sendWithMsg91(phone, otp);
-    await this.database.query(
-      `INSERT INTO customer_otp_challenges(phone_e164,otp_hash,expires_at,resend_after,request_ip_hash)
-       VALUES($1,$2,now()+interval '5 minutes',now()+interval '60 seconds',$3)`,
-      [phone, this.keyedHash(`${phone}:${otp}`), ipHash],
-    );
-    return { success: true, message: "If this number can receive SMS, an OTP has been sent.", expiresInSeconds: 300, resendAfterSeconds: 60 };
   }
 
   async verifyOtp(phoneInput: unknown, otpInput: unknown): Promise<{ success: true; accessToken: string; expiresAt: string; user: { id: string; phoneNumber: string; displayName: string } }> {
