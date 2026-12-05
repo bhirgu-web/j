@@ -1,0 +1,93 @@
+# Pandit verification document storage design
+
+## Status
+
+Design only. No storage provider has been selected or connected. Do not accept real identity, address, qualification, or experience documents until upload, scanning, private retrieval, retention, and deletion controls are implemented and tested.
+
+This design is provider-neutral so the platform can move between development and production storage without changing business logic. It does not authorize creating a storage account or adding credentials.
+
+## Security boundaries
+
+- The API is the only authority for creating document records and authorizing access.
+- Pandit identity comes from the authenticated Pandit session. Never accept a profile ID or owner ID from the browser as authority.
+- Admin document review requires the Admin audience and `pandits:manage` permission.
+- The storage bucket/container must be private. No public object ACLs, public listing, permanent public URLs, or storage credentials in browser code.
+- Store opaque random object keys, not user filenames or predictable profile/document identifiers.
+- Database rows contain metadata and state, never document bytes or provider secrets.
+- Every upload, scan transition, review, download authorization, and deletion is audit logged without logging document contents or sensitive URL tokens.
+
+## Proposed upload lifecycle
+
+1. Pandit requests an upload intent for an allowed document type.
+2. API checks the authenticated Pandit profile, allowed MIME/extension policy, maximum size (initial policy: 10 MiB), per-profile pending-upload limits, and rate limits.
+3. API creates a pending document record and random object key. Upload authorization is short-lived and restricted to that one key and size/content constraints.
+4. Browser uploads directly to private storage using the short-lived authorization, or streams through the API if the selected provider cannot enforce the required constraints.
+5. API finalizes the upload only after verifying object existence, actual byte count, and server-observed content type. Browser-supplied MIME and filename are untrusted.
+6. A trusted scanner reads the quarantined object. Until a clean result, the document is unavailable for review/download and cannot be approved.
+7. Scanner writes a signed/authorized result against the exact document ID and object version/checksum. States: pending, scanning, clean, infected, scan_failed.
+8. Admin may review only clean documents. Approval/rejection is owner-scoped to the application and audit logged.
+9. Admin preview/download is authorized by API after role/permission and clean-state checks. Use a short-lived, single-purpose signed URL or API streaming; never expose a permanent storage URL.
+10. Replacement creates a new object/version and new review; never silently overwrite an approved identity document.
+
+## Data and state model
+
+Keep the existing `pandit_verification_documents` metadata model, extending it with provider-neutral fields only when implementing:
+- `storage_provider` (logical adapter identifier, not a secret)
+- `object_version` or immutable object generation
+- `sha256_checksum`
+- `scan_started_at`, `scanned_at`, `scan_engine`, `scan_result_reference`
+- `deleted_at`, `retention_until`
+- upload intent expiry and finalization timestamp
+
+Document states must be explicit and separate:
+- Upload: intent_created -> uploaded -> finalized / expired / rejected
+- Scan: pending -> scanning -> clean / infected / scan_failed
+- Review: pending -> approved / rejected
+
+Only `scan_status=clean` and a finalized immutable object can enter review. A scan failure is not a clean result. A rejected or infected file must never be downloadable through normal review endpoints.
+
+## File validation
+
+- Allowlist document types and MIME types; compare extension, declared MIME, and detected file signature.
+- Reject double extensions, path separators, control characters, oversized files, empty files, malformed content, and unsupported formats.
+- Generate server-side storage keys; retain a sanitized original filename only for display.
+- Enforce upload size at the storage policy/API and again after upload.
+- Quarantine files; do not parse/render them in the public website.
+- Malware scanning is mandatory. Consider PDF/image content disarm and reconstruction where appropriate; never trust a browser-side scan.
+- Apply per-user and per-IP upload throttles and maximum pending-document quotas.
+
+## Access and privacy
+
+- Pandits can see only metadata for their own documents and cannot read reviewer notes unless product policy explicitly allows it.
+- Admin reviewers can see metadata and fetch a temporary preview only after authorization and clean scan.
+- Super Admin access must be separately permissioned and audited; it is not implied by Admin UI access.
+- Do not put identity documents in logs, analytics, email, or support notifications.
+- Encrypt transport and provider-side storage; restrict service credentials to the required bucket/container and operations.
+- Define retention, legal hold, account closure, and secure deletion policies before production. Keep minimal audit evidence without retaining the document itself longer than necessary.
+
+## Provider adapter contract
+
+Business services should depend on a small interface, not an SDK:
+- `createUploadIntent(key, constraints, expiresAt)`
+- `headObject(key)`
+- `openReadStream(key, version)` or equivalent short-lived read authorization
+- `deleteObject(key, version)`
+
+A provider adapter is configured only in the private API runtime. Provider selection, credentials, bucket policy, region, lifecycle rules, and backup/retention settings are deployment decisions and must be reviewed before integration.
+
+## Required tests before launch
+
+- Cross-pandit upload/read/delete attempts are denied.
+- Customer and unauthenticated roles cannot access document endpoints.
+- Admin without `pandits:manage` cannot review or download.
+- Expired upload intents, replayed finalization, wrong object key, mismatched size/type/checksum, and duplicate callbacks are rejected.
+- Infected, unknown, pending, or scan_failed files cannot be reviewed or downloaded.
+- Only clean, finalized, immutable documents can be approved.
+- Concurrent review and state transitions are serialized.
+- Signed download authorization expires and cannot be reused for another object.
+- Deletion and retention jobs are idempotent and audited.
+- No real document is used in CI; tests use generated fixtures and a fake storage/scanner adapter.
+
+## Release gate
+
+Do not enable the upload UI or collect real identity documents until a provider is selected, private storage and scanner are configured, all tests pass, privacy/retention policy is approved, and an operational incident/recovery procedure exists.
