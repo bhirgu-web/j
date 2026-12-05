@@ -53,7 +53,7 @@ test("rejects more than 42 weekly availability slots", async () => {
 });
 
 
-function makeTransactionalService(profileId: string | null, document?: { id: string; document_type: string; review_status: string; scan_status: string }) {
+function makeTransactionalService(profileId: string | null, document?: { id: string; document_type: string; review_status: string; scan_status: string; upload_status: string }) {
   const statements: Array<{ sql: string; params?: unknown[] }> = [];
   const client = {
     query: async (sql: string, params?: unknown[]) => {
@@ -67,7 +67,7 @@ function makeTransactionalService(profileId: string | null, document?: { id: str
       if (sql.includes("SELECT document_type FROM pandit_verification_documents")) {
         return { rowCount: 0, rows: [] };
       }
-      if (sql.includes("SELECT id,document_type,review_status,scan_status")) {
+      if (sql.includes("SELECT id,document_type,review_status,scan_status,upload_status")) {
         return { rowCount: document ? 1 : 0, rows: document ? [document] : [] };
       }
       return { rowCount: 1, rows: [] };
@@ -131,6 +131,7 @@ test("document review rejects a document until malware scanning marks it clean",
     document_type: "identity",
     review_status: "pending",
     scan_status: "infected",
+    upload_status: "finalized",
   });
   await assert.rejects(
     service.reviewDocument("admin-1", "profile-1", "document-1", { status: "approved" }),
@@ -143,6 +144,7 @@ test("document review rejects a document until malware scanning marks it clean",
 test("infected pending document can be rejected with a reason but never approved", async () => {
   const { service, statements } = makeTransactionalService(null, {
     id: "document-infected", document_type: "identity", review_status: "pending", scan_status: "infected",
+    upload_status: "finalized",
   });
   await assert.rejects(
     service.reviewDocument("admin-1", "profile-1", "document-infected", { status: "approved" }),
@@ -166,6 +168,7 @@ test("document review requires a reason when rejecting", async () => {
 test("clean pending document can be approved and audit logged", async () => {
   const { service, statements } = makeTransactionalService(null, {
     id: "document-clean", document_type: "identity", review_status: "pending", scan_status: "clean",
+    upload_status: "finalized",
   });
   const result = await service.reviewDocument("admin-1", "profile-1", "document-clean", { status: "approved" });
   assert.deepEqual(result, { success: true, documentId: "document-clean", reviewStatus: "approved" });
