@@ -60,6 +60,9 @@ export default function AdminDashboardPage(){
         const [themeRows,featureRows,pageRows]=await Promise.all([api("/website/themes"),api("/website/features"),api("/website/pages")]);
         setThemes(themeRows);setFeatures(featureRows);setPages(pageRows);
       }
+      if(roles.some(role=>["super_admin","admin","finance"].includes(role))){
+        setCoinPackages(await api("/coin-packages"));
+      }
     }catch(e){setError(e instanceof Error?e.message:"डेटा लोड नहीं हुआ।");}
     finally{setLoading(false);}
   }
