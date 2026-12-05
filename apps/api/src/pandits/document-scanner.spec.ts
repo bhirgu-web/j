@@ -9,7 +9,7 @@ async function withClamServer(response: string, run: (port: number) => Promise<v
     socket.on("data", (chunk) => {
       data = Buffer.concat([data, chunk]);
       if (data.length >= 9 && data.subarray(-4).equals(Buffer.alloc(4))) {
-        socket.end(`stream: ${response}\n`);
+        socket.end(`stream: ${response}\0`);
       }
     });
   });
