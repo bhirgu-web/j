@@ -69,3 +69,14 @@ Protected endpoints (permission `coins:manage`):
 A rate is scoped to a service, optional Pandit profile (null means the service-wide default), and one consultation mode (`video`, `audio`, or `chat`). Admin configures `billingUnit` as an identifier, integer `coinsPerUnit`, integer `minimumStartBalanceCoins`, and activation state. The warning threshold remains database-controlled at 60 seconds. All changes are audit logged. These are configuration records only: no live booking/session billing worker or video/audio/chat transport enforcement is enabled by this API.
 
 The Admin rate editor loads service choices from the `services` table and Pandit overrides from verified/active Pandit profiles. An empty Pandit selection is the service-wide default. Migration `0016_consultation_coin_rate_scope_unique.sql` enforces one rate record per service + Pandit scope + consultation mode; duplicate scopes must be edited rather than duplicated.
+
+
+## Customer consultation booking requests
+
+- `POST /api/v1/customer/consultations/bookings` (customer bearer session) accepts `serviceId`, `panditProfileId`, `consultationMode` (`video`, `audio`, `chat`), optional `scheduledAt`, `timezone`, and `customerNotes`.
+- `GET /api/v1/customer/consultations/bookings` lists only the authenticated customer's consultation bookings.
+- The service must be published, the selected Pandit must be active and have an active `pandit_services` mapping, and an active coin rate must exist for the selected service/mode. A Pandit-specific rate takes precedence over the service-wide rate.
+- The customer's wallet must already meet the configured minimum starting balance. Booking requests do not debit coins.
+- The selected rate, billing unit, coin amount, minimum balance and 60-second warning threshold are snapshotted on the booking so later Admin rate edits do not silently alter an existing request.
+- New requests enter `requested` status. This endpoint does not accept a booking, start a consultation, charge coins, create a communication session, or connect video/audio/chat. Those are separate workflow steps and must be implemented with Pandit acceptance, server-authoritative session start, billing ticks and transport enforcement.
+- Customer web proxy: `/api/customer/consultations/bookings`; mutations require same-origin request checks and the HttpOnly customer session cookie.
