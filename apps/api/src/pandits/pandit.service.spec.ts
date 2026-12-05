@@ -65,7 +65,7 @@ function makeTransactionalService(profileId: string | null, document?: { id: str
         return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: "under_review", user_id: "pandit-user" }] : [] };
       }
       if (sql.includes("SELECT document_type FROM pandit_verification_documents")) {
-        return { rowCount: 0, rows: [] };
+        return { rowCount: approvedDocumentTypes.length, rows: approvedDocumentTypes.map((document_type) => ({ document_type })) };
       }
       if (sql.includes("SELECT id,document_type,review_status,scan_status,upload_status")) {
         return { rowCount: document ? 1 : 0, rows: document ? [document] : [] };
