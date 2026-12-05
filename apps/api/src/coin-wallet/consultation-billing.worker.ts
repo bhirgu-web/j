@@ -70,8 +70,8 @@ export class ConsultationBillingWorker implements OnModuleInit,OnModuleDestroy {
         const current=await this.db.query<{balance_coins:string}>(
           "SELECT balance_coins FROM coin_wallets WHERE customer_id=$1",[session.customer_id]);
         const balance=BigInt(current.rows[0]?.balance_coins??"0");
-        // A single billing unit (60 seconds) remains: enqueue the one-minute warning once.
-        if(balance>0n&&balance<=BigInt(coinsPerUnit)){
+        // Less than two full units remain, so funded time is at most one minute after rounding down.
+        if(balance>0n&&balance<BigInt(coinsPerUnit)*2n){
           await this.db.query(
             "INSERT INTO consultation_session_events(session_id,booking_id,customer_id,event_type,event_key,payload) VALUES($1,$2,$3,'balance_warning',$4,$5::jsonb) ON CONFLICT(event_key) DO NOTHING",
             [session.id,session.booking_id,session.customer_id,"session:"+session.id+":balance_warning",JSON.stringify({balanceCoins:balance.toString(),coinsPerMinute:coinsPerUnit,warningBeforeEndSeconds:60})]);
