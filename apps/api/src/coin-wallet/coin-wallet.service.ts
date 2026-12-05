@@ -158,8 +158,10 @@ export class CoinWalletService {
     bookingId: string;
     amountCoins: number;
     idempotencyKey: string;
+    billingPeriodEndAt: Date;
   }) {
     this.assertPositiveCoins(input.amountCoins);
+    if (!(input.billingPeriodEndAt instanceof Date) || !Number.isFinite(input.billingPeriodEndAt.getTime())) throw new BadRequestException("A valid billing period end time is required.");
     if (!input.idempotencyKey || input.idempotencyKey.length > 200) {
       throw new BadRequestException("A valid idempotency key is required.");
     }
@@ -213,11 +215,11 @@ export class CoinWalletService {
         };
       }
       if (booking.status !== "in_progress") throw new ConflictException("Coins can only be spent on an active consultation.");
-      const session = await client.query(
+      const session = await client.query<{id:string}>(
         "SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 AND customer_id=$2 AND status='active' FOR UPDATE",
         [input.bookingId,input.customerId],
       );
-      if (!session.rowCount) throw new ConflictException("An active coin consultation session is required.");
+      if (!session.rowCount || !session.rows[0]) throw new ConflictException("An active coin consultation session is required.");
 
       const wallet = await this.getOrCreateWallet(client, input.customerId);
       const balance = BigInt(wallet.balance_coins);
@@ -232,6 +234,10 @@ export class CoinWalletService {
         await client.query(
           "UPDATE bookings SET status='completed',updated_at=now() WHERE id=$1 AND status='in_progress'",
           [input.bookingId],
+        );
+        await client.query(
+          "INSERT INTO consultation_session_events(session_id,booking_id,customer_id,event_type,event_key,payload) VALUES($1,$2,$3,'balance_exhausted',$4,$5::jsonb) ON CONFLICT(event_key) DO NOTHING",
+          [session.rows[0].id,input.bookingId,input.customerId,"session:"+session.rows[0].id+":balance_exhausted",JSON.stringify({balanceAfter:Number(balance),reason:"insufficient_for_next_billing_unit"})],
         );
         await client.query("COMMIT");
         return {
@@ -251,6 +257,10 @@ export class CoinWalletService {
          RETURNING id,direction,reason,amount_coins,balance_after,idempotency_key`,
         [wallet.id,input.customerId,input.amountCoins,nextBalance.toString(),input.bookingId,input.idempotencyKey],
       );
+      await client.query(
+        "UPDATE consultation_coin_sessions SET last_billed_at=$2,version=version+1,updated_at=now() WHERE id=$1 AND status='active'",
+        [session.rows[0].id,input.billingPeriodEndAt],
+      );
       const stopRequired = nextBalance === 0n;
       if (stopRequired) {
         await client.query(
@@ -262,6 +272,10 @@ export class CoinWalletService {
         await client.query(
           "UPDATE bookings SET status='completed',updated_at=now() WHERE id=$1 AND status='in_progress'",
           [input.bookingId],
+        );
+        await client.query(
+          "INSERT INTO consultation_session_events(session_id,booking_id,customer_id,event_type,event_key,payload) VALUES($1,$2,$3,'balance_exhausted',$4,$5::jsonb) ON CONFLICT(event_key) DO NOTHING",
+          [session.rows[0].id,input.bookingId,input.customerId,"session:"+session.rows[0].id+":balance_exhausted",JSON.stringify({balanceAfter:0,reason:"wallet_zero"})],
         );
       }
       await client.query("COMMIT");
