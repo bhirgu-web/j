@@ -179,7 +179,9 @@ export default function AdminDashboardPage(){
       <a href="#accounts">♙　Staff Accounts</a>
       <a href="#themes">◈　Website Themes</a>
       <a href="#features">☷　Feature Management</a>
-      <a href="#cms">▤　Website Content</a>\n      <a href="#coin-packages">◉　Coin Packages</a>\n      <a href="#consultation-rates">◷　Consultation Rates</a>
+      <a href="#cms">▤　Website Content</a>
+      <a href="#coin-packages">◉　Coin Packages</a>
+      <a href="#consultation-rates">◷　Consultation Rates</a>
       <div className="admin-sidebar-bottom"><span>Independent project</span><strong>Karma Phal Jyotish</strong><small>Phase 1 · Development</small></div>
     </aside>
     <section className="admin-main">
