@@ -1,20 +1,90 @@
 "use client";
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 type Profile = { id: string; phone_e164: string; display_name: string; full_name: string | null; preferred_language: "hi" | "en"; date_of_birth: string | null };
+type Address = { id:string; label:string; recipient_name:string; phone_e164:string; address_line1:string; address_line2:string|null; landmark:string|null; state:string; district:string|null; city:string; pin_code:string; is_default:boolean };
+const emptyAddress = { label:"घर", recipientName:"", phoneNumber:"", addressLine1:"", addressLine2:"", landmark:"", state:"", district:"", city:"", pinCode:"", isDefault:true };
 export default function CustomerAccountPage() {
   const router = useRouter();
   const [profile,setProfile] = useState<Profile | null>(null);
+  const [addresses,setAddresses] = useState<Address[]>([]);
+  const [address,setAddress] = useState(emptyAddress);
   const [name,setName] = useState("");
   const [language,setLanguage] = useState<"hi"|"en">("hi");
   const [dob,setDob] = useState("");
   const [busy,setBusy] = useState(true);
+  const [savingAddress,setSavingAddress] = useState(false);
   const [message,setMessage] = useState("");
   const [error,setError] = useState("");
-  useEffect(() => { fetch("/api/customer/profile").then(async r => { const d=await r.json(); if(!r.ok) throw new Error(d.message||"लॉगिन आवश्यक है।"); setProfile(d); setName(d.full_name||""); setLanguage(d.preferred_language||"hi"); setDob(d.date_of_birth ? String(d.date_of_birth).slice(0,10) : ""); }).catch(() => router.replace("/login")).finally(() => setBusy(false)); },[router]);
-  async function save(event: React.FormEvent) { event.preventDefault(); setBusy(true); setError(""); setMessage(""); try { const r=await fetch("/api/customer/profile",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({fullName:name,preferredLanguage:language,dateOfBirth:dob||null})}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"प्रोफ़ाइल सेव नहीं हुई।"); setMessage("आपकी प्रोफ़ाइल अपडेट हो गई है।"); } catch(e) { setError(e instanceof Error?e.message:"त्रुटि हुई।"); } finally { setBusy(false); } }
+  async function loadAddresses() {
+    const response = await fetch("/api/customer/addresses");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "पते लोड नहीं हुए।");
+    setAddresses(data);
+  }
+  useEffect(() => {
+    Promise.all([
+      fetch("/api/customer/profile").then(async response => {
+        const data=await response.json();
+        if(!response.ok) throw new Error(data.message||"लॉगिन आवश्यक है।");
+        setProfile(data); setName(data.full_name||""); setLanguage(data.preferred_language||"hi");
+        setDob(data.date_of_birth ? String(data.date_of_birth).slice(0,10) : "");
+      }),
+      loadAddresses()
+    ]).catch(() => router.replace("/login")).finally(() => setBusy(false));
+  },[router]);
+  async function save(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    try {
+      const response=await fetch("/api/customer/profile",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({fullName:name,preferredLanguage:language,dateOfBirth:dob||null})});
+      const data=await response.json(); if(!response.ok) throw new Error(data.message||"प्रोफ़ाइल सेव नहीं हुई।");
+      setMessage("आपकी प्रोफ़ाइल अपडेट हो गई है।");
+    } catch(e) { setError(e instanceof Error?e.message:"त्रुटि हुई।"); }
+    finally { setBusy(false); }
+  }
+  async function addAddress(event: FormEvent) {
+    event.preventDefault(); setSavingAddress(true); setError(""); setMessage("");
+    try {
+      const response=await fetch("/api/customer/addresses",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(address)});
+      const data=await response.json(); if(!response.ok) throw new Error(data.message||"पता सेव नहीं हुआ।");
+      setAddress(emptyAddress); await loadAddresses(); setMessage("पता सेव हो गया है।");
+    } catch(e) { setError(e instanceof Error?e.message:"पता सेव नहीं हुआ।"); }
+    finally { setSavingAddress(false); }
+  }
+  async function removeAddress(id:string) {
+    const response=await fetch("/api/customer/addresses/"+encodeURIComponent(id),{method:"DELETE"});
+    const data=await response.json(); if(!response.ok) { setError(data.message||"पता हटाया नहीं गया।"); return; }
+    await loadAddresses(); setMessage("पता हटा दिया गया है।");
+  }
+  async function makeDefault(item:Address) {
+    const body={label:item.label,recipientName:item.recipient_name,phoneNumber:item.phone_e164,addressLine1:item.address_line1,addressLine2:item.address_line2||"",landmark:item.landmark||"",state:item.state,district:item.district||"",city:item.city,pinCode:item.pin_code,isDefault:true};
+    const response=await fetch("/api/customer/addresses/"+encodeURIComponent(item.id),{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+    const data=await response.json(); if(!response.ok) { setError(data.message||"डिफ़ॉल्ट पता अपडेट नहीं हुआ।"); return; }
+    await loadAddresses(); setMessage("डिफ़ॉल्ट पता अपडेट हो गया है।");
+  }
   async function logout() { await fetch("/api/customer/auth/logout",{method:"POST"}); router.replace("/"); router.refresh(); }
   if (busy && !profile) return <main className="customer-account-page"><p>आपकी जानकारी लोड हो रही है…</p></main>;
   if (!profile) return null;
-  return <main className="customer-account-page"><header className="customer-account-header"><a href="/" className="customer-auth-brand"><span>ॐ</span><strong>कर्म फल ज्योतिष</strong></a><button onClick={logout}>लॉगआउट</button></header><section className="customer-account-card"><p className="customer-auth-eyebrow">ग्राहक खाता</p><h1>आपकी प्रोफ़ाइल</h1><p className="customer-account-phone">सत्यापित मोबाइल: {profile.phone_e164}</p><form className="customer-auth-form" onSubmit={save}><label htmlFor="profile-name">पूरा नाम</label><input id="profile-name" value={name} onChange={e=>setName(e.target.value)} minLength={2} maxLength={100} required/><label htmlFor="profile-language">भाषा</label><select id="profile-language" value={language} onChange={e=>setLanguage(e.target.value as "hi"|"en")}><option value="hi">हिन्दी</option><option value="en">English</option></select><label htmlFor="profile-dob">जन्म तिथि (वैकल्पिक)</label><input id="profile-dob" type="date" value={dob} onChange={e=>setDob(e.target.value)}/><button disabled={busy}>{busy?"सेव हो रहा है…":"प्रोफ़ाइल सेव करें"}</button></form>{message&&<p className="customer-auth-success">{message}</p>}{error&&<p className="customer-auth-error">{error}</p>}</section></main>;
+  return <main className="customer-account-page">
+    <header className="customer-account-header"><a href="/" className="customer-auth-brand"><span>ॐ</span><strong>कर्म फल ज्योतिष</strong></a><button onClick={logout}>लॉगआउट</button></header>
+    <section className="customer-account-card"><p className="customer-auth-eyebrow">ग्राहक खाता</p><h1>आपकी प्रोफ़ाइल</h1><p className="customer-account-phone">सत्यापित मोबाइल: {profile.phone_e164}</p>
+      <form className="customer-auth-form" onSubmit={save}><label htmlFor="profile-name">पूरा नाम</label><input id="profile-name" value={name} onChange={e=>setName(e.target.value)} minLength={2} maxLength={100} required/><label htmlFor="profile-language">भाषा</label><select id="profile-language" value={language} onChange={e=>setLanguage(e.target.value as "hi"|"en")}><option value="hi">हिन्दी</option><option value="en">English</option></select><label htmlFor="profile-dob">जन्म तिथि (वैकल्पिक)</label><input id="profile-dob" type="date" value={dob} onChange={e=>setDob(e.target.value)}/><button disabled={busy}>{busy?"सेव हो रहा है…":"प्रोफ़ाइल सेव करें"}</button></form>
+    </section>
+    <section className="customer-address-section"><h2>आपके पते</h2><p>सेवा बुकिंग के लिए अपने पते सुरक्षित रखें।</p>
+      {addresses.map(item=><article className="customer-address-card" key={item.id}><div><strong>{item.label} {item.is_default&&<span>डिफ़ॉल्ट</span>}</strong><p>{item.recipient_name} · {item.phone_e164}<br/>{item.address_line1}{item.address_line2?", "+item.address_line2:""}{item.landmark?", "+item.landmark:""}<br/>{item.city}, {item.district?item.district+", ":""}{item.state} - {item.pin_code}</p></div><div className="customer-address-actions">{!item.is_default&&<button type="button" onClick={()=>makeDefault(item)}>डिफ़ॉल्ट बनाएँ</button>}<button type="button" onClick={()=>removeAddress(item.id)}>हटाएँ</button></div></article>)}
+      <form className="customer-address-form" onSubmit={addAddress}><h3>नया पता जोड़ें</h3><div className="customer-address-grid">
+        <label>पते का नाम<input value={address.label} onChange={e=>setAddress({...address,label:e.target.value})} maxLength={40}/></label>
+        <label>प्राप्तकर्ता का नाम<input value={address.recipientName} onChange={e=>setAddress({...address,recipientName:e.target.value})} required maxLength={100}/></label>
+        <label>मोबाइल नंबर<input value={address.phoneNumber} onChange={e=>setAddress({...address,phoneNumber:e.target.value.replace(/[^0-9]/g,"").slice(0,10)})} required inputMode="numeric" maxLength={10}/></label>
+        <label>मकान / गली / पता<input value={address.addressLine1} onChange={e=>setAddress({...address,addressLine1:e.target.value})} required maxLength={200}/></label>
+        <label>पता (वैकल्पिक)<input value={address.addressLine2} onChange={e=>setAddress({...address,addressLine2:e.target.value})}/></label>
+        <label>नज़दीकी स्थान<input value={address.landmark} onChange={e=>setAddress({...address,landmark:e.target.value})}/></label>
+        <label>राज्य<input value={address.state} onChange={e=>setAddress({...address,state:e.target.value})} required/></label>
+        <label>ज़िला<input value={address.district} onChange={e=>setAddress({...address,district:e.target.value})}/></label>
+        <label>शहर<input value={address.city} onChange={e=>setAddress({...address,city:e.target.value})} required/></label>
+        <label>PIN कोड<input value={address.pinCode} onChange={e=>setAddress({...address,pinCode:e.target.value.replace(/[^0-9]/g,"").slice(0,6)})} required inputMode="numeric" maxLength={6}/></label>
+      </div><label className="customer-default-check"><input type="checkbox" checked={address.isDefault} onChange={e=>setAddress({...address,isDefault:e.target.checked})}/> इसे डिफ़ॉल्ट पता बनाएँ</label><button disabled={savingAddress}>{savingAddress?"सेव हो रहा है…":"पता सेव करें"}</button></form>
+    </section>
+    {message&&<p className="customer-auth-success customer-feedback">{message}</p>}{error&&<p className="customer-auth-error customer-feedback">{error}</p>}
+  </main>;
 }
