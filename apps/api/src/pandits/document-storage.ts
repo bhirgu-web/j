@@ -86,10 +86,14 @@ export class CloudflareR2StorageAdapter implements PrivateObjectStorage {
 
   private async signedRequest(method:"HEAD"|"GET"|"DELETE",key:string,versionId?:string|null):Promise<Response>{
     this.assertConfigured();this.validateKey(key);
-    const url=this.objectUrl(key),timestamp=this.timestamp(this.now()),date=timestamp.slice(0,8),scope=`${date}/auto/s3/aws4_request`,payloadHash="UNSIGNED-PAYLOAD";
+    const url=this.objectUrl(key);
+    if(versionId){if(versionId.length>1024||/[\u0000-\u001f\u007f]/.test(versionId))throw new Error("invalid_object_version");url.searchParams.set("versionId",versionId);}
+    const timestamp=this.timestamp(this.now()),date=timestamp.slice(0,8),scope=`${date}/auto/s3/aws4_request`,payloadHash="UNSIGNED-PAYLOAD";
+    const query=canonicalQuery(url.searchParams);
+    url.search=query?`?${query}`:"";
     const canonicalHeaders=`host:${url.host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${timestamp}\n`;
     const signedHeaders="host;x-amz-content-sha256;x-amz-date";
-    const canonicalRequest=[method,url.pathname,"",canonicalHeaders,signedHeaders,payloadHash].join("\n");
+    const canonicalRequest=[method,url.pathname,query,canonicalHeaders,signedHeaders,payloadHash].join("\n");
     const stringToSign=["AWS4-HMAC-SHA256",timestamp,scope,sha256(canonicalRequest)].join("\n");
     const signature=this.sign(stringToSign,date);
     const authorization=`AWS4-HMAC-SHA256 Credential=${this.accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
