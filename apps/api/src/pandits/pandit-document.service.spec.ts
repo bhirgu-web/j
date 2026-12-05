@@ -122,6 +122,7 @@ test("cleanup worker expires stale intents and rejects interrupted uploads after
   assert.deepEqual(result, { claimed: 2, deleted: 2, failed: 0 });
   assert.equal(deleted.length, 2);
   assert.ok(sqlCalls.some((sql) => sql.includes("upload_status='cleanup_pending'")));
+  assert.ok(sqlCalls.some((sql) => sql.includes("cleanup_attempted_at<=now()-interval '5 minutes'")));
   assert.ok(sqlCalls.some((sql) => sql.includes("'pandit.document_cleanup_completed'")));
 });
 
