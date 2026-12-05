@@ -11,7 +11,7 @@ test("Cashfree remains primary while it is not confirmed down", () => {
   }
 });
 
-test("Razorpay is selected automatically only when Cashfree is down", () => {
+test("Razorpay is selected automatically only when Cashfree is down and Razorpay is healthy", () => {
   assert.deepEqual(
     decidePaymentGatewayRoute({ primaryHealth: "down", backupHealth: "healthy", backupEnabled: true, automaticFailoverEnabled: true }),
     { action: "use_gateway", provider: "razorpay", reason: "primary_down_failover" },
@@ -60,16 +60,22 @@ test("customer payment decline does not trigger gateway failover", () => {
   );
 });
 
-test("both gateways unavailable fails closed", () => {
-  assert.deepEqual(
-    decidePaymentGatewayRoute({ primaryHealth: "down", backupHealth: "down", backupEnabled: true, automaticFailoverEnabled: true }),
-    { action: "unavailable", reason: "both_gateways_unavailable" },
-  );
+test("both gateways unavailable or backup health uncertain fails closed", () => {
+  for (const backupHealth of ["down", "degraded", "unknown"] as const) {
+    assert.deepEqual(
+      decidePaymentGatewayRoute({ primaryHealth: "down", backupHealth, backupEnabled: true, automaticFailoverEnabled: true }),
+      { action: "unavailable", reason: "both_gateways_unavailable" },
+    );
+  }
 });
 
-test("disabled automatic failover does not use Razorpay", () => {
+test("disabled backup and disabled failover each fail closed", () => {
+  assert.deepEqual(
+    decidePaymentGatewayRoute({ primaryHealth: "down", backupHealth: "healthy", backupEnabled: false, automaticFailoverEnabled: true }),
+    { action: "unavailable", reason: "backup_disabled" },
+  );
   assert.deepEqual(
     decidePaymentGatewayRoute({ primaryHealth: "down", backupHealth: "healthy", backupEnabled: true, automaticFailoverEnabled: false }),
-    { action: "unavailable", reason: "both_gateways_unavailable" },
+    { action: "unavailable", reason: "failover_disabled" },
   );
 });
