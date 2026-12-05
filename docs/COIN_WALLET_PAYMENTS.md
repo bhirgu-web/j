@@ -115,3 +115,11 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - Customer wallet and Pandit booking inbox poll the notification inbox every 15 seconds and display balance-warning, balance-exhausted and billing-error notices. This is in-app polling, not push notification, SMS, email or a real-time WebSocket.
 - A warning event appears only after the billing worker records it. The one-minute warning is therefore a durable in-app alert event, but not a guarantee that the user sees it at the exact 60-second boundary if the app is closed or disconnected.
 - Balance exhaustion event is persisted transactionally with the session stop. The actual media provider disconnect and chat message rejection still require transport integration.
+
+
+## Consultation customer and Pandit status screens
+
+- Customer consultation status and alert screen: `/consultations`. It polls the authenticated booking list and notification inbox every 15 seconds, allows the customer to start an accepted booking, and displays active/completed status.
+- Pandit booking inbox: `/bookings`. It shows assigned booking state, allows accept/decline and session start, and polls the Pandit notification inbox every 15 seconds.
+- Customer wallet links to `/consultations` and displays consultation alerts as well.
+- Active-session panels are deliberately status-only. They explicitly disclose that live video/audio provider rooms and chat transport are not yet connected. Do not advertise or charge for a live consultation until transport integration, session join authorization, warning delivery and disconnect/chat enforcement are completed and tested.
