@@ -31,7 +31,7 @@ export default function CustomerAccountPage() {
         setDob(data.date_of_birth ? String(data.date_of_birth).slice(0,10) : "");
       }),
       loadAddresses()
-    ]).catch(() => router.replace("/login")).finally(() => setBusy(false));
+    ]).catch((e) => setError(e instanceof Error ? e.message : "खाता लोड नहीं हो पाया। कृपया पुनः प्रयास करें।")).finally(() => setBusy(false));
   },[router]);
   async function save(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
@@ -64,7 +64,7 @@ export default function CustomerAccountPage() {
   }
   async function logout() { try { const response=await fetch("/api/customer/auth/logout",{method:"POST"}); if(!response.ok) { router.replace("/login?logout=server-pending"); router.refresh(); return; } router.replace("/"); router.refresh(); } catch { router.replace("/login?logout=server-pending"); router.refresh(); } }
   if (busy && !profile) return <main className="customer-account-page"><p>आपकी जानकारी लोड हो रही है…</p></main>;
-  if (!profile) return null;
+  if (!profile) return <main className="customer-account-page"><section className="customer-account-card"><h1>खाता उपलब्ध नहीं है</h1><p className="customer-auth-error" role="alert">{error || "कृपया लॉगिन करें।"}</p><a className="customer-back-link" href="/login">मोबाइल OTP से लॉगिन करें</a></section></main>;
   return <main className="customer-account-page">
     <header className="customer-account-header"><a href="/" className="customer-auth-brand"><span>ॐ</span><strong>कर्म फल ज्योतिष</strong></a><button onClick={logout}>लॉगआउट</button></header>
     <section className="customer-account-card"><p className="customer-auth-eyebrow">ग्राहक खाता</p><h1>आपकी प्रोफ़ाइल</h1><p className="customer-account-phone">सत्यापित मोबाइल: {profile.phone_e164}</p>
