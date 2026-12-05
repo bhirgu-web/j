@@ -217,3 +217,23 @@ test("document review cannot access a document belonging to another or unknown p
   assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
   assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_verification_documents")));
 });
+test("application detail includes status and document review history scoped to the profile", async () => {
+  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const db = {
+    query: async (sql: string, params?: unknown[]) => {
+      calls.push({ sql, params });
+      if (sql.includes("SELECT p.*,u.display_name")) return { rowCount: 1, rows: [{ id: "profile-history", public_name: "Pandit Ji" }] };
+      if (sql.includes("FROM pandit_verification_events")) return { rowCount: 1, rows: [{ id: "event-1", event_type: "status", from_status: "applied", to_status: "under_review", reason: null }] };
+      throw new Error("Unexpected query");
+    },
+  };
+  const service = new PanditService(db as never);
+  const result = await service.getApplication("profile-history");
+  assert.equal(result.id, "profile-history");
+  assert.equal(result.history.length, 1);
+  assert.equal(result.history[0].event_type, "status");
+  const historyQuery = calls.find((entry) => entry.sql.includes("FROM pandit_verification_events"));
+  assert.deepEqual(historyQuery?.params, ["profile-history"]);
+  assert.ok(historyQuery?.sql.includes("pandit_verification_document"));
+  assert.ok(historyQuery?.sql.includes("LIMIT 100"));
+});
