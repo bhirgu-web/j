@@ -22,6 +22,11 @@ export class DatabaseService implements OnModuleDestroy {
     return this.pool !== null;
   }
 
+  getPool(): Pool {
+    if (!this.pool) throw new Error("Dedicated Karma Phal Jyotish DATABASE_URL is not configured.");
+    return this.pool;
+  }
+
   async query<T extends QueryResultRow = QueryResultRow>(sql: string, values: unknown[] = []): Promise<QueryResult<T>> {
     if (!this.pool) throw new Error("Dedicated Karma Phal Jyotish DATABASE_URL is not configured.");
     return this.pool.query<T>(sql, values);
