@@ -138,3 +138,113 @@ test("cleanup worker leaves failed object deletions pending for retry", async ()
   const result = await service.cleanupStaleUploads();
   assert.deepEqual(result, { claimed: 1, deleted: 0, failed: 1 });
 });
+
+
+test("successful upload commits finalized scan metadata and audit entry atomically", async () => {
+  const env = {
+    uploads: process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED,
+    provider: process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER,
+    approved: process.env.PANDIT_DOCUMENT_SCANNER_APPROVED,
+  };
+  process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = "true";
+  process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = "clamav";
+  process.env.PANDIT_DOCUMENT_SCANNER_APPROVED = "true";
+  const bytes = Buffer.from("%PDF-1.7\\nverified fixture");
+  const { createHash } = await import("node:crypto");
+  const checksum = createHash("sha256").update(bytes).digest("hex");
+  const statements: string[] = [];
+  const testDb = {
+    query: async () => ({ rowCount: 1, rows: [{
+      storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174010",
+      size_bytes: bytes.length, mime_type: "application/pdf", upload_status: "intent_created",
+      upload_intent_expires_at: new Date(Date.now() + 60_000),
+    }] }),
+    getPool: () => ({
+      connect: async () => ({
+        query: async (sql: string) => {
+          statements.push(sql);
+          if (sql.includes("RETURNING id")) return { rowCount: 1, rows: [{ id: "doc-10" }] };
+          return { rowCount: 1, rows: [] };
+        },
+        release: () => undefined,
+      }),
+    }),
+  };
+  const testStorage = {
+    isConfigured: () => true,
+    putObject: async () => undefined,
+    headObject: async () => ({
+      key: "pandit-documents/123e4567-e89b-12d3-a456-426614174010",
+      sizeBytes: bytes.length, etag: null, versionId: "version-10",
+      contentType: "application/pdf", sha256Checksum: checksum,
+    }),
+    openReadStream: async function* () { yield bytes; },
+    deleteObject: async () => undefined,
+  };
+  const testScanner = {
+    isConfigured: () => true,
+    scan: async () => ({ status: "clean" as const, engine: "clamav" as const, signature: "OK" }),
+  };
+  try {
+    const service = new PanditDocumentService(testDb as never, testStorage as never, testScanner as never);
+    const result = await service.uploadDocument("pandit-user", "doc-10", (async function* () { yield bytes; })());
+    assert.deepEqual(result, { documentId: "doc-10", uploadStatus: "finalized", scanStatus: "clean" });
+    const finalizeIndex = statements.findIndex((sql) => sql.includes("upload_status='finalized'"));
+    const auditIndex = statements.findIndex((sql) => sql.includes("pandit.document_upload_scanned"));
+    const commitIndex = statements.findIndex((sql) => sql === "COMMIT" && statements.indexOf(sql) > finalizeIndex);
+    assert.ok(finalizeIndex >= 0 && auditIndex > finalizeIndex && commitIndex > auditIndex);
+  } finally {
+    if (env.uploads === undefined) delete process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED; else process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = env.uploads;
+    if (env.provider === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER; else process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = env.provider;
+    if (env.approved === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_APPROVED; else process.env.PANDIT_DOCUMENT_SCANNER_APPROVED = env.approved;
+  }
+});
+
+test("ambiguous R2 write failure enters cleanup recovery instead of terminal rejection", async () => {
+  const env = {
+    uploads: process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED,
+    provider: process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER,
+    approved: process.env.PANDIT_DOCUMENT_SCANNER_APPROVED,
+  };
+  process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = "true";
+  process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = "clamav";
+  process.env.PANDIT_DOCUMENT_SCANNER_APPROVED = "true";
+  const bytes = Buffer.from("%PDF-1.7\\nverified fixture");
+  const statements: string[] = [];
+  const testDb = {
+    query: async () => ({ rowCount: 1, rows: [{
+      storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174011",
+      size_bytes: bytes.length, mime_type: "application/pdf", upload_status: "intent_created",
+      upload_intent_expires_at: new Date(Date.now() + 60_000),
+    }] }),
+    getPool: () => ({
+      connect: async () => ({
+        query: async (sql: string) => { statements.push(sql); return { rowCount: 1, rows: [{ id: "doc-11" }] }; },
+        release: () => undefined,
+      }),
+    }),
+  };
+  const testStorage = {
+    isConfigured: () => true,
+    putObject: async () => { throw new Error("network timeout after request may have reached storage"); },
+    headObject: async () => null,
+    openReadStream: async function* () {},
+    deleteObject: async () => undefined,
+  };
+  const testScanner = { isConfigured: () => true, scan: async () => ({ status: "clean" as const, engine: "clamav" as const, signature: "OK" }) };
+  try {
+    const service = new PanditDocumentService(testDb as never, testStorage as never, testScanner as never);
+    await assert.rejects(
+      () => service.uploadDocument("pandit-user", "doc-11", (async function* () { yield bytes; })()),
+      /Private document storage could not safely accept this upload/,
+    );
+    assert.ok(statements.some((sql) => sql.includes("upload_status='cleanup_pending'")));
+    assert.ok(statements.some((sql) => sql.includes("pandit.document_storage_failed")));
+    assert.ok(statements.includes("COMMIT"));
+    assert.ok(!statements.some((sql) => sql.includes("upload_status='rejected'")));
+  } finally {
+    if (env.uploads === undefined) delete process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED; else process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = env.uploads;
+    if (env.provider === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER; else process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = env.provider;
+    if (env.approved === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_APPROVED; else process.env.PANDIT_DOCUMENT_SCANNER_APPROVED = env.approved;
+  }
+});
