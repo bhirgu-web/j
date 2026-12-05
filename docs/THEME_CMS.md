@@ -78,3 +78,11 @@ Set `NEXT_PUBLIC_API_BASE_URL` to the deployed API base including `/api/v1`. For
 - Theme changes are stored in `site_theme_activation`; the shared site layout reads the active theme setting.
 - Feature changes are stored in `site_features`; homepage service visibility is filtered by enabled and visible flags.
 - Theme and feature changes are recorded in `audit_logs`.
+
+## CMS page management
+
+- Admin page endpoints: `GET/POST /api/v1/admin/website/pages`, `GET/PATCH /api/v1/admin/website/pages/:id`.
+- Page creation supports Hindi and optional English translations, slug, description and draft/published status.
+- Publishing requires a Hindi title; all page changes are audit logged.
+- CMS pages are stored separately from the visual theme so changing the theme does not change page content.
+- The current admin interface provides page creation and draft/publish controls. Rich section editing, SEO field editing, media placement and navigation editing remain subsequent CMS work.
