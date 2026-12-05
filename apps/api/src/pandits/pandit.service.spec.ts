@@ -259,6 +259,14 @@ test("external email requests reject sensitive identity and financial document c
     service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: "Bank account details" }),
     (error: unknown) => error instanceof Error && error.message.includes("must not be requested through ordinary email"),
   );
+  await assert.rejects(
+    service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: "PAN card copy" }),
+    (error: unknown) => error instanceof Error && error.message.includes("must not be requested through ordinary email"),
+  );
+  await assert.rejects(
+    service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: "Driving licence copy" }),
+    (error: unknown) => error instanceof Error && error.message.includes("must not be requested through ordinary email"),
+  );
 });
 
 test("external email request requires a useful non-sensitive label", async () => {
