@@ -32,6 +32,11 @@ test("enqueues warning when only one billing unit remains before next tick",asyn
  assert.deepEqual(result,{locked:true,processed:0});
  assert.ok(f.sql.some(x=>x.includes("'balance_warning'")));
 });
+test("warning is queued when the remaining balance funds no more than one minute",async()=>{
+ const f=fixture({lastBilledAt:new Date(),balance:"4"});
+ await f.worker.processDueSessions();
+ assert.ok(f.sql.some(x=>x.includes("'balance_warning'")));
+});
 test("unsupported billing units are blocked and flagged for reconciliation",async()=>{
  const f=fixture({billingUnit:"per_message"});
  await f.worker.processDueSessions();
