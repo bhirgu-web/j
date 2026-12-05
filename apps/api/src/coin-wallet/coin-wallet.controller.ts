@@ -53,6 +53,11 @@ export class CoinWalletController {
     return this.checkout.reconcileCashfreePurchase(request.customerUser.id, orderId);
   }
 
+  @Get("transactions")
+  listTransactions(@Req() request: { customerUser: { id: string } }) {
+    return this.wallet.listTransactions(request.customerUser.id);
+  }
+
   @Post("checkout")
   createCheckout(
     @Req() request: { customerUser: { id: string } },
