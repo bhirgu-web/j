@@ -73,7 +73,8 @@ export default function AdminDashboardPage(){
         setThemes(themeRows);setFeatures(featureRows);setPages(pageRows);
       }
       if(roles.some(role=>["super_admin","admin","finance"].includes(role))){
-        const [packages,rates,options]=await Promise.all([api("/coin-packages"),api("/consultation-coin-rates"),api("/consultation-coin-rates/options")]);\n        setCoinPackages(packages);setCoinRates(rates);setRateOptions(options);
+        const [packages,rates,options]=await Promise.all([api("/coin-packages"),api("/consultation-coin-rates"),api("/consultation-coin-rates/options")]);
+        setCoinPackages(packages);setCoinRates(rates);setRateOptions(options);
       }
     }catch(e){setError(e instanceof Error?e.message:"डेटा लोड नहीं हुआ।");}
     finally{setLoading(false);}
