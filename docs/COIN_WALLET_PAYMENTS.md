@@ -10,6 +10,8 @@ Customer endpoints (all require the customer session):
 - `GET /api/v1/customer/wallet/packages`
 - `POST /api/v1/customer/wallet/orders` with `Idempotency-Key` and `{ "packageId": "..." }`
 - `GET /api/v1/customer/wallet/orders`
+- `GET /api/v1/customer/wallet/orders/:orderId` for the authenticated customer's own order status
+- `POST /api/v1/customer/wallet/orders/:orderId/reconcile` to request a server-side Cashfree status check for that customer's order
 - `POST /api/v1/customer/wallet/checkout` with a new `Idempotency-Key` and `{ "purchaseOrderId": "..." }`
 
 The checkout endpoint currently creates a Cashfree order and returns its `paymentSessionId`. A frontend must use the supported Cashfree checkout SDK and must never mark an order paid based on a browser callback.
@@ -18,7 +20,7 @@ Webhook endpoint:
 
 - `POST /api/v1/webhooks/cashfree`
 
-The API preserves the original request bytes, validates the Cashfree HMAC signature using the timestamp plus raw body, and then verifies a successful payment against Cashfree's server-side order-payments API. It checks the provider payment ID, INR currency and exact amount against the server-side purchase order before marking the payment captured and crediting the wallet. Webhook inbox rows and wallet ledger idempotency protect duplicate deliveries.
+The API preserves the original request bytes, validates the Cashfree HMAC signature using the timestamp plus raw body, and then verifies a successful payment against Cashfree's server-side order-payments API. It checks the provider payment ID, INR currency and exact amount against the server-side purchase order before marking the payment captured and crediting the wallet. Webhook inbox rows and wallet ledger idempotency protect duplicate deliveries. The authenticated reconciliation endpoint independently fetches all payment attempts for the known Cashfree order: any exact-amount INR SUCCESS is captured and credited idempotently; PENDING, empty or ambiguous results remain unresolved; only a complete list of conclusive FAILED/USER_DROPPED results closes the purchase as failed. A browser redirect is never treated as payment proof.
 
 ## Required environment configuration
 
@@ -39,5 +41,5 @@ Never put provider secrets in browser/mobile environment variables, source code,
 - No Cashfree merchant account, webhook endpoint or production payment has been created or tested.
 - Razorpay remains the planned backup, but automatic failover is deliberately not enabled in this checkout path yet. It must wait for provider-health checks and reconciliation that can prove the original Cashfree order was not paid or left unresolved.
 - Network timeouts and provider 5xx responses are marked `needs_reconciliation`; customers are told not to pay again while the original attempt is uncertain.
-- The frontend checkout UI and a payment-status/reconciliation endpoint are still required.
+- The customer frontend checkout UI is still required. Reconciliation is now available as an authenticated API, but scheduled retry/monitoring and operational alerting are not yet implemented.
 - Do not enable live checkout until sandbox tests, webhook delivery, duplicate/out-of-order event tests, reconciliation, merchant KYC and live credential review are complete.
