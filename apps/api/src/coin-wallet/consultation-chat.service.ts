@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, TooManyRequestsException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, HttpException } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 
 type ChatActor={kind:"customer"|"pandit";userId:string};
@@ -66,7 +66,7 @@ export class ConsultationChatService {
       const count=await client.query<{count:string}>(
         "SELECT count(*)::text AS count FROM consultation_chat_messages WHERE session_id=$1 AND sender_user_id=$2 AND created_at>now()-interval '1 minute'",
         [row.session_id,actor.userId]);
-      if(Number(count.rows[0]?.count??0)>=20)throw new TooManyRequestsException("एक मिनट में अधिकतम 20 messages भेज सकते हैं।");
+      if(Number(count.rows[0]?.count??0)>=20)throw new HttpException("एक मिनट में अधिकतम 20 messages भेज सकते हैं।",429);
       const inserted=await client.query(
         `INSERT INTO consultation_chat_messages(session_id,booking_id,sender_user_id,sender_role,message_text)
          VALUES($1,$2,$3,$4,$5) RETURNING id,sender_role,message_text,created_at`,
