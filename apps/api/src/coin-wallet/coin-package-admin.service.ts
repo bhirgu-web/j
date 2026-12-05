@@ -49,7 +49,7 @@ export class CoinPackageAdminService {
   }
 
   async listPackages() {
-    const result = await this.database.query(
+    const result = await this.database.query<PackageRow>(
       `SELECT id,code,display_name,description,coin_amount,price_paise,currency,is_active,created_at,updated_at
        FROM coin_packages ORDER BY created_at DESC,display_name ASC`);
     return result.rows.map((row) => this.response(row));
@@ -58,7 +58,7 @@ export class CoinPackageAdminService {
   async createPackage(actorId: string, input: PackageInput) {
     const values = this.parse(input);
     try {
-      const result = await this.database.query(
+      const result = await this.database.query<PackageRow>(
         `INSERT INTO coin_packages(code,display_name,description,coin_amount,price_paise,is_active,created_by,updated_by)
          VALUES($1,$2,$3,$4,$5,$6,$7,$7)
          RETURNING id,code,display_name,description,coin_amount,price_paise,currency,is_active,created_at,updated_at`,
@@ -83,7 +83,7 @@ export class CoinPackageAdminService {
     const params = columns.map((column) => values[column]);
     params.push(actorId,id);
     try {
-      const result = await this.database.query(
+      const result = await this.database.query<PackageRow>(
         `UPDATE coin_packages SET ${assignments},updated_by=$${params.length-1},updated_at=now()
          WHERE id=$${params.length} 
          RETURNING id,code,display_name,description,coin_amount,price_paise,currency,is_active,created_at,updated_at`,
