@@ -25,4 +25,7 @@ export class AdminPanditsController {
  @Patch(":id/verification")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  transition(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Body() body:{status?:unknown;reason?:unknown}){return this.pandits.transition(req.adminUser.id,id,body);}
+ @Patch(":id/documents/:documentId/review")
+ @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
+ reviewDocument(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Param("documentId") documentId:string,@Body() body:{status?:unknown;reason?:unknown}){return this.pandits.reviewDocument(req.adminUser.id,id,documentId,body);}
 }
