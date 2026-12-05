@@ -126,7 +126,7 @@ export class PanditService {
    const document=found.rows[0];
    if(!document)throw new NotFoundException("Verification document not found for this application.");
    if(document.review_status!=="pending")throw new BadRequestException("Only pending documents can be reviewed.");
-   if(status==="approved"&&(document.upload_status!=="finalized"||document.scan_status!=="clean"))throw new BadRequestException("Only finalized documents with a clean malware scan can be approved.");
+   if(status==="approved"&&(document.upload_status!=="finalized"||document.scan_status!=="clean"))throw new BadRequestException("A document cannot be approved unless it is finalized and has a clean malware scan.");
    if(status==="rejected"&&(document.upload_status!=="finalized"||(document.scan_status!=="clean"&&document.scan_status!=="infected"&&document.scan_status!=="scan_failed")))throw new BadRequestException("A document can only be rejected after finalization and a recorded scan outcome.");
    await client.query("UPDATE pandit_verification_documents SET review_status=$1,reviewed_by=$2,reviewed_at=now(),review_note=$3 WHERE id=$4",
     [status,actorId,reason||null,documentId]);
