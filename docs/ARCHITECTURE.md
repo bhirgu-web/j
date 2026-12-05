@@ -3,55 +3,62 @@
 ## Principles
 
 - Keep Karma Phal Jyotish fully independent from Silku: source code, credentials, database, storage, deployments and payment configuration.
-- Start with a modular, maintainable web/API architecture; avoid premature microservices.
+- Start with a modular API architecture; avoid premature microservices.
 - Treat birth details, identity documents, contact data and payment references as sensitive personal data.
 - Enforce authorization on the server for every privileged operation.
 - Make financial events auditable and idempotent.
-- Separate verified facts from user-generated claims and editorial/religious guidance.
 
-## Logical components
+## Separate application surfaces
 
-1. **Web application:** public pages, customer portal, pandit portal and admin portal; responsive and accessible; Hindi/English foundations.
-2. **API:** authentication, profiles, partner verification, locations, service catalogue, availability, bookings, payments, ledger, refunds, notifications and reporting.
-3. **Relational database:** customers, pandits, verification records, service areas, services, bookings, payment events, invoices, ledger entries, refunds, settlements, roles and audit events.
-4. **File storage:** private storage for identity/verification documents and controlled public storage for approved profile/media assets.
-5. **Integrations:** payment provider, email/SMS/WhatsApp provider and future calendar/analytics integrations.
-6. **Jyotish calculation domain (Phase 2):** isolated calculation module with documented ephemeris/source, timezone handling, ayanamsha and reproducible test fixtures.
+| Surface | Purpose | Access |
+|---|---|---|
+| Root / www website | Customer discovery, content, registration, booking and support | Customer only |
+| Customer mobile app | Services, bookings, payments, profile and support | Customer only |
+| pandit subdomain | Pandit web portal | Verified Pandit |
+| Pandit mobile app | Pandit operations | Verified Pandit |
+| admin subdomain | Staff operations, CMS, reviews, bookings and finance | Admin/staff RBAC |
+| superadmin subdomain | Governance, privileged accounts, role policy and security | Super Admin only |
+
+Customer and Pandit are separate Expo applications with unique package/bundle identifiers and release lifecycles. Admin and Super Admin are separate web portals only in the approved scope. The customer website must not expose Pandit/Admin/Super Admin login links or privileged routes.
+
+Subdomains are not an authorization control. The API validates identity, role and permission on every request. Privileged portals require MFA, short sessions, audit trails and re-authentication for sensitive actions. Pandit access is scoped to the authenticated Pandit's own records.
+
+## Shared backend and data
+
+1. API: NestJS authentication, profiles, partner verification, locations, service catalogue, availability, bookings, payments, ledger, refunds, notifications and reporting.
+2. Database: one platform PostgreSQL database for customers, pandits, verification records, service areas, services, bookings, payment events, invoices, ledger entries, refunds, settlements, roles and audit events.
+3. Storage: private identity/verification documents and controlled public approved media.
+4. Integrations: independent Karma Phal Jyotish payment provider, email/SMS/WhatsApp and future calendar/analytics.
+5. Jyotish calculation domain: isolated module with documented ephemeris/source, timezone handling, ayanamsha and reproducible tests.
+
+Separate apps share API and business records, not UI state or authorization. Never trust a role selected in a client. Never place secrets in mobile bundles.
 
 ## Suggested stack (not yet provisioned)
 
-- Frontend: Next.js with TypeScript.
-- Backend: Node.js with NestJS or a similarly structured TypeScript API.
-- Database: PostgreSQL (managed service such as Neon may be evaluated).
-- Hosting: managed application hosting (Render may be evaluated).
+- Web: Next.js and TypeScript.
+- Mobile: Expo / React Native, separate Customer and Pandit applications.
+- Backend: Node.js with NestJS.
+- Database: PostgreSQL (managed provider to be selected).
+- Hosting: managed provider to be selected independently of Silku.
 - Tests: unit, API integration, authorization, payment-webhook and browser end-to-end tests.
 
 These are proposed choices, not evidence that any provider or project has been created.
 
-## Core domain boundaries
+## Finance
 
-- **Identity & access:** customer, pandit, reviewer, support, finance and super-admin roles; least privilege and MFA for privileged accounts.
-- **Partner operations:** application, document review, verification status, service capability, service area and availability.
-- **Booking:** requested → accepted → scheduled → in progress → completed; cancellation and dispute states must be explicit.
-- **Payments:** payment intent/order, provider event, captured/refunded amounts and reconciliation.
-- **Finance:** platform revenue/commission, pandit payable liability, refund liability, gateway fees, taxes and operating expenses are distinct ledger concepts.
-- **Content & services:** versioned descriptions, pricing, regional applicability and approval status.
+For a ₹1,000 service with ₹800 payable to the pandit and ₹200 platform commission, ₹200 is gross platform commission revenue, not net profit. Gateway charges, applicable taxes, refunds and operating expenses are separate. Settlement flows depend on provider approval and contracts.
 
-## Financial example
+## Security baseline
 
-For a ₹1,000 service with ₹800 payable to the pandit and ₹200 platform commission, ₹200 is gross platform commission revenue, not net profit. Gateway charges, applicable taxes, refunds and operating expenses must be accounted for separately. Actual marketplace settlement flows depend on provider approval and contractual terms.
-
-## Security and privacy baseline
-
-- Store secrets only in the hosting provider's secret manager/environment configuration.
-- Hash passwords using a modern password-hashing algorithm; never log credentials or OTPs.
-- Use short-lived, securely stored sessions/tokens and rate limits on authentication and booking endpoints.
-- Restrict identity documents to authorized reviewers; use private object storage and expiring access links.
-- Minimize collected birth data; define purpose, retention, export and deletion workflows.
-- Verify payment webhooks cryptographically; use idempotency keys and reconcile provider records.
+- Store secrets only in provider secret managers; never commit credentials.
+- Hash passwords with a modern password-hashing algorithm; never log credentials or OTPs.
+- Use short-lived sessions, rate limits and MFA for privileged accounts.
+- Restrict identity documents to authorized reviewers and private storage.
+- Minimize collected birth data and define retention, export and deletion workflows.
+- Verify payment webhooks cryptographically and use idempotency keys.
 - Log security-relevant actions without logging secrets or unnecessary personal data.
-- Back up databases, encrypt transport and storage where supported, and test restoration.
+- Back up databases, encrypt transport/storage where supported and test restoration.
 
-## Deployment environments
+## Deployment
 
-Use separate development, staging and production environments with distinct credentials and databases. Production deployment requires reviewed migrations, backups, health checks, rollback instructions and smoke tests.
+Use separate development, staging and production environments with distinct credentials and databases. Use independent Karma Phal Jyotish hosting, storage, payment configuration and secrets; never reuse Silku resources. Production requires reviewed migrations, backups, health checks, rollback instructions and smoke tests.
