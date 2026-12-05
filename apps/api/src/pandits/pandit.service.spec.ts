@@ -240,3 +240,23 @@ test("application detail includes status and document review history scoped to t
   assert.ok(historyQuery?.sql.includes("pandit_verification_document"));
   assert.ok(historyQuery?.sql.includes("LIMIT 100"));
 });
+
+test("external email requests reject sensitive identity and financial document categories before database access", async () => {
+  const service = new PanditService({ query: async () => { throw new Error("Database must not be reached"); } } as never);
+  await assert.rejects(
+    service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: "Aadhaar card copy" }),
+    (error: unknown) => error instanceof Error && error.message.includes("must not be requested through ordinary email"),
+  );
+  await assert.rejects(
+    service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: "Bank account details" }),
+    (error: unknown) => error instanceof Error && error.message.includes("must not be requested through ordinary email"),
+  );
+});
+
+test("external email request requires a useful non-sensitive label", async () => {
+  const service = new PanditService({ query: async () => { throw new Error("Database must not be reached"); } } as never);
+  await assert.rejects(
+    service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: " " }),
+    BadRequestException,
+  );
+});
