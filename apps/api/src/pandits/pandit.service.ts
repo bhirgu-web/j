@@ -100,7 +100,7 @@ export class PanditService {
    const p=found.rows[0];if(!p)throw new NotFoundException("Pandit application not found.");
    if(!(graph[p.verification_status]??[]).includes(next))throw new BadRequestException(`Transition from ${p.verification_status} to ${next} is not allowed.`);
    if(next==="verified"||next==="active"){
-    const docs=await client.query<{document_type:string}>( "SELECT document_type FROM pandit_verification_documents WHERE pandit_profile_id=$1 AND review_status='approved'",[profileId]);
+    const docs=await client.query<{document_type:string}>( "SELECT document_type FROM pandit_verification_documents WHERE pandit_profile_id=$1 AND review_status='approved' AND upload_status='finalized' AND scan_status='clean'",[profileId]);
     const types=new Set(docs.rows.map(x=>x.document_type));
     if(!types.has("identity")||!types.has("qualification"))throw new BadRequestException("Identity and qualification documents must both be approved before verification or activation.");
    }
@@ -120,14 +120,14 @@ export class PanditService {
   const client=await this.db.getPool().connect();
   try{
    await client.query("BEGIN");
-   const found=await client.query<{id:string;document_type:string;review_status:string;scan_status:string}>(
-    "SELECT id,document_type,review_status,scan_status FROM pandit_verification_documents WHERE id=$1 AND pandit_profile_id=$2 FOR UPDATE",
+   const found=await client.query<{id:string;document_type:string;review_status:string;scan_status:string;upload_status:string}>(
+    "SELECT id,document_type,review_status,scan_status,upload_status FROM pandit_verification_documents WHERE id=$1 AND pandit_profile_id=$2 FOR UPDATE",
     [documentId,profileId]);
    const document=found.rows[0];
    if(!document)throw new NotFoundException("Verification document not found for this application.");
    if(document.review_status!=="pending")throw new BadRequestException("Only pending documents can be reviewed.");
-   if(status==="approved"&&document.scan_status!=="clean")throw new BadRequestException("A document cannot be approved until the malware scanner marks it clean.");
-   if(status==="rejected"&&document.scan_status!=="clean"&&document.scan_status!=="infected")throw new BadRequestException("A document can only be rejected after scanning is complete; infected files must be rejected.");
+   if(status==="approved"&&(document.upload_status!=="finalized"||document.scan_status!=="clean"))throw new BadRequestException("Only finalized documents with a clean malware scan can be approved.");
+   if(status==="rejected"&&(document.upload_status!=="finalized"||(document.scan_status!=="clean"&&document.scan_status!=="infected")))throw new BadRequestException("A document can only be rejected after finalization and completed scanning.");
    await client.query("UPDATE pandit_verification_documents SET review_status=$1,reviewed_by=$2,reviewed_at=now(),review_note=$3 WHERE id=$4",
     [status,actorId,reason||null,documentId]);
    await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'pandit_verification_document',$3,$4)",
