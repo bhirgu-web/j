@@ -6,7 +6,7 @@ async function handler(req:NextRequest,ctx:Ctx){
  if(!endpoint||endpoint.includes(".."))return NextResponse.json({message:"Invalid API path."},{status:400});
  const isLogin=endpoint==="auth/login"&&req.method==="POST";const token=req.cookies.get(COOKIE)?.value;
  if(!isLogin&&!token)return NextResponse.json({message:"Please sign in."},{status:401});
- let upstreamPath=endpoint==="logout"?"admin/auth/logout":"admin/"+endpoint;
+ let upstreamPath=(endpoint==="logout"?"admin/auth/logout":"admin/"+endpoint)+req.nextUrl.search;
  
  const headers=new Headers({Accept:"application/json"});
  if(req.method!=="GET"&&req.method!=="HEAD")headers.set("Content-Type",req.headers.get("content-type")??"application/json");
