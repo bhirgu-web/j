@@ -23,7 +23,7 @@ test("Pandit OTP verification persists attempts, enforces role isolation, create
   const addChallenge = async (phone: string, code: string, expired = false) => {
     await db.query(
       `INSERT INTO pandit_otp_challenges(phone_e164,otp_hash,expires_at,resend_after,request_ip_hash)
-       VALUES($1,$2,${expired ? "now()-interval '1 minute'" : "now()+interval '5 minutes'},now()+interval '60 seconds',$3)`,
+       VALUES($1,$2,${expired ? "now()-interval '1 minute'" : "now()+interval '5 minutes'"},now()+interval '60 seconds',$3)`,
       [phone, digest(phone, code), "integration-test-ip-hash"],
     );
   };
