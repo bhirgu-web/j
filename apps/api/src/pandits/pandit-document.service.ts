@@ -137,6 +137,7 @@ export class PanditDocumentService {
       throw error;
     } finally { client.release(); }
 
+    let objectVersion: string | null = null;
     try {
       await this.storage.putObject(storageKey,bytes,expectedMime,checksum);
       const metadata=await this.storage.headObject(storageKey);
@@ -144,6 +145,7 @@ export class PanditDocumentService {
         await this.storage.deleteObject(storageKey);
         throw new Error("r2_object_integrity_check_failed");
       }
+      objectVersion=metadata.versionId;
     } catch(error) {
       await this.db.query(
         "UPDATE pandit_verification_documents SET upload_status='rejected',scan_status='scan_failed',scan_engine='cloudflare-r2',scan_result_reference='storage_write_or_integrity_failure' WHERE id=$1 AND upload_status='uploaded'",
@@ -160,12 +162,12 @@ export class PanditDocumentService {
       verdict={status:"scan_failed",engine:"clamav",reason:"scanner_or_storage_read_failed"};
     }
     await this.db.query(
-      "UPDATE pandit_verification_documents SET upload_status='finalized',storage_provider='cloudflare-r2',sha256_checksum=$1,scan_status=$2,scanned_at=now(),scan_engine=$3,scan_result_reference=$4,finalized_at=now() WHERE id=$5 AND upload_status='uploaded'",
-      [checksum,verdict.status,verdict.engine,verdict.status==="clean"?"clean":verdict.status==="infected"?verdict.signature:verdict.reason,documentId],
+      "UPDATE pandit_verification_documents SET upload_status='finalized',storage_provider='cloudflare-r2',object_version=$1,sha256_checksum=$2,scan_status=$3,scanned_at=now(),scan_engine=$4,scan_result_reference=$5,finalized_at=now() WHERE id=$6 AND upload_status='uploaded'",
+      [objectVersion,checksum,verdict.status,verdict.engine,verdict.status==="clean"?"clean":verdict.status==="infected"?verdict.signature:verdict.reason,documentId],
     );
     await this.db.query(
       "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.document_upload_scanned','pandit_verification_document',$2,$3)",
-      [userId,documentId,JSON.stringify({scanStatus:verdict.status,engine:verdict.engine,sha256:checksum,sizeBytes:expectedSize})],
+      [userId,documentId,JSON.stringify({scanStatus:verdict.status,engine:verdict.engine,sha256:checksum,objectVersion,sizeBytes:expectedSize})],
     );
     return {documentId,uploadStatus:"finalized",scanStatus:verdict.status};
   }
