@@ -26,7 +26,7 @@ export class AuthService {
     const signature=createHmac("sha256",this.secret).update(body).digest("base64url");
     return `${body}.${signature}`;
   }
-  private verify(token:string):{sub:string;exp:number} {
+  private verify(token:string):{sub:string;exp:number;aud:PortalAudience} {
     const [body,signature]=token.split(".");
     if(!body||!signature)throw new UnauthorizedException("Invalid session.");
     const expected=createHmac("sha256",this.secret).update(body).digest();
@@ -34,7 +34,7 @@ export class AuthService {
     if(actual.length!==expected.length||!timingSafeEqual(actual,expected))throw new UnauthorizedException("Invalid session.");
     try {
       const payload=JSON.parse(Buffer.from(body,"base64url").toString("utf8"));
-      if(typeof payload.sub!=="string"||typeof payload.exp!=="number"||payload.exp<Date.now())throw new UnauthorizedException("Session expired.");
+      if(typeof payload.sub!=="string"||typeof payload.exp!=="number"||payload.exp<Date.now()||!["admin","super_admin","pandit"].includes(payload.aud))throw new UnauthorizedException("Session expired.");
       return payload;
     } catch { throw new UnauthorizedException("Invalid session."); }
   }
@@ -67,7 +67,7 @@ export class AuthService {
     const user=session.rows[0];
     if(!user)throw new UnauthorizedException("Session is invalid or expired.");
     await this.database.query("UPDATE auth_sessions SET last_used_at=now() WHERE token_hash=$1",[hashSessionToken(token)]);
-    return user;
+    return {...user,session_audience:payload.aud};
   }
   async changePassword(userId:string,currentPassword:unknown,newPassword:unknown) {
     if(typeof currentPassword!=="string"||typeof newPassword!=="string"||newPassword.length<12||newPassword.length>256)throw new BadRequestException("New password must contain at least 12 characters.");
