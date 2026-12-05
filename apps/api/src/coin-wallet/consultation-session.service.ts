@@ -12,11 +12,11 @@ export class ConsultationSessionService {
       await client.query("BEGIN");
       const found=await client.query<{
         id:string;customer_id:string;pandit_profile_id:string;pandit_user_id:string;
-        pandit_status:string;status:string;consultation_mode:string|null;
+        pandit_status:string;status:string;scheduled_at:Date|null;consultation_mode:string|null;
         minimum_start_balance_coins:string|null;coin_rate_snapshot:Record<string,unknown>|null;
       }>(
         `SELECT b.id,b.customer_id,b.pandit_profile_id,p.user_id AS pandit_user_id,
-          p.verification_status AS pandit_status,b.status,b.consultation_mode,
+          p.verification_status AS pandit_status,b.status,b.scheduled_at,b.consultation_mode,
           b.minimum_start_balance_coins,b.coin_rate_snapshot
          FROM bookings b JOIN pandit_profiles p ON p.id=b.pandit_profile_id
          WHERE b.id=$1 FOR UPDATE OF b,p`,[bookingId]);
@@ -24,7 +24,7 @@ export class ConsultationSessionService {
       if(!booking)throw new NotFoundException("Consultation booking not found.");
       if(actor.kind==="customer"&&booking.customer_id!==actor.userId)throw new ForbiddenException("This consultation does not belong to your account.");
       if(actor.kind==="pandit"&&booking.pandit_user_id!==actor.userId)throw new ForbiddenException("This consultation is not assigned to your Pandit account.");
-      if(actor.kind==="pandit"&&booking.pandit_status!=="active")throw new ForbiddenException("Only an active Pandit can start a consultation.");
+      if(booking.pandit_status!=="active")throw new ForbiddenException("Consultation cannot start because the assigned Pandit is not active.");
       if(!booking.consultation_mode||!booking.coin_rate_snapshot||!booking.minimum_start_balance_coins)throw new ConflictException("This booking is not configured for coin consultation.");
       if(booking.status==="in_progress"){
         const active=await client.query<{id:string;started_at:Date;status:string}>(
@@ -36,6 +36,7 @@ export class ConsultationSessionService {
         throw new ConflictException("Booking is in progress but its session needs reconciliation. No second session was created.");
       }
       if(booking.status!=="accepted")throw new ConflictException("Only an accepted consultation booking can be started.");
+      if(booking.scheduled_at&&new Date(booking.scheduled_at).getTime()>Date.now())throw new ConflictException("This consultation is scheduled for a later time and cannot start yet.");
       const prior=await client.query<{id:string;status:string}>(
         "SELECT id,status FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[bookingId]);
       if(prior.rows[0])throw new ConflictException("A session already exists for this booking. Contact support for reconciliation; it cannot be restarted automatically.");
