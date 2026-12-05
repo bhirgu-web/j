@@ -37,3 +37,12 @@ jobs:
 
       - name: Build API
         run: pnpm build:api
+
+      - name: Build Admin portal
+        run: pnpm build:admin
+
+      - name: Build Super Admin portal
+        run: pnpm build:superadmin
+
+      - name: Build Pandit portal
+        run: pnpm build:pandit-web
