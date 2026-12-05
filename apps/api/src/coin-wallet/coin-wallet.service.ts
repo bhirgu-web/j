@@ -93,6 +93,19 @@ export class CoinWalletService {
       );
       const order = orderResult.rows[0];
       if (!order || order.customer_id !== input.customerId) throw new NotFoundException("Wallet purchase order not found.");
+      // Recheck after acquiring the order lock so concurrent webhook retries are idempotent.
+      const lockedPrior = await client.query<TransactionRow & { customer_id: string; coin_purchase_order_id: string | null }>(
+        "SELECT id,customer_id,coin_purchase_order_id,direction,reason,amount_coins,balance_after,idempotency_key FROM coin_transactions WHERE idempotency_key=$1",
+        [input.idempotencyKey],
+      );
+      if (lockedPrior.rows[0]) {
+        const existing = lockedPrior.rows[0];
+        if (existing.customer_id !== input.customerId || existing.coin_purchase_order_id !== input.purchaseOrderId || existing.reason !== "purchase" || existing.direction !== "credit") {
+          throw new ConflictException("Idempotency key was already used for a different wallet operation.");
+        }
+        await client.query("COMMIT");
+        return { transactionId: existing.id, creditedCoins: Number(existing.amount_coins), balanceAfter: Number(existing.balance_after), duplicate: true };
+      }
       if (order.status === "paid") throw new ConflictException("This wallet purchase has already been credited.");
       if (order.status !== "pending") throw new ConflictException("This wallet purchase is not payable.");
 
@@ -179,6 +192,26 @@ export class CoinWalletService {
       );
       const booking = bookingResult.rows[0];
       if (!booking || booking.customer_id !== input.customerId) throw new NotFoundException("Consultation booking not found.");
+      // Recheck after locking the booking to prevent duplicate concurrent billing ticks.
+      const lockedPrior = await client.query<TransactionRow & { customer_id: string; booking_id: string | null }>(
+        "SELECT id,customer_id,booking_id,direction,reason,amount_coins,balance_after,idempotency_key FROM coin_transactions WHERE idempotency_key=$1",
+        [input.idempotencyKey],
+      );
+      if (lockedPrior.rows[0]) {
+        const existing = lockedPrior.rows[0];
+        if (
+          existing.customer_id !== input.customerId || existing.booking_id !== input.bookingId ||
+          existing.reason !== "consultation_spend" || existing.direction !== "debit" ||
+          Number(existing.amount_coins) !== input.amountCoins
+        ) throw new ConflictException("Idempotency key was already used for a different wallet operation.");
+        await client.query("COMMIT");
+        return {
+          transactionId: existing.id, debitedCoins: Number(existing.amount_coins),
+          balanceAfter: Number(existing.balance_after), duplicate: true,
+          stopRequired: existing.balance_after === "0",
+          stopReason: existing.balance_after === "0" ? "balance_exhausted" : null,
+        };
+      }
       if (booking.status !== "in_progress") throw new ConflictException("Coins can only be spent on an active consultation.");
       const session = await client.query(
         "SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 AND customer_id=$2 AND status='active' FOR UPDATE",
