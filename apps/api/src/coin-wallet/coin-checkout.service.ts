@@ -322,7 +322,11 @@ export class CoinCheckoutService {
       throw new ServiceUnavailableException("Cashfree returned an unreadable payment status.");
     }
 
-    const success = providerPayments.find((payment) => payment.payment_status === "SUCCESS");
+    const successfulPayments = providerPayments.filter((payment) => payment.payment_status === "SUCCESS");
+    if (successfulPayments.length > 1) {
+      throw new ConflictException("Multiple successful Cashfree payments require manual duplicate-payment review.");
+    }
+    const success = successfulPayments[0];
     if (success) {
       if (
         success.payment_currency !== "INR" ||
