@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { DatabaseService } from "../database/database.service";
 
 type PackageInput = { code?: unknown; displayName?: unknown; description?: unknown; coinAmount?: unknown; pricePaise?: unknown; isActive?: unknown };
+type PackageRow = { id: string; code: string; display_name: string; description: string | null; coin_amount: string | number; price_paise: string | number; currency: string; is_active: boolean; created_at: Date | string; updated_at: Date | string };
 @Injectable()
 export class CoinPackageAdminService {
   constructor(private readonly database: DatabaseService) {}
@@ -40,7 +41,7 @@ export class CoinPackageAdminService {
     return parsed;
   }
 
-  private response(row: Record<string, any>) {
+  private response(row: PackageRow) {
     return { id: row.id, code: row.code, displayName: row.display_name, description: row.description,
       coinAmount: Number(row.coin_amount), pricePaise: Number(row.price_paise),
       priceRupees: Number(row.price_paise) / 100, currency: row.currency,
