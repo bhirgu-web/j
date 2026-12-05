@@ -230,9 +230,7 @@ export class PanditService {
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
 
-}
-
- async listMyConsultationBookings(userId:string){
+async listMyConsultationBookings(userId:string){
   const result=await this.db.query(
    `SELECT b.id,b.booking_number,b.status,b.service_id,s.name AS service_name,
      b.customer_id,u.display_name AS customer_name,b.consultation_mode,
@@ -273,3 +271,4 @@ export class PanditService {
    return {success:true,bookingId,status:next,message:decision==="accept"?"Booking स्वीकार हुई। Consultation अभी शुरू नहीं हुई है।":"Booking decline कर दी गई।"};
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
+}
