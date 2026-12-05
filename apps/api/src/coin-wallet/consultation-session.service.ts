@@ -57,7 +57,7 @@ export class ConsultationSessionService {
         "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'consultation.session_started','booking',$2,$3)",
         [actor.userId,bookingId,JSON.stringify({sessionId:inserted.rows[0].id,mode:booking.consultation_mode,startedBy:actor.kind,minimumStartBalanceCoins:minimum.toString()})]);
       await client.query("COMMIT");
-      return {success:true,bookingId,sessionId:inserted.rows[0].id,status:"active",startedAt:inserted.rows[0].started_at,duplicate:false,message:"Consultation session शुरू हो गया है। Coin billing server-side अगला चरण है; अभी कोई coin debit नहीं हुआ है।"};
+      return {success:true,bookingId,sessionId:inserted.rows[0].id,status:"active",startedAt:inserted.rows[0].started_at,duplicate:false,message:"Consultation session record बन गया है। कोई coin अभी debit नहीं हुआ; live call/chat transport और notification delivery अलग operational setup पर निर्भर हैं।"};
     }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
   }
 }
