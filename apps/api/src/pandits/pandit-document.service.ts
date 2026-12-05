@@ -113,7 +113,7 @@ export class PanditDocumentService {
     }>(
       `WITH candidates AS (
          SELECT id FROM pandit_verification_documents
-         WHERE (upload_status='cleanup_pending')
+         WHERE (upload_status='cleanup_pending' AND (cleanup_attempted_at IS NULL OR cleanup_attempted_at<=now()-interval '5 minutes'))
             OR (upload_status='intent_created' AND upload_intent_expires_at<=now())
             OR (upload_status='uploaded' AND scan_started_at<=now()-interval '30 minutes')
          ORDER BY COALESCE(upload_intent_expires_at,scan_started_at),id
@@ -121,7 +121,7 @@ export class PanditDocumentService {
          FOR UPDATE SKIP LOCKED
        )
        UPDATE pandit_verification_documents d
-       SET upload_status='cleanup_pending'
+       SET upload_status='cleanup_pending',cleanup_attempted_at=now()
        FROM candidates c
        WHERE d.id=c.id
        RETURNING d.id,d.storage_key,
