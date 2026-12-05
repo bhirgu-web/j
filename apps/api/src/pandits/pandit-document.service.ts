@@ -101,6 +101,39 @@ export class PanditDocumentService {
     } finally { client.release(); }
   }
 
+  async getAdminDocumentDownload(actorId:string,profileId:string,documentId:string) {
+    const found=await this.db.query<{
+      id:string;storage_key:string;original_filename:string;mime_type:string;size_bytes:string|number;
+      sha256_checksum:string|null;object_version:string|null;upload_status:string;scan_status:string;
+    }>(
+      "SELECT id,storage_key,original_filename,mime_type,size_bytes,sha256_checksum,object_version,upload_status,scan_status FROM pandit_verification_documents WHERE id=$1 AND pandit_profile_id=$2",
+      [documentId,profileId],
+    );
+    const document=found.rows[0];
+    if(!document)throw new NotFoundException("Verification document not found.");
+    if(document.upload_status!=="finalized"||document.scan_status!=="clean"||!document.sha256_checksum) {
+      throw new BadRequestException("Only finalized documents with a clean malware scan can be downloaded for review.");
+    }
+    const expectedSize=Number(document.size_bytes);
+    const metadata=await this.storage.headObject(document.storage_key);
+    if(!metadata||metadata.sizeBytes!==expectedSize||metadata.sha256Checksum!==document.sha256_checksum||
+      metadata.contentType!==document.mime_type||metadata.versionId!==document.object_version) {
+      throw new ServiceUnavailableException("Stored document integrity could not be verified.");
+    }
+    let bytes:Buffer;
+    try { bytes=await readBounded(await this.storage.openReadStream(document.storage_key),expectedSize); }
+    catch { throw new ServiceUnavailableException("Stored document could not be read safely."); }
+    const checksum=createHash("sha256").update(bytes).digest("hex");
+    if(bytes.byteLength!==expectedSize||checksum!==document.sha256_checksum) {
+      throw new ServiceUnavailableException("Downloaded document failed its integrity check.");
+    }
+    await this.db.query(
+      "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.document_downloaded','pandit_verification_document',$2,$3)",
+      [actorId,documentId,JSON.stringify({profileId,sha256:checksum,sizeBytes:expectedSize})],
+    );
+    return {bytes,mimeType:document.mime_type,filename:document.original_filename};
+  }
+
   async uploadDocument(userId:string,documentId:string,source:AsyncIterable<Uint8Array>) {
     this.assertUploadsEnabled();
     const preflight = await this.db.query<{storage_key:string;size_bytes:string|number;mime_type:string;upload_status:string;upload_intent_expires_at:Date}>(
