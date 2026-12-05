@@ -21,7 +21,10 @@ function makeWalletService(initialBalance: number) {
       if (sql.includes("FROM consultation_coin_sessions")) {
         return { rows: [{ id: "session-1" }], rowCount: 1 };
       }
-      if (sql.startsWith("UPDATE consultation_coin_sessions")) { sessionStopped = true; return { rows: [], rowCount: 1 }; }
+      if (sql.startsWith("UPDATE consultation_coin_sessions")) {
+        sessionStopped = true;
+        return { rows: [], rowCount: 1 };
+      }
       if (sql.startsWith("UPDATE bookings SET status='completed'")) return { rows: [], rowCount: 1 };
       if (sql.startsWith("INSERT INTO coin_wallets")) return { rows: [], rowCount: 0 };
       if (sql.includes("FROM coin_wallets WHERE customer_id")) {
@@ -49,13 +52,15 @@ function makeWalletService(initialBalance: number) {
     },
     release() {},
   };
-  const database = {
-    getPool: () => ({ connect: async () => client }),
-  } as unknown as DatabaseService;
-  return { service: new CoinWalletService(database), getBalance: () => balance, isSessionStopped: () => sessionStopped };
+  const database = { getPool: () => ({ connect: async () => client }) } as unknown as DatabaseService;
+  return {
+    service: new CoinWalletService(database),
+    getBalance: () => balance,
+    isSessionStopped: () => sessionStopped,
+  };
 }
 
-test("consultation debit is atomic and records resulting balance", async () => {
+test("consultation debit records the resulting balance", async () => {
   const fixture = makeWalletService(100);
   const result = await fixture.service.spendForConsultation({
     customerId: "customer-1", bookingId: "booking-1", amountCoins: 30, idempotencyKey: "consult-1-tick-1",
@@ -63,31 +68,33 @@ test("consultation debit is atomic and records resulting balance", async () => {
   assert.equal(result.debitedCoins, 30);
   assert.equal(result.balanceAfter, 70);
   assert.equal(result.duplicate, false);
+  assert.equal(result.stopRequired, false);
   assert.equal(fixture.getBalance(), 70);
   assert.equal(fixture.isSessionStopped(), false);
 });
 
-test("repeated consultation debit with the same idempotency key is not charged twice", async () => {
+test("repeated consultation debit with the same key is not charged twice", async () => {
   const fixture = makeWalletService(100);
   const input = { customerId: "customer-1", bookingId: "booking-1", amountCoins: 30, idempotencyKey: "consult-1-tick-1" };
-  const first = await fixture.service.spendForConsultation(input);
+  await fixture.service.spendForConsultation(input);
   const second = await fixture.service.spendForConsultation(input);
-  assert.equal(first.balanceAfter, 70);
   assert.equal(second.balanceAfter, 70);
   assert.equal(second.duplicate, true);
   assert.equal(second.stopRequired, false);
   assert.equal(fixture.getBalance(), 70);
 });
 
-test("insufficient balance rejects a consultation debit", async () => {
+test("insufficient balance ends the consultation without allowing a negative balance", async () => {
   const fixture = makeWalletService(5);
-  await assert.rejects(
-    fixture.service.spendForConsultation({
-      customerId: "customer-1", bookingId: "booking-1", amountCoins: 6, idempotencyKey: "consult-1-tick-2",
-    }),
-    ConflictException,
-  );
+  const result = await fixture.service.spendForConsultation({
+    customerId: "customer-1", bookingId: "booking-1", amountCoins: 6, idempotencyKey: "consult-1-tick-2",
+  });
+  assert.equal(result.debitedCoins, 0);
+  assert.equal(result.balanceAfter, 5);
+  assert.equal(result.stopRequired, true);
+  assert.equal(result.stopReason, "balance_exhausted");
   assert.equal(fixture.getBalance(), 5);
+  assert.equal(fixture.isSessionStopped(), true);
 });
 
 test("spending the exact remaining balance ends the consultation", async () => {
