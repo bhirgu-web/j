@@ -220,3 +220,24 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .pandit-detail-block p{color:#655d70;font-size:12px;line-height:1.7}
 .pandit-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 @media(max-width:700px){.pandit-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Consultation coin package administration */
+.admin-coin-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:18px;background:#faf9fc;border:1px solid #eeeaf2;border-radius:10px}
+.admin-coin-form label{display:grid;gap:7px;color:#554d61;font-size:11px;font-weight:700}
+.admin-coin-form input{width:100%;min-height:42px;padding:10px 12px;border:1px solid #e5e0e9;border-radius:7px;background:#fff;color:#302640;font:inherit}
+.admin-coin-description{grid-column:1/-1}
+.admin-coin-active{display:flex!important;align-items:center;gap:9px}
+.admin-coin-active input{width:16px;height:16px;min-height:0;accent-color:#73519a}
+.admin-coin-form-actions{display:flex;align-items:center;gap:9px}
+.admin-coin-form-actions button{min-height:42px;padding:0 16px;border:0;border-radius:7px;background:#73519a;color:#fff;font-weight:700;cursor:pointer}
+.admin-coin-form-actions button:disabled{opacity:.6;cursor:wait}
+.admin-coin-form-actions .admin-coin-cancel{border:1px solid #e5e0e9;background:#fff;color:#554d61}
+.admin-coin-list{display:grid;margin-top:17px}
+.admin-coin-list article{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:15px;padding:14px 5px;border-bottom:1px solid #f0edf3}
+.admin-coin-list article>div:first-child{display:grid;gap:5px;min-width:0}
+.admin-coin-list strong{font-size:13px}
+.admin-coin-list small{color:#827a8c;font-size:10px;overflow-wrap:anywhere}
+.admin-coin-actions{display:flex;gap:8px}
+.admin-coin-actions button:disabled{opacity:.5;cursor:wait}
+.admin-coin-footnote{margin-top:16px;color:#827a8c;font-size:10px;line-height:1.7}
+@media(max-width:600px){.admin-coin-form{grid-template-columns:1fr}.admin-coin-description{grid-column:auto}.admin-coin-list article{grid-template-columns:1fr auto}.admin-coin-actions{grid-column:1/-1}}
