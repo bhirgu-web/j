@@ -341,3 +341,49 @@ test("suspending an active Pandit immediately unpublishes all availability slots
   assert.ok(statements.some(x=>x.sql==="UPDATE pandit_availability_rules SET is_active=false WHERE pandit_profile_id=$1"&&x.params?.[0]==="profile-active"));
   assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
+
+
+function makeBookingResponseService(options:{booking?:{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string}|null}={}) {
+  const statements:Array<{sql:string;params?:unknown[]}>=[];
+  const client={
+    query:async(sql:string,params?:unknown[])=>{
+      statements.push({sql,params});
+      if(sql.includes("SELECT b.id,b.status,b.booking_number")) return {rowCount:options.booking?1:0,rows:options.booking?[options.booking]:[]};
+      return {rowCount:1,rows:[]};
+    },
+    release:()=>undefined,
+  };
+  const db={getPool:()=>({connect:async()=>client})};
+  return {service:new PanditService(db as never),statements};
+}
+test("active Pandit can accept only their own requested consultation booking",async()=>{
+  const booking={id:"booking-1",status:"requested",booking_number:"KPFJ-1",customer_id:"customer-1",pandit_profile_id:"profile-1",verification_status:"active"};
+  const {service,statements}=makeBookingResponseService({booking});
+  const result=await service.respondToConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{decision:"accept"});
+  assert.equal(result.status,"accepted");
+  assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")&&x.params?.[0]==="accepted"));
+  assert.ok(statements.some(x=>x.sql.includes("consultation.booking_accepted")));
+  assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+test("Pandit cannot respond to a booking outside their own profile",async()=>{
+  const {service,statements}=makeBookingResponseService({booking:null});
+  await assert.rejects(()=>service.respondToConsultationBooking("other-pandit","11111111-1111-4111-8111-111111111111",{decision:"accept"}));
+  assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
+});
+test("declining a consultation booking requires a reason and records cancellation",async()=>{
+  const booking={id:"booking-1",status:"requested",booking_number:"KPFJ-1",customer_id:"customer-1",pandit_profile_id:"profile-1",verification_status:"active"};
+  const {service,statements}=makeBookingResponseService({booking});
+  await assert.rejects(()=>service.respondToConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{decision:"decline"}));
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
+  const result=await service.respondToConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{decision:"decline",reason:"Unavailable at requested time"});
+  assert.equal(result.status,"cancelled");
+  assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")&&x.params?.[0]==="cancelled"));
+  assert.ok(statements.some(x=>x.sql.includes("consultation.booking_declined")));
+});
+test("suspended Pandit cannot accept consultation requests",async()=>{
+  const booking={id:"booking-1",status:"requested",booking_number:"KPFJ-1",customer_id:"customer-1",pandit_profile_id:"profile-1",verification_status:"suspended"};
+  const {service,statements}=makeBookingResponseService({booking});
+  await assert.rejects(()=>service.respondToConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{decision:"accept"}));
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
+});
