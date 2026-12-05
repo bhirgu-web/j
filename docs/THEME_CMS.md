@@ -37,3 +37,17 @@ All writes must be authenticated, authorized by role/permission, validated serve
 ## Database
 
 Migration `0002_website_management.sql` adds the data model. Apply it only after `0001_core.sql` on the dedicated Karma Phal Jyotish PostgreSQL database. No database has been provisioned or migrated yet.
+
+## Administrator sign-in
+
+The API exposes administrator authentication at:
+
+- `POST /api/v1/admin/auth/login` with `{ "username": "...", "password": "..." }`.
+- `GET /api/v1/admin/auth/me` with a Bearer access token.
+- `POST /api/v1/admin/auth/change-password` with `currentPassword` and `newPassword`.
+
+The first Super Admin is created only by the one-time `pnpm --filter @karma-phal/api admin:bootstrap` command after migrations are applied. It reads `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` from the private runtime environment, hashes the password with scrypt, assigns only the `super_admin` role and sets `must_change_password=true`. The requested initial username is `Admin`; the requested temporary password must be supplied privately as `Sandeep` at provisioning time. Neither credential is committed to source control.
+
+The initial password is intentionally temporary and weak by normal security standards. Change it immediately on first sign-in to a unique password of at least 12 characters. Password changes revoke all active sessions. The bootstrap command refuses to overwrite an existing username. Never use this shared bootstrap credential for additional administrators; create separate accounts with individual credentials once user administration is implemented.
+
+Before deployment, configure a unique random `AUTH_TOKEN_SECRET` (at least 32 characters) and HTTPS. The bootstrap command cannot run until a dedicated Karma Phal Jyotish database has been provisioned and migrations have been applied.
