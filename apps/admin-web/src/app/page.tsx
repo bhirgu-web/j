@@ -34,9 +34,9 @@ export default function AdminDashboardPage(){
   const [rateServiceId,setRateServiceId]=useState("");
   const [ratePanditId,setRatePanditId]=useState("");
   const [rateMode,setRateMode]=useState<"video"|"audio"|"chat">("video");
-  const [rateBillingUnit,setRateBillingUnit]=useState("per_minute");
-  const [rateCoins,setRateCoins]=useState("1");
-  const [rateMinimum,setRateMinimum]=useState("10");
+  const [rateBillingUnit,setRateBillingUnit]=useState("");
+  const [rateCoins,setRateCoins]=useState("");
+  const [rateMinimum,setRateMinimum]=useState("");
   const [rateActive,setRateActive]=useState(false);
   const [pageSlug,setPageSlug]=useState("");
   const [pageTitleHi,setPageTitleHi]=useState("");
@@ -98,7 +98,7 @@ export default function AdminDashboardPage(){
     catch(e){setError(e instanceof Error?e.message:"Package status अपडेट नहीं हुआ।");}
     finally{setSavingKey("");}
   }
-  function resetRateForm(){setEditingRateId("");setRateServiceId("");setRatePanditId("");setRateMode("video");setRateBillingUnit("per_minute");setRateCoins("1");setRateMinimum("10");setRateActive(false);}
+  function resetRateForm(){setEditingRateId("");setRateServiceId("");setRatePanditId("");setRateMode("video");setRateBillingUnit("");setRateCoins("");setRateMinimum("");setRateActive(false);}
   function editCoinRate(item:CoinRate){setEditingRateId(item.id);setRateServiceId(item.serviceId);setRatePanditId(item.panditProfileId??"");setRateMode(item.consultationMode);setRateBillingUnit(item.billingUnit);setRateCoins(String(item.coinsPerUnit));setRateMinimum(String(item.minimumStartBalanceCoins));setRateActive(item.isActive);}
   async function saveCoinRate(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setError("");setNotice("");setSavingKey("coin-rate");
@@ -263,9 +263,9 @@ export default function AdminDashboardPage(){
             <label>Service<select value={rateServiceId} onChange={e=>setRateServiceId(e.target.value)} required><option value="">सेवा चुनें</option>{rateOptions.services.map(item=><option key={item.id} value={item.id}>{item.name}{item.isPublished?"":" (Draft)"}</option>)}</select></label>
             <label>Pandit (optional)<select value={ratePanditId} onChange={e=>setRatePanditId(e.target.value)}><option value="">सभी योग्य Pandits के लिए default</option>{rateOptions.pandits.map(item=><option key={item.id} value={item.id}>{item.publicName} · {item.status}</option>)}</select></label>
             <label>Consultation Mode<select value={rateMode} onChange={e=>setRateMode(e.target.value as "video"|"audio"|"chat")}><option value="video">Video Call</option><option value="audio">Voice / Audio Call</option><option value="chat">Chat / Message</option></select></label>
-            <label>Billing Unit<input value={rateBillingUnit} onChange={e=>setRateBillingUnit(e.target.value)} placeholder="per_minute" pattern="[a-z][a-z0-9_]{1,39}" maxLength={40} required/></label>
-            <label>Coins per Unit<input type="number" min="1" step="1" value={rateCoins} onChange={e=>setRateCoins(e.target.value)} required/></label>
-            <label>Minimum Starting Balance (Coins)<input type="number" min="1" step="1" value={rateMinimum} onChange={e=>setRateMinimum(e.target.value)} required/></label>
+            <label>Billing Unit<input value={rateBillingUnit} onChange={e=>setRateBillingUnit(e.target.value)} placeholder="Admin defines unit" pattern="[a-z][a-z0-9_]{1,39}" maxLength={40} required/></label>
+            <label>Coins per Unit<input type="number" min="1" step="1" value={rateCoins} onChange={e=>setRateCoins(e.target.value)} placeholder="Enter coins" required/></label>
+            <label>Minimum Starting Balance (Coins)<input type="number" min="1" step="1" value={rateMinimum} onChange={e=>setRateMinimum(e.target.value)} placeholder="Enter minimum" required/></label>
             {!editingRateId&&<label className="admin-coin-active"><input type="checkbox" checked={rateActive} onChange={e=>setRateActive(e.target.checked)}/> Create as active</label>}
             <div className="admin-coin-form-actions"><button disabled={savingKey==="coin-rate"}>{savingKey==="coin-rate"?"Saving…":editingRateId?"Save Rate Changes":"＋ Create Rate"}</button>{editingRateId&&<button type="button" className="admin-coin-cancel" onClick={resetRateForm}>Cancel</button>}</div>
           </form>
