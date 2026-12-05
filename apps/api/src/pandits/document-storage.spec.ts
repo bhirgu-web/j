@@ -76,3 +76,9 @@ test("R2 adapter signs DELETE for the exact immutable object version", async () 
   await adapter.deleteObject("pandit-documents/123e4567-e89b-12d3-a456-426614174000", "version/with space");
   assert.equal(requestUrl?.searchParams.get("versionId"), "version/with space");
 });
+
+test("R2 adapter refuses an endpoint outside the configured Cloudflare account", async () => {
+  const adapter = new CloudflareR2StorageAdapter({ ...options, endpoint: "https://attacker.example/storage" });
+  assert.equal(adapter.isConfigured(), false);
+  await assert.rejects(() => adapter.headObject("pandit-documents/123e4567-e89b-12d3-a456-426614174000"), /r2_storage_not_configured/);
+});
