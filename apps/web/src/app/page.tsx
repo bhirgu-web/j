@@ -40,7 +40,7 @@ async function getVisibleFeatureKeys(): Promise<Set<string> | null> {
   const base = process.env.API_BASE_URL;
   if (!base) return null;
   try {
-    const response = await fetch(`${base.replace(/\\/$/, "")}/website/features`, { cache: "no-store" });
+    const response = await fetch(`${base.endsWith("/") ? base.slice(0, -1) : base}/website/features`, { cache: "no-store" });
     if (!response.ok) return null;
     const rows = await response.json();
     return new Set(Array.isArray(rows) ? rows.map((item: { feature_key: string }) => item.feature_key) : []);
