@@ -128,17 +128,23 @@ export class CustomerOtpService {
         throw new UnauthorizedException("OTP is incorrect.");
       }
       await client.query("UPDATE customer_otp_challenges SET consumed_at=now() WHERE id=$1", [row.id]);
-      const existing = await client.query<{ id: string; roles: string[]; status: string }>(
-        `SELECT u.id,u.status,COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
-         FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
-         WHERE u.phone_e164=$1 GROUP BY u.id FOR UPDATE OF u`,
+      const existingUser = await client.query<{ id: string; status: string }>(
+        "SELECT id,status FROM users WHERE phone_e164=$1 FOR UPDATE",
         [phone],
       );
-      if (existing.rows[0] && (existing.rows[0].status !== "active" || (existing.rows[0].roles.length > 0 && !existing.rows[0].roles.includes("customer")))) {
+      let existingRoles: string[] = [];
+      if (existingUser.rows[0]) {
+        const roleResult = await client.query<{ code: string }>(
+          "SELECT r.code FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1",
+          [existingUser.rows[0].id],
+        );
+        existingRoles = roleResult.rows.map((role) => role.code);
+      }
+      if (existingUser.rows[0] && (existingUser.rows[0].status !== "active" || (existingRoles.length > 0 && !existingRoles.includes("customer")))) {
         throw new UnauthorizedException("This mobile number is not enabled for customer sign-in.");
       }
-      if (existing.rows[0]) {
-        userId = existing.rows[0].id;
+      if (existingUser.rows[0]) {
+        userId = existingUser.rows[0].id;
         await client.query("UPDATE users SET phone_verified_at=COALESCE(phone_verified_at,now()),last_login_at=now() WHERE id=$1", [userId]);
       } else {
         const created = await client.query<{ id: string }>(
