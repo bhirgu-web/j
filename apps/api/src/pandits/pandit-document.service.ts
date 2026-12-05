@@ -101,6 +101,55 @@ export class PanditDocumentService {
     } finally { client.release(); }
   }
 
+  /**
+   * Recovery hook for a private scheduled worker. Claims expired intents and uploads
+   * interrupted for 30+ minutes; deletes their private object before finalizing state.
+   * Failed deletes remain cleanup_pending so a later worker run can retry safely.
+   */
+  async cleanupStaleUploads(batchSize = 50) {
+    const limit = Math.max(1, Math.min(100, Math.trunc(batchSize)));
+    const claimed = await this.db.query<{
+      id:string; storage_key:string; previous_status:"intent_created"|"uploaded";
+    }>(
+      `WITH candidates AS (
+         SELECT id FROM pandit_verification_documents
+         WHERE (upload_status='cleanup_pending')
+            OR (upload_status='intent_created' AND upload_intent_expires_at<=now())
+            OR (upload_status='uploaded' AND scan_started_at<=now()-interval '30 minutes')
+         ORDER BY COALESCE(upload_intent_expires_at,scan_started_at),id
+         FOR UPDATE SKIP LOCKED
+         LIMIT $1
+       )
+       UPDATE pandit_verification_documents d
+       SET upload_status='cleanup_pending'
+       FROM candidates c
+       WHERE d.id=c.id
+       RETURNING d.id,d.storage_key,
+         CASE WHEN d.scan_started_at IS NULL THEN 'intent_created' ELSE 'uploaded' END AS previous_status`,
+      [limit],
+    );
+    let deleted=0,failed=0;
+    for (const item of claimed.rows) {
+      try {
+        await this.storage.deleteObject(item.storage_key);
+        const terminalStatus=item.previous_status==="intent_created"?"expired":"rejected";
+        await this.db.query(
+          "UPDATE pandit_verification_documents SET upload_status=$1,scan_status=CASE WHEN $1='rejected' THEN 'scan_failed' ELSE scan_status END,deleted_at=now(),scan_engine=CASE WHEN $1='rejected' THEN 'recovery-cleanup' ELSE scan_engine END,scan_result_reference=CASE WHEN $1='rejected' THEN 'interrupted_upload_object_deleted' ELSE scan_result_reference END WHERE id=$2 AND upload_status='cleanup_pending'",
+          [terminalStatus,item.id],
+        );
+        await this.db.query(
+          "INSERT INTO audit_logs(action,entity_type,entity_id,metadata) VALUES('pandit.document_cleanup_completed','pandit_verification_document',$1,$2)",
+          [item.id,JSON.stringify({previousStatus:item.previous_status,terminalStatus})],
+        );
+        deleted++;
+      } catch {
+        // Keep cleanup_pending: a later worker invocation retries object deletion.
+        failed++;
+      }
+    }
+    return {claimed:claimed.rowCount??0,deleted,failed};
+  }
+
   async getAdminDocumentDownload(actorId:string,profileId:string,documentId:string) {
     const found=await this.db.query<{
       id:string;storage_key:string;original_filename:string;mime_type:string;size_bytes:string|number;
