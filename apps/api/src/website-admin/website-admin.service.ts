@@ -98,6 +98,7 @@ export class WebsiteAdminService {
 
   async createPage(actorId: string, input: { slug?:unknown; status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown }) {
     const slug=typeof input.slug==="string"?input.slug.trim().toLowerCase():"";
+    if(input.status!==undefined&&input.status!=="draft"&&input.status!=="published")throw new BadRequestException("Status must be draft or published.");
     const status=input.status==="published"?"published":"draft";
     const titleHi=typeof input.titleHi==="string"?input.titleHi.trim():"";
     const titleEn=typeof input.titleEn==="string"?input.titleEn.trim():"";
@@ -105,6 +106,7 @@ export class WebsiteAdminService {
     const descriptionEn=typeof input.descriptionEn==="string"?input.descriptionEn.trim():"";
     if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||slug.length>80)throw new BadRequestException("Page slug must use lowercase letters, numbers and hyphens.");
     if(!titleHi&&!titleEn)throw new BadRequestException("At least one Hindi or English page title is required.");
+    if(titleHi.length>180||titleEn.length>180||descriptionHi.length>5000||descriptionEn.length>5000)throw new BadRequestException("Page titles are limited to 180 characters and descriptions to 5000 characters.");
     if(status==="published"&&!titleHi)throw new BadRequestException("Hindi title is required before publishing.");
     const client=await this.database.getPool().connect();
     try{
@@ -127,6 +129,8 @@ export class WebsiteAdminService {
     const titleEn=typeof input.titleEn==="string"?input.titleEn.trim():null;
     const descriptionHi=typeof input.descriptionHi==="string"?input.descriptionHi.trim():null;
     const descriptionEn=typeof input.descriptionEn==="string"?input.descriptionEn.trim():null;
+    if(input.status!==undefined&&!["draft","published","archived"].includes(String(input.status)))throw new BadRequestException("Invalid page status.");
+    if((titleHi!==null&&(titleHi.length<1||titleHi.length>180))||(titleEn!==null&&(titleEn.length<1||titleEn.length>180))||(descriptionHi!==null&&descriptionHi.length>5000)||(descriptionEn!==null&&descriptionEn.length>5000))throw new BadRequestException("Page titles are limited to 180 characters and descriptions to 5000 characters.");
     const client=await this.database.getPool().connect();
     try{
       await client.query("BEGIN");
@@ -147,6 +151,7 @@ export class WebsiteAdminService {
          ON CONFLICT (page_id,locale) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description`,
         [id,titleEn,descriptionEn]);
       else if(descriptionEn!==null)await client.query("UPDATE cms_page_translations SET description=$1 WHERE page_id=$2 AND locale='en'",[descriptionEn,id]);
+      await client.query("UPDATE cms_pages SET updated_at=now() WHERE id=$1",[id]);
       await client.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'cms.page_updated','cms_page',$2,$3)",[actorId,id,JSON.stringify({status,titleHiChanged:titleHi!==null,titleEnChanged:titleEn!==null})]);
       await client.query("COMMIT");
       return {success:true};
