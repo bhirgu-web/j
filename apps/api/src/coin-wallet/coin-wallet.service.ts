@@ -72,13 +72,13 @@ export class CoinWalletService {
     const client = await this.database.getPool().connect();
     try {
       await client.query("BEGIN");
-      const prior = await client.query<TransactionRow & { customer_id: string }>(
-        "SELECT id,customer_id,direction,reason,amount_coins,balance_after,idempotency_key FROM coin_transactions WHERE idempotency_key=$1",
+      const prior = await client.query<TransactionRow & { customer_id: string; coin_purchase_order_id: string | null }>(
+        "SELECT id,customer_id,coin_purchase_order_id,direction,reason,amount_coins,balance_after,idempotency_key FROM coin_transactions WHERE idempotency_key=$1",
         [input.idempotencyKey],
       );
       if (prior.rows[0]) {
         const existing = prior.rows[0];
-        if (existing.customer_id !== input.customerId || existing.reason !== "purchase" || existing.direction !== "credit") {
+        if (existing.customer_id !== input.customerId || existing.coin_purchase_order_id !== input.purchaseOrderId || existing.reason !== "purchase" || existing.direction !== "credit") {
           throw new ConflictException("Idempotency key was already used for a different wallet operation.");
         }
         await client.query("COMMIT");
