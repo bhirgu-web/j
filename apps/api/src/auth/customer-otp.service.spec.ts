@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { ServiceUnavailableException } from "@nestjs/common";
-import { CustomerOtpService } from "./customer-otp.service";
+import { canSignInAsCustomer, CustomerOtpService } from "./customer-otp.service";
 
 test("normalizes Indian mobile numbers to +91 E.164", () => {
   const service = new CustomerOtpService({} as never, {} as never);
@@ -30,4 +30,12 @@ test("OTP HMAC is deterministic and requires a strong secret", () => {
   delete process.env.OTP_HASH_SECRET;
   delete process.env.AUTH_TOKEN_SECRET;
   assert.throws(() => hash("anything"), ServiceUnavailableException);
+});
+
+test("customer OTP cannot enroll unassigned, suspended, or mixed-role accounts", () => {
+  assert.equal(canSignInAsCustomer("active", ["customer"]), true);
+  assert.equal(canSignInAsCustomer("active", []), false);
+  assert.equal(canSignInAsCustomer("active", ["admin"]), false);
+  assert.equal(canSignInAsCustomer("active", ["customer", "admin"]), false);
+  assert.equal(canSignInAsCustomer("suspended", ["customer"]), false);
 });
