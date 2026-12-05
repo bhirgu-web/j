@@ -22,7 +22,6 @@ test("customer addresses enforce one default address per customer", { skip: !poo
   const client = await pool!.connect();
   try {
     await client.query("BEGIN");
-    const suffix = crypto.randomUUID();
     const user = await client.query<{ id: string }>(
       `INSERT INTO users(phone_e164,display_name,status,phone_verified_at)
        VALUES($1,'CI customer','active',now()) RETURNING id`,
