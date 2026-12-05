@@ -17,11 +17,12 @@ import { ConsultationBookingService } from "./consultation-booking.service";
 import { PanditAuthGuard } from "../auth/pandit-auth.guard";
 import { CustomerConsultationSessionController, PanditConsultationSessionController } from "./consultation-session.controller";
 import { ConsultationSessionService } from "./consultation-session.service";
+import { ConsultationBillingWorker } from "./consultation-billing.worker";
 
 @Module({
   imports: [AuthModule, DatabaseModule],
   controllers: [CoinWalletController, PaymentWebhookController, CoinPackageAdminController, ConsultationCoinRateAdminController, ConsultationBookingController, CustomerConsultationSessionController, PanditConsultationSessionController],
-  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
+  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, ConsultationBillingWorker, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
   exports: [CoinWalletService, CoinPurchaseService, CoinCheckoutService],
 })
 export class CoinWalletModule {}
