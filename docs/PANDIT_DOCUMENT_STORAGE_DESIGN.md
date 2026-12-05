@@ -2,7 +2,7 @@
 
 ## Status
 
-Design only. No storage provider has been selected or connected. Do not accept real identity, address, qualification, or experience documents until upload, scanning, private retrieval, retention, and deletion controls are implemented and tested.
+Provider decision: **Cloudflare R2 selected by the user for the Karma Phal Jyotish project**. This is an architecture decision only: no R2 account, bucket, credentials, endpoint, or external resource has been created or connected. Do not accept real identity, address, qualification, or experience documents until upload, scanning, private retrieval, retention, and deletion controls are implemented and tested.
 
 This design is provider-neutral so the platform can move between development and production storage without changing business logic. It does not authorize creating a storage account or adding credentials.
 
@@ -73,7 +73,11 @@ Business services should depend on a small interface, not an SDK:
 - `openReadStream(key, version)` or equivalent short-lived read authorization
 - `deleteObject(key, version)`
 
-A provider adapter is configured only in the private API runtime. Provider selection, credentials, bucket policy, region, lifecycle rules, and backup/retention settings are deployment decisions and must be reviewed before integration.
+A provider adapter is configured only in the private API runtime. The selected adapter target is Cloudflare R2 using its S3-compatible API. Before enabling it, create a dedicated R2 bucket for Karma Phal Jyotish only, keep public access disabled, configure a narrowly scoped API token, and supply the account endpoint and credentials only to the private API runtime. Never reuse Silku accounts, buckets, keys, or credentials. No account or bucket has been created by this change. Use environment variables `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, and `R2_ENDPOINT`; never commit their values. Keep the adapter provider-neutral so AWS S3 migration remains possible. Configure lifecycle/retention and backups deliberately before production.
+
+## Malware scanner decision still required
+
+R2 does not provide malware scanning as part of object storage. The scanner provider/engine has not been selected or approved. Keep all uploads disabled until a scanner is chosen and integrated. Scanner must process quarantined objects, bind its verdict to the immutable object version/checksum, authenticate callbacks/results, and fail closed (`scan_failed` is never clean). Do not silently choose a scanner or enable a mock scanner in production.
 
 ## Required tests before launch
 
@@ -90,4 +94,4 @@ A provider adapter is configured only in the private API runtime. Provider selec
 
 ## Release gate
 
-Do not enable the upload UI or collect real identity documents until a provider is selected, private storage and scanner are configured, all tests pass, privacy/retention policy is approved, and an operational incident/recovery procedure exists.
+R2 is selected but not provisioned. Do not enable the upload UI or collect real identity documents until a dedicated private R2 bucket and least-privilege credentials are configured, a malware scanner is selected and integrated, all tests pass, privacy/retention policy is approved, and an operational incident/recovery procedure exists.
