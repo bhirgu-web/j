@@ -43,3 +43,47 @@ test("Pandit raw document upload rejects oversized streams before database or st
     else process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = previousScanner;
   }
 });
+
+test("Admin download verifies clean scan, immutable object metadata and bytes", async () => {
+  const { createHash } = await import("node:crypto");
+  const bytes = Buffer.from("%PDF-1.7\\nprivate fixture");
+  const checksum = createHash("sha256").update(bytes).digest("hex");
+  const calls: string[] = [];
+  const testDb = {
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql.startsWith("SELECT id,storage_key")) return { rowCount: 1, rows: [{
+        id: "doc-1", storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174000",
+        original_filename: "identity.pdf", mime_type: "application/pdf", size_bytes: bytes.length,
+        sha256_checksum: checksum, object_version: null, upload_status: "finalized", scan_status: "clean",
+      }] };
+      return { rowCount: 1, rows: [] };
+    },
+  };
+  const testStorage = {
+    isConfigured: () => true,
+    putObject: async () => undefined,
+    headObject: async () => ({ key: "pandit-documents/123e4567-e89b-12d3-a456-426614174000", sizeBytes: bytes.length, etag: null, versionId: null, contentType: "application/pdf", sha256Checksum: checksum }),
+    openReadStream: async function* () { yield bytes; },
+    deleteObject: async () => undefined,
+  };
+  const service = new PanditDocumentService(testDb as never, testStorage as never, scanner);
+  const file = await service.getAdminDocumentDownload("admin-1", "profile-1", "doc-1");
+  assert.equal(file.filename, "identity.pdf");
+  assert.equal(file.mimeType, "application/pdf");
+  assert.deepEqual(file.bytes, bytes);
+  assert.ok(calls.some((sql) => sql.includes("pandit.document_downloaded")));
+});
+
+test("Admin download refuses infected or scan_failed documents", async () => {
+  const testDb = { query: async () => ({ rowCount: 1, rows: [{
+    id: "doc-infected", storage_key: "pandit-documents/123e4567-e89b-12d3-a456-426614174000",
+    original_filename: "identity.pdf", mime_type: "application/pdf", size_bytes: 10,
+    sha256_checksum: "a".repeat(64), object_version: null, upload_status: "finalized", scan_status: "infected",
+  }] }) };
+  let storageTouched = false;
+  const testStorage = { isConfigured: () => true, headObject: async () => { storageTouched = true; return null; } };
+  const service = new PanditDocumentService(testDb as never, testStorage as never, scanner);
+  await assert.rejects(() => service.getAdminDocumentDownload("admin-1", "profile-1", "doc-infected"), /clean malware scan/);
+  assert.equal(storageTouched, false);
+});
