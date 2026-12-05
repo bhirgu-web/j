@@ -102,6 +102,29 @@ test("availability cannot be changed by a user without their own Pandit profile"
   assert.ok(!statements.some((entry) => entry.sql.includes("INSERT INTO pandit_availability_rules")));
 });
 
+test("resubmitting a rejected application invalidates previously approved documents", async () => {
+  const statements: Array<{sql:string;params?:unknown[]}> = [];
+  const client = {
+    query: async (sql:string,params?:unknown[]) => {
+      statements.push({sql,params});
+      if(sql.includes("SELECT id,verification_status FROM pandit_profiles")) return {rowCount:1,rows:[{id:"profile-rejected",verification_status:"rejected"}]};
+      return {rowCount:1,rows:[]};
+    },
+    release:()=>undefined,
+  };
+  const db = {getPool:()=>({connect:async()=>client})};
+  const service = new PanditService(db as never);
+  await service.submitApplication("pandit-user",{
+    publicName:"Pandit Ji",legalName:"Legal Name",phoneE164:"+919876543210",experienceYears:5,
+    qualifications:["Acharya"],languages:["hi"],address:{},serviceAreas:[],
+  });
+  const invalidation=statements.find(x=>x.sql.includes("UPDATE pandit_verification_documents"));
+  assert.deepEqual(invalidation?.params,["pandit-user","profile-rejected"]);
+  assert.ok(invalidation?.sql.includes("review_status<>'rejected'"));
+  assert.ok(statements.some(x=>x.sql.includes("pandit.documents_invalidated_on_resubmission")));
+  assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+
 test("document review rejects a document until malware scanning marks it clean", async () => {
   const { service, statements } = makeTransactionalService(null, {
     id: "document-1",
