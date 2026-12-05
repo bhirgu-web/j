@@ -123,3 +123,16 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - Pandit booking inbox: `/bookings`. It shows assigned booking state, allows accept/decline and session start, and polls the Pandit notification inbox every 15 seconds.
 - Customer wallet links to `/consultations` and displays consultation alerts as well.
 - Active-session panels are deliberately status-only. They explicitly disclose that live video/audio provider rooms and chat transport are not yet connected. Do not advertise or charge for a live consultation until transport integration, session join authorization, warning delivery and disconnect/chat enforcement are completed and tested.
+
+
+## In-platform consultation text chat
+
+- Migration: `0020_consultation_chat_messages.sql` stores text-only messages against the active consultation session.
+- Customer API: `GET/POST /customer/consultations/bookings/:bookingId/messages`.
+- Pandit API: `GET/POST /pandit/consultations/bookings/:bookingId/messages`.
+- Only the authenticated customer who owns the booking and the Pandit assigned to that booking can read or send messages. Both booking and coin session must remain `in_progress` / `active`; ended sessions reject further chat.
+- Text only, max 2,000 characters, max 20 messages per sender per minute. No attachments, phone/email exchange, or external WhatsApp/Telegram handles/links.
+- Detectable mobile numbers, emails, messaging handles and external contact links are blocked before persistence. This is a best-effort text filter, not a guarantee against obfuscation, images, spoken contact details or off-platform sharing.
+- Customer `/consultations` and Pandit `/bookings` pages display active-session chat and poll chat history with the status refresh. Customer same-origin proxy protects mutations; Pandit proxy enforces same-origin mutation checks.
+- This is database-backed polling chat, not WebSocket/push. Video/audio calling is not integrated. No file/media upload, call recording, transcription, or external contact exchange is enabled.
+- Do not advertise video/audio consultation as operational until a provider is selected, privacy/security reviewed, join-token and webhook flows implemented, and real end-to-end tests pass.
