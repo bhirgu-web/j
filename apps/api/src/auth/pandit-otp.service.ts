@@ -30,7 +30,7 @@ export class PanditOtpService {
     url.searchParams.set("template_id",templateId);url.searchParams.set("mobile",phone.replace("+",""));
     url.searchParams.set("otp",otp);url.searchParams.set("otp_length","6");url.searchParams.set("otp_expiry","5");url.searchParams.set("realTimeResponse","1");
     let response:Response;
-    try{response=await fetch(url,{method:"POST",headers:{authkey,"content-type":"application/json"},body:JSON.stringify({}),signal:AbortSignal.timeout(8000)});}
+    try{response=await fetch(url,{method:"POST",headers:{authkey:authKey,"content-type":"application/json"},body:JSON.stringify({}),signal:AbortSignal.timeout(8000)});}
     catch{throw new ServiceUnavailableException("OTP delivery is temporarily unavailable.");}
     const payload=await response.json().catch(()=>({})) as {type?:string};
     if(!response.ok||payload.type!=="success")throw new ServiceUnavailableException("OTP could not be delivered. Please try again later.");
