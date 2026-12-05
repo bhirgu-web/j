@@ -8,7 +8,7 @@ const customerId="22222222-2222-4222-8222-222222222222";
 const panditUserId="33333333-3333-4333-8333-333333333333";
 function fixture(options:{status?:string;balance?:string;owner?:boolean;prior?:boolean;active?:boolean}={}){
  const statements:{sql:string;values:unknown[]}[]=[];
- const booking={id:bookingId,customer_id:customerId,pandit_profile_id:"44444444-4444-4444-8444-444444444444",pandit_user_id:panditUserId,pandit_status:"active",status:options.status??"accepted",consultation_mode:"video",minimum_start_balance_coins:"30",coin_rate_snapshot:{coinsPerUnit:3,billingUnit:"per_minute"}};
+ const booking={id:bookingId,customer_id:customerId,pandit_profile_id:"44444444-4444-4444-8444-444444444444",pandit_user_id:panditUserId,pandit_status:"active",status:options.status??"accepted",scheduled_at:null,consultation_mode:"video",minimum_start_balance_coins:"30",coin_rate_snapshot:{coinsPerUnit:3,billingUnit:"per_minute"}};
  const client={async query(sql:string,values:unknown[]=[]){
   statements.push({sql,values});
   if(sql.includes("SELECT b.id,b.customer_id"))return {rows:options.owner===false?[]:[booking],rowCount:options.owner===false?0:1};
