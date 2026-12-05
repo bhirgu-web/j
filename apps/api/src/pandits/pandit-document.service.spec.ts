@@ -20,6 +20,35 @@ test("Pandit document upload intents are disabled unless explicitly enabled", as
   }
 });
 
+test("Phase 1 upload intents allow only qualification, general and profile photo categories", async () => {
+  const previous = {
+    uploads: process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED,
+    provider: process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER,
+    approved: process.env.PANDIT_DOCUMENT_SCANNER_APPROVED,
+  };
+  process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = "true";
+  process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = "clamav";
+  process.env.PANDIT_DOCUMENT_SCANNER_APPROVED = "true";
+  try {
+    const service = new PanditDocumentService(db, storage, scanner);
+    for (const documentType of ["other", "identity", "address", "experience"]) {
+      await assert.rejects(
+        () => service.createUploadIntent("pandit-user", {
+          documentType, filename: "support.pdf", mimeType: "application/pdf", sizeBytes: 100,
+        }),
+        /Unsupported document type/,
+      );
+    }
+  } finally {
+    if (previous.uploads === undefined) delete process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED;
+    else process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED = previous.uploads;
+    if (previous.provider === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER;
+    else process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER = previous.provider;
+    if (previous.approved === undefined) delete process.env.PANDIT_DOCUMENT_SCANNER_APPROVED;
+    else process.env.PANDIT_DOCUMENT_SCANNER_APPROVED = previous.approved;
+  }
+});
+
 test("Pandit raw document upload rejects oversized streams before database or storage access", async () => {
   const previous = process.env.PANDIT_DOCUMENT_UPLOADS_ENABLED;
   const previousScanner = process.env.PANDIT_DOCUMENT_SCANNER_PROVIDER;
