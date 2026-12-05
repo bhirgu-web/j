@@ -17,7 +17,7 @@ export class PanditOtpService {
   }
   private normalizePhone(input:unknown):string {
     if(typeof input!=="string")throw new BadRequestException("Valid Indian mobile number is required.");
-    const digits=input.replace(/[\\s()-]/g,"").replace(/^\\+/,"");
+    const digits=input.replace(/[\s()-]/g,"").replace(/^\+/,"");
     const national=digits.startsWith("91")&&digits.length===12?digits.slice(2):digits;
     if(!/^[6-9][0-9]{9}$/.test(national))throw new BadRequestException("Enter a valid 10-digit Indian mobile number.");
     return `+91${national}`;
