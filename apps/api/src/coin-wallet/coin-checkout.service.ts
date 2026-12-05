@@ -246,7 +246,7 @@ export class CoinCheckoutService {
     const eventId = `${cfPaymentId}:${paymentStatus}`;
     const eventPayloadHash = createHash("sha256").update(input.rawBody).digest("hex");
 
-    const inbox = await this.database.query<{ id: string; processing_status: string }>(
+    const inbox = await this.database.query<{ id: string; processing_status: string; payload_sha256: string }>(
       `INSERT INTO payment_webhook_events(provider,provider_event_id,payload_sha256,payload)
        VALUES('cashfree',$1,$2,$3::jsonb)
        ON CONFLICT(provider,provider_event_id) DO NOTHING
@@ -315,7 +315,7 @@ export class CoinCheckoutService {
     }
 
     const client = await this.database.getPool().connect();
-    let payment: { id: string; customer_id: string; coin_purchase_order_id: string; amount_paise: string };
+    let payment: { id: string; customer_id: string; coin_purchase_order_id: string; amount_paise: string; status: string };
     try {
       await client.query("BEGIN");
       const locked = await client.query<{
