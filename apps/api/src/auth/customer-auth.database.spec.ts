@@ -228,7 +228,7 @@ test("customer OTP delivery, verification, session authentication and logout wor
   try {
     const sent = await otpService.requestOtp(phone, ip);
     assert.equal(sent.success, true);
-    assert.match(deliveredOtp ?? "", /^\\d{6}$/);
+    assert.match(deliveredOtp ?? "", /^\d{6}$/);
 
     const verified = await otpService.verifyOtp(phone, deliveredOtp!);
     createdUserId = verified.user.id;
