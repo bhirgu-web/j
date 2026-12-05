@@ -107,6 +107,7 @@ test("resubmitting a rejected application invalidates previously approved docume
   const client = {
     query: async (sql:string,params?:unknown[]) => {
       statements.push({sql,params});
+      if(sql.includes("SELECT phone_e164,phone_verified_at FROM users")) return {rowCount:1,rows:[{phone_e164:"+919876543210",phone_verified_at:new Date()}]};
       if(sql.includes("SELECT id,verification_status FROM pandit_profiles")) return {rowCount:1,rows:[{id:"profile-rejected",verification_status:"rejected"}]};
       return {rowCount:1,rows:[]};
     },
@@ -275,4 +276,27 @@ test("external email request requires a useful non-sensitive label", async () =>
     service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: " " }),
     BadRequestException,
   );
+});
+
+
+test("application cannot replace the OTP-verified mobile number", async () => {
+  const statements: Array<{sql:string;params?:unknown[]}> = [];
+  const client = {
+    query: async (sql:string,params?:unknown[]) => {
+      statements.push({sql,params});
+      if(sql.includes("SELECT phone_e164,phone_verified_at FROM users")) return {rowCount:1,rows:[{phone_e164:"+919876543210",phone_verified_at:new Date()}]};
+      return {rowCount:0,rows:[]};
+    },
+    release:()=>undefined,
+  };
+  const service = new PanditService({getPool:()=>({connect:async()=>client})} as never);
+  await assert.rejects(
+    service.submitApplication("pandit-user",{
+      publicName:"Pandit Ji",legalName:"Legal Name",phoneE164:"+918765432109",experienceYears:2,
+      qualifications:["Acharya"],languages:["hi"],address:{},serviceAreas:[],
+    }),
+    (error:unknown)=>error instanceof Error&&error.message.includes("must match the verified Pandit account number"),
+  );
+  assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
+  assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO pandit_profiles")));
 });
