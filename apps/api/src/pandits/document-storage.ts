@@ -73,8 +73,8 @@ export class CloudflareR2StorageAdapter implements PrivateObjectStorage {
     return {key,sizeBytes,etag:response.headers.get("etag")?.replace(/^"|"$/g,"")??null,versionId:response.headers.get("x-amz-version-id"),contentType:response.headers.get("content-type"),sha256Checksum:response.headers.get("x-amz-meta-sha256")};
   }
 
-  async openReadStream(key:string):Promise<AsyncIterable<Uint8Array>>{
-    const response=await this.signedRequest("GET",key);
+  async openReadStream(key:string,versionId?:string|null):Promise<AsyncIterable<Uint8Array>>{
+    const response=await this.signedRequest("GET",key,versionId);
     if(!response.ok||!response.body)throw new Error(`r2_read_failed_${response.status}`);
     return response.body;
   }
