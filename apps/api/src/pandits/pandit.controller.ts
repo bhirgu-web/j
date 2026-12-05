@@ -23,7 +23,7 @@ export class PanditController {
 @Controller("admin/pandits")
 @UseGuards(AdminAuthGuard,AdminPermissionGuard)
 export class AdminPanditsController {
- constructor(private readonly pandits:PanditService){}
+ constructor(private readonly pandits:PanditService,private readonly documents:PanditDocumentService){}
  @Get()
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  list(@Query("status") status?:string){return this.pandits.listApplications(status);}
@@ -33,7 +33,7 @@ export class AdminPanditsController {
  @Get(":id/documents/:documentId/download")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  async downloadDocument(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Param("documentId") documentId:string){
-  const file=await this.pandits.getAdminDocumentDownload(req.adminUser.id,id,documentId);
+  const file=await this.documents.getAdminDocumentDownload(req.adminUser.id,id,documentId);
   return new StreamableFile(file.bytes,{type:file.mimeType,disposition:`attachment; filename="${file.filename}"`,length:file.bytes.byteLength});
  }
  @Patch(":id/verification")
