@@ -53,3 +53,56 @@ h2 { font-family: Georgia, "Noto Serif Devanagari", serif; font-size: clamp(26px
   .section-wrap { padding: 60px 7vw; }
   .site-footer { gap: 12px; flex-direction: column; }
 }
+
+/* Three interchangeable visual themes. Content and application routes stay shared. */
+html[data-theme="hybrid"] {
+  --ink: #29233a; --muted: #706b7e; --saffron: #7651a8; --gold: #c5a66b;
+  --cream: #f7f3fb; --paper: #fffefd; --line: #e8e0ef;
+}
+html[data-theme="traditional"] {
+  --ink: #382416; --muted: #806b58; --saffron: #a7471f; --gold: #c59a4c;
+  --cream: #fbf1df; --paper: #fffaf1; --line: #ead9bc;
+}
+html[data-theme="modern"] {
+  --ink: #17243b; --muted: #66748b; --saffron: #355fc5; --gold: #62a9d8;
+  --cream: #eef4fc; --paper: #f9fbff; --line: #dce5f2;
+}
+.announcement { display:flex; justify-content:space-between; gap:16px; padding:9px 7vw; background:var(--saffron); color:#fff; font-size:12px; letter-spacing:.5px; }
+.site-header { position:relative; z-index:2; }
+.hero { position:relative; overflow:hidden; background:radial-gradient(circle at 80% 45%, color-mix(in srgb, var(--gold) 22%, var(--paper)), var(--paper) 58%); }
+.hero-content { position:relative; z-index:1; }
+.hero-art { width:min(34vw,380px); display:grid; justify-items:center; gap:28px; }
+.mandala { width:min(31vw,330px); border-color:var(--gold); background:repeating-conic-gradient(from 0deg, color-mix(in srgb,var(--gold) 35%,transparent) 0deg 1deg, transparent 1deg 12deg); box-shadow:0 0 0 14px color-mix(in srgb,var(--gold) 12%,transparent),0 0 0 15px var(--gold); }
+.mandala-ring { border-color:var(--gold); background:radial-gradient(circle,var(--paper),var(--cream)); }
+.mandala-core { border-color:var(--gold); color:var(--saffron); }
+.art-caption { color:var(--muted); font-size:12px; letter-spacing:4px; }
+.hero-actions { display:flex; align-items:center; flex-wrap:wrap; gap:14px; }
+.primary-button { background:var(--saffron); }
+.secondary-button { display:inline-flex; margin-top:20px; padding:13px 18px; border:1px solid var(--line); border-radius:4px; color:var(--ink); }
+.section-heading > p:last-child { color:var(--muted); line-height:1.8; }
+.service-card { border-radius:12px; box-shadow:0 8px 28px rgba(38,27,53,.045); transition:transform .2s ease,box-shadow .2s ease; }
+.service-card:hover { transform:translateY(-4px); box-shadow:0 14px 34px rgba(38,27,53,.09); }
+.service-card-top { display:flex; align-items:center; justify-content:space-between; }
+.phase-tag { padding:5px 9px; border-radius:20px; background:var(--cream); color:var(--saffron); font-size:10px; }
+.card-link { display:inline-flex; gap:10px; margin-top:12px; color:var(--saffron); font-size:13px; font-weight:700; }
+.process-band { padding:72px 10vw; text-align:center; background:var(--cream); }
+.process-steps { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:34px; }
+.process-steps > div { display:grid; justify-items:center; gap:8px; padding:22px 14px; border:1px solid var(--line); border-radius:10px; background:var(--paper); }
+.process-steps span { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; background:var(--saffron); color:#fff; }
+.process-steps small { color:var(--muted); }
+.trust-band { background:var(--paper); }
+.trust-band > p:last-child { color:var(--muted); line-height:2; }
+.contact-band { padding:55px 10vw; text-align:center; background:var(--cream); }
+.contact-band p { color:var(--muted); }
+html[data-theme="modern"] .site-header, html[data-theme="modern"] .service-card, html[data-theme="modern"] .process-steps > div { border-radius:14px; }
+html[data-theme="modern"] .hero { background:linear-gradient(125deg,#f7faff,#edf3ff); }
+html[data-theme="traditional"] .site-header { background:rgba(255,250,241,.97); }
+html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:none; }
+@media (max-width:760px) {
+  .announcement { padding:8px 5vw; font-size:10px; }
+  .hero-art { width:100%; }
+  .mandala { width:210px; }
+  .process-steps { grid-template-columns:1fr; }
+  .hero-actions { align-items:stretch; }
+  .secondary-button { justify-content:center; }
+}
