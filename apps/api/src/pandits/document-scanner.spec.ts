@@ -60,7 +60,7 @@ test("ClamAV adapter fails closed when input exceeds configured size", async () 
 test("ClamAV adapter fails closed on an unknown daemon response", async () => {
   await withClamServer("UNKNOWN", async (port) => {
     const scanner = new ClamAvScanner({ host: "127.0.0.1", port });
-    const result = await scanner.scan([Buffer.from("fixture")]);
+    const result = await scanner.scan(chunks(Buffer.from("fixture")));
     assert.equal(result.status, "scan_failed");
   });
 });
