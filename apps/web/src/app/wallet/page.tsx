@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 type Wallet = { balanceCoins: number; currency: string };
 type Package = { id: string; code: string; display_name: string; description?: string | null; coinAmount: number; priceRupees: number };
-type Order = { id: string; orderNumber: string; coinAmount: number; amountRupees: number; status: string; createdAt: string };
+type Order = { id: string; orderNumber: string; coinAmount: number; amountRupees: number; status: string; createdAt: string };\ntype Transaction = { id:string; direction:string; reason:string; amountCoins:number; balanceAfter:number; createdAt:string };
 type CashfreeInstance = { checkout: (options: { paymentSessionId: string; redirectTarget: "_self" }) => Promise<unknown> };
 declare global { interface Window { Cashfree?: (options: { mode: "sandbox" | "production" }) => CashfreeInstance } }
 const money = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
@@ -14,7 +14,7 @@ export default function WalletPage() {
   const router = useRouter();
   const [wallet,setWallet] = useState<Wallet|null>(null);
   const [packages,setPackages] = useState<Package[]>([]);
-  const [orders,setOrders] = useState<Order[]>([]);
+  const [orders,setOrders] = useState<Order[]>([]);\n  const [transactions,setTransactions] = useState<Transaction[]>([]);
   const [busy,setBusy] = useState(true);
   const [active,setActive] = useState<string|null>(null);
   const [message,setMessage] = useState("");
@@ -28,9 +28,9 @@ export default function WalletPage() {
       fetch("/api/customer/wallet/orders",{cache:"no-store"})
     ]);
     if (w.status===401 || p.status===401 || o.status===401) { router.replace("/login?next=/wallet"); return; }
-    const [wd,pd,od] = await Promise.all([w.json(),p.json(),o.json()]);
-    if(!w.ok || !p.ok || !o.ok) throw new Error(wd.message||pd.message||od.message||"Wallet डेटा लोड नहीं हुआ।");
-    setWallet(wd); setPackages(pd); setOrders(od);
+    const t=await fetch("/api/customer/wallet/transactions",{cache:"no-store"});\n    const [wd,pd,od,td] = await Promise.all([w.json(),p.json(),o.json(),t.json()]);
+    if(!w.ok || !p.ok || !o.ok || !t.ok) throw new Error(wd.message||pd.message||od.message||"Wallet डेटा लोड नहीं हुआ।");
+    setWallet(wd); setPackages(pd); setOrders(od); setTransactions(td);
   },[router]);
   useEffect(()=>{ load().catch(e=>setError(e instanceof Error?e.message:"Wallet लोड नहीं हुआ।")).finally(()=>setBusy(false)); },[load]);
   async function refreshOrder(id:string) {
@@ -73,6 +73,8 @@ export default function WalletPage() {
       <div className="wallet-notice">भुगतान के बाद coins केवल Cashfree की server-side पुष्टि पर जोड़े जाएंगे। यदि भुगतान की स्थिति लंबित हो, तो दोबारा भुगतान न करें।</div>
       <div className="wallet-section-title wallet-orders-title"><div><p className="wallet-kicker">ACTIVITY</p><h2>Recharge इतिहास</h2></div></div>
       {orders.length===0?<p className="wallet-empty">अभी कोई recharge order नहीं है।</p>:<div className="wallet-orders">{orders.map(order=><article key={order.id}><div><strong>{order.orderNumber}</strong><span>{order.coinAmount.toLocaleString("en-IN")} Coins · {money(order.amountRupees)}</span><small>{new Date(order.createdAt).toLocaleString("hi-IN")}</small></div><div className="wallet-order-status"><span data-status={order.status}>{statusLabel[order.status]||order.status}</span>{order.status!=="paid"&&<button disabled={!!active} onClick={()=>refreshOrder(order.id)}>{active===order.id?"जाँच हो रही है…":"भुगतान जाँचें"}</button>}</div></article>)}</div>}
+      <div className="wallet-section-title wallet-orders-title"><div><p className="wallet-kicker">LEDGER</p><h2>Coins लेन-देन</h2></div></div>
+      {transactions.length===0?<p className="wallet-empty">अभी कोई coin transaction दर्ज नहीं है।</p>:<div className="wallet-orders">{transactions.map(tx=><article key={tx.id}><div><strong>{tx.reason==="purchase"?"Recharge credit":tx.reason==="consultation_spend"?"परामर्श खर्च":tx.reason}</strong><span>{new Date(tx.createdAt).toLocaleString("hi-IN")}</span></div><div className="wallet-order-status"><strong>{tx.direction==="credit"?"+":"−"}{tx.amountCoins.toLocaleString("en-IN")} Coins</strong><small>शेष: {tx.balanceAfter.toLocaleString("en-IN")}</small></div></article>)}</div>}
       {message&&<p className="wallet-success" role="status">{message}</p>}{error&&<p className="wallet-error" role="alert">{error}</p>}
     </section>
     <footer className="wallet-footer"><a href="/">मुख्य पृष्ठ</a><span>सुरक्षित परामर्श वॉलेट · सहायता के लिए संपर्क करें</span></footer>
