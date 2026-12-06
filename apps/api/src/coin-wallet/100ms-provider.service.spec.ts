@@ -56,6 +56,9 @@ test("authorized customer provisions an India-region room and receives a server-
     assert.equal(requestBody?.region, "in");
     assert.equal(requestBody?.template_id, "test-template");
     assert.equal(typeof result.authToken, "string");
+    const tokenPayload = JSON.parse(Buffer.from(result.authToken.split(".")[1], "base64url").toString("utf8")) as { iat: number; exp: number };
+    assert.equal(tokenPayload.exp - tokenPayload.iat, 15 * 60);
+    assert.equal(new Date(result.expiresAt).getTime(), tokenPayload.exp * 1000);
     assert.ok(f.calls.some((call) => call.sql.includes("UPDATE consultation_coin_sessions SET provider='100ms'")));
     assert.ok(f.calls.some((call) => call.sql === "COMMIT"));
   } finally {
