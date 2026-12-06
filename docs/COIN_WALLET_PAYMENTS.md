@@ -158,3 +158,12 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - Room creation explicitly requests the India region (`region: "in"`). The template must define four separate roles: customer-video, Pandit-video, customer-audio and Pandit-audio. Audio roles must have camera publishing disabled in the 100ms template; video roles may publish camera. Recording remains disabled.
 - Calls remain disabled unless `KPFJ_100MS_CALLS_ENABLED=true` and all provider credentials/template/role variables are configured. **Do not enable this flag yet:** the app still needs automated zero-balance room termination, provider webhook reconciliation, billing/transport E2E tests and session end handling before real consultations can safely run.
 - The RoomKit interface is source-integrated but not yet verified against a configured 100ms workspace, browser permissions, real devices, or a sandbox room. It must not be described as a live calling feature until those checks pass.
+
+
+### Zero-balance media termination worker
+
+- `ConsultationTransportEnforcementWorker` consumes durable `balance_exhausted` events created atomically with the wallet/session stop.
+- For sessions with a 100ms room, it calls the official active-room end endpoint and locks that room so the ended consultation cannot rejoin. For text-only sessions or calls where no 100ms room was provisioned, it acknowledges that no media room needs disconnection.
+- The worker claims events using PostgreSQL `FOR UPDATE SKIP LOCKED`, has a recoverable processing lease, and applies retry backoff after provider failures. A 404 from the active-room end endpoint is reconciled as already inactive.
+- It polls only when `KPFJ_100MS_CALLS_ENABLED=true`. The billing worker must also be explicitly enabled with `CONSULTATION_BILLING_WORKER_ENABLED=true` for elapsed-minute billing to produce zero-balance events.
+- This is code-level enforcement only; it has not been validated against a real 100ms workspace or network-failure scenarios. Do not enable either worker in production before sandbox tests and operational monitoring are complete.
