@@ -108,7 +108,7 @@ export class OneHundredMsWebhookService {
         const ended = await client.query<{ booking_id: string; id: string }>(
           `UPDATE consultation_coin_sessions
            SET status='ended',ended_at=COALESCE(ended_at,now()),
-               stop_reason=COALESCE(stop_reason,'technical_failure'),
+               stop_reason=stop_reason,
                version=version+1,updated_at=now()
            WHERE provider='100ms' AND provider_room_id=$1 AND status='active'
            RETURNING id,booking_id`,
