@@ -147,7 +147,7 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - The API creates a 100ms room on first authorized join and stores its room ID against the consultation session. Customer web proxy is available at `/api/customer/consultations/bookings/:bookingId/join-token`; Pandit Portal uses its authenticated Pandit API proxy.
 - Required secrets/configuration on the dedicated Karma Phal Jyotish API only: `KPFJ_100MS_ACCESS_KEY`, `KPFJ_100MS_APP_SECRET`, `KPFJ_100MS_TEMPLATE_ID`, `KPFJ_100MS_CUSTOMER_VIDEO_ROLE`, `KPFJ_100MS_PANDIT_VIDEO_ROLE`, `KPFJ_100MS_CUSTOMER_AUDIO_ROLE`, `KPFJ_100MS_PANDIT_AUDIO_ROLE`. Never put the app secret in a web/mobile environment or source control.
 - Configure the 100ms workspace data/media region to India and confirm the account's region entitlement and contractual data-residency terms directly with 100ms before production. Room template roles must permit the required camera/microphone behavior; audio-only policy is not yet enforced by the app.
-- This commit does not include the browser/mobile 100ms SDK UI, end-room/disconnect enforcement, provider webhooks, room cleanup/reconciliation, retry-safe room provisioning after an ambiguous provider timeout, or real provider tests. Therefore a returned join token alone is not a complete working call experience.
+- The browser RoomKit UI, zero-balance end-room worker and authenticated provider webhook receiver are now source-integrated in later commits. Retry-safe room provisioning after an ambiguous provider timeout, room cleanup/reconciliation, provider workspace configuration and real provider tests remain outstanding. A returned join token alone is not a complete working call experience.
 - Keep video/audio join disabled in customer and Pandit UI until the SDK UI, end-session enforcement, webhook reconciliation, warning delivery, zero-balance disconnection, and sandbox end-to-end tests are complete. Do not configure credentials or enable paid usage until the operator has completed the provider dashboard setup and reviewed the environment variables.
 
 
@@ -166,7 +166,7 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - For sessions with a 100ms room, it calls the official active-room end endpoint and locks that room so the ended consultation cannot rejoin. For text-only sessions or calls where no 100ms room was provisioned, it acknowledges that no media room needs disconnection.
 - The worker claims events using PostgreSQL `FOR UPDATE SKIP LOCKED`, has a recoverable processing lease, and applies retry backoff after provider failures. A 404 from the active-room end endpoint is reconciled as already inactive.
 - It polls only when `KPFJ_100MS_CALLS_ENABLED=true`. The billing worker must also be explicitly enabled with `CONSULTATION_BILLING_WORKER_ENABLED=true` for elapsed-minute billing to produce zero-balance events.
-- This is code-level enforcement only; it has not been validated against a real 100ms workspace or network-failure scenarios. Do not enable either worker in production before sandbox tests and operational monitoring are complete.
+- This is code-level enforcement only; it has not been validated against a real 100ms workspace or network-failure scenarios. Do not enable either worker in production before webhook callbacks, sandbox tests and operational monitoring are complete.
 
 
 ### 100ms provider webhook reconciliation
