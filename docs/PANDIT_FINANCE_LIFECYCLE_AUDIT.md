@@ -73,3 +73,9 @@ After the source audit, migration `0026_pandit_finance_ledger_immutability.sql` 
 - A future reversal must use compensating records rather than mutating paid history.
 
 This migration is committed but **not yet CI-verified**. The Admin earning drill-down, complete lifecycle regression tests, and compensating reversal design remain follow-up work.
+
+## Admin source drill-down added
+
+The Admin API now exposes `GET /api/v1/admin/finance/earnings/:id` under `finance:read`. It returns the earning source's booking/session state, consultation mode, stop reason, rate snapshot, coin debit rows and session outbox event delivery state. It intentionally omits customer phone/email/contact fields and does not calculate INR payable values.
+
+The Admin Finance page now has a per-entry **Source details** view for those facts. Focused service tests cover malformed IDs and the returned source/debit/event data. These changes are committed but await the latest CI result.
