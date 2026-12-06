@@ -36,9 +36,28 @@ function setConfig() {
   process.env.KPFJ_100MS_ACCESS_KEY = "test-access-key";
   process.env.KPFJ_100MS_APP_SECRET = "test-app-secret";
   process.env.KPFJ_100MS_TEMPLATE_ID = "test-template";
+  process.env.KPFJ_100MS_WEBHOOK_SECRET = "test-webhook-secret";
   process.env.KPFJ_100MS_CUSTOMER_VIDEO_ROLE = "customer-video";
   process.env.KPFJ_100MS_PANDIT_VIDEO_ROLE = "pandit-video";
 }
+
+
+test("calls fail closed when webhook authentication is not configured", async () => {
+  setConfig();
+  const original = process.env.KPFJ_100MS_WEBHOOK_SECRET;
+  delete process.env.KPFJ_100MS_WEBHOOK_SECRET;
+  try {
+    const f = fixture();
+    await assert.rejects(
+      () => f.service.issueJoinToken({ kind: "customer", userId: customerId }, bookingId),
+      /webhook authentication must all be configured/,
+    );
+    assert.equal(f.calls.length, 0);
+  } finally {
+    if (original === undefined) delete process.env.KPFJ_100MS_WEBHOOK_SECRET;
+    else process.env.KPFJ_100MS_WEBHOOK_SECRET = original;
+  }
+});
 
 test("authorized customer provisions an India-region room and receives a server-issued token", async () => {
   setConfig();
