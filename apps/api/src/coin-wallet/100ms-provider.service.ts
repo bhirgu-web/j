@@ -22,7 +22,8 @@ export class OneHundredMsProviderService {
     const accessKey=process.env.KPFJ_100MS_ACCESS_KEY;
     const secret=process.env.KPFJ_100MS_APP_SECRET;
     const templateId=process.env.KPFJ_100MS_TEMPLATE_ID;
-    if(!accessKey||!secret||!templateId)throw new ServiceUnavailableException("100ms provider is not configured for this environment.");
+    const webhookSecret=process.env.KPFJ_100MS_WEBHOOK_SECRET;
+    if(!accessKey||!secret||!templateId||!webhookSecret)throw new ServiceUnavailableException("100ms provider, room template, and webhook authentication must all be configured before calls can start.");
     return {accessKey,secret,templateId};
   }
 
