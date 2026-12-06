@@ -77,9 +77,11 @@ export class OneHundredMsProviderService {
           [session.id,roomId,roomName]);
       }
       const now=Math.floor(Date.now()/1000);
-      const token=signJwt({access_key:accessKey,room_id:roomId,user_id:actor.userId,role,type:"app",version:2,jti:randomUUID(),iat:now,nbf:now,exp:now+86400},secret);
+      const tokenTtlSeconds=15*60;
+      const expiresAtSeconds=now+tokenTtlSeconds;
+      const token=signJwt({access_key:accessKey,room_id:roomId,user_id:actor.userId,role,type:"app",version:2,jti:randomUUID(),iat:now,nbf:now,exp:expiresAtSeconds},secret);
       await client.query("COMMIT");
-      return {provider:"100ms",sessionId:session.id,roomId,roomName,mode:session.consultation_mode,userId:actor.userId,authToken:token,expiresAt:new Date((now+86400)*1000).toISOString()};
+      return {provider:"100ms",sessionId:session.id,roomId,roomName,mode:session.consultation_mode,userId:actor.userId,authToken:token,expiresAt:new Date(expiresAtSeconds*1000).toISOString()};
     }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
   }
 }
