@@ -36,7 +36,7 @@ export class OneHundredMsProviderService {
     const response=await fetch("https://api.100ms.live/v2/rooms",{
       method:"POST",
       headers:{Authorization:"Bearer "+this.managementToken(accessKey,secret),"Content-Type":"application/json"},
-      body:JSON.stringify({name:roomName,description:"Karma Phal Jyotish consultation session",template_id:templateId}),
+      body:JSON.stringify({name:roomName,description:"Karma Phal Jyotish consultation session",template_id:templateId,region:"in"}),
       signal:AbortSignal.timeout(10000),
     });
     if(!response.ok)throw new ServiceUnavailableException("100ms room provisioning failed; consultation join is unavailable.");
@@ -64,7 +64,8 @@ export class OneHundredMsProviderService {
       if(actor.kind==="customer"&&session.customer_id!==actor.userId)throw new ForbiddenException("This consultation does not belong to your account.");
       if(actor.kind==="pandit"&&session.pandit_user_id!==actor.userId)throw new ForbiddenException("This consultation is not assigned to your Pandit account.");
       if(session.consultation_mode==="chat")throw new ConflictException("This booking is text-chat only and has no video/audio room.");
-      const role=actor.kind==="customer"?process.env.KPFJ_100MS_CUSTOMER_ROLE:process.env.KPFJ_100MS_PANDIT_ROLE;
+      const roleKey=`KPFJ_100MS_${actor.kind.toUpperCase()}_${session.consultation_mode.toUpperCase()}_ROLE`;
+      const role=process.env[roleKey];
       if(!role)throw new ServiceUnavailableException("100ms participant roles are not configured.");
       let roomId=session.provider_room_id;
       let roomName=session.provider_room_name;
@@ -76,9 +77,9 @@ export class OneHundredMsProviderService {
           [session.id,roomId,roomName]);
       }
       const now=Math.floor(Date.now()/1000);
-      const token=signJwt({access_key:accessKey,room_id:roomId,user_id:actor.userId,role,type:"app",version:2,jti:randomUUID(),iat:now,nbf:now,exp:now+180},secret);
+      const token=signJwt({access_key:accessKey,room_id:roomId,user_id:actor.userId,role,type:"app",version:2,jti:randomUUID(),iat:now,nbf:now,exp:now+3600},secret);
       await client.query("COMMIT");
-      return {provider:"100ms",sessionId:session.id,roomId,roomName,mode:session.consultation_mode,userId:actor.userId,authToken:token,expiresAt:new Date((now+180)*1000).toISOString()};
+      return {provider:"100ms",sessionId:session.id,roomId,roomName,mode:session.consultation_mode,userId:actor.userId,authToken:token,expiresAt:new Date((now+3600)*1000).toISOString()};
     }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
   }
 }
