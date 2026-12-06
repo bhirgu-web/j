@@ -136,3 +136,16 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - Customer `/consultations` and Pandit `/bookings` pages display active-session chat and poll chat history with the status refresh. Customer same-origin proxy protects mutations; Pandit proxy enforces same-origin mutation checks.
 - This is database-backed polling chat, not WebSocket/push. Video/audio calling is not integrated. No file/media upload, call recording, transcription, or external contact exchange is enabled.
 - Do not advertise video/audio consultation as operational until a provider is selected, privacy/security reviewed, join-token and webhook flows implemented, and real end-to-end tests pass.
+
+## 100ms video/audio provider foundation
+
+- Provider: 100ms is the selected Phase 1 video/audio provider. This is a backend integration foundation only; no 100ms workspace, credentials, paid usage, room template, client SDK, or production deployment has been configured or verified.
+- Migration: `0021_100ms_consultation_rooms.sql` adds provider and room references to consultation sessions.
+- Customer endpoint: `POST /customer/consultations/bookings/:bookingId/join-token`.
+- Pandit endpoint: `POST /pandit/consultations/bookings/:bookingId/join-token`.
+- Both endpoints require the respective authenticated participant, verify exact booking ownership/assignment, require an active consultation session and in-progress booking, and return a participant-specific 3-minute 100ms auth token.
+- The API creates a 100ms room on first authorized join and stores its room ID against the consultation session. Customer web proxy is available at `/api/customer/consultations/bookings/:bookingId/join-token`; Pandit Portal uses its authenticated Pandit API proxy.
+- Required secrets/configuration on the dedicated Karma Phal Jyotish API only: `KPFJ_100MS_ACCESS_KEY`, `KPFJ_100MS_APP_SECRET`, `KPFJ_100MS_TEMPLATE_ID`, `KPFJ_100MS_CUSTOMER_ROLE`, `KPFJ_100MS_PANDIT_ROLE`. Never put the app secret in a web/mobile environment or source control.
+- Configure the 100ms workspace data/media region to India and confirm the account's region entitlement and contractual data-residency terms directly with 100ms before production. Room template roles must permit the required camera/microphone behavior; audio-only policy is not yet enforced by the app.
+- This commit does not include the browser/mobile 100ms SDK UI, end-room/disconnect enforcement, provider webhooks, room cleanup/reconciliation, retry-safe room provisioning after an ambiguous provider timeout, or real provider tests. Therefore a returned join token alone is not a complete working call experience.
+- Keep video/audio join disabled in customer and Pandit UI until the SDK UI, end-session enforcement, webhook reconciliation, warning delivery, zero-balance disconnection, and sandbox end-to-end tests are complete. Do not configure credentials or enable paid usage until the operator has completed the provider dashboard setup and reviewed the environment variables.
