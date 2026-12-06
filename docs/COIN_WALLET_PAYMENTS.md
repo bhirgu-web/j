@@ -90,7 +90,7 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - The service locks the booking and Pandit profile, verifies exact customer/Pandit ownership, requires an active Pandit and an accepted coin consultation booking, then locks and rechecks the customer's wallet against the booking's snapshotted minimum balance.
 - Session creation and booking transition to `in_progress` occur in one database transaction; the unique booking reference prevents a second session. A retry of an already active session returns that same session. Ended sessions are not silently restarted.
 - Session rate snapshot is copied from the booking. The start event is audit logged.
-- This endpoint does not debit coins, create a video/audio provider room, open a chat transport, or enforce the one-minute warning/zero-balance disconnect. Those remain separate server-side billing and transport tasks. Do not treat the session row as proof that a live call or chat is connected.
+- This endpoint does not debit coins or create a provider room. A 100ms room is provisioned only when an authorized participant requests a join token. Chat messages use the separate database-backed consultation chat API. The billing worker and provider transport-enforcement worker are separate, explicitly disabled-by-default processes. Do not treat a session row alone as proof that a participant has joined a live call.
 - Customer same-origin proxy: `/api/customer/consultations/bookings/:bookingId/start`. Pandit Portal uses its authenticated Pandit API proxy.
 
 
@@ -122,7 +122,7 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - Customer consultation status and alert screen: `/consultations`. It polls the authenticated booking list and notification inbox every 15 seconds, allows the customer to start an accepted booking, and displays active/completed status.
 - Pandit booking inbox: `/bookings`. It shows assigned booking state, allows accept/decline and session start, and polls the Pandit notification inbox every 15 seconds.
 - Customer wallet links to `/consultations` and displays consultation alerts as well.
-- Active-session panels are deliberately status-only. They explicitly disclose that live video/audio provider rooms and chat transport are not yet connected. Do not advertise or charge for a live consultation until transport integration, session join authorization, warning delivery and disconnect/chat enforcement are completed and tested.
+- Customer `/consultations` and Pandit `/bookings` now include database-backed consultation chat and a 100ms RoomKit video/audio join panel for eligible active sessions. Chat is separate from 100ms and uses authenticated polling APIs. The RoomKit join panel is source-integrated, but calls are not verified against a real workspace and remain unavailable unless the server-side 100ms call configuration is enabled. Do not advertise or charge for live video/audio consultations until sandbox calls, warning delivery, disconnect enforcement, reconnect policy and operational monitoring are verified.
 
 
 ## In-platform consultation text chat
@@ -148,7 +148,7 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - Required secrets/configuration on the dedicated Karma Phal Jyotish API only: `KPFJ_100MS_ACCESS_KEY`, `KPFJ_100MS_APP_SECRET`, `KPFJ_100MS_TEMPLATE_ID`, `KPFJ_100MS_WEBHOOK_SECRET`, `KPFJ_100MS_CUSTOMER_VIDEO_ROLE`, `KPFJ_100MS_PANDIT_VIDEO_ROLE`, `KPFJ_100MS_CUSTOMER_AUDIO_ROLE`, `KPFJ_100MS_PANDIT_AUDIO_ROLE`. Never put the app secret or webhook secret in a web/mobile environment or source control.
 - Configure the 100ms workspace data/media region to India and confirm the account's region entitlement and contractual data-residency terms directly with 100ms before production. Room template roles must permit the required camera/microphone behavior; audio-only policy is not yet enforced by the app.
 - The browser RoomKit UI, zero-balance end-room worker and authenticated provider webhook receiver are now source-integrated in later commits. Retry-safe room provisioning after an ambiguous provider timeout, room cleanup/reconciliation, provider workspace configuration and real provider tests remain outstanding. A returned join token alone is not a complete working call experience.
-- Keep video/audio join disabled in customer and Pandit UI until the SDK UI, end-session enforcement, webhook reconciliation, warning delivery, zero-balance disconnection, and sandbox end-to-end tests are complete. Do not configure credentials or enable paid usage until the operator has completed the provider dashboard setup and reviewed the environment variables.
+- The RoomKit join UI is present, but the backend fails closed while `KPFJ_100MS_CALLS_ENABLED` is not `true` or any required provider credential/template/webhook secret is missing. Keep that flag false and keep `CONSULTATION_BILLING_WORKER_ENABLED` false until sandbox end-to-end tests, webhook reconciliation, warning delivery, zero-balance room/chat enforcement, reconnect/disconnect billing policy and operational monitoring are complete. Do not enable paid usage before the project owner reviews the provider configuration.
 
 
 ### Customer and Pandit RoomKit UI
