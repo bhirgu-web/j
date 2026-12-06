@@ -58,7 +58,7 @@ export class PanditFinanceService {
         `SELECT id, batch_number AS "batchNumber", currency, amount_paise AS "amountPaise",
                 status, payment_reference AS "paymentReference",
                 payment_recorded_at AS "paidAt", created_at AS "createdAt"
-           FROM pandit_settlement_batches WHERE pandit_profile_id = $1
+           FROM pandit_settlement_batches WHERE pandit_profile_id = $1 AND status <> 'draft'
           ORDER BY created_at DESC LIMIT 100`, [profileId]),
     ]);
     return { earnings: earnings.rows, settlements: settlements.rows };
