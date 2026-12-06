@@ -37,7 +37,7 @@ export class ConsultationTransportEnforcementWorker implements OnModuleInit,OnMo
       const claimed=await client.query<ClaimedEvent>(
         `WITH due AS (
           SELECT id FROM consultation_session_events
-          WHERE event_type='balance_exhausted' AND (delivery_status IN ('pending','failed') OR (delivery_status='processing' AND processing_started_at < now() - interval '2 minutes'))
+          WHERE event_type='balance_exhausted' AND (delivery_status='pending' OR (delivery_status='failed' AND (next_attempt_at IS NULL OR next_attempt_at<=now())) OR (delivery_status='processing' AND processing_started_at < now() - interval '2 minutes'))
           ORDER BY created_at
           FOR UPDATE SKIP LOCKED LIMIT 25
         )
@@ -67,13 +67,13 @@ export class ConsultationTransportEnforcementWorker implements OnModuleInit,OnMo
           if(!response.ok&&response.status!==404)throw new Error("100ms end-room request returned HTTP "+response.status);
         }
         await this.db.query(
-          "UPDATE consultation_session_events SET delivery_status='delivered',processing_started_at=NULL,delivered_at=now(),last_delivery_error=NULL WHERE id=$1 AND delivery_status='processing'",
+          "UPDATE consultation_session_events SET delivery_status='delivered',processing_started_at=NULL,next_attempt_at=NULL,delivered_at=now(),last_delivery_error=NULL WHERE id=$1 AND delivery_status='processing'",
           [event.id]);
         delivered++;
       }catch(error){
         const message=error instanceof Error?error.message:"Unknown provider stop failure";
         await this.db.query(
-          "UPDATE consultation_session_events SET delivery_status='failed',processing_started_at=NULL,last_delivery_error=$2 WHERE id=$1 AND delivery_status='processing'",
+          "UPDATE consultation_session_events SET delivery_status='failed',processing_started_at=NULL,next_attempt_at=now()+make_interval(secs => LEAST(900,30 * power(2,LEAST(delivery_attempts,5))::int)),last_delivery_error=$2 WHERE id=$1 AND delivery_status='processing'",
           [event.id,message.slice(0,500)]);
         failed++;
       }
