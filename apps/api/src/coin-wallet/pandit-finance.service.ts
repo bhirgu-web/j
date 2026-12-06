@@ -134,12 +134,8 @@ export class PanditFinanceService {
         `UPDATE pandit_settlement_batches SET status=$2, approved_by=$3, review_reason=$4, updated_at=now()
           WHERE id=$1`, [batchId, next, decision === "approve" ? actor.id : null, note]);
       if (decision === "approve") {
-        await client.query(
-          `UPDATE pandit_earning_entries e SET status='settled', updated_at=now()
-            FROM pandit_settlement_lines l
-           WHERE l.settlement_batch_id=$1 AND l.earning_entry_id=e.id AND e.status='eligible'`, [batchId]);
         const count = await client.query(
-          "SELECT count(*)::int AS count FROM pandit_settlement_lines l JOIN pandit_earning_entries e ON e.id=l.earning_entry_id WHERE l.settlement_batch_id=$1 AND e.status='settled'", [batchId]);
+          "SELECT count(*)::int AS count FROM pandit_settlement_lines l JOIN pandit_earning_entries e ON e.id=l.earning_entry_id WHERE l.settlement_batch_id=$1 AND e.status='eligible' AND e.pandit_amount_paise=l.amount_paise", [batchId]);
         const expected = await client.query("SELECT count(*)::int AS count FROM pandit_settlement_lines WHERE settlement_batch_id=$1", [batchId]);
         if (count.rows[0].count !== expected.rows[0].count) throw new ConflictException("One or more earning entries are no longer eligible.");
       }
@@ -172,6 +168,15 @@ export class PanditFinanceService {
       if (!batch) throw new NotFoundException("Settlement not found.");
       if (batch.prepared_by === actor.id) throw new ForbiddenException("The settlement preparer cannot record payment for their own batch.");
       if (batch.status !== "approved") throw new ConflictException("Only an approved settlement can be marked paid.");
+      const lines = await client.query(
+        "SELECT earning_entry_id, amount_paise FROM pandit_settlement_lines WHERE settlement_batch_id=$1 ORDER BY earning_entry_id FOR UPDATE", [batchId]);
+      if (!lines.rows.length) throw new ConflictException("Settlement has no earning lines.");
+      const ids = lines.rows.map((line: { earning_entry_id: string }) => line.earning_entry_id);
+      const updated = await client.query(
+        `UPDATE pandit_earning_entries SET status='settled', updated_at=now()
+          WHERE id = ANY($1::uuid[]) AND status='eligible'
+          RETURNING id`, [ids]);
+      if (updated.rows.length !== ids.length) throw new ConflictException("Settlement entries are no longer eligible.");
       await client.query(
         `UPDATE pandit_settlement_batches SET status='paid', paid_recorded_by=$2,
           payment_reference=$3, payment_recorded_at=$4, updated_at=now() WHERE id=$1`,
