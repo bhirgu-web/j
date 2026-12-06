@@ -67,3 +67,46 @@ test("settlement payment reference rejects multiline or blank values", async () 
     /valid external payment reference/,
   );
 });
+
+test("draft creation rejects invalid Pandit profile and malformed earning IDs before opening a transaction", async () => {
+  const { service, queries } = fixture();
+  await assert.rejects(
+    () => service.createDraft({ id: "finance-user" }, { panditProfileId: "not-a-uuid", earningEntryIds: [batchId] }),
+    /valid Pandit profile/,
+  );
+  await assert.rejects(
+    () => service.createDraft({ id: "finance-user" }, { panditProfileId: profileId, earningEntryIds: ["not-a-uuid"] }),
+    /unique earning entry IDs/,
+  );
+  await assert.rejects(
+    () => service.createDraft({ id: "finance-user" }, { panditProfileId: profileId, earningEntryIds: [batchId, batchId] }),
+    /unique earning entry IDs/,
+  );
+  assert.equal(queries.length, 0);
+});
+
+test("draft submission rejects malformed settlement IDs without database access", async () => {
+  const { service, queries } = fixture();
+  await assert.rejects(() => service.submitDraft({ id: "maker" }, "bad-id"), /Invalid settlement ID/);
+  assert.equal(queries.length, 0);
+});
+
+test("settlement review rejects unsupported decisions and missing reasons", async () => {
+  const { service, queries } = fixture();
+  await assert.rejects(() => service.review({ id: "reviewer" }, batchId, "pay", "Reason"), /Decision must be approve or reject/);
+  await assert.rejects(() => service.review({ id: "reviewer" }, batchId, "reject", " "), /review reason/);
+  assert.equal(queries.length, 0);
+});
+
+test("external payment recording rejects invalid dates before database access", async () => {
+  const { service, queries } = fixture();
+  await assert.rejects(
+    () => service.recordPayment({ id: "finance-user" }, batchId, { paymentReference: "BANK-REF-1", paidAt: "not-a-date" }),
+    /Invalid payment date/,
+  );
+  await assert.rejects(
+    () => service.recordPayment({ id: "finance-user" }, batchId, { paymentReference: "BANK-REF-2", paidAt: new Date(Date.now() + 10 * 60 * 1000).toISOString() }),
+    /Invalid payment date/,
+  );
+  assert.equal(queries.length, 0);
+});
