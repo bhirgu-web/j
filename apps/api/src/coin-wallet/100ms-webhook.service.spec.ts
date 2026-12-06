@@ -63,6 +63,8 @@ test("session close ends only the matching active session and booking", async ()
     secretHeader: "test-secret",
   });
   assert.ok(f.calls.some((call) => call.sql.includes("provider_room_id=$1") && call.sql.includes("status='active'")));
+  const closeSql = f.calls.find((call) => call.sql.includes("RETURNING id,booking_id"))?.sql ?? "";
+  assert.ok(!closeSql.includes("technical_failure"), "a normal provider close must not be mislabeled as a technical failure");
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE bookings SET status='completed'")));
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE consultation_100ms_participants")));
 });
