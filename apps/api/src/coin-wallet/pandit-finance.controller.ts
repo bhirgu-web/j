@@ -15,6 +15,12 @@ export class AdminPanditFinanceController {
     return this.finance.listAdminEarnings(status);
   }
 
+  @Get("settlements")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "finance:read")
+  listSettlements(@Query("status") status?: string) {
+    return this.finance.listAdminSettlements(status);
+  }
+
   @Post("settlements")
   @SetMetadata(ADMIN_PERMISSION_KEY, "finance:prepare")
   createDraft(@Req() req: { adminUser: { id: string } }, @Body() body: { panditProfileId?: unknown; earningEntryIds?: unknown }) {
