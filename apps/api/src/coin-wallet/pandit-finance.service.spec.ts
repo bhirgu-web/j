@@ -149,3 +149,111 @@ test("earning source detail returns rate snapshot, coin debits and session event
   assert.equal(result.reconciliationState, "no_open_reconciliation_flag");
   assert.ok(detailQueries.every((query) => !/email|phone|mobile/i.test(query.sql)));
 });
+
+
+function transactionService(handler: (sql: string, values: unknown[]) => { rows?: unknown[]; rowCount?: number }) {
+  const queries: { sql: string; values: unknown[] }[] = [];
+  const database = {
+    getPool() {
+      return {
+        async connect() {
+          return {
+            async query(sql: string, values: unknown[] = []) {
+              queries.push({ sql, values });
+              return { rows: [], rowCount: 0, ...handler(sql, values) };
+            },
+            release() {},
+          };
+        },
+      };
+    },
+  };
+  return { service: new PanditFinanceService(database as unknown as DatabaseService), queries };
+}
+
+test("settlement draft locks eligible entries and commits one batch with lines", async () => {
+  const { service, queries } = transactionService((sql) => {
+    if (sql.includes("SELECT id, pandit_profile_id, pandit_amount_paise, status")) return {
+      rows: [
+        { id: batchId, pandit_profile_id: profileId, pandit_amount_paise: "250", status: "eligible" },
+        { id: "33333333-3333-4333-8333-333333333333", pandit_profile_id: profileId, pandit_amount_paise: "350", status: "eligible" },
+      ],
+    };
+    return {};
+  });
+  const result = await service.createDraft({ id: "maker" }, {
+    panditProfileId: profileId,
+    earningEntryIds: [batchId, "33333333-3333-4333-8333-333333333333"],
+  });
+  assert.equal(result.amountPaise, "600");
+  assert.equal(result.status, "draft");
+  assert.equal(queries.filter((q) => q.sql.includes("INSERT INTO pandit_settlement_lines")).length, 2);
+  assert.ok(queries.some((q) => q.sql === "COMMIT"));
+});
+
+test("settlement draft submission transitions only a draft prepared by the actor", async () => {
+  const { service, queries } = transactionService((sql) => {
+    if (sql.includes("SELECT id, prepared_by, status")) return {
+      rows: [{ id: batchId, prepared_by: "maker", status: "draft", batchNumber: "KPFJ-SET-1", amountPaise: "600" }],
+    };
+    return {};
+  });
+  const result = await service.submitDraft({ id: "maker" }, batchId);
+  assert.equal(result.status, "pending_review");
+  assert.ok(queries.some((q) => q.sql.includes("SET status='pending_review'")));
+  assert.ok(queries.some((q) => q.sql === "COMMIT"));
+});
+
+test("settlement rejection releases reserved earning lines", async () => {
+  const { service, queries } = transactionService((sql) => {
+    if (sql.includes("SELECT id, prepared_by, status")) return {
+      rows: [{ id: batchId, prepared_by: "maker", status: "pending_review" }],
+    };
+    return {};
+  });
+  const result = await service.review({ id: "reviewer" }, batchId, "reject", "Source documents incomplete");
+  assert.equal(result.status, "rejected");
+  assert.ok(queries.some((q) => q.sql.includes("SET released_at=now()")));
+  assert.ok(queries.some((q) => q.sql === "COMMIT"));
+});
+
+test("settlement approval rechecks every earning line before commit", async () => {
+  const { service, queries } = transactionService((sql) => {
+    if (sql.includes("SELECT id, prepared_by, status")) return {
+      rows: [{ id: batchId, prepared_by: "maker", status: "pending_review" }],
+    };
+    if (sql.includes("SELECT e.id FROM pandit_settlement_lines")) return {
+      rows: [{ id: "earning-a" }, { id: "earning-b" }],
+    };
+    if (sql.includes("SELECT count(*)::int AS count")) return { rows: [{ count: 2 }] };
+    return {};
+  });
+  const result = await service.review({ id: "reviewer" }, batchId, "approve", "Verified source records");
+  assert.equal(result.status, "approved");
+  assert.ok(queries.some((q) => q.sql.includes("FOR UPDATE OF e")));
+  assert.ok(queries.some((q) => q.sql === "COMMIT"));
+});
+
+test("external payment recording atomically settles every line and records the reference", async () => {
+  const { service, queries } = transactionService((sql) => {
+    if (sql.includes("SELECT id, prepared_by, status")) return {
+      rows: [{ id: batchId, prepared_by: "maker", status: "approved" }],
+    };
+    if (sql.includes("SELECT earning_entry_id, amount_paise")) return {
+      rows: [
+        { earning_entry_id: "earning-a", amount_paise: "250" },
+        { earning_entry_id: "earning-b", amount_paise: "350" },
+      ],
+    };
+    if (sql.includes("UPDATE pandit_earning_entries")) return {
+      rows: [{ id: "earning-a" }, { id: "earning-b" }],
+    };
+    return {};
+  });
+  const result = await service.recordPayment({ id: "finance-operator" }, batchId, { paymentReference: "BANK-REF-2026-01" });
+  assert.equal(result.status, "paid");
+  assert.equal(result.paymentReference, "BANK-REF-2026-01");
+  assert.ok(queries.some((q) => q.sql.includes("SET status='settled'")));
+  assert.ok(queries.some((q) => q.sql.includes("SET status='paid'")));
+  assert.ok(queries.some((q) => q.sql === "COMMIT"));
+});
