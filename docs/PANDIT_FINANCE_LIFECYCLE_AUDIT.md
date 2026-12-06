@@ -60,3 +60,16 @@ This is a source-code audit only. It does not establish live deployment, live pa
 ## Owner decisions still required
 
 Before an earning can become payable, the owner must approve coin-to-INR accounting valuation, Pandit share/platform commission, applicable tax treatment with qualified advice, and cancellation/no-show/technical failure/partial-session/refund/dispute treatment. Settlement cadence, minimum threshold and payment method also remain open. These are business/accounting decisions, not defaults for engineering to invent.
+
+
+## Follow-up hardening committed
+
+After the source audit, migration `0026_pandit_finance_ledger_immutability.sql` was added on this branch:
+
+- Paid settlement batches cannot be updated or deleted.
+- Settlement lines cannot be inserted, moved, updated or deleted when attached to a paid batch.
+- Earning ledger rows cannot be deleted; settled/reversed earning rows cannot be updated.
+- The normal eligible→settled transition during authorized payment recording remains allowed.
+- A future reversal must use compensating records rather than mutating paid history.
+
+This migration is committed but **not yet CI-verified**. The Admin earning drill-down, complete lifecycle regression tests, and compensating reversal design remain follow-up work.
