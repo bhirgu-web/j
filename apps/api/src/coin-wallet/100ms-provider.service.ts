@@ -63,6 +63,8 @@ export class OneHundredMsProviderService {
       if(actor.kind==="customer"&&session.customer_id!==actor.userId)throw new ForbiddenException("This consultation does not belong to your account.");
       if(actor.kind==="pandit"&&session.pandit_user_id!==actor.userId)throw new ForbiddenException("This consultation is not assigned to your Pandit account.");
       if(session.consultation_mode==="chat")throw new ConflictException("This booking is text-chat only and has no video/audio room.");
+      const role=actor.kind==="customer"?process.env.KPFJ_100MS_CUSTOMER_ROLE:process.env.KPFJ_100MS_PANDIT_ROLE;
+      if(!role)throw new ServiceUnavailableException("100ms participant roles are not configured.");
       let roomId=session.provider_room_id;
       let roomName=session.provider_room_name;
       if(!roomId){
@@ -72,8 +74,6 @@ export class OneHundredMsProviderService {
           "UPDATE consultation_coin_sessions SET provider='100ms',provider_room_id=$2,provider_room_name=$3,provider_room_created_at=now() WHERE id=$1",
           [session.id,roomId,roomName]);
       }
-      const role=actor.kind==="customer"?process.env.KPFJ_100MS_CUSTOMER_ROLE:process.env.KPFJ_100MS_PANDIT_ROLE;
-      if(!role)throw new ServiceUnavailableException("100ms participant roles are not configured.");
       const now=Math.floor(Date.now()/1000);
       const token=signJwt({access_key:accessKey,room_id:roomId,user_id:actor.userId,role,type:"app",version:2,jti:randomUUID(),iat:now,nbf:now,exp:now+180},secret);
       await client.query("COMMIT");
