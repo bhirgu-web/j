@@ -106,4 +106,6 @@ The following code-level foundation has been added on `feature/theme-cms-foundat
 Important limitations:
 - No code currently marks entries eligible or assigns monetary amounts; this awaits explicit approval of valuation, Pandit share, commission and tax rules.
 - No bank transfer, UPI payout, payout provider or automatic settlement is implemented.
-- The latest GitHub Actions validation is still pending; this code is not yet CI-verified or deployed.
+- Latest full CI for commit `1f1fb3acd6d603bcedf219c6c59b23275cf9add5` passed (Run `47610619748`); subsequent documentation-only commit(s) are subject to their own CI.
+- This branch is not deployed; PR #1 remains open and unmerged.
+- Refund, dispute and post-payment recovery behavior is not implemented. See `docs/PANDIT_FINANCE_REFUND_REVERSAL_DESIGN.md`; owner policy approval is required before implementation.
