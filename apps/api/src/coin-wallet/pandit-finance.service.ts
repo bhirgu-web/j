@@ -43,6 +43,63 @@ export class PanditFinanceService {
     return { items: result.rows };
   }
 
+  async getAdminEarningDetail(earningEntryId: string) {
+    if (!UUID.test(earningEntryId)) throw new BadRequestException("Invalid earning entry ID.");
+    const source = await this.db.query(
+      `SELECT e.id, e.pandit_profile_id AS "panditProfileId", p.public_name AS "panditName",
+              e.booking_id AS "bookingId", e.consultation_session_id AS "sessionId",
+              e.currency, e.gross_amount_paise AS "grossAmountPaise",
+              e.pandit_amount_paise AS "panditAmountPaise", e.policy_version AS "policyVersion",
+              e.status, e.hold_reason AS "holdReason", e.created_at AS "createdAt",
+              b.status AS "bookingStatus", b.consultation_mode AS "consultationMode",
+              s.status AS "sessionStatus", s.stop_reason AS "stopReason",
+              s.rate_snapshot AS "rateSnapshot", s.started_at AS "startedAt",
+              s.ended_at AS "endedAt", s.provider_room_id AS "providerRoomId"
+         FROM pandit_earning_entries e
+         JOIN pandit_profiles p ON p.id=e.pandit_profile_id
+         JOIN bookings b ON b.id=e.booking_id
+         JOIN consultation_coin_sessions s ON s.id=e.consultation_session_id
+        WHERE e.id=$1 LIMIT 1`,
+      [earningEntryId],
+    );
+    const entry = source.rows[0];
+    if (!entry) throw new NotFoundException("Earning entry not found.");
+
+    const [debits, events] = await Promise.all([
+      this.db.query(
+        `SELECT id, amount_coins AS "amountCoins", balance_after AS "balanceAfter",
+                created_at AS "createdAt"
+           FROM coin_transactions
+          WHERE booking_id=$1 AND direction='debit' AND reason='consultation_spend'
+          ORDER BY created_at ASC, id ASC`,
+        [entry.bookingId],
+      ),
+      this.db.query(
+        `SELECT id, event_type AS "eventType", delivery_status AS "deliveryStatus",
+                delivery_attempts AS "deliveryAttempts", created_at AS "createdAt",
+                delivered_at AS "deliveredAt"
+           FROM consultation_session_events
+          WHERE session_id=$1
+          ORDER BY created_at ASC, id ASC`,
+        [entry.sessionId],
+      ),
+    ]);
+
+    const reconciliationRequired =
+      entry.sessionStatus === "reconciliation_required" ||
+      (entry.bookingStatus === "in_progress" && entry.sessionStatus !== "active") ||
+      events.rows.some((event) =>
+        event.event_type === "billing_error" ||
+        (event.event_type === "balance_exhausted" && event.delivery_status !== "delivered"));
+
+    return {
+      entry,
+      coinDebits: debits.rows,
+      sessionEvents: events.rows,
+      reconciliationState: reconciliationRequired ? "review_required" : "no_open_reconciliation_flag",
+    };
+  }
+
   async listMyFinance(userId: string) {
     const profile = await this.db.query<{ id: string }>(
       "SELECT id FROM pandit_profiles WHERE user_id = $1", [userId]);
