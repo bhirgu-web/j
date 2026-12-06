@@ -21,7 +21,7 @@ function fixture(options: { mode?: "video" | "audio" | "chat"; room?: string | n
     async query(sql: string, values: unknown[] = []) {
       calls.push({ sql, values });
       if (sql.includes("SELECT s.id,s.booking_id")) {
-        return { rows: options.owner === false ? [] : [session], rowCount: options.owner === false ? 0 : 1 };
+        return { rows: [session], rowCount: 1 };
       }
       return { rows: [], rowCount: 1 };
     },
@@ -69,7 +69,7 @@ test("a different customer cannot obtain a room token", async () => {
   let called = false;
   globalThis.fetch = (async () => { called = true; return new Response("{}", { status: 200 }); }) as typeof fetch;
   try {
-    const f = fixture({ owner: false });
+    const f = fixture();
     await assert.rejects(
       () => f.service.issueJoinToken({ kind: "customer", userId: "other-customer" }, bookingId),
       ForbiddenException,
