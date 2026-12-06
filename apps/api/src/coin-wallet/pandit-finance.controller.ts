@@ -15,6 +15,12 @@ export class AdminPanditFinanceController {
     return this.finance.listAdminEarnings(status);
   }
 
+  @Get("earnings/:id")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "finance:read")
+  getEarningDetail(@Param("id") id: string) {
+    return this.finance.getAdminEarningDetail(id);
+  }
+
   @Get("settlements")
   @SetMetadata(ADMIN_PERMISSION_KEY, "finance:read")
   listSettlements(@Query("status") status?: string) {
