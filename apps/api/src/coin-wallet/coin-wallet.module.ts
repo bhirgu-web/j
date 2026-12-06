@@ -22,6 +22,8 @@ import { ConsultationNotificationService } from "./consultation-notification.ser
 import { CustomerConsultationNotificationController, PanditConsultationNotificationController } from "./consultation-notification.controller";
 import { ConsultationChatService } from "./consultation-chat.service";
 import { CustomerConsultationChatController, PanditConsultationChatController } from "./consultation-chat.controller";
+import { OneHundredMsProviderService } from "./100ms-provider.service";
+import { CustomerConsultationMediaController, PanditConsultationMediaController } from "./100ms-provider.controller";
 
 @Module({
   imports: [AuthModule, DatabaseModule],
