@@ -181,3 +181,5 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - Event payloads are not stored wholesale; only event identifiers, event type and selected provider identifiers are retained.
 - 100ms retries webhook delivery three times when the receiver does not return HTTP 200. The database transaction ensures a failed processing attempt is rolled back so a retry can be safely processed.
 - This is source-level integration only. No 100ms workspace or webhook has been configured, and no provider callback has been received or verified. Do not enable calls until the webhook secret header is configured in the provider dashboard and real sandbox callbacks are verified.
+
+- Automated source tests cover webhook secret rejection, malformed/oversized payloads, duplicate event delivery, participant leave without ending the session, definitive session close, authorized room provisioning, unauthorized customer denial, chat-only rejection, room reuse, and zero-balance provider termination/retry paths. These tests must pass in CI before merge; they do not replace a real 100ms workspace sandbox test.
