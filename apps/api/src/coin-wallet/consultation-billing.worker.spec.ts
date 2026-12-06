@@ -31,7 +31,7 @@ test("catches up every elapsed minute after a delayed worker cycle",async()=>{
  const f=fixture({balance:"30",lastBilledAt:new Date(Date.now()-181_000)});
  const result=await f.worker.processDueSessions();
  assert.deepEqual(result,{locked:true,processed:3});
- const debits=f.calls.filter(x=>typeof x==="object"&&x!==null&&"amountCoins" in x) as Array<{idempotencyKey:string}>;
+ const debits=f.calls.filter(x=>typeof x==="object"&&x!==null&&"amountCoins" in x) as Array<{amountCoins:number;idempotencyKey:string}>;
  assert.equal(debits.length,3);
  assert.equal(new Set(debits.map(x=>x.idempotencyKey)).size,3);
  assert.equal(f.sql.some(x=>x.includes("'balance_warning'")),false);
