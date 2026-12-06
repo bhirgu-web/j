@@ -29,21 +29,6 @@ DECLARE
   target_batch_id uuid;
   target_status text;
 BEGIN
-  IF TG_OP = 'DELETE' THEN
-    target_batch_id := OLD.settlement_batch_id;
-  ELSE
-    target_batch_id := OLD.settlement_batch_id;
-  END IF;
-
-  SELECT status INTO target_status
-    FROM pandit_settlement_batches
-   WHERE id = target_batch_id;
-
-  IF target_status = 'paid' THEN
-    RAISE EXCEPTION 'Lines belonging to a paid Pandit settlement are immutable.'
-      USING ERRCODE = '55000';
-  END IF;
-
   IF TG_OP = 'INSERT' THEN
     SELECT status INTO target_status
       FROM pandit_settlement_batches
@@ -53,7 +38,18 @@ BEGIN
         USING ERRCODE = '55000';
     END IF;
     RETURN NEW;
-  ELSIF TG_OP = 'DELETE' THEN
+  END IF;
+
+  SELECT status INTO target_status
+    FROM pandit_settlement_batches
+   WHERE id = OLD.settlement_batch_id;
+
+  IF target_status = 'paid' THEN
+    RAISE EXCEPTION 'Lines belonging to a paid Pandit settlement are immutable.'
+      USING ERRCODE = '55000';
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
     RETURN OLD;
   END IF;
 
