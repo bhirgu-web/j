@@ -27,11 +27,13 @@ import { CustomerConsultationMediaController, PanditConsultationMediaController 
 import { ConsultationTransportEnforcementWorker } from "./consultation-transport-enforcement.worker";
 import { OneHundredMsWebhookController } from "./100ms-webhook.controller";
 import { OneHundredMsWebhookService } from "./100ms-webhook.service";
+import { PanditFinanceService } from "./pandit-finance.service";
+import { AdminPanditFinanceController, PanditOwnFinanceController } from "./pandit-finance.controller";
 
 @Module({
   imports: [AuthModule, DatabaseModule],
-  controllers: [CoinWalletController, PaymentWebhookController, CoinPackageAdminController, ConsultationCoinRateAdminController, ConsultationBookingController, CustomerConsultationSessionController, PanditConsultationSessionController, CustomerConsultationNotificationController, PanditConsultationNotificationController, CustomerConsultationChatController, PanditConsultationChatController, CustomerConsultationMediaController, PanditConsultationMediaController, OneHundredMsWebhookController],
-  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, ConsultationBillingWorker, ConsultationNotificationService, ConsultationChatService, OneHundredMsProviderService, OneHundredMsWebhookService, ConsultationTransportEnforcementWorker, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
+  controllers: [CoinWalletController, PaymentWebhookController, CoinPackageAdminController, ConsultationCoinRateAdminController, ConsultationBookingController, CustomerConsultationSessionController, PanditConsultationSessionController, CustomerConsultationNotificationController, PanditConsultationNotificationController, CustomerConsultationChatController, PanditConsultationChatController, CustomerConsultationMediaController, PanditConsultationMediaController, OneHundredMsWebhookController, AdminPanditFinanceController, PanditOwnFinanceController],
+  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, ConsultationBillingWorker, ConsultationNotificationService, ConsultationChatService, OneHundredMsProviderService, OneHundredMsWebhookService, ConsultationTransportEnforcementWorker, PanditFinanceService, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
   exports: [CoinWalletService, CoinPurchaseService, CoinCheckoutService],
 })
 export class CoinWalletModule {}
