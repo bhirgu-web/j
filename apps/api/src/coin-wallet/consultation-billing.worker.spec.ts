@@ -14,7 +14,7 @@ function fixture(input:{billingUnit?:string;lastBilledAt?:Date;balance?:string;s
   getPool:()=>({connect:async()=>lockClient}),
   query:async(q:string,values:unknown[]=[])=>(sql.push(q),calls.push(values),q.includes("SELECT balance_coins")?{rows:[{balance_coins:currentBalance.toString()}],rowCount:1}:{rows:[],rowCount:1})
  };
- const wallet={spendForConsultation:async(arg:unknown)=>{calls.push(arg);const debit=arg as {amountCoins:number};if(!(input.stopRequired??false))currentBalance-=BigInt(debit.amountCoins);return {stopRequired:input.stopRequired??false};}};
+ const wallet={spendForConsultation:async(arg:unknown)=>{calls.push(arg);const debit=arg as {amountCoins:number};if(!(input.stopRequired??false))currentBalance-=BigInt(debit.amountCoins);return {stopRequired:input.stopRequired??currentBalance===0n};}};
  return {worker:new ConsultationBillingWorker(db as unknown as DatabaseService,wallet as unknown as CoinWalletService),sql,calls};
 }
 test("charges one due per-minute unit and records one-minute warning when one unit remains",async()=>{
@@ -26,6 +26,23 @@ test("charges one due per-minute unit and records one-minute warning when one un
  assert.match(debit.idempotencyKey,/session-1:minute:/);
  assert.ok(debit.billingPeriodEndAt instanceof Date);
  assert.ok(f.sql.some(x=>x.includes("'balance_warning'")));
+});
+test("catches up every elapsed minute after a delayed worker cycle",async()=>{
+ const f=fixture({balance:"30",lastBilledAt:new Date(Date.now()-181_000)});
+ const result=await f.worker.processDueSessions();
+ assert.deepEqual(result,{locked:true,processed:3});
+ const debits=f.calls.filter(x=>typeof x==="object"&&x!==null&&"amountCoins" in x) as Array<{idempotencyKey:string}>;
+ assert.equal(debits.length,3);
+ assert.equal(new Set(debits.map(x=>x.idempotencyKey)).size,3);
+ assert.equal(f.sql.some(x=>x.includes("'balance_warning'")),false);
+});
+test("catch-up stops immediately when the wallet is exhausted",async()=>{
+ const f=fixture({balance:"6",lastBilledAt:new Date(Date.now()-181_000)});
+ const result=await f.worker.processDueSessions();
+ assert.deepEqual(result,{locked:true,processed:2});
+ const debits=f.calls.filter(x=>typeof x==="object"&&x!==null&&"amountCoins" in x);
+ assert.equal(debits.length,2);
+ assert.equal(f.sql.some(x=>x.includes("'balance_warning'")),false);
 });
 test("enqueues warning when only one billing unit remains before next tick",async()=>{
  const f=fixture({lastBilledAt:new Date(),balance:"3"});
