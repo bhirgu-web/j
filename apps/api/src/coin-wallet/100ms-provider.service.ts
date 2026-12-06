@@ -18,6 +18,7 @@ export class OneHundredMsProviderService {
   constructor(private readonly db:DatabaseService){}
 
   private config(){
+    if(process.env.KPFJ_100MS_CALLS_ENABLED!=="true")throw new ServiceUnavailableException("Video/audio consultations are not enabled in this environment yet.");
     const accessKey=process.env.KPFJ_100MS_ACCESS_KEY;
     const secret=process.env.KPFJ_100MS_APP_SECRET;
     const templateId=process.env.KPFJ_100MS_TEMPLATE_ID;
