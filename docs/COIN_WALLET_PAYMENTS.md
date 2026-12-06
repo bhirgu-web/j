@@ -167,3 +167,17 @@ The Admin rate editor loads service choices from the `services` table and Pandit
 - The worker claims events using PostgreSQL `FOR UPDATE SKIP LOCKED`, has a recoverable processing lease, and applies retry backoff after provider failures. A 404 from the active-room end endpoint is reconciled as already inactive.
 - It polls only when `KPFJ_100MS_CALLS_ENABLED=true`. The billing worker must also be explicitly enabled with `CONSULTATION_BILLING_WORKER_ENABLED=true` for elapsed-minute billing to produce zero-balance events.
 - This is code-level enforcement only; it has not been validated against a real 100ms workspace or network-failure scenarios. Do not enable either worker in production before sandbox tests and operational monitoring are complete.
+
+
+### 100ms provider webhook reconciliation
+
+- Receiver: `POST /api/v1/webhooks/100ms` (public provider callback; not a customer/Pandit browser endpoint).
+- Configure the 100ms workspace webhook URL as `https://<API_HOST>/api/v1/webhooks/100ms`.
+- In the 100ms Dashboard webhook configuration, add the custom secret header `x-kpfj-webhook-secret` with a privately generated high-entropy value. Set the same value as `KPFJ_100MS_WEBHOOK_SECRET` in the dedicated API runtime. Do not commit or expose it to a browser.
+- 100ms standard webhook documentation describes custom secret headers and IP allowlisting. The documented `x-100ms-signature` HMAC signature is specifically described for HIPAA workspaces; do not assume that signature is present for a regular workspace. This receiver therefore authenticates using the configured secret header and constant-time comparison. Confirm the workspace's webhook security options before enabling callbacks.
+- The receiver reads the exact raw request body, enforces a 256 KiB limit, validates the event envelope, and records provider event IDs uniquely so repeated webhook deliveries are idempotent.
+- `peer.join.success` and `peer.leave.success` update per-peer presence records. A single peer leaving does not end the consultation because the other participant may remain connected or the peer may reconnect.
+- `session.close.success` and `room.end.success` end only the matching active consultation session, complete its in-progress booking and mark participant presence left. A balance-exhausted session is not reopened or overwritten.
+- Event payloads are not stored wholesale; only event identifiers, event type and selected provider identifiers are retained.
+- 100ms retries webhook delivery three times when the receiver does not return HTTP 200. The database transaction ensures a failed processing attempt is rolled back so a retry can be safely processed.
+- This is source-level integration only. No 100ms workspace or webhook has been configured, and no provider callback has been received or verified. Do not enable calls until the webhook secret header is configured in the provider dashboard and real sandbox callbacks are verified.
