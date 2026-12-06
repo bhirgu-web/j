@@ -32,7 +32,8 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     SELECT status INTO target_status
       FROM pandit_settlement_batches
-     WHERE id = NEW.settlement_batch_id;
+     WHERE id = NEW.settlement_batch_id
+     FOR UPDATE;
     IF target_status = 'paid' THEN
       RAISE EXCEPTION 'Cannot add lines to a paid Pandit settlement.'
         USING ERRCODE = '55000';
@@ -42,7 +43,8 @@ BEGIN
 
   SELECT status INTO target_status
     FROM pandit_settlement_batches
-   WHERE id = OLD.settlement_batch_id;
+   WHERE id = OLD.settlement_batch_id
+   FOR UPDATE;
 
   IF target_status = 'paid' THEN
     RAISE EXCEPTION 'Lines belonging to a paid Pandit settlement are immutable.'
