@@ -110,3 +110,42 @@ test("external payment recording rejects invalid dates before database access", 
   );
   assert.equal(queries.length, 0);
 });
+
+
+test("earning source detail rejects malformed IDs before querying", async () => {
+  const { service, queries } = fixture();
+  await assert.rejects(() => service.getAdminEarningDetail("bad-id"), /Invalid earning entry ID/);
+  assert.equal(queries.length, 0);
+});
+
+test("earning source detail returns rate snapshot, coin debits and session events without customer contact fields", async () => {
+  const detailQueries: { sql: string; values: unknown[] }[] = [];
+  const database = {
+    async query(sql: string, values: unknown[] = []) {
+      detailQueries.push({ sql, values });
+      if (sql.includes("FROM pandit_earning_entries e")) return { rows: [{
+        id: batchId, bookingId: "33333333-3333-4333-8333-333333333333",
+        sessionId: "44444444-4444-4444-8444-444444444444", bookingStatus: "completed",
+        consultationMode: "video", sessionStatus: "ended", stopReason: "balance_exhausted",
+        rateSnapshot: { billingUnit: "per_minute", coinsPerUnit: 5 },
+        startedAt: new Date("2026-01-01T10:00:00Z"), endedAt: new Date("2026-01-01T10:05:00Z"),
+      }], rowCount: 1 };
+      if (sql.includes("FROM coin_transactions")) return { rows: [{
+        id: "coin-debit-1", amountCoins: "5", balanceAfter: "10", createdAt: new Date("2026-01-01T10:01:00Z"),
+      }], rowCount: 1 };
+      if (sql.includes("FROM consultation_session_events")) return { rows: [{
+        id: "session-event-1", eventType: "balance_exhausted", deliveryStatus: "delivered",
+        deliveryAttempts: 1, createdAt: new Date("2026-01-01T10:05:00Z"), deliveredAt: new Date("2026-01-01T10:05:01Z"),
+      }], rowCount: 1 };
+      throw new Error("Unexpected SQL: " + sql);
+    },
+  };
+  const service = new PanditFinanceService(database as unknown as DatabaseService);
+  const result = await service.getAdminEarningDetail(batchId);
+  assert.equal(result.entry.stopReason, "balance_exhausted");
+  assert.equal(result.entry.rateSnapshot?.billingUnit, "per_minute");
+  assert.equal(result.coinDebits.length, 1);
+  assert.equal(result.sessionEvents.length, 1);
+  assert.equal(result.reconciliationState, "no_open_reconciliation_flag");
+  assert.ok(detailQueries.every((query) => !/email|phone|mobile/i.test(query.sql)));
+});
