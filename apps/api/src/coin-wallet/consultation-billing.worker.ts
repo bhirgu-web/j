@@ -41,6 +41,7 @@ export class ConsultationBillingWorker implements OnModuleInit,OnModuleDestroy {
          ORDER BY s.started_at ASC
          LIMIT 250`);
       let processed=0;
+      const cycleNow=Date.now();
       for(const session of found.rows){
         const unit=String(session.rate_snapshot?.billingUnit??"");
         const coinsPerUnit=Number(session.rate_snapshot?.coinsPerUnit);
@@ -54,23 +55,36 @@ export class ConsultationBillingWorker implements OnModuleInit,OnModuleDestroy {
           continue;
         }
         if(!session.last_billed_at)continue;
-        const lastBilled=new Date(session.last_billed_at);
+        let lastBilled=new Date(session.last_billed_at);
         if(!Number.isFinite(lastBilled.getTime()))continue;
-        const periodEnd=new Date(lastBilled.getTime()+60_000);
-        if(Date.now()>=periodEnd.getTime()){
-          const result=await this.wallet.spendForConsultation({
+
+        // Catch up every elapsed minute after a worker restart/sleep. A bounded
+        // batch prevents one stale session monopolising a worker cycle.
+        let stopped=false;
+        let catchUpPeriods=0;
+        while(cycleNow>=lastBilled.getTime()+60_000&&catchUpPeriods<250){
+          const periodEnd=new Date(lastBilled.getTime()+60_000);
+          const debit=await this.wallet.spendForConsultation({
             customerId:session.customer_id,bookingId:session.booking_id,
             amountCoins:coinsPerUnit,
             idempotencyKey:"consultation:"+session.id+":minute:"+periodEnd.getTime(),
             billingPeriodEndAt:periodEnd,
           });
           processed++;
-          if(result.stopRequired)continue;
+          catchUpPeriods++;
+          lastBilled=periodEnd;
+          if(debit.stopRequired){stopped=true;break;}
         }
+        if(stopped)continue;
+
+        // If still behind after the bounded batch, the next cycle continues
+        // catch-up; do not send a misleading "one minute left" warning yet.
+        if(cycleNow>=lastBilled.getTime()+60_000)continue;
+
         const current=await this.db.query<{balance_coins:string}>(
           "SELECT balance_coins FROM coin_wallets WHERE customer_id=$1",[session.customer_id]);
         const balance=BigInt(current.rows[0]?.balance_coins??"0");
-        // Less than two full units remain, so funded time is at most one minute after rounding down.
+        // Less than two full units remain, so funded time is at most one minute.
         if(balance>0n&&balance<BigInt(coinsPerUnit)*2n){
           await this.db.query(
             "INSERT INTO consultation_session_events(session_id,booking_id,customer_id,event_type,event_key,payload) VALUES($1,$2,$3,'balance_warning',$4,$5::jsonb) ON CONFLICT(event_key) DO NOTHING",
