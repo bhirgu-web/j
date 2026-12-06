@@ -69,18 +69,18 @@ CREATE UNIQUE INDEX pandit_settlement_line_active_earning_idx
 -- Every ended consultation gets a policy-pending earning source row.
 -- Monetary values intentionally remain NULL until an approved finance policy exists.
 CREATE OR REPLACE FUNCTION create_pandit_earning_source_for_ended_session()
-RETURNS trigger LANGUAGE plpgsql AS $
-BEGIN
-  IF OLD.status = 'active' AND NEW.status = 'ended' THEN
+RETURNS trigger
+LANGUAGE plpgsql
+AS 'BEGIN
+  IF OLD.status = ''active'' AND NEW.status = ''ended'' THEN
     INSERT INTO pandit_earning_entries(pandit_profile_id, booking_id, consultation_session_id, status)
-    SELECT b.pandit_profile_id, b.id, NEW.id, 'policy_pending'
+    SELECT b.pandit_profile_id, b.id, NEW.id, ''policy_pending''
       FROM bookings b
      WHERE b.id = NEW.booking_id AND b.pandit_profile_id IS NOT NULL
     ON CONFLICT (consultation_session_id) DO NOTHING;
   END IF;
   RETURN NEW;
-END;
-$;
+END;';
 
 CREATE TRIGGER consultation_session_create_pandit_earning
 AFTER UPDATE OF status ON consultation_coin_sessions
