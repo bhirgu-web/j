@@ -83,3 +83,27 @@ Until these decisions are approved, store source facts and operational status on
 - All finance mutations have audit events and immutable history.
 - Tests cover unauthorized access, cross-Pandit access, duplicate approval/payment, reversal, stale status, and concurrent updates.
 - No live payout integration is enabled without separate approval and end-to-end testing.
+
+
+## Current code foundation (not yet deployed)
+
+The following code-level foundation has been added on `feature/theme-cms-foundation`:
+
+- Migration `0025_pandit_finance_settlements.sql` creates policy-pending earning entries, settlement batches and lines, finance permissions, and a trigger that creates a policy-pending earning source row when a consultation session changes from active to ended.
+- INR gross and Pandit amounts remain nullable. The trigger does not calculate or invent any money value.
+- Admin API:
+  - `GET /api/v1/admin/finance/earnings`
+  - `GET /api/v1/admin/finance/settlements`
+  - `POST /api/v1/admin/finance/settlements` (draft from eligible earning IDs)
+  - `POST /api/v1/admin/finance/settlements/:id/submit`
+  - `POST /api/v1/admin/finance/settlements/:id/review`
+  - `POST /api/v1/admin/finance/settlements/:id/record-payment`
+- Pandit API: `GET /api/v1/pandit/finance`, scoped to the authenticated Pandit profile; unsubmitted drafts are not exposed.
+- Admin Finance and Pandit Finance pages have been added.
+- Draft creation locks earning rows and prevents duplicate active allocation. Rejected batches release their lines for a later draft. Approval uses a different actor from the preparer. Earnings become settled only when an authorized user records an externally completed payment.
+- Submission, review and payment state transitions use database transactions and audit events.
+
+Important limitations:
+- No code currently marks entries eligible or assigns monetary amounts; this awaits explicit approval of valuation, Pandit share, commission and tax rules.
+- No bank transfer, UPI payout, payout provider or automatic settlement is implemented.
+- The latest GitHub Actions validation is still pending; this code is not yet CI-verified or deployed.
