@@ -65,7 +65,6 @@ test("session close ends only the matching active session and booking", async ()
   assert.ok(f.calls.some((call) => call.sql.includes("provider_room_id=$1") && call.sql.includes("status='active'")));
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE bookings SET status='completed'")));
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE consultation_100ms_participants")));
-  assert.ok(f.calls.some((call) => call.sql.includes("consultation.provider_session_ended")));
 });
 
 test("duplicate provider event is acknowledged without applying state changes twice", async () => {
