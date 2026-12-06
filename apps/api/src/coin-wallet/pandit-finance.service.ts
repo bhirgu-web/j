@@ -121,16 +121,30 @@ export class PanditFinanceService {
 
   async submitDraft(actor: FinanceActor, batchId: string) {
     if (!UUID.test(batchId)) throw new BadRequestException("Invalid settlement ID.");
-    const result = await this.db.query(
-      `UPDATE pandit_settlement_batches SET status='pending_review', updated_at=now()
-        WHERE id=$1 AND prepared_by=$2 AND status='draft'
-        RETURNING id, batch_number AS "batchNumber", amount_paise AS "amountPaise", status`,
-      [batchId, actor.id]);
-    if (!result.rows[0]) throw new ConflictException("Only the preparer can submit a draft settlement.");
-    await this.db.query(
-      `INSERT INTO audit_logs(actor_user_id, action, entity_type, entity_id, metadata)
-       VALUES ($1,'pandit_settlement.submitted','pandit_settlement_batch',$2,'{}'::jsonb)`, [actor.id, batchId]);
-    return result.rows[0];
+    const client = await this.db.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query(
+        "SELECT id, prepared_by, status, batch_number AS \"batchNumber\", amount_paise AS \"amountPaise\" FROM pandit_settlement_batches WHERE id=$1 FOR UPDATE",
+        [batchId]);
+      const batch = locked.rows[0];
+      if (!batch) throw new NotFoundException("Settlement not found.");
+      if (batch.prepared_by !== actor.id) throw new ForbiddenException("Only the settlement preparer can submit this draft.");
+      if (batch.status !== "draft") throw new ConflictException("Only a draft settlement can be submitted.");
+      await client.query(
+        "UPDATE pandit_settlement_batches SET status='pending_review', updated_at=now() WHERE id=$1",
+        [batchId]);
+      await client.query(
+        `INSERT INTO audit_logs(actor_user_id, action, entity_type, entity_id, metadata)
+         VALUES ($1,'pandit_settlement.submitted','pandit_settlement_batch',$2,'{}'::jsonb)`, [actor.id, batchId]);
+      await client.query("COMMIT");
+      return { id: batchId, batchNumber: batch.batchNumber, amountPaise: batch.amountPaise, status: "pending_review" };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async review(actor: FinanceActor, batchId: string, decision: unknown, reason: unknown) {
