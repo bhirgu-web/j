@@ -25,11 +25,13 @@ import { CustomerConsultationChatController, PanditConsultationChatController } 
 import { OneHundredMsProviderService } from "./100ms-provider.service";
 import { CustomerConsultationMediaController, PanditConsultationMediaController } from "./100ms-provider.controller";
 import { ConsultationTransportEnforcementWorker } from "./consultation-transport-enforcement.worker";
+import { OneHundredMsWebhookController } from "./100ms-webhook.controller";
+import { OneHundredMsWebhookService } from "./100ms-webhook.service";
 
 @Module({
   imports: [AuthModule, DatabaseModule],
-  controllers: [CoinWalletController, PaymentWebhookController, CoinPackageAdminController, ConsultationCoinRateAdminController, ConsultationBookingController, CustomerConsultationSessionController, PanditConsultationSessionController, CustomerConsultationNotificationController, PanditConsultationNotificationController, CustomerConsultationChatController, PanditConsultationChatController, CustomerConsultationMediaController, PanditConsultationMediaController],
-  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, ConsultationBillingWorker, ConsultationNotificationService, ConsultationChatService, OneHundredMsProviderService, ConsultationTransportEnforcementWorker, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
+  controllers: [CoinWalletController, PaymentWebhookController, CoinPackageAdminController, ConsultationCoinRateAdminController, ConsultationBookingController, CustomerConsultationSessionController, PanditConsultationSessionController, CustomerConsultationNotificationController, PanditConsultationNotificationController, CustomerConsultationChatController, PanditConsultationChatController, CustomerConsultationMediaController, PanditConsultationMediaController, OneHundredMsWebhookController],
+  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, ConsultationBillingWorker, ConsultationNotificationService, ConsultationChatService, OneHundredMsProviderService, OneHundredMsWebhookService, ConsultationTransportEnforcementWorker, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
   exports: [CoinWalletService, CoinPurchaseService, CoinCheckoutService],
 })
 export class CoinWalletModule {}
