@@ -79,3 +79,8 @@ This migration is committed but **not yet CI-verified**. The Admin earning drill
 The Admin API now exposes `GET /api/v1/admin/finance/earnings/:id` under `finance:read`. It returns the earning source's booking/session state, consultation mode, stop reason, rate snapshot, coin debit rows and session outbox event delivery state. It intentionally omits customer phone/email/contact fields and does not calculate INR payable values.
 
 The Admin Finance page now has a per-entry **Source details** view for those facts. Focused service tests cover malformed IDs and the returned source/debit/event data. These changes are committed but await the latest CI result.
+
+
+## Lifecycle regression coverage expanded
+
+Additional service tests now exercise settlement draft creation and line insertion, draft submission, rejection and line release, approval with a fresh eligibility/amount check, and external payment recording that settles all included earning rows. These complement the earlier validation and source-detail tests. The tests are committed but await CI.
