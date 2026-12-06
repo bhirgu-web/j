@@ -25,8 +25,8 @@ import { CustomerConsultationChatController, PanditConsultationChatController } 
 
 @Module({
   imports: [AuthModule, DatabaseModule],
-  controllers: [CoinWalletController, PaymentWebhookController, CoinPackageAdminController, ConsultationCoinRateAdminController, ConsultationBookingController, CustomerConsultationSessionController, PanditConsultationSessionController, CustomerConsultationNotificationController, PanditConsultationNotificationController, CustomerConsultationChatController, PanditConsultationChatController],
-  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, ConsultationBillingWorker, ConsultationNotificationService, ConsultationChatService, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
+  controllers: [CoinWalletController, PaymentWebhookController, CoinPackageAdminController, ConsultationCoinRateAdminController, ConsultationBookingController, CustomerConsultationSessionController, PanditConsultationSessionController, CustomerConsultationNotificationController, PanditConsultationNotificationController, CustomerConsultationChatController, PanditConsultationChatController, CustomerConsultationMediaController, PanditConsultationMediaController],
+  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, ConsultationBillingWorker, ConsultationNotificationService, ConsultationChatService, OneHundredMsProviderService, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
   exports: [CoinWalletService, CoinPurchaseService, CoinCheckoutService],
 })
 export class CoinWalletModule {}
