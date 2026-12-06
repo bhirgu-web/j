@@ -170,10 +170,14 @@ export class PanditFinanceService {
           "UPDATE pandit_settlement_lines SET released_at=now() WHERE settlement_batch_id=$1 AND released_at IS NULL", [batchId]);
       }
       if (decision === "approve") {
-        const count = await client.query(
-          "SELECT count(*)::int AS count FROM pandit_settlement_lines l JOIN pandit_earning_entries e ON e.id=l.earning_entry_id WHERE l.settlement_batch_id=$1 AND e.status='eligible' AND e.pandit_amount_paise=l.amount_paise", [batchId]);
+        const eligible = await client.query(
+          `SELECT e.id FROM pandit_settlement_lines l
+            JOIN pandit_earning_entries e ON e.id=l.earning_entry_id
+           WHERE l.settlement_batch_id=$1 AND e.status='eligible'
+             AND e.pandit_amount_paise=l.amount_paise
+           ORDER BY e.id FOR UPDATE OF e`, [batchId]);
         const expected = await client.query("SELECT count(*)::int AS count FROM pandit_settlement_lines WHERE settlement_batch_id=$1", [batchId]);
-        if (count.rows[0].count !== expected.rows[0].count) throw new ConflictException("One or more earning entries are no longer eligible.");
+        if (eligible.rows.length !== expected.rows[0].count) throw new ConflictException("One or more earning entries are no longer eligible.");
       }
       await client.query(
         `INSERT INTO audit_logs(actor_user_id, action, entity_type, entity_id, metadata)
