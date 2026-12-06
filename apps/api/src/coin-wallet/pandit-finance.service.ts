@@ -9,6 +9,24 @@ type FinanceActor = { id: string };
 export class PanditFinanceService {
   constructor(private readonly db: DatabaseService) {}
 
+  async listAdminSettlements(status?: string) {
+    const allowed = new Set(["draft", "pending_review", "approved", "paid", "rejected", "reversed"]);
+    if (status && !allowed.has(status)) throw new BadRequestException("Invalid settlement status.");
+    const result = await this.db.query(
+      `SELECT b.id, b.batch_number AS "batchNumber", b.pandit_profile_id AS "panditProfileId",
+              p.public_name AS "panditName", b.currency, b.amount_paise AS "amountPaise",
+              b.status, b.prepared_by AS "preparedBy", b.approved_by AS "approvedBy",
+              b.paid_recorded_by AS "paidRecordedBy", b.payment_reference AS "paymentReference",
+              b.payment_recorded_at AS "paidAt", b.review_reason AS "reviewReason",
+              b.created_at AS "createdAt",
+              (SELECT count(*)::int FROM pandit_settlement_lines l WHERE l.settlement_batch_id=b.id) AS "lineCount"
+         FROM pandit_settlement_batches b
+         JOIN pandit_profiles p ON p.id=b.pandit_profile_id
+        WHERE ($1::text IS NULL OR b.status=$1)
+        ORDER BY b.created_at DESC LIMIT 250`, [status ?? null]);
+    return { items: result.rows };
+  }
+
   async listAdminEarnings(status?: string) {
     const allowed = new Set(["policy_pending", "eligible", "held", "settled", "reversed"]);
     if (status && !allowed.has(status)) throw new BadRequestException("Invalid earning status.");
@@ -133,6 +151,10 @@ export class PanditFinanceService {
       await client.query(
         `UPDATE pandit_settlement_batches SET status=$2, approved_by=$3, review_reason=$4, updated_at=now()
           WHERE id=$1`, [batchId, next, decision === "approve" ? actor.id : null, note]);
+      if (decision === "reject") {
+        await client.query(
+          "UPDATE pandit_settlement_lines SET released_at=now() WHERE settlement_batch_id=$1 AND released_at IS NULL", [batchId]);
+      }
       if (decision === "approve") {
         const count = await client.query(
           "SELECT count(*)::int AS count FROM pandit_settlement_lines l JOIN pandit_earning_entries e ON e.id=l.earning_entry_id WHERE l.settlement_batch_id=$1 AND e.status='eligible' AND e.pandit_amount_paise=l.amount_paise", [batchId]);
