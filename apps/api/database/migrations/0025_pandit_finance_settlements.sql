@@ -57,11 +57,14 @@ CREATE INDEX pandit_settlement_status_idx
 
 CREATE TABLE pandit_settlement_lines (
   settlement_batch_id uuid NOT NULL REFERENCES pandit_settlement_batches(id) ON DELETE RESTRICT,
-  earning_entry_id uuid NOT NULL UNIQUE REFERENCES pandit_earning_entries(id) ON DELETE RESTRICT,
+  earning_entry_id uuid NOT NULL REFERENCES pandit_earning_entries(id) ON DELETE RESTRICT,
   amount_paise bigint NOT NULL CHECK (amount_paise > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
+  released_at timestamptz,
   PRIMARY KEY(settlement_batch_id, earning_entry_id)
 );
+CREATE UNIQUE INDEX pandit_settlement_line_active_earning_idx
+  ON pandit_settlement_lines(earning_entry_id) WHERE released_at IS NULL;
 
 INSERT INTO permissions(code,label,description) VALUES
  ('finance:read','View finance records','View Pandit earnings and settlement records.'),
