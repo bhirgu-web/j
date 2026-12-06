@@ -123,10 +123,6 @@ export class OneHundredMsWebhookService {
             "UPDATE consultation_100ms_participants SET presence_status='left',left_at=COALESCE(left_at,now()),updated_at=now() WHERE session_id=$1",
             [session.id],
           );
-          await client.query(
-            "INSERT INTO audit_logs(action,entity_type,entity_id,metadata) VALUES('consultation.provider_session_ended','booking',$1,$2::jsonb)",
-            [session.booking_id, JSON.stringify({ provider: "100ms", eventType: event.type, providerEventId: event.id })],
-          );
         }
       }
 
