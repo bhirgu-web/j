@@ -24,11 +24,12 @@ import { ConsultationChatService } from "./consultation-chat.service";
 import { CustomerConsultationChatController, PanditConsultationChatController } from "./consultation-chat.controller";
 import { OneHundredMsProviderService } from "./100ms-provider.service";
 import { CustomerConsultationMediaController, PanditConsultationMediaController } from "./100ms-provider.controller";
+import { ConsultationTransportEnforcementWorker } from "./consultation-transport-enforcement.worker";
 
 @Module({
   imports: [AuthModule, DatabaseModule],
   controllers: [CoinWalletController, PaymentWebhookController, CoinPackageAdminController, ConsultationCoinRateAdminController, ConsultationBookingController, CustomerConsultationSessionController, PanditConsultationSessionController, CustomerConsultationNotificationController, PanditConsultationNotificationController, CustomerConsultationChatController, PanditConsultationChatController, CustomerConsultationMediaController, PanditConsultationMediaController],
-  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, ConsultationBillingWorker, ConsultationNotificationService, ConsultationChatService, OneHundredMsProviderService, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
+  providers: [CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, ConsultationBillingWorker, ConsultationNotificationService, ConsultationChatService, OneHundredMsProviderService, ConsultationTransportEnforcementWorker, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
   exports: [CoinWalletService, CoinPurchaseService, CoinCheckoutService],
 })
 export class CoinWalletModule {}
