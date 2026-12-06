@@ -7,7 +7,9 @@
     "start:dev": "nest start --watch",
     "build": "nest build",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "tsx src/database/migrate.ts"
+    "db:migrate": "tsx src/database/migrate.ts",
+    "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
+    "test": "tsx --test src/auth/*.spec.ts src/pandits/*.spec.ts src/payments/*.spec.ts src/coin-wallet/*.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

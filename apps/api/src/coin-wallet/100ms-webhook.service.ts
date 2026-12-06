@@ -1,0 +1,137 @@
+import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { timingSafeEqual } from "node:crypto";
+import { DatabaseService } from "../database/database.service";
+
+type ProviderEvent = {
+  id?: unknown;
+  type?: unknown;
+  data?: unknown;
+};
+
+type EventData = {
+  room_id?: unknown;
+  session_id?: unknown;
+  peer_id?: unknown;
+  user_id?: unknown;
+};
+
+function constantTimeSecretMatch(expected: string, received: string): boolean {
+  const left = Buffer.from(expected, "utf8");
+  const right = Buffer.from(received, "utf8");
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+@Injectable()
+export class OneHundredMsWebhookService {
+  constructor(private readonly db: DatabaseService) {}
+
+  async receive(input: { rawBody: Buffer; secretHeader: string }) {
+    const secret = process.env.KPFJ_100MS_WEBHOOK_SECRET;
+    if (!secret) {
+      throw new UnauthorizedException("Webhook authentication is not configured.");
+    }
+    if (!input.secretHeader || !constantTimeSecretMatch(secret, input.secretHeader)) {
+      throw new UnauthorizedException("Webhook authentication failed.");
+    }
+    if (!Buffer.isBuffer(input.rawBody) || input.rawBody.length === 0 || input.rawBody.length > 256 * 1024) {
+      throw new BadRequestException("Invalid webhook body.");
+    }
+
+    let event: ProviderEvent;
+    try {
+      event = JSON.parse(input.rawBody.toString("utf8")) as ProviderEvent;
+    } catch {
+      throw new BadRequestException("Invalid webhook JSON.");
+    }
+    if (typeof event.id !== "string" || event.id.length < 1 || event.id.length > 200 ||
+        typeof event.type !== "string" || event.type.length < 1 || event.type.length > 120 ||
+        !event.data || typeof event.data !== "object" || Array.isArray(event.data)) {
+      throw new BadRequestException("Invalid 100ms event envelope.");
+    }
+
+    const data = event.data as EventData;
+    const roomId = typeof data.room_id === "string" ? data.room_id.slice(0, 200) : null;
+    const providerSessionId = typeof data.session_id === "string" ? data.session_id.slice(0, 200) : null;
+    const peerId = typeof data.peer_id === "string" ? data.peer_id.slice(0, 200) : null;
+    const providerUserId = typeof data.user_id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.user_id)
+      ? data.user_id
+      : null;
+
+    const client = await this.db.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO consultation_100ms_webhook_events
+          (provider_event_id,event_type,provider_room_id,provider_session_id,provider_peer_id,provider_user_id,processed_at)
+         VALUES($1,$2,$3,$4,$5,$6,now())
+         ON CONFLICT(provider_event_id) DO NOTHING
+         RETURNING id`,
+        [event.id, event.type, roomId, providerSessionId, peerId, providerUserId],
+      );
+      if (!inserted.rows[0]) {
+        await client.query("COMMIT");
+        return { received: true, duplicate: true };
+      }
+
+      if (roomId && peerId && (event.type === "peer.join.success" || event.type === "peer.leave.success")) {
+        const session = await client.query<{ id: string }>(
+          "SELECT id FROM consultation_coin_sessions WHERE provider='100ms' AND provider_room_id=$1 FOR UPDATE",
+          [roomId],
+        );
+        if (session.rows[0]) {
+          if (event.type === "peer.join.success") {
+            await client.query(
+              `INSERT INTO consultation_100ms_participants(session_id,provider_peer_id,provider_user_id,presence_status,joined_at,left_at,updated_at)
+               VALUES($1,$2,$3,'joined',now(),NULL,now())
+               ON CONFLICT(session_id,provider_peer_id) DO UPDATE
+               SET provider_user_id=COALESCE(EXCLUDED.provider_user_id,consultation_100ms_participants.provider_user_id),
+                   presence_status='joined',joined_at=COALESCE(consultation_100ms_participants.joined_at,now()),
+                   left_at=NULL,updated_at=now()`,
+              [session.rows[0].id, peerId, providerUserId],
+            );
+          } else {
+            await client.query(
+              `INSERT INTO consultation_100ms_participants(session_id,provider_peer_id,provider_user_id,presence_status,left_at,updated_at)
+               VALUES($1,$2,$3,'left',now(),now())
+               ON CONFLICT(session_id,provider_peer_id) DO UPDATE
+               SET provider_user_id=COALESCE(EXCLUDED.provider_user_id,consultation_100ms_participants.provider_user_id),
+                   presence_status='left',left_at=now(),updated_at=now()`,
+              [session.rows[0].id, peerId, providerUserId],
+            );
+          }
+        }
+      }
+
+      // A peer leaving is not a consultation end: the other participant may still be present
+      // or the departing peer may reconnect. Only definitive session/room end events close it.
+      if (roomId && (event.type === "session.close.success" || event.type === "room.end.success")) {
+        const ended = await client.query<{ booking_id: string; id: string }>(
+          `UPDATE consultation_coin_sessions
+           SET status='ended',ended_at=COALESCE(ended_at,now()),
+               version=version+1,updated_at=now()
+           WHERE provider='100ms' AND provider_room_id=$1 AND status='active'
+           RETURNING id,booking_id`,
+          [roomId],
+        );
+        for (const session of ended.rows) {
+          await client.query(
+            "UPDATE bookings SET status='completed',updated_at=now() WHERE id=$1 AND status='in_progress'",
+            [session.booking_id],
+          );
+          await client.query(
+            "UPDATE consultation_100ms_participants SET presence_status='left',left_at=COALESCE(left_at,now()),updated_at=now() WHERE session_id=$1",
+            [session.id],
+          );
+        }
+      }
+
+      await client.query("COMMIT");
+      return { received: true, duplicate: false, eventType: event.type };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}

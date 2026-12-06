@@ -1,21 +1,62 @@
 const offerings = [
   {
+    featureKey: "jyotish",
+    number: "01",
     title: "ज्योतिष परामर्श",
-    description: "अनुभवी और सत्यापित ज्योतिषाचार्यों से व्यक्तिगत परामर्श।",
+    description: "सत्यापित ज्योतिषाचार्यों से व्यक्तिगत मार्गदर्शन और परामर्श।",
+    phase: "Phase 1",
   },
   {
-    title: "कुंडली एवं मुहूर्त",
-    description: "विशेषज्ञ द्वारा कुंडली अध्ययन और शुभ मुहूर्त पर मार्गदर्शन।",
+    featureKey: "kundli_manual",
+    number: "02",
+    title: "विशेषज्ञ कुंडली अध्ययन",
+    description: "अनुभवी विशेषज्ञ द्वारा जन्म विवरण के आधार पर कुंडली का अध्ययन।",
+    phase: "Phase 1",
   },
   {
-    title: "पूजा एवं पाठ",
-    description: "उपलब्धता के अनुसार सत्यापित पंडितों से पूजा और पाठ बुक करें।",
+    featureKey: "muhurat",
+    number: "03",
+    title: "मुहूर्त परामर्श",
+    description: "विवाह, गृह प्रवेश और महत्वपूर्ण कार्यों के लिए विशेषज्ञ सलाह।",
+    phase: "Phase 1",
+  },
+  {
+    featureKey: "puja_consultation",
+    number: "04",
+    title: "ऑनलाइन पूजा परामर्श",
+    description: "पूजा-विधि और आवश्यक तैयारियों के लिए ऑनलाइन मार्गदर्शन।",
+    phase: "Phase 1",
+  },
+  {
+    featureKey: "puja_bookings",
+    number: "05",
+    title: "पूजा एवं पाठ बुकिंग",
+    description: "केवल वहाँ बुकिंग जहाँ सत्यापित पंडित की उपलब्धता सुनिश्चित हो।",
+    phase: "Phase 1",
   },
 ];
 
-export default function HomePage() {
+async function getVisibleFeatureKeys(): Promise<Set<string> | null> {
+  const base = process.env.API_BASE_URL;
+  if (!base) return null;
+  try {
+    const response = await fetch(`${base.endsWith("/") ? base.slice(0, -1) : base}/website/features`, { cache: "no-store" });
+    if (!response.ok) return null;
+    const rows = await response.json();
+    return new Set(Array.isArray(rows) ? rows.map((item: { feature_key: string }) => item.feature_key) : []);
+  } catch { return null; }
+}
+
+export default async function HomePage() {
+  const visibleKeys = await getVisibleFeatureKeys();
+  const visibleOfferings = visibleKeys ? offerings.filter((item) => visibleKeys.has(item.featureKey)) : offerings;
   return (
     <main>
+      <div className="announcement">
+        <span>॥ श्री गणेशाय नमः ॥</span>
+        <span>सनातन ज्ञान • परंपरा • जिम्मेदार मार्गदर्शन</span>
+      </div>
+
       <header className="site-header">
         <a className="brand" href="/" aria-label="कर्म फल ज्योतिष होम">
           <span className="brand-mark" aria-hidden="true">ॐ</span>
@@ -26,51 +67,82 @@ export default function HomePage() {
         </a>
         <nav aria-label="मुख्य नेविगेशन">
           <a href="#services">सेवाएँ</a>
-          <a href="#about">हमारे बारे में</a>
-          <a className="nav-cta" href="#contact">संपर्क करें</a>
+          <a href="/login">ग्राहक लॉगिन</a>
+          <a href="#how-it-works">कैसे काम करता है</a>
+          <a href="#trust">हमारी प्राथमिकताएँ</a>
+          <a className="nav-cta" href="#contact">सहायता</a>
         </nav>
       </header>
 
       <section className="hero">
         <div className="hero-content">
           <p className="eyebrow">सनातन परंपरा • ज्ञान • मार्गदर्शन</p>
-          <h1>आस्था और परंपरा के साथ<br /><span>सही मार्गदर्शन की ओर</span></h1>
+          <h1>आपके कर्म, आपका मार्ग,<br /><span>आपका भविष्य।</span></h1>
           <p className="hero-copy">
-            ज्योतिष परामर्श, कुंडली अध्ययन, मुहूर्त और पूजा सेवाओं के लिए
-            सत्यापित विशेषज्ञों से जुड़ने का एक विश्वसनीय मंच।
+            ज्योतिष परामर्श, विशेषज्ञ कुंडली अध्ययन, शुभ मुहूर्त और पूजा सेवाओं
+            के लिए सत्यापित विशेषज्ञों से जुड़ने का एक पारदर्शी मंच।
           </p>
-          <a className="primary-button" href="#services">सेवाएँ देखें <span aria-hidden="true">→</span></a>
-          <p className="availability-note">ऑनलाइन सेवाएँ पूरे भारत में। ऑफलाइन सेवाएँ स्थानीय सत्यापित उपलब्धता के अनुसार।</p>
+          <div className="hero-actions">
+            <a className="primary-button" href="#services">सेवाएँ देखें <span aria-hidden="true">→</span></a>
+            <a className="secondary-button" href="#how-it-works">जानें कैसे काम करता है</a>
+          </div>
+          <p className="availability-note">
+            ऑनलाइन सेवाएँ पूरे भारत में। ऑफलाइन सेवाएँ स्थानीय सत्यापित उपलब्धता के अनुसार।
+          </p>
         </div>
-        <div className="mandala" aria-hidden="true">
-          <div className="mandala-ring"><div className="mandala-core">ॐ</div></div>
+        <div className="hero-art" aria-hidden="true">
+          <div className="mandala">
+            <div className="mandala-ring">
+              <div className="mandala-core">ॐ</div>
+            </div>
+          </div>
+          <span className="art-caption">धर्म • ज्ञान • कर्म</span>
         </div>
       </section>
 
-      <section className="services section-wrap" id="services">
+      <section className="section-wrap" id="services">
         <div className="section-heading">
           <p className="eyebrow">हमारी सेवाएँ</p>
-          <h2>परंपरा से जुड़ी सेवाएँ, स्पष्ट जानकारी के साथ</h2>
+          <h2>विश्वास के साथ चुनी हुई सेवाएँ</h2>
+          <p>हर सेवा की उपलब्धता, शुल्क और प्रक्रिया स्पष्ट रूप से बताई जाएगी।</p>
         </div>
         <div className="service-grid">
-          {offerings.map((item, index) => (
-            <article className="service-card" key={item.title}>
-              <span className="service-number">0{index + 1}</span>
+          {visibleOfferings.map((item) => (
+            <article className="service-card" key={item.number}>
+              <div className="service-card-top">
+                <span className="service-number">{item.number}</span>
+                <span className="phase-tag">{item.phase}</span>
+              </div>
               <h3>{item.title}</h3>
               <p>{item.description}</p>
-              <span className="card-arrow" aria-hidden="true">↗</span>
+              <a className="card-link" href="#contact">जानकारी प्राप्त करें <span aria-hidden="true">↗</span></a>
             </article>
           ))}
         </div>
       </section>
 
-      <section className="trust-band" id="about">
-        <p>विश्वास • पारदर्शिता • सत्यापन</p>
-        <h2>हर सेवा में स्पष्टता और जिम्मेदारी</h2>
-        <span>पंडित सत्यापन, पारदर्शी शुल्क और सेवा उपलब्धता की स्पष्ट जानकारी हमारी प्राथमिकता है।</span>
+      <section className="process-band" id="how-it-works">
+        <p className="eyebrow">सरल और पारदर्शी प्रक्रिया</p>
+        <h2>सही सेवा चुनें, स्पष्ट जानकारी पाएँ</h2>
+        <div className="process-steps">
+          <div><span>१</span><strong>सेवा चुनें</strong><small>अपनी आवश्यकता के अनुसार</small></div>
+          <div><span>२</span><strong>विशेषज्ञ से जुड़ें</strong><small>सत्यापन और उपलब्धता के आधार पर</small></div>
+          <div><span>३</span><strong>सेवा पूरी करें</strong><small>शुल्क और प्रक्रिया की स्पष्टता के साथ</small></div>
+        </div>
       </section>
 
-      <section className="trust-band" id="contact">\n        <p>संपर्क एवं सहायता</p>\n        <h2>हमारी सेवाएँ व्यवस्थित रूप से तैयार की जा रही हैं</h2>\n        <span>सेवा बुकिंग और सहायता चैनल सक्रिय होने पर यहाँ आधिकारिक संपर्क विवरण प्रकाशित किए जाएँगे।</span>\n      </section>\n\n      <footer className="site-footer">
+      <section className="trust-band" id="trust">
+        <p className="eyebrow">हमारी प्राथमिकताएँ</p>
+        <h2>आस्था के साथ जिम्मेदारी भी</h2>
+        <p>विशेषज्ञ सत्यापन • पारदर्शी शुल्क • स्पष्ट उपलब्धता • सुरक्षित भुगतान</p>
+      </section>
+
+      <section className="contact-band" id="contact">
+        <h2>सहायता और जानकारी</h2>
+        <p>सेवाएँ और सहायता चैनल चरणबद्ध तरीके से सक्रिय किए जा रहे हैं।</p>
+      </section>
+
+      <footer className="site-footer">
         <span>© {new Date().getFullYear()} कर्म फल ज्योतिष</span>
         <span>श्रद्धा के साथ, जिम्मेदारी से।</span>
       </footer>
