@@ -7,7 +7,7 @@ const SOURCES = [
 ] as const;
 const PLANETS = new Set(["sun","moon","mercury","venus","earth","mars","jupiter","saturn","uranus","neptune","pluto"]);
 
-type Observation = { source: "NASA_JPL" | "IMD_IAE"; version: string; planets: Record<string, number> };
+type Observation = { source: "NASA_JPL" | "IMD_IAE"; version: string; referenceUrl: string; planets: Record<string, number> };
 
 function normalizeLongitude(value: unknown, name: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value >= 360) {
@@ -34,7 +34,7 @@ export class EphemerisResearchService {
   async compare(actorId: string, input: {
     epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown;
     latitude?: unknown; longitude?: unknown; elevationMeters?: unknown;
-    locationReferenceId?: unknown; frame?: unknown; ayanamsha?: unknown;
+    locationReferenceId?: unknown; frame?: unknown; longitudeType?: unknown; ayanamsha?: unknown;
     jplVersion?: unknown; indianVersion?: unknown; observations?: unknown; notes?: unknown;
   }) {
     if (typeof input.epochJulianDate !== "number" || !Number.isFinite(input.epochJulianDate) || input.epochJulianDate < 1000000 || input.epochJulianDate > 3000000) {
@@ -43,6 +43,7 @@ export class EphemerisResearchService {
     if (!["UTC","TT","TDB"].includes(String(input.timeScale))) throw new BadRequestException("A supported time scale (UTC, TT or TDB) is required.");
     if (!["geocentric","topocentric"].includes(String(input.coordinateOrigin))) throw new BadRequestException("Coordinate origin must be geocentric or topocentric.");
     if (!["tropical","sidereal"].includes(String(input.frame))) throw new BadRequestException("Frame must be tropical or sidereal.");
+    if (!["apparent","astrometric","geometric"].includes(String(input.longitudeType))) throw new BadRequestException("Longitude type must be apparent, astrometric or geometric.");
     if (input.frame === "sidereal" && (typeof input.ayanamsha !== "string" || input.ayanamsha.trim().length < 2 || input.ayanamsha.length > 80)) {
       throw new BadRequestException("Sidereal comparisons must name the ayanamsha explicitly.");
     }
@@ -75,6 +76,11 @@ export class EphemerisResearchService {
     const jpl = observations.find((item) => item?.source === "NASA_JPL");
     const indian = observations.find((item) => item?.source === "IMD_IAE");
     if (!jpl || !indian || jpl.version !== jplVersion || indian.version !== indianVersion) throw new BadRequestException("Provide one matching NASA_JPL and one IMD_IAE observation with declared versions.");
+    for (const source of [jpl,indian]) {
+      let reference: URL;
+      try { reference = new URL(source.referenceUrl); } catch { throw new BadRequestException("Each source observation requires its original evidence URL."); }
+      if (reference.protocol !== "https:") throw new BadRequestException("Source evidence URLs must use HTTPS.");
+    }
     const normalizePlanets = (source: Observation) => {
       if (!source.planets || typeof source.planets !== "object" || Array.isArray(source.planets)) throw new BadRequestException("Each source must provide a planet-longitude map.");
       const entries = Object.entries(source.planets);
@@ -110,12 +116,12 @@ export class EphemerisResearchService {
     const saved = await this.database.query<{ id: string; created_at: string }>(
       `INSERT INTO ephemeris_research_comparisons
         (epoch_julian_date,time_scale,coordinate_origin,latitude,longitude,elevation_meters,location_reference_id,
-         frame,ayanamsha,jpl_ephemeris_id,jpl_ephemeris_version,indian_ephemeris_id,indian_ephemeris_version,
+         frame,longitude_type,ayanamsha,jpl_ephemeris_id,jpl_ephemeris_version,indian_ephemeris_id,indian_ephemeris_version,
          observations,angular_differences,notes,created_by_user_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'NASA_JPL',$10,'IMD_IAE',$11,$12::jsonb,$13::jsonb,$14,$15)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'NASA_JPL',$11,'IMD_IAE',$12,$13::jsonb,$14::jsonb,$15,$16)
        RETURNING id,created_at`,
       [input.epochJulianDate,input.timeScale,input.coordinateOrigin,topocentric?resolvedLatitude:null,topocentric?resolvedLongitude:null,
-       topocentric?resolvedElevation:null,input.locationReferenceId??null,input.frame,
+       topocentric?resolvedElevation:null,input.locationReferenceId??null,input.frame,input.longitudeType,
        input.frame==="sidereal"?String(input.ayanamsha).trim():null,jplVersion,indianVersion,JSON.stringify(payload),
        JSON.stringify(differences),notes,actorId],
     );
@@ -124,7 +130,7 @@ export class EphemerisResearchService {
       [actorId, saved.rows[0].id, JSON.stringify({ jplVersion, indianVersion, frame: input.frame, timeScale: input.timeScale })],
     );
     return { id: saved.rows[0].id, epochJulianDate: input.epochJulianDate, timeScale: input.timeScale,
-      coordinateOrigin: input.coordinateOrigin, frame: input.frame, ayanamsha: input.frame==="sidereal"?input.ayanamsha:null,
+      coordinateOrigin: input.coordinateOrigin, frame: input.frame, longitudeType: input.longitudeType, ayanamsha: input.frame==="sidereal"?input.ayanamsha:null,
       observations: payload, differences, createdAt: saved.rows[0].created_at,
       calculationPerformed: false, provenanceRequired: true };
   }
@@ -133,7 +139,7 @@ export class EphemerisResearchService {
     const safeLimit = Number.isInteger(limit) ? Math.min(100, Math.max(1, limit)) : 50;
     const result = await this.database.query(
       `SELECT id,epoch_julian_date AS "epochJulianDate",time_scale AS "timeScale",coordinate_origin AS "coordinateOrigin",
-              latitude,longitude,elevation_meters AS "elevationMeters",frame,ayanamsha,
+              latitude,longitude,elevation_meters AS "elevationMeters",frame,longitude_type AS "longitudeType",ayanamsha,
               jpl_ephemeris_version AS "jplVersion",indian_ephemeris_version AS "indianVersion",
               angular_differences AS differences,notes,created_by_user_id AS "createdByUserId",created_at AS "createdAt"
          FROM ephemeris_research_comparisons
