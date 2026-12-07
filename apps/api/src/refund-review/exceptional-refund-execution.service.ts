@@ -20,7 +20,7 @@ export class ExceptionalRefundExecutionService {
     }
   }
 
-  private async credentials(provider:Provider) {
+  private async credentials(provider:Provider):Promise<{baseUrl:string;headers:Record<string,string>}> {
     if(provider==="cashfree") {
       const clientId=process.env.CASHFREE_CLIENT_ID, clientSecret=process.env.CASHFREE_CLIENT_SECRET;
       const environment=process.env.CASHFREE_ENVIRONMENT??"sandbox";
