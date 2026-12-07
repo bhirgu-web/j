@@ -38,7 +38,8 @@ test("compares matching source observations and persists reproducible provenance
   assert.equal(result.differences.sun.absoluteDifferenceDegrees, 0.1);
   assert.equal(result.differences.moon.signedDifferenceDegrees, -0.2);
   assert.ok(mock.calls.some((call) => call.sql.includes("ephemeris_research_comparisons")));
-  assert.equal(mock.calls[0].values[15], "researcher-id");
+  const insert = mock.calls.find((call) => call.sql.includes("INSERT INTO ephemeris_research_comparisons"));
+  assert.equal(insert?.values[15], "researcher-id");
 });
 
 test("rejects an invalid Julian Date, mismatched planets and invalid longitude", async () => {
