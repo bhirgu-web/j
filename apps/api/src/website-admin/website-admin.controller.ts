@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards, SetMetadata } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Put, Req, UseGuards, SetMetadata } from "@nestjs/common";
 import { AdminAuthGuard } from "../auth/admin-auth.guard";
 import { AdminPermissionGuard, ADMIN_PERMISSION_KEY } from "../auth/admin-permission.guard";
 import { WebsiteAdminService } from "./website-admin.service";
@@ -47,4 +47,10 @@ export class WebsiteAdminController {
   updateFeature(@Req() request: { adminUser: { id:string } }, @Param("key") key:string, @Body() body: { isEnabled?: unknown; isVisible?: unknown }) {
     return this.website.updateFeature(request.adminUser.id,key,body);
   }
+  @Put("pages/:id/sections")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "content:manage")
+  saveSections(@Req() request: { adminUser:{id:string} }, @Param("id") id:string, @Body() body: { sections?: unknown }) {
+    return this.website.saveSections(request.adminUser.id, id, body.sections);
+  }
+
 }
