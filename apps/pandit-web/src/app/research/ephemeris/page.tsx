@@ -6,7 +6,7 @@ type IndianImport = {id:string;edition:string;sourcePage:number;sourceTable:stri
 type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; placeLabel:string; indianSourcePage:string|null; indianSourceTable:string|null; frame:string; referenceEpoch:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
 const sample = "[]";
 export default function EphemerisResearchPage(){
- const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]),[indianImports,setIndianImports]=useState<IndianImport[]>([]);
+ const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]),[indianImports,setIndianImports]=useState<IndianImport[]>([]),[indianImportId,setIndianImportId]=useState("");
  const [jd,setJd]=useState("2461041.5"),[timeScale,setTimeScale]=useState("TT"),[origin,setOrigin]=useState("geocentric");
  const [frame,setFrame]=useState("tropical"),[referenceEpoch,setReferenceEpoch]=useState("J2000.5"),[longitudeType,setLongitudeType]=useState("apparent"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
  const [jplVersion,setJplVersion]=useState("JPL_HORIZONS_CURRENT"),[indianVersion,setIndianVersion]=useState("IAE-2027"),[observations,setObservations]=useState(sample),[notes,setNotes]=useState("");
@@ -45,7 +45,7 @@ export default function EphemerisResearchPage(){
    const parsed=JSON.parse(observations);
    const response=await fetch("/api/pandit/research/ephemeris/compare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
     epochJulianDate:Number(jd),timeScale,coordinateOrigin:origin,frame,referenceEpoch,longitudeType,ayanamsha:frame==="sidereal"?ayanamsha:undefined,
-    locationReferenceId:placeId,jplVersion,indianVersion,observations:parsed,notes
+    locationReferenceId:placeId,jplVersion,indianVersion,indianImportId:indianImportId||undefined,observations:parsed,notes
    })});
    const data=await response.json();if(!response.ok)throw new Error(data.message??"Comparison save nahi hua.");
    setNotice("Research comparison save ho gaya. यह input observations की तुलना है, live planetary calculation नहीं।");await load();
@@ -74,6 +74,7 @@ export default function EphemerisResearchPage(){
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
     <label>NASA/JPL Ephemeris<select value={jplVersion} onChange={e=>setJplVersion(e.target.value)} style={field}><option>JPL_HORIZONS_CURRENT</option><option>DE440</option><option>DE441</option></select></label>
     <label>Indian Ephemeris edition<input value={indianVersion} onChange={e=>setIndianVersion(e.target.value)} required style={field}/></label>
+    <label>Verified IMD IAE source row<select value={indianImportId} onChange={e=>{const id=e.target.value;setIndianImportId(id);const row=indianImports.find(x=>x.id===id);if(row){setIndianVersion(row.edition);setJd(String(row.epochJulianDate));setTimeScale(row.timeScale);setFrame(row.frame);setReferenceEpoch(row.referenceEpoch);setLongitudeType(row.longitudeType);}}} style={field}><option value="">Select verified IAE import…</option>{indianImports.map(x=><option key={x.id} value={x.id}>{x.edition} · JD {x.epochJulianDate} · p.{x.sourcePage} · {x.sourceTable}</option>)}</select></label>
    </div>
    <button type="button" disabled={jplBusy} onClick={fetchJpl} style={{...field,background:"#e9e1d4",fontWeight:800,cursor:"pointer"}}>{jplBusy?"Fetching from JPL…":"Fetch live NASA/JPL positions"}</button>
    <label>NASA/JPL + IMD/PAC source observations (JSON)<textarea rows={11} value={observations} onChange={e=>setObservations(e.target.value)} placeholder="Fetch JPL first, then add IMD/PAC observation with matching metadata" style={{...field,fontFamily:"monospace",fontSize:12}}/></label>
