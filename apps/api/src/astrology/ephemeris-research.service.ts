@@ -197,8 +197,8 @@ export class EphemerisResearchService {
       throw new BadRequestException("The annual Indian Astronomical Ephemeris comparison is geocentric. Keep the selected birth place for local chart context; do not compare it against topocentric JPL values.");
     }
     const indianImportId = typeof input.indianImportId === "string" ? input.indianImportId : "";
-    if (indianVersion.startsWith("IAE-") && !indianImportId) {
-      throw new BadRequestException("IAE editions must be selected from a Super Admin-verified source import; manually typed IAE values are not accepted.");
+    if (!indianImportId) {
+      throw new BadRequestException("Select a Super Admin-verified IMD/PAC source import. Manually typed Indian ephemeris values are not accepted for saved comparisons.");
     }
     if (!Array.isArray(input.observations) || (indianImportId ? input.observations.length < 1 || input.observations.length > 2 : input.observations.length !== 2)) {
       throw new BadRequestException("Provide the NASA/JPL observation and a verified IAE source import.");
