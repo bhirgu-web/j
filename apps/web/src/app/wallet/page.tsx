@@ -158,10 +158,10 @@ export default function WalletPage(){
        {refundSources.capturedRecharges.map(p=><option key={p.paymentAttemptId} value={p.paymentId+"|"+p.paymentAttemptId}>{p.provider.toUpperCase()} · {money(p.capturedAmountRupees)} · {p.providerPaymentId}</option>)}
       </select>
      </label>
-     <label>Consultation debit
+     <label>Consultation session (सभी debit का कुल)
       <select required value={refundDebit} onChange={e=>{const value=e.target.value;setRefundDebit(value);const d=refundSources.consultationDebits.find(x=>x.transactionId===value);setRefundAmount(d?(d.amountPaise/100).toFixed(2):"");}}>
        <option value="">Consultation debit चुनें</option>
-       {refundSources.consultationDebits.map(d=><option key={d.transactionId} value={d.transactionId}>{money(d.amountRupees)} · {d.reason} · {new Date(d.createdAt).toLocaleString("hi-IN")}</option>)}
+       {refundSources.consultationDebits.map(d=><option key={d.transactionId} value={d.transactionId}>{money(d.amountRupees)} · Booking {d.bookingId} · {new Date(d.createdAt).toLocaleString("hi-IN")}</option>)}
       </select>
      </label>
      <label>Claim amount (₹)<input type="number" min="0.01" step="0.01" max={refundSources.consultationDebits.find(x=>x.transactionId===refundDebit)?.amountRupees??undefined} required value={refundAmount} onChange={e=>setRefundAmount(e.target.value)} /></label>
