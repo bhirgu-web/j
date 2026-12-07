@@ -3,12 +3,17 @@ import { test } from "node:test";
 import { DatabaseService } from "../database/database.service";
 import { InrWalletService } from "./inr-wallet.service";
 
+const nextBillingPeriodEndAt = new Date("2026-12-07T12:01:00.000Z");
+const initialLastBilledAt = new Date(nextBillingPeriodEndAt.getTime() - 60_000);
+
 function makeWalletService(initialBalancePaise: number) {
   let balance = initialBalancePaise;
   const ledger = new Map<string, Record<string, unknown>>();
+  const statements: string[] = [];
   let transactionCounter = 0;
   const client = {
     async query(sql: string, values: unknown[] = []) {
+      statements.push(sql);
       if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [], rowCount: 0 };
       if (sql.includes("FROM bookings WHERE id=$1")) {
         return { rows: [{ customer_id: "customer-1", status: "in_progress" }], rowCount: 1 };
@@ -18,7 +23,7 @@ function makeWalletService(initialBalancePaise: number) {
         return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
       }
       if (sql.includes("FROM consultation_coin_sessions")) {
-        return { rows: [{ id: "session-1", inr_rate_snapshot: { currency: "INR", pricingMethod: "per_minute", pricePaise: 1000 } }], rowCount: 1 };
+        return { rows: [{ id: "session-1", inr_rate_snapshot: { currency: "INR", pricingMethod: "per_minute", pricePaise: 1000 }, last_billed_at: initialLastBilledAt }], rowCount: 1 };
       }
       if (sql.includes("FROM inr_wallets WHERE customer_id=$1")) {
         return {
@@ -52,14 +57,14 @@ function makeWalletService(initialBalancePaise: number) {
     getPool: () => ({ connect: async () => client }),
     query: async () => ({ rows: [], rowCount: 0 }),
   } as unknown as DatabaseService;
-  return { service: new InrWalletService(database), getBalance: () => balance };
+  return { service: new InrWalletService(database), getBalance: () => balance, statements };
 }
 
 test("per-minute debit deducts exact integer paise", async () => {
   const fixture = makeWalletService(50000);
   const result = await fixture.service.debitConsultationMinute({
     customerId: "customer-1", bookingId: "booking-1", amountPaise: 1000,
-    idempotencyKey: "session-1-minute-1",
+    idempotencyKey: "session-1-minute-1", billingPeriodEndAt: nextBillingPeriodEndAt,
   });
   assert.equal(result.debitedPaise, 1000);
   assert.equal(result.balanceAfterPaise, 49000);
@@ -67,6 +72,7 @@ test("per-minute debit deducts exact integer paise", async () => {
   assert.equal(result.duplicate, false);
   assert.equal(result.stopRequired, false);
   assert.equal(fixture.getBalance(), 49000);
+  assert.ok(fixture.statements.some((sql)=>sql.includes("UPDATE consultation_coin_sessions SET last_billed_at")));
 });
 
 test("repeated minute debit with the same key is not charged twice", async () => {
@@ -103,7 +109,7 @@ test("invalid paise amount is rejected before database access", async () => {
   await assert.rejects(
     service.debitConsultationMinute({
       customerId: "customer-1", bookingId: "booking-1", amountPaise: 0,
-      idempotencyKey: "session-1-minute-1",
+      idempotencyKey: "session-1-minute-1", billingPeriodEndAt: nextBillingPeriodEndAt,
     }),
     /positive integer number of paise/,
   );
