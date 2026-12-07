@@ -34,7 +34,7 @@ export class WebsiteAdminController {
 
   @Patch("pages/:id")
   @SetMetadata(ADMIN_PERMISSION_KEY, "content:manage")
-  updatePage(@Req() request: { adminUser:{id:string} }, @Param("id") id:string, @Body() body: { status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown }) {
+  updatePage(@Req() request: { adminUser:{id:string} }, @Param("id") id:string, @Body() body: { status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown; seoTitleHi?:unknown; seoDescriptionHi?:unknown; seoTitleEn?:unknown; seoDescriptionEn?:unknown }) {
     return this.website.updatePage(request.adminUser.id,id,body);
   }
 
