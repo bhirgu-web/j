@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { BadRequestException } from "@nestjs/common";
-import { EphemerisResearchService } from "./ephemeris-research.service";
+import { EphemerisResearchService, parseHorizonsLongitude } from "./ephemeris-research.service";
 
 function mockDatabase() {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
@@ -53,4 +53,13 @@ test("rejects an invalid Julian Date, mismatched planets and invalid longitude",
 test("sidereal observations require explicit ayanamsha", async () => {
   const service = new EphemerisResearchService(mockDatabase().database);
   await assert.rejects(() => service.compare("user", { ...valid, frame: "sidereal" }), BadRequestException);
+});
+
+test("parses JPL Horizons CSV observer ecliptic longitude", () => {
+  const raw = "header\\n$$SOE\\n2461041.500000000,*,*,280.125000000,0.125000000\\n$$EOE\\nfooter";
+  assert.equal(parseHorizonsLongitude(raw,"Sun"),280.125);
+});
+test("rejects malformed JPL Horizons ephemeris output", () => {
+  assert.throws(() => parseHorizonsLongitude("no ephemeris","Moon"),BadRequestException);
+  assert.throws(() => parseHorizonsLongitude("$$SOE\\n2461041.5,*,*,360,0\\n$$EOE","Moon"),BadRequestException);
 });
