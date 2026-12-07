@@ -229,14 +229,14 @@ export class InrWalletService {
         throw new ConflictException("A matching captured INR recharge payment could not be verified.");
       }
 
-      const attemptResult = await client.query<{ id: string; provider: string; status: string }>(
-        `SELECT id,provider,status FROM payment_attempts
+      const attemptResult = await client.query<{ id: string; provider: string; status: string; provider_payment_id: string | null }>(
+        `SELECT id,provider,status,provider_payment_id FROM payment_attempts
          WHERE payment_id=$1 AND status='captured'
          ORDER BY completed_at DESC NULLS LAST,created_at DESC LIMIT 1 FOR UPDATE`,
         [payment.id],
       );
       const attempt = attemptResult.rows[0];
-      if (!attempt || !["cashfree", "razorpay"].includes(attempt.provider)) {
+      if (!attempt || !["cashfree", "razorpay"].includes(attempt.provider) || !attempt.provider_payment_id) {
         throw new ConflictException("The original captured payment provider could not be verified.");
       }
 
@@ -320,6 +320,7 @@ export class InrWalletService {
           balanceAfterPaise: Number(existing.balance_after_paise),
           balanceAfterRupees: Number(existing.balance_after_paise) / 100,
           duplicate: true, stopRequired: BigInt(existing.balance_after_paise) < BigInt(input.amountPaise),
+          stopReason: BigInt(existing.balance_after_paise) < BigInt(input.amountPaise) ? "balance_insufficient_for_next_minute" : null,
         };
       }
       if (booking.status !== "in_progress") {
@@ -361,8 +362,8 @@ export class InrWalletService {
       return {
         transactionId: inserted.rows[0].id, debitedPaise: input.amountPaise,
         balanceAfterPaise: Number(nextBalance), balanceAfterRupees: Number(nextBalance) / 100,
-        duplicate: false, stopRequired: nextBalance === 0n,
-        stopReason: nextBalance === 0n ? "balance_exhausted" : null,
+        duplicate: false, stopRequired: nextBalance < BigInt(input.amountPaise),
+        stopReason: nextBalance < BigInt(input.amountPaise) ? "balance_insufficient_for_next_minute" : null,
       };
     } catch (error) {
       await client.query("ROLLBACK");
