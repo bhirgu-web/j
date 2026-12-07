@@ -11,6 +11,7 @@ CREATE TABLE exceptional_consultation_refund_cases (
   original_provider_order_id text NOT NULL,
   original_provider_payment_id text NOT NULL,
   captured_amount_snapshot_paise bigint NOT NULL CHECK (captured_amount_snapshot_paise > 0),
+  booking_id uuid NOT NULL REFERENCES bookings(id) ON DELETE RESTRICT,
   consultation_transaction_id uuid NOT NULL REFERENCES inr_wallet_transactions(id) ON DELETE RESTRICT,
   requested_amount_paise bigint NOT NULL CHECK (requested_amount_paise > 0),
   approved_amount_paise bigint NOT NULL DEFAULT 0 CHECK (approved_amount_paise >= 0),
@@ -43,7 +44,7 @@ CREATE INDEX exceptional_consultation_refund_cases_queue_idx
 CREATE INDEX exceptional_consultation_refund_cases_customer_idx
   ON exceptional_consultation_refund_cases(customer_id, created_at DESC);
 CREATE UNIQUE INDEX exceptional_consultation_refund_cases_active_payment_idx
-  ON exceptional_consultation_refund_cases(payment_id)
+  ON exceptional_consultation_refund_cases(payment_id,booking_id)
   WHERE status IN ('submitted','in_review');
 
 CREATE OR REPLACE FUNCTION guard_exceptional_consultation_refund_case()
@@ -54,6 +55,7 @@ DECLARE
   v_txn inr_wallet_transactions%ROWTYPE;
   v_payment payments%ROWTYPE;
   v_attempt payment_attempts%ROWTYPE;
+  v_consultation_total bigint;
   v_reserved bigint;
   v_role boolean;
 BEGIN
@@ -63,8 +65,16 @@ BEGIN
     IF NOT FOUND OR v_txn.customer_id <> NEW.customer_id
        OR v_txn.direction <> 'debit'
        OR v_txn.reason NOT IN ('consultation_minute','consultation_fixed')
-       OR NEW.requested_amount_paise > v_txn.amount_paise THEN
+       OR v_txn.booking_id IS DISTINCT FROM NEW.booking_id THEN
       RAISE EXCEPTION 'Exceptional case must reference the same customer\x27s consultation debit.' USING ERRCODE = '23514';
+    END IF;
+
+    SELECT COALESCE(SUM(amount_paise),0) INTO v_consultation_total
+      FROM inr_wallet_transactions
+      WHERE customer_id=NEW.customer_id AND booking_id=NEW.booking_id
+        AND direction='debit' AND reason IN ('consultation_minute','consultation_fixed');
+    IF NEW.requested_amount_paise > v_consultation_total THEN
+      RAISE EXCEPTION 'Exceptional amount exceeds total consultation debits for this booking.' USING ERRCODE = '23514';
     END IF;
 
     SELECT * INTO v_payment FROM payments
@@ -99,6 +109,7 @@ BEGIN
         'requested_amount_paise', NEW.requested_amount_paise,
         'payment_id', NEW.payment_id,
         'payment_attempt_id', NEW.payment_attempt_id,
+        'booking_id', NEW.booking_id,
         'consultation_transaction_id', NEW.consultation_transaction_id
       )
     );
@@ -116,6 +127,7 @@ BEGIN
      OR NEW.original_provider_order_id <> OLD.original_provider_order_id
      OR NEW.original_provider_payment_id <> OLD.original_provider_payment_id
      OR NEW.captured_amount_snapshot_paise <> OLD.captured_amount_snapshot_paise
+     OR NEW.booking_id <> OLD.booking_id
      OR NEW.consultation_transaction_id <> OLD.consultation_transaction_id
      OR NEW.requested_amount_paise <> OLD.requested_amount_paise
      OR NEW.reason <> OLD.reason
@@ -209,6 +221,7 @@ BEGIN
       'approved_amount_paise', NEW.approved_amount_paise,
       'payment_id', NEW.payment_id,
       'payment_attempt_id', NEW.payment_attempt_id,
+      'booking_id', NEW.booking_id,
       'consultation_transaction_id', NEW.consultation_transaction_id,
       'review_reason', NEW.review_reason
     )
