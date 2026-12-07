@@ -62,7 +62,8 @@ BEGIN
       WHERE id = NEW.consultation_transaction_id FOR SHARE;
     IF NOT FOUND OR v_txn.customer_id <> NEW.customer_id
        OR v_txn.direction <> 'debit'
-       OR v_txn.reason NOT IN ('consultation_minute','consultation_fixed') THEN
+       OR v_txn.reason NOT IN ('consultation_minute','consultation_fixed')
+       OR NEW.requested_amount_paise > v_txn.amount_paise THEN
       RAISE EXCEPTION 'Exceptional case must reference the same customer\x27s consultation debit.' USING ERRCODE = '23514';
     END IF;
 
@@ -152,10 +153,20 @@ BEGIN
          OR NEW.review_reason IS NULL OR length(trim(NEW.review_reason)) < 10 THEN
         RAISE EXCEPTION 'A Super Admin decision requires reviewer, timestamp and reason.' USING ERRCODE = '23514';
       END IF;
-      SELECT COALESCE(SUM(amount_paise),0) INTO v_reserved
-      FROM payment_refunds
-      WHERE payment_id = NEW.payment_id
-        AND status IN ('created','pending','needs_reconciliation','processed');
+      SELECT
+        COALESCE((
+          SELECT SUM(amount_paise) FROM payment_refunds
+          WHERE payment_id = NEW.payment_id
+            AND status IN ('created','pending','needs_reconciliation','processed')
+        ),0)
+        +
+        COALESCE((
+          SELECT SUM(approved_amount_paise) FROM exceptional_consultation_refund_cases
+          WHERE payment_id = NEW.payment_id
+            AND status IN ('approved','partially_approved')
+            AND id <> NEW.id
+        ),0)
+      INTO v_reserved;
       IF v_reserved + NEW.approved_amount_paise > NEW.captured_amount_snapshot_paise THEN
         RAISE EXCEPTION 'Approved exceptional amount exceeds unreserved verified capture.' USING ERRCODE = '23514';
       END IF;
