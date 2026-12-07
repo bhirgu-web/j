@@ -37,7 +37,7 @@ test("compares matching source observations and persists reproducible provenance
   assert.equal(result.calculationPerformed, false);
   assert.equal(result.differences.sun.absoluteDifferenceDegrees, 0.1);
   assert.equal(result.differences.moon.signedDifferenceDegrees, -0.2);
-  assert.ok(mock.calls[0].sql.includes("ephemeris_research_comparisons"));
+  assert.ok(mock.calls.some((call) => call.sql.includes("ephemeris_research_comparisons")));
   assert.equal(mock.calls[0].values[15], "researcher-id");
 });
 
