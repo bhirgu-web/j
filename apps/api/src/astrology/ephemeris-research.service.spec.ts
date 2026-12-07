@@ -13,10 +13,10 @@ function mockDatabase() {
 }
 const valid = {
   epochJulianDate: 2461041.5, timeScale: "UTC", coordinateOrigin: "geocentric",
-  frame: "tropical", jplVersion: "DE440", indianVersion: "IAE-2026",
+  frame: "tropical", longitudeType: "geometric", jplVersion: "DE440", indianVersion: "IAE-2026",
   observations: [
-    { source: "NASA_JPL", version: "DE440", planets: { sun: 280.1, moon: 10.2, mars: 120.5 } },
-    { source: "IMD_IAE", version: "IAE-2026", planets: { sun: 280.0, moon: 10.4, mars: 120.0 } },
+    { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", planets: { sun: 280.1, moon: 10.2, mars: 120.5 } },
+    { source: "IMD_IAE", version: "IAE-2026", referenceUrl: "https://mausam.imd.gov.in/", planets: { sun: 280.0, moon: 10.4, mars: 120.0 } },
   ],
 };
 
@@ -43,10 +43,10 @@ test("rejects an invalid Julian Date, mismatched planets and invalid longitude",
   const service = new EphemerisResearchService(mockDatabase().database);
   await assert.rejects(() => service.compare("user", { ...valid, epochJulianDate: Number.NaN }), BadRequestException);
   await assert.rejects(() => service.compare("user", { ...valid, observations: [
-    valid.observations[0], { source: "IMD_IAE", version: "IAE-2026", planets: { moon: 10.4 } },
+    valid.observations[0], { source: "IMD_IAE", version: "IAE-2026", referenceUrl: "https://mausam.imd.gov.in/", planets: { moon: 10.4 } },
   ] }), BadRequestException);
   await assert.rejects(() => service.compare("user", { ...valid, observations: [
-    { source: "NASA_JPL", version: "DE440", planets: { sun: 360 } }, valid.observations[1],
+    { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", planets: { sun: 360 } }, valid.observations[1],
   ] }), BadRequestException);
 });
 
