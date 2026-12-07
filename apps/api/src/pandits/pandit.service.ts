@@ -234,7 +234,7 @@ async listMyConsultationBookings(userId:string){
   const result=await this.db.query(
    `SELECT b.id,b.booking_number,b.status,b.service_id,s.name AS service_name,
      b.customer_id,u.display_name AS customer_name,b.consultation_mode,
-     b.minimum_start_balance_coins,b.coin_rate_snapshot,b.scheduled_at,
+     b.inr_rate_id,b.inr_rate_snapshot,b.currency,b.scheduled_at,
      b.customer_timezone,b.customer_notes,b.created_at
     FROM bookings b
     JOIN pandit_profiles p ON p.id=b.pandit_profile_id
