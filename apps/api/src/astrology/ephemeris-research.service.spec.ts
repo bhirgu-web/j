@@ -116,3 +116,17 @@ test("converts verified elevation metres to JPL SITE_COORD kilometres for topoce
     globalThis.fetch = originalFetch;
   }
 });
+
+test("blocks live JPL comparison when caller labels ecliptic-of-date data as J2000.5", async () => {
+  const service = new EphemerisResearchService(mockDatabase().database);
+  await assert.rejects(
+    () => service.compare("researcher-id", {
+      ...valid, jplVersion:"JPL_HORIZONS_CURRENT", referenceEpoch:"J2000.5",
+      observations:[
+        {...valid.observations[0],version:"JPL_HORIZONS_CURRENT",referenceEpoch:"J2000.5"},
+        {...valid.observations[1],referenceEpoch:"J2000.5"},
+      ],
+    }),
+    BadRequestException,
+  );
+});
