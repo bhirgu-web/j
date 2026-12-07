@@ -47,7 +47,7 @@ test("stops and marks booking complete when wallet cannot fund the next minute",
  assert.equal(result.stopped,1);
  assert.equal(calls.length,1);
  assert.ok(statements.some(x=>x.sql.includes("SET status='ended'")&&x.values.includes("balance_exhausted")));
- assert.ok(statements.some(x=>x.sql.includes("'balance_exhausted'")));
+ assert.ok(statements.some(x=>x.values.includes("balance_exhausted")));
  assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status='completed'")));
 });
 test("invalid or fixed-duration snapshot is stopped as technical failure without coin debit",async()=>{
@@ -56,7 +56,7 @@ test("invalid or fixed-duration snapshot is stopped as technical failure without
  assert.equal(result.stopped,1);
  assert.equal(calls.length,0);
  assert.ok(statements.some(x=>x.sql.includes("SET status='ended'")&&x.values.includes("technical_failure")));
- assert.ok(statements.some(x=>x.sql.includes("'billing_error'")));
+ assert.ok(statements.some(x=>x.values.includes("billing_error")));
 });
 test("does not process sessions when another worker owns the advisory lock",async()=>{
  const {worker,calls}=fixture({locked:false});
