@@ -37,3 +37,14 @@ test("requires a provider ID and explicit administrative hierarchy", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, sourcePlaceId: "" }), /Source place ID/);
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, administrativeHierarchy: [] }), /administrative hierarchy/);
 });
+
+test("normalizes repeated whitespace in every displayed location component", () => {
+  const place = validateResolvedBirthLocation({
+    ...jaipurVillage,
+    localityName: "  Jaipur   Rural ",
+    subdistrictName: " Sanganer   ",
+  });
+  assert.equal(place.localityName, "Jaipur Rural");
+  assert.equal(place.subdistrictName, "Sanganer");
+  assert.equal(place.displayLabel, "Jaipur Rural, Sanganer, Jaipur, Rajasthan, India");
+});
