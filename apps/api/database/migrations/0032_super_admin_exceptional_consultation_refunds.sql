@@ -57,6 +57,7 @@ DECLARE
   v_payment payments%ROWTYPE;
   v_attempt payment_attempts%ROWTYPE;
   v_consultation_total bigint;
+  v_booking_reserved bigint;
   v_reserved bigint;
   v_role boolean;
 BEGIN
@@ -71,7 +72,7 @@ BEGIN
     END IF;
 
     SELECT customer_id INTO v_booking_customer_id FROM bookings
-      WHERE id=NEW.booking_id FOR SHARE;
+      WHERE id=NEW.booking_id FOR UPDATE;
     IF NOT FOUND OR v_booking_customer_id <> NEW.customer_id THEN
       RAISE EXCEPTION 'Exceptional claim booking must belong to the same customer.' USING ERRCODE = '23514';
     END IF;
@@ -80,12 +81,19 @@ BEGIN
       FROM inr_wallet_transactions
       WHERE customer_id=NEW.customer_id AND booking_id=NEW.booking_id
         AND direction='debit' AND reason IN ('consultation_minute','consultation_fixed');
-    IF NEW.requested_amount_paise > v_consultation_total THEN
-      RAISE EXCEPTION 'Exceptional amount exceeds total consultation debits for this booking.' USING ERRCODE = '23514';
+    SELECT COALESCE(SUM(
+      CASE WHEN status IN ('submitted','in_review') THEN requested_amount_paise
+           ELSE approved_amount_paise END
+    ),0) INTO v_booking_reserved
+      FROM exceptional_consultation_refund_cases
+      WHERE booking_id=NEW.booking_id
+        AND status IN ('submitted','in_review','approved','partially_approved');
+    IF NEW.requested_amount_paise + v_booking_reserved > v_consultation_total THEN
+      RAISE EXCEPTION 'Exceptional claims for this booking exceed its total consultation debits.' USING ERRCODE = '23514';
     END IF;
 
     SELECT * INTO v_payment FROM payments
-      WHERE id = NEW.payment_id FOR SHARE;
+      WHERE id = NEW.payment_id FOR UPDATE;
     IF NOT FOUND OR v_payment.customer_id <> NEW.customer_id
        OR v_payment.purpose <> 'wallet_topup'
        OR v_payment.currency <> 'INR'
@@ -188,6 +196,28 @@ BEGIN
          OR NEW.review_reason IS NULL OR length(trim(NEW.review_reason)) < 10 THEN
         RAISE EXCEPTION 'A Super Admin decision requires reviewer, timestamp and reason.' USING ERRCODE = '23514';
       END IF;
+      -- Serialize decisions against both the original payment capture and this booking's
+      -- consultation-debit ceiling before computing aggregate reservations.
+      PERFORM 1 FROM payments WHERE id=NEW.payment_id FOR UPDATE;
+      PERFORM 1 FROM bookings WHERE id=NEW.booking_id FOR UPDATE;
+      SELECT COALESCE(SUM(
+        CASE WHEN status IN ('submitted','in_review') THEN requested_amount_paise
+             ELSE approved_amount_paise END
+      ),0) INTO v_booking_reserved
+        FROM exceptional_consultation_refund_cases
+        WHERE booking_id=NEW.booking_id
+          AND status IN ('submitted','in_review','approved','partially_approved')
+          AND id <> NEW.id;
+      SELECT COALESCE(SUM(amount_paise),0) INTO v_consultation_total
+        FROM inr_wallet_transactions
+        WHERE customer_id=NEW.customer_id AND booking_id=NEW.booking_id
+          AND direction='debit' AND reason IN ('consultation_minute','consultation_fixed');
+      IF v_booking_reserved + CASE WHEN NEW.status IN ('approved','partially_approved')
+                                  THEN NEW.approved_amount_paise ELSE NEW.requested_amount_paise END
+         > v_consultation_total THEN
+        RAISE EXCEPTION 'Exceptional claims for this booking exceed its total consultation debits.' USING ERRCODE = '23514';
+      END IF;
+
       SELECT
         COALESCE((
           SELECT SUM(amount_paise) FROM payment_refunds
