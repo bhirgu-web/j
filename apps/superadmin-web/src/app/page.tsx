@@ -113,6 +113,7 @@ export default function AdminDashboardPage(){
       <div className="admin-side-label">WORKSPACE</div>
       <a className="admin-side-active" href="/">▦　Overview</a>
       <a href="#accounts">♙　Admin & Staff Accounts</a>
+      <a href="/exceptional-refunds">₹　Exceptional Refund Review</a>
       <a href="#themes">◈　Website Themes</a>
       <a href="#features">☷　Feature Management</a>
       <a href="#cms">▤　Website Content</a>
