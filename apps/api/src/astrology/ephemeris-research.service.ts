@@ -56,9 +56,25 @@ export class EphemerisResearchService {
 
   async searchVerifiedLocations(queryValue: unknown) {
     if (typeof queryValue !== "string") throw new BadRequestException("Enter a place name to search.");
-    const query = queryValue.trim().replace(/\\s+/g," ");
+    const query = queryValue.trim().replace(/\s+/g, " ");
     if (query.length < 2 || query.length > 100) throw new BadRequestException("Place search must be between 2 and 100 characters.");
-    const pattern = "%" + query.replace(/[\\\\%_]/g,"\\\\  async fetchJplObservation(input: { epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown; locationReferenceId?: unknown }) {") + "%";
+    const result = await this.database.query(
+      "SELECT id,locality_name AS \"localityName\",subdistrict_name AS \"subdistrictName\", " +
+      "district_name AS \"districtName\",state_province_name AS \"stateProvinceName\", " +
+      "country_name AS \"countryName\",latitude,longitude,elevation_meters AS \"elevationMeters\" " +
+      "FROM birth_place_references WHERE verification_status='verified' " +
+      "AND (strpos(lower(locality_name),lower($1))>0 OR strpos(lower(district_name),lower($1))>0 " +
+      "OR strpos(lower(state_province_name),lower($1))>0) " +
+      "ORDER BY CASE WHEN lower(locality_name)=lower($1) THEN 0 ELSE 1 END,locality_name,district_name LIMIT 20",
+      [query],
+    );
+    return result.rows.map((row) => ({
+      ...row,
+      displayLabel: [row.localityName,row.subdistrictName,row.districtName,row.stateProvinceName,row.countryName].filter(Boolean).join(", "),
+    }));
+  }
+
+  async fetchJplObservation(input: { epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown; locationReferenceId?: unknown }) {") + "%";
     const result = await this.database.query(
       `SELECT id,locality_name AS "localityName",subdistrict_name AS "subdistrictName",
               district_name AS "districtName",state_province_name AS "stateProvinceName",
