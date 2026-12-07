@@ -31,6 +31,7 @@ function makeWalletService(initialBalancePaise: number) {
           rowCount: 1,
         };
       }
+      if (sql.startsWith("UPDATE consultation_coin_sessions SET last_billed_at")) return { rows: [], rowCount: 1 };
       if (sql.startsWith("UPDATE inr_wallets SET balance_paise")) {
         balance = Number(values[0]);
         return { rows: [], rowCount: 1 };
@@ -79,7 +80,7 @@ test("repeated minute debit with the same key is not charged twice", async () =>
   const fixture = makeWalletService(50000);
   const input = {
     customerId: "customer-1", bookingId: "booking-1", amountPaise: 1000,
-    idempotencyKey: "session-1-minute-1",
+    idempotencyKey: "session-1-minute-1", billingPeriodEndAt: nextBillingPeriodEndAt,
   };
   await fixture.service.debitConsultationMinute(input);
   const repeated = await fixture.service.debitConsultationMinute(input);
@@ -92,7 +93,7 @@ test("insufficient wallet funds do not create a debit or negative balance", asyn
   const fixture = makeWalletService(500);
   const result = await fixture.service.debitConsultationMinute({
     customerId: "customer-1", bookingId: "booking-1", amountPaise: 1000,
-    idempotencyKey: "session-1-minute-1",
+    idempotencyKey: "session-1-minute-1", billingPeriodEndAt: nextBillingPeriodEndAt,
   });
   assert.equal(result.debitedPaise, 0);
   assert.equal(result.balanceAfterPaise, 500);
