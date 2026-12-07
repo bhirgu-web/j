@@ -34,10 +34,11 @@ Every action is enforced by API authentication and database-backed permissions; 
 
 ## Release gates
 
-- JPL Horizons now supplies live observer-table apparent ecliptic longitude observations (quantity 31) for the Sun, Moon and planets using a verified place and selected epoch. Topocentric elevation is converted from the catalog's metres to Horizons' required kilometres. The API records this as the current Horizons solution, not a pinned DE440/DE441 kernel. IMD/PAC annual data remains a verified manual import.
+- JPL Horizons now supplies live observer-table apparent ecliptic longitude observations (quantity 31) for the Sun, Moon and planets using a verified place and selected epoch. Topocentric elevation is converted from the catalog's metres to Horizons' required kilometres. The API records this as the current Horizons solution, not a pinned DE440/DE441 kernel.
+- Super Admin can stage IMD/PAC IAE table rows with the official publication URL, printed page, exact table heading, source excerpt, computed SHA-256 excerpt digest, JD, TT time scale, geocentric origin, J2000.5 epoch, explicitly confirmed frame/longitude convention and planet values. New rows remain pending_review until a Super Admin verifies the printed source and records review notes. Admin can inspect all staged rows; Pandit sees verified rows only. This is an auditable manual transcription workflow, not automatic PDF/ZIP extraction.
 - JPL data may be described as a live NASA/JPL Horizons observation response, but not as an ISRO calculation or a pinned DE440/DE441 result.
 - JPL quantity 31 is referenced to the IAU76/80 ecliptic of date, while IMD describes J2000.5 as the publication's standard reference epoch. Keep reference epoch in each observation and block comparison unless the exact IAE table uses the same epoch or a validated transformation is applied.
-- Before production research claims, add official-source ingestion/download verification, source file checksums, time-scale/frame/coordinate-convention normalization, independent reference fixtures and documented uncertainty.
+- Automated extraction of the official IAE PDF/ZIP, archive/document checksum verification, cross-frame normalization, independent reference fixtures and documented uncertainty remain future gates. The excerpt digest proves only the exact text submitted to this workflow; it is not a checksum of the original publication file.
 - Before customer Kundli use, implement and validate the full Jyotish calculation pipeline separately. Research comparison does not itself implement Lahiri ayanamsha, sidereal conversion, Lagna, Bhava, Nakshatra or interpretation.
 - Apply API rate limits and retention/privacy controls before broad public access.
 
