@@ -201,6 +201,71 @@ export class ExceptionalRefundExecutionService {
   }
 
 
+
+  async handleCashfreeRefundWebhook(input:{rawBody:Buffer;signature:string;timestamp:string;eventId:string}) {
+    const secret=process.env.CASHFREE_WEBHOOK_SECRET;
+    if(!secret) throw new ServiceUnavailableException("Cashfree webhook secret is not configured.");
+    if(!input.timestamp||!input.signature||!/^[A-Za-z0-9+/]+={0,2}$/.test(input.signature))
+      throw new BadRequestException("Cashfree refund webhook signature headers are missing or malformed.");
+    const expected=createHmac("sha256",secret).update(input.timestamp+input.rawBody.toString("utf8")).digest();
+    const received=Buffer.from(input.signature,"base64");
+    if(received.length!==expected.length||!timingSafeEqual(received,expected))
+      throw new BadRequestException("Invalid Cashfree refund webhook signature.");
+    let payload:Record<string,any>;
+    try{payload=JSON.parse(input.rawBody.toString("utf8")) as Record<string,any>;}
+    catch{throw new BadRequestException("Invalid Cashfree refund webhook payload.");}
+    const event=String(payload.type??"");
+    if(event!=="REFUND_STATUS_WEBHOOK") return {received:true,ignored:true,event};
+    const refund=payload.data?.refund as Record<string,any>|undefined;
+    if(!refund?.refund_id||!refund.order_id||refund.cf_payment_id===undefined
+      ||refund.refund_amount===undefined||!refund.refund_currency||!refund.refund_status)
+      throw new BadRequestException("Cashfree refund webhook is missing required refund/payment lineage.");
+    const refundReference=String(refund.refund_id);
+    const eventKey=input.eventId||createHash("sha256").update(input.rawBody).digest("hex");
+    const hash=createHash("sha256").update(input.rawBody).digest("hex");
+    const inserted=await this.db.query<{id:string;payload_sha256:string;processing_status:string}>(
+      `INSERT INTO payment_webhook_events(provider,provider_event_id,payload_sha256,payload)
+       VALUES('cashfree',$1,$2,$3::jsonb) ON CONFLICT(provider,provider_event_id) DO NOTHING
+       RETURNING id,payload_sha256,processing_status`,
+      [eventKey,hash,input.rawBody.toString("utf8")]);
+    let webhook=inserted.rows[0];
+    if(!webhook){
+      const prior=await this.db.query<{id:string;payload_sha256:string;processing_status:string}>(
+        "SELECT id,payload_sha256,processing_status FROM payment_webhook_events WHERE provider='cashfree' AND provider_event_id=$1",
+        [eventKey]);
+      webhook=prior.rows[0];
+      if(!webhook||webhook.payload_sha256!==hash)
+        throw new ConflictException("Conflicting duplicate Cashfree refund webhook event.");
+      if(webhook.processing_status==="processed") return {received:true,duplicate:true};
+    }
+    const found=await this.db.query<RefundRow>(
+      `SELECT r.id,r.payment_id,r.payment_attempt_id,r.provider,r.provider_refund_id,r.amount_paise,r.status,
+        r.idempotency_key,r.original_provider_order_id,r.original_provider_payment_id,r.exceptional_case_id
+       FROM payment_refunds r
+       WHERE r.provider='cashfree' AND r.original_provider_order_id=$1
+         AND r.provider_refund_id=$2
+       LIMIT 1`,
+      [String(refund.order_id),refundReference]);
+    const row=found.rows[0];
+    if(!row) throw new ConflictException("Cashfree refund webhook does not match a known original refund intent.");
+    if(String(refund.order_id)!==row.original_provider_order_id
+      ||String(refund.cf_payment_id)!==row.original_provider_payment_id
+      ||refund.refund_currency!=="INR"
+      ||Math.round(Number(refund.refund_amount)*100)!==Number(row.amount_paise))
+      throw new ConflictException("Cashfree refund webhook does not match the immutable original payment, currency or exact INR amount.");
+    const providerStatus=String(refund.refund_status).toUpperCase();
+    const status=providerStatus==="SUCCESS"?"processed"
+      :providerStatus==="FAILED"?"failed"
+      :providerStatus==="CANCELLED"?"cancelled"
+      :["PENDING","ONHOLD"].includes(providerStatus)?"pending":null;
+    if(!status) throw new ConflictException("Unknown Cashfree refund status; keep the reservation for manual reconciliation.");
+    await this.persistProviderResponse(row.id,refundReference,status,refund);
+    await this.db.query(
+      "UPDATE payment_webhook_events SET processing_status='processed',processed_at=now() WHERE id=$1",
+      [webhook.id]);
+    return {received:true,refundId:row.id,status};
+  }
+
   async handleRazorpayRefundWebhook(input:{rawBody:Buffer;signature:string;eventId:string}) {
     const secret=process.env.RAZORPAY_WEBHOOK_SECRET;
     if(!secret) throw new ServiceUnavailableException("Razorpay refund webhook secret is not configured.");
