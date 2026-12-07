@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { AdminAuthGuard } from "../auth/admin-auth.guard";
 import { SuperAdminAuthGuard } from "../auth/super-admin-auth.guard";
 import { SuperAdminGuard } from "../auth/super-admin.guard";
@@ -10,29 +10,39 @@ export class ExceptionalRefundReviewController {
 
   @UseGuards(AdminAuthGuard)
   @Get("admin-queue")
-  adminQueue() {
+  adminQueue(@Req() req: { adminUser: { roles: string[] } }) {
+    this.assertAdminRole(req.adminUser.roles);
     return this.reviews.listAdminQueue();
   }
 
   @UseGuards(AdminAuthGuard)
   @Post(":id/escalate")
-  escalate(@Req() req: { adminUser: { id: string } }, @Param("id") id: string) {
+  escalate(@Req() req: { adminUser: { id: string; roles: string[] } }, @Param("id") id: string) {
+    this.assertAdminRole(req.adminUser.roles);
     return this.reviews.escalate(req.adminUser.id, id);
   }
 
   @UseGuards(SuperAdminAuthGuard, SuperAdminGuard)
   @Get()
-  list() {
+  list(@Req() req: { adminUser: { roles: string[] } }) {
+    if (!req.adminUser.roles.includes("super_admin")) throw new ForbiddenException("Super Admin access required.");
     return this.reviews.list();
   }
 
   @UseGuards(SuperAdminAuthGuard, SuperAdminGuard)
   @Patch(":id/decision")
   decide(
-    @Req() req: { adminUser: { id: string } },
+    @Req() req: { adminUser: { id: string; roles: string[] } },
     @Param("id") id: string,
     @Body() body: Record<string, unknown>,
   ) {
+    if (!req.adminUser.roles.includes("super_admin")) throw new ForbiddenException("Super Admin access required.");
     return this.reviews.decide(req.adminUser.id, id, body);
+  }
+
+  private assertAdminRole(roles: string[]) {
+    if (!roles.some((role) => role === "admin" || role === "super_admin")) {
+      throw new ForbiddenException("Admin access required for exceptional claim escalation.");
+    }
   }
 }
