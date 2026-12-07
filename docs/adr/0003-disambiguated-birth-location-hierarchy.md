@@ -34,6 +34,9 @@ For India, locality, tehsil/sub-district, district and state are mandatory. For 
 
 - API validation rejects a location missing the locality, subdistrict, district, state/province, country, coordinates, timezone, provider ID or administrative hierarchy.
 - Database catalog stores source identity, hierarchy, coordinates, timezone and verification state.
-- A production geocoder/provider integration, result ranking, authoritative Indian administrative boundary dataset and full user-facing search UI are separate follow-up work.
+- The API now exposes `GET /api/v1/locations/birth/search?q=...` and `GET /api/v1/locations/birth/:id`. These are read-only catalog endpoints and return only records already marked verified; each result includes the full hierarchy and canonical database ID. Search never auto-selects a result.
+- The current search API is not a geocoder and does not ingest new places. Until a contracted provider and reviewed dataset are configured, an empty result is expected for places not yet in the verified catalog.
+- A production geocoder/provider integration, result ranking, authoritative Indian administrative boundary dataset, source-ingestion and verification workflow, and full user-facing search UI remain separate follow-up work.
+- Public catalog endpoints expose only verified geographic reference data, not personal birth details. Add edge/API rate limiting before broad public traffic.
 - No production migration or deployment is implied by adding this migration to source control.
 - Location identity must be selected and validated before resolving the local birth time to UTC and before any Kundli calculation.
