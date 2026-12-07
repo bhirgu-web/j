@@ -240,9 +240,11 @@ export class ExceptionalRefundExecutionService {
       `SELECT id,payment_id,payment_attempt_id,provider,provider_refund_id,amount_paise,status,
         idempotency_key,original_provider_order_id,original_provider_payment_id,exceptional_case_id
        FROM payment_refunds
-       WHERE provider='razorpay' AND payment_id IN (
-         SELECT id FROM payments WHERE id=$1
-       ) AND (provider_refund_id=$2 OR id::text=$3)
+       FROM payment_refunds r
+       WHERE r.provider='razorpay' AND r.payment_id IN (
+         SELECT payment_id FROM payment_attempts
+         WHERE provider='razorpay' AND provider_payment_id=$1
+       ) AND (r.provider_refund_id=$2 OR r.id::text=$3)
        LIMIT 1`,
       [paymentEntity.id,String(refundEntity.id),typeof internalReference==="string"?internalReference:""]);
     const row=found.rows[0];
