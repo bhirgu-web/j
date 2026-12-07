@@ -125,3 +125,7 @@ The recovery method, thresholds, role assignments and tax treatment require owne
 - The Super Admin UI requires a confirmation before sending the provider request.
 - Automated tests verify that execute and reconcile make no database/provider calls while the feature gate is off.
 - Remaining before any production enablement: sandbox tests against both providers, Razorpay ambiguous-request lookup/retry handling, signed provider refund webhook processing, periodic reconciliation, lifecycle/concurrency tests, customer-visible final settlement proof, and accounting treatment for Pandit/platform/tax. No Pandit earnings or settlement ledger is changed by this service.
+
+
+- Separate live-money gate: `KPFJ_REFUND_LIVE_ENABLED` must also be explicitly true if Cashfree is configured for production or Razorpay uses a live key. The sample environment leaves both execution and live gates false.
+- Provider API contracts were checked against the current Cashfree refund create/fetch endpoints and Razorpay payment-refund/idempotency documentation. Razorpay reconciliation of a response-lost request performs a read-only lookup against refunds for the original payment and matches the immutable internal refund reference; it does not issue a second create request.
