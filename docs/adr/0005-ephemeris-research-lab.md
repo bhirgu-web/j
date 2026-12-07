@@ -25,7 +25,7 @@ Every action is enforced by API authentication and database-backed permissions; 
 ## Comparison requirements
 
 - Store Julian Date and explicitly identify the time scale (UT, TT or TDB); legacy UTC records remain readable. JPL observer tables accept UT or TT, not TDB.
-- Identify geocentric or topocentric origin. Topocentric comparisons must reference a persisted, verified birth-place record; coordinates are loaded from that record, not trusted from the browser.
+- Identify geocentric or topocentric origin. Topocentric JPL observations require a persisted, verified place and elevation. The annual IAE-2027 comparison is geocentric; do not compare it with topocentric JPL values. Birth place remains recorded for local chart context, Lagna and Bhava work.
 - Identify tropical or sidereal frame. Sidereal comparisons must name the ayanamsha.
 - Require one NASA/JPL and one Indian Ephemeris observation, the same body set and supported longitudes in [0, 360).
 - Preserve source identifiers, versions, raw observations, differences, notes, actor and timestamp.
