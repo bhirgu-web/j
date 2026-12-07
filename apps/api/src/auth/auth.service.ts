@@ -151,6 +151,54 @@ export class AuthService {
     } catch(error) { await client.query("ROLLBACK");throw error; }
     finally { client.release(); }
   }
+  async listJyotishis() {
+    const result=await this.database.query(
+      `SELECT u.id,u.username,u.display_name,u.status,u.must_change_password,u.created_at,
+              COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
+       FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
+       WHERE r.code='jyotishi'
+       GROUP BY u.id ORDER BY u.created_at DESC`);
+    return result.rows;
+  }
+  async createJyotishi(actorId:string,body:{username?:unknown;displayName?:unknown;password?:unknown}) {
+    const username=typeof body.username==="string"?body.username.trim():"";
+    const displayName=typeof body.displayName==="string"?body.displayName.trim():"";
+    const password=typeof body.password==="string"?body.password:"";
+    if(!/^[A-Za-z0-9._-]{3,40}$/.test(username)||displayName.length<2||displayName.length>100||password.length<12||password.length>256)
+      throw new BadRequestException("Enter a valid username, display name and password (minimum 12 characters).");
+    const exists=await this.database.query("SELECT id FROM users WHERE lower(username)=lower($1)",[username]);
+    if(exists.rowCount)throw new ConflictException("Username already exists.");
+    const client=await this.database.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const email=`${username.toLowerCase()}@jyotishi.karma-phal-jyotish.invalid`;
+      const user=await client.query("INSERT INTO users (username,email,display_name,password_hash,status,must_change_password) VALUES ($1,$2,$3,$4,'active',true) RETURNING id",
+        [username,email,displayName,await hashPassword(password)]);
+      const role=await client.query("SELECT id FROM roles WHERE code='jyotishi'");
+      if(!role.rows[0])throw new ServiceUnavailableException("Jyotishi role is not configured.");
+      await client.query("INSERT INTO user_roles (user_id,role_id) VALUES ($1,$2)",[user.rows[0].id,role.rows[0].id]);
+      await client.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'jyotishi.account_created','user',$2,$3)",
+        [actorId,user.rows[0].id,JSON.stringify({username,role:"jyotishi"})]);
+      await client.query("COMMIT");
+      return {id:user.rows[0].id,username,displayName,role:"jyotishi",status:"active",mustChangePassword:true};
+    } catch(error) { await client.query("ROLLBACK");throw error; }
+    finally { client.release(); }
+  }
+  async setJyotishiStatus(actorId:string,targetId:string,statusInput:unknown) {
+    if(!["active","suspended"].includes(String(statusInput)))throw new BadRequestException("Status must be active or suspended.");
+    if(actorId===targetId)throw new BadRequestException("You cannot suspend your own account.");
+    const target=await this.database.query<{id:string;roles:string[]}>(
+      `SELECT u.id,COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
+       FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
+       WHERE u.id=$1 GROUP BY u.id`,[targetId]);
+    const row=target.rows[0];
+    if(!row||row.roles.length!==1||row.roles[0]!=="jyotishi")throw new BadRequestException("Jyotishi account not found.");
+    await this.database.query("UPDATE users SET status=$1,updated_at=now() WHERE id=$2",[statusInput,targetId]);
+    if(statusInput==="suspended")await this.database.query("DELETE FROM auth_sessions WHERE user_id=$1",[targetId]);
+    await this.database.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'jyotishi.account_status_changed','user',$2,$3)",
+      [actorId,targetId,JSON.stringify({status:statusInput})]);
+    return {success:true};
+  }
   async setAdministratorStatus(actorId:string,targetId:string,statusInput:unknown) {
     if(!["active","suspended"].includes(String(statusInput)))throw new BadRequestException("Status must be active or suspended.");
     if(actorId===targetId)throw new BadRequestException("You cannot suspend your own account.");
