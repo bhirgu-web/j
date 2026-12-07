@@ -173,8 +173,8 @@ test("Cashfree sandbox execution sends one INR refund against the original order
     CASHFREE_ENVIRONMENT:"sandbox",CASHFREE_API_VERSION:"2025-01-01"});
   globalThis.fetch=(async(input:RequestInfo|URL,init?:RequestInit)=>{
     request={url:String(input),init};
-    return new Response(JSON.stringify({refund_id:fixture.providerRefundId,order_id:fixture.orderId,
-      refund_amount:12.34,refund_currency:"INR",refund_status:"PENDING"}),{status:200});
+    return new Response(JSON.stringify([{refund_id:fixture.providerRefundId,order_id:fixture.orderId,
+      refund_amount:12.34,refund_currency:"INR",refund_status:"PENDING"}]),{status:200});
   }) as typeof fetch;
   try{
     const service=new ExceptionalRefundExecutionService(fixture.db as never);
