@@ -58,6 +58,7 @@ DECLARE
   v_attempt payment_attempts%ROWTYPE;
   v_consultation_total bigint;
   v_booking_reserved bigint;
+  v_claim_amount bigint;
   v_reserved bigint;
   v_role boolean;
 BEGIN
@@ -214,9 +215,11 @@ BEGIN
         FROM inr_wallet_transactions
         WHERE customer_id=NEW.customer_id AND booking_id=NEW.booking_id
           AND direction='debit' AND reason IN ('consultation_minute','consultation_fixed');
-      IF v_booking_reserved + CASE WHEN NEW.status IN ('approved','partially_approved')
-                                  THEN NEW.approved_amount_paise ELSE NEW.requested_amount_paise END
-         > v_consultation_total THEN
+      v_claim_amount := NEW.requested_amount_paise;
+      IF NEW.status IN ('approved','partially_approved') THEN
+        v_claim_amount := NEW.approved_amount_paise;
+      END IF;
+      IF v_booking_reserved + v_claim_amount > v_consultation_total THEN
         RAISE EXCEPTION 'Exceptional claims for this booking exceed its total consultation debits.' USING ERRCODE = '23514';
       END IF;
 
