@@ -7,17 +7,25 @@ function mockDatabase() {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const database = { query: async (sql: string, values: unknown[] = []) => {
     calls.push({ sql, values });
-    return { rows: sql.includes("FROM birth_place_references") ? [{latitude:26.9,longitude:75.8,elevation_meters:430}] : [{ id: "00000000-0000-4000-8000-000000000001", created_at: "2026-12-07T00:00:00.000Z" }] };
+    return { rows: sql.includes("FROM birth_place_references") ? [{latitude:26.9,longitude:75.8,elevation_meters:430}] :
+      sql.includes("FROM ephemeris_indian_source_imports") ? [{
+        id:"00000000-0000-4000-8000-000000000002",edition:"IAE-2027",
+        reference_url:"https://packolkata.imd.gov.in/download/IAE2027.zip",source_page:42,
+        source_table:"Table I — Geocentric longitudes",epoch_julian_date:2461041.5,
+        time_scale:"TT",coordinate_origin:"geocentric",frame:"tropical",reference_epoch:"J2000.5",
+        longitude_type:"geometric",ayanamsha:null,planets:{sun:280.0,moon:10.4,mars:120.0},
+        source_excerpt_sha256:"a".repeat(64),
+      }] : [{ id: "00000000-0000-4000-8000-000000000001", created_at: "2026-12-07T00:00:00.000Z" }] };
   } } as never;
   return { database, calls };
 }
 const valid = {
-  epochJulianDate: 2461041.5, timeScale: "UTC", coordinateOrigin: "geocentric",
+  epochJulianDate: 2461041.5, timeScale: "TT", coordinateOrigin: "geocentric",
   locationReferenceId: "00000000-0000-4000-8000-000000000001",
-  frame: "tropical", referenceEpoch:"ECLIPTIC_OF_DATE_IAU76_80", longitudeType: "geometric", jplVersion: "DE440", indianVersion: "IMD-IAE-MANUAL-2026",
+  frame: "tropical", referenceEpoch:"J2000.5", longitudeType: "geometric", jplVersion: "DE440", indianVersion: "IAE-2027", indianImportId:"00000000-0000-4000-8000-000000000002",
   observations: [
-    { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",referenceEpoch:"ECLIPTIC_OF_DATE_IAU76_80",longitudeType:"geometric", planets: { sun: 280.1, moon: 10.2, mars: 120.5 } },
-    { source: "IMD_IAE", version: "IMD-IAE-MANUAL-2026", referenceUrl: "https://mausam.imd.gov.in/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",referenceEpoch:"ECLIPTIC_OF_DATE_IAU76_80",longitudeType:"geometric",sourcePage:42,sourceTable:"Part I apparent geocentric longitude", planets: { sun: 280.0, moon: 10.4, mars: 120.0 } },
+    { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", epochJulianDate:2461041.5,timeScale:"TT",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",referenceEpoch:"J2000.5",longitudeType:"geometric", planets: { sun: 280.1, moon: 10.2, mars: 120.5 } },
+    { source: "IMD_IAE", version: "IMD-IAE-MANUAL-2026", referenceUrl: "https://mausam.imd.gov.in/", epochJulianDate:2461041.5,timeScale:"TT",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",referenceEpoch:"J2000.5",longitudeType:"geometric",sourcePage:42,sourceTable:"Part I apparent geocentric longitude", planets: { sun: 280.0, moon: 10.4, mars: 120.0 } },
   ],
 };
 
@@ -46,7 +54,7 @@ test("rejects an invalid Julian Date, mismatched planets and invalid longitude",
   const service = new EphemerisResearchService(mockDatabase().database);
   await assert.rejects(() => service.compare("user", { ...valid, epochJulianDate: Number.NaN }), BadRequestException);
   await assert.rejects(() => service.compare("user", { ...valid, observations: [
-    valid.observations[0], { source: "IMD_IAE", version: "IMD-IAE-MANUAL-2026", referenceUrl: "https://mausam.imd.gov.in/", planets: { moon: 10.4 } },
+    {...valid.observations[0],planets:{moon:10.4}},
   ] }), BadRequestException);
   await assert.rejects(() => service.compare("user", { ...valid, observations: [
     { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", planets: { sun: 360 } }, valid.observations[1],
@@ -188,7 +196,7 @@ test("verifies only a pending import with written source-review notes", async ()
 test("requires a Super Admin-verified import for official IAE editions", async () => {
   const service=new EphemerisResearchService(mockDatabase().database);
   await assert.rejects(()=>service.compare("researcher-id",{
-    ...valid,indianVersion:"IAE-2027",
+    ...valid,indianImportId:undefined,indianVersion:"IAE-2027",
     observations:[
       {...valid.observations[0],version:"DE440"},
       {...valid.observations[1],version:"IAE-2027"},
