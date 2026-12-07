@@ -24,7 +24,7 @@ Every action is enforced by API authentication and database-backed permissions; 
 
 ## Comparison requirements
 
-- Store Julian Date and explicitly identify the time scale (UTC, TT or TDB).
+- Store Julian Date and explicitly identify the time scale (UT, TT or TDB); legacy UTC records remain readable. JPL observer tables accept UT or TT, not TDB.
 - Identify geocentric or topocentric origin. Topocentric comparisons must reference a persisted, verified birth-place record; coordinates are loaded from that record, not trusted from the browser.
 - Identify tropical or sidereal frame. Sidereal comparisons must name the ayanamsha.
 - Require one NASA/JPL and one Indian Ephemeris observation, the same body set and supported longitudes in [0, 360).
@@ -34,8 +34,8 @@ Every action is enforced by API authentication and database-backed permissions; 
 
 ## Release gates
 
-- The current registry marks both sources as reference-only and liveCalculation=false.
-- No output may be described as a live NASA/JPL or ISRO calculation.
+- JPL Horizons now supplies live observer-table apparent ecliptic longitude observations (quantity 31) for the Sun, Moon and planets using a verified place and selected epoch. The API records this as the current Horizons solution, not a pinned DE440/DE441 kernel. IMD/PAC annual data remains a verified manual import.
+- JPL data may be described as a live NASA/JPL Horizons observation response, but not as an ISRO calculation or a pinned DE440/DE441 result.
 - Before production research claims, add official-source ingestion/download verification, source file checksums, time-scale/frame/coordinate-convention normalization, independent reference fixtures and documented uncertainty.
 - Before customer Kundli use, implement and validate the full Jyotish calculation pipeline separately. Research comparison does not itself implement Lahiri ayanamsha, sidereal conversion, Lagna, Bhava, Nakshatra or interpretation.
 - Apply API rate limits and retention/privacy controls before broad public access.
