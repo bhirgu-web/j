@@ -56,6 +56,11 @@ export class ConsultationInrRateAdminService {
           throw new BadRequestException("Fixed duration must be a whole number from 1 to 1440 minutes.");
         out.fixed_duration_minutes=duration;
       }
+    } else if(partial&&input.fixedDurationMinutes!==undefined) {
+      const duration=input.fixedDurationMinutes;
+      if(duration!==null&&(typeof duration!=="number"||!Number.isSafeInteger(duration)||duration<=0||duration>1440))
+        throw new BadRequestException("Fixed duration must be a whole number from 1 to 1440 minutes.");
+      out.fixed_duration_minutes=duration;
     }
     if(input.isActive!==undefined) {
       if(typeof input.isActive!=="boolean")throw new BadRequestException("isActive must be boolean.");
