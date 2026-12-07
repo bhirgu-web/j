@@ -82,6 +82,9 @@ CREATE UNIQUE INDEX inr_wallet_transactions_recharge_once_idx
 -- retaining legacy coin_purchase references for historical reconciliation.
 ALTER TABLE payments
   ADD COLUMN wallet_topup_order_id uuid REFERENCES wallet_topup_orders(id) ON DELETE RESTRICT;
+ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_purpose_check;
+ALTER TABLE payments ADD CONSTRAINT payments_purpose_allowed_check
+  CHECK (purpose IN ('booking','coin_purchase','wallet_topup'));
 ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_purpose_reference_check;
 ALTER TABLE payments ADD CONSTRAINT payments_purpose_reference_check CHECK (
   (purpose = 'booking' AND booking_id IS NOT NULL AND coin_purchase_order_id IS NULL AND wallet_topup_order_id IS NULL)
@@ -110,7 +113,7 @@ CREATE TABLE consultation_inr_rates (
   CHECK (
     (pricing_method = 'per_minute' AND fixed_duration_minutes IS NULL)
     OR
-    (pricing_method = 'fixed_duration' AND fixed_duration_minutes > 0)
+    (pricing_method = 'fixed_duration' AND fixed_duration_minutes IS NOT NULL AND fixed_duration_minutes > 0)
   )
 );
 CREATE INDEX consultation_inr_rates_lookup_idx
