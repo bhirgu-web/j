@@ -26,6 +26,7 @@ test("registers JPL and Indian Astronomical Ephemeris as research-only sources",
   assert.equal(result.researchOnly, true);
   assert.equal(result.sources.length, 2);
   assert.equal(result.sources[0].liveCalculation, false);
+  assert.equal(result.sources[0].liveObservation, true);
 });
 
 test("compares matching source observations and persists reproducible provenance", async () => {
@@ -56,10 +57,10 @@ test("sidereal observations require explicit ayanamsha", async () => {
 });
 
 test("parses JPL Horizons CSV observer ecliptic longitude", () => {
-  const raw = "header\\n$$SOE\\n2461041.500000000,*,*,280.125000000,0.125000000\\n$$EOE\\nfooter";
+  const raw = "header\n$$SOE\n2461041.500000000,*,*,280.125000000,0.125000000\n$$EOE\nfooter";
   assert.equal(parseHorizonsLongitude(raw,"Sun"),280.125);
 });
 test("rejects malformed JPL Horizons ephemeris output", () => {
   assert.throws(() => parseHorizonsLongitude("no ephemeris","Moon"),BadRequestException);
-  assert.throws(() => parseHorizonsLongitude("$$SOE\\n2461041.5,*,*,360,0\\n$$EOE","Moon"),BadRequestException);
+  assert.throws(() => parseHorizonsLongitude("$$SOE\n2461041.5,*,*,360,0\n$$EOE","Moon"),BadRequestException);
 });
