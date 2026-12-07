@@ -2,10 +2,33 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 
 const SOURCES = [
-  { code: "NASA_JPL", name: "NASA/JPL Development Ephemeris", versions: ["DE440", "DE441"], status: "reference_only", liveCalculation: false, url: "https://ssd.jpl.nasa.gov/planets/eph_export.html" },
+  { code: "NASA_JPL", name: "NASA/JPL Horizons", versions: ["JPL_HORIZONS_CURRENT", "DE440", "DE441"], status: "live_observation_available", liveCalculation: true, url: "https://ssd-api.jpl.nasa.gov/doc/horizons.html" },
   { code: "IMD_IAE", name: "Indian Astronomical Ephemeris (IMD/PAC)", versions: ["annual_publication"], status: "reference_only", liveCalculation: false, url: "https://mausam.imd.gov.in/" },
 ] as const;
-const PLANETS = new Set(["sun","moon","mercury","venus","earth","mars","jupiter","saturn","uranus","neptune","pluto"]);
+const PLANETS = new Set(["sun","moon","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"]);
+const JPL_BODIES = [
+  { name: "sun", id: "10" }, { name: "moon", id: "301" }, { name: "mercury", id: "199" },
+  { name: "venus", id: "299" }, { name: "mars", id: "499" }, { name: "jupiter", id: "599" },
+  { name: "saturn", id: "699" }, { name: "uranus", id: "799" }, { name: "neptune", id: "899" },
+  { name: "pluto", id: "999" },
+] as const;
+const JPL_HORIZONS_URL = "https://ssd.jpl.nasa.gov/api/horizons.api";
+
+export function parseHorizonsLongitude(responseText: string, bodyName: string): number {
+  const start = responseText.indexOf("$SOE");
+  const end = responseText.indexOf("$EOE", start + 5);
+  if (start < 0 || end < 0) throw new BadRequestException(`JPL Horizons returned no ephemeris row for ${bodyName}.`);
+  const row = responseText.slice(start + 5, end).split(/\\r?\\n/).map((line) => line.trim()).find(Boolean);
+  if (!row) throw new BadRequestException(`JPL Horizons returned an empty ephemeris row for ${bodyName}.`);
+  const values = row.match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[Ee][-+]?\\d+)?/g)?.map(Number) ?? [];
+  if (values.length < 3) throw new BadRequestException(`JPL Horizons longitude could not be parsed for ${bodyName}.`);
+  const longitude = values[values.length - 2];
+  const latitude = values[values.length - 1];
+  if (!Number.isFinite(longitude) || longitude < 0 || longitude >= 360 || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+    throw new BadRequestException(`JPL Horizons returned invalid ecliptic coordinates for ${bodyName}.`);
+  }
+  return Number(longitude.toFixed(9));
+}
 
 type Observation = { source: "NASA_JPL" | "IMD_IAE"; version: string; referenceUrl: string; planets: Record<string, number> };
 
@@ -28,6 +51,72 @@ export class EphemerisResearchService {
       researchOnly: true,
       notice: "Sources are registered for research comparison only. No live provider calculation or official endorsement is implied.",
       sources: SOURCES,
+    };
+  }
+
+  async fetchJplObservation(actorId: string, input: { epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown; locationReferenceId?: unknown }) {
+    const epochJulianDate = Number(input.epochJulianDate);
+    if (!Number.isFinite(epochJulianDate) || epochJulianDate < 1000000 || epochJulianDate > 3000000) {
+      throw new BadRequestException("A valid Julian Date (JD) epoch is required.");
+    }
+    if (!["UTC","TT"].includes(String(input.timeScale))) {
+      throw new BadRequestException("JPL observer ephemerides support UTC/UT or TT input time scales; TDB is not supported by this observer-table request.");
+    }
+    if (!["geocentric","topocentric"].includes(String(input.coordinateOrigin))) {
+      throw new BadRequestException("Coordinate origin must be geocentric or topocentric.");
+    }
+    let center = "geo";
+    let siteCoordinates: string | null = null;
+    if (input.coordinateOrigin === "topocentric") {
+      if (typeof input.locationReferenceId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.locationReferenceId)) {
+        throw new BadRequestException("Topocentric JPL observation requires a valid verified place reference.");
+      }
+      const place = await this.database.query<{latitude:number;longitude:number;elevation_meters:number}>(
+        "SELECT latitude,longitude,elevation_meters FROM birth_place_references WHERE id=$1 AND verification_status='verified'",
+        [input.locationReferenceId],
+      );
+      const selected = place.rows[0];
+      if (!selected || !Number.isFinite(Number(selected.latitude)) || !Number.isFinite(Number(selected.longitude))) {
+        throw new BadRequestException("Selected verified place has no usable coordinates.");
+      }
+      const elevation = selected.elevation_meters === null ? 0 : Number(selected.elevation_meters);
+      if (!Number.isFinite(elevation)) throw new BadRequestException("Selected verified place has invalid elevation.");
+      center = "coord";
+      siteCoordinates = [Number(selected.longitude),Number(selected.latitude),elevation].join(",");
+    }
+    const planets: Record<string,number> = {};
+    const failures: string[] = [];
+    for (let index=0; index<JPL_BODIES.length; index+=2) {
+      const batch = JPL_BODIES.slice(index,index+2);
+      const results = await Promise.all(batch.map(async (body) => {
+        const params = new URLSearchParams({
+          format:"json", COMMAND:body.id, OBJ_DATA:"NO", MAKE_EPHEM:"YES", EPHEM_TYPE:"OBSERVER",
+          CENTER:center, TLIST:String(epochJulianDate), TLIST_TYPE:"JD", TIME_TYPE:input.timeScale==="UTC"?"UT":"TT",
+          QUANTITIES:"31", ANG_FORMAT:"DEG", CAL_FORMAT:"JD", CSV_FORMAT:"YES",
+        });
+        if (siteCoordinates) params.set("SITE_COORD",siteCoordinates);
+        const url = JPL_HORIZONS_URL+"?"+params.toString();
+        let response: Response;
+        try { response = await fetch(url,{method:"GET",headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000),cache:"no-store"}); }
+        catch { throw new BadRequestException(`JPL Horizons request failed for ${body.name}; retry later.`); }
+        if (!response.ok) throw new BadRequestException(`JPL Horizons returned HTTP ${response.status} for ${body.name}.`);
+        const payload = await response.json() as {result?:string;error?:string;signature?:{version?:string}};
+        if (payload.error || typeof payload.result !== "string") throw new BadRequestException(payload.error ?? `JPL Horizons returned an invalid response for ${body.name}.`);
+        return {name:body.name,longitude:parseHorizonsLongitude(payload.result,body.name)};
+      }));
+      for (const item of results) planets[item.name]=item.longitude;
+    }
+    const observation = {
+      source:"NASA_JPL",version:"JPL_HORIZONS_CURRENT",referenceUrl:JPL_HORIZONS_URL,
+      planets,
+    };
+    return {
+      epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,
+      locationReferenceId:input.coordinateOrigin==="topocentric"?input.locationReferenceId:null,
+      frame:"tropical",longitudeType:"apparent",source:"NASA/JPL Horizons",
+      sourceVersion:"JPL_HORIZONS_CURRENT",quantity:"31 (observer-centered apparent ecliptic longitude/latitude)",
+      observation,planetCount:Object.keys(planets).length,
+      provenance:"Live response from the official JPL Horizons API. Horizons selects its current underlying planetary solution; this endpoint does not pin a DE440 or DE441 kernel.",
     };
   }
 
@@ -69,7 +158,7 @@ export class EphemerisResearchService {
     }
     const jplVersion = String(input.jplVersion ?? "");
     const indianVersion = String(input.indianVersion ?? "");
-    if (!["DE440","DE441"].includes(jplVersion)) throw new BadRequestException("NASA/JPL version must be DE440 or DE441.");
+    if (!["DE440","DE441","JPL_HORIZONS_CURRENT"].includes(jplVersion)) throw new BadRequestException("NASA/JPL version must be DE440, DE441 or JPL_HORIZONS_CURRENT.");
     if (indianVersion.length < 2 || indianVersion.length > 80) throw new BadRequestException("Indian Ephemeris edition/version is required.");
     if (!Array.isArray(input.observations) || input.observations.length !== 2) throw new BadRequestException("Exactly two source observations are required.");
     const observations = input.observations as Observation[];
