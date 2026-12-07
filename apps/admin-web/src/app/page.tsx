@@ -180,7 +180,7 @@ export default function AdminDashboardPage(){
       <a href="#accounts">♙　Staff Accounts</a>
       <a href="#themes">◈　Website Themes</a>
       <a href="#features">☷　Feature Management</a>
-      <a href="#cms">▤　Website Content</a>
+      <a href="/cms">▤　Website Content</a>
       <a href="/inr-wallet">₹　INR Wallet</a>
       <a href="/consultation-rates">◷　INR Consultation Pricing</a>
       <a href="/exceptional-refunds">₹　Exceptional Refund Claims</a>
