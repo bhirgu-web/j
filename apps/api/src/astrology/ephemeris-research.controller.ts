@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Req, SetMetadata, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query, Req, SetMetadata, UseGuards } from "@nestjs/common";
 import { AdminAuthGuard } from "../auth/admin-auth.guard";
 import { AdminPermissionGuard, ADMIN_PERMISSION_KEY } from "../auth/admin-permission.guard";
 import { PanditAuthGuard } from "../auth/pandit-auth.guard";
@@ -19,6 +19,8 @@ export class PanditEphemerisResearchController {
   jplObservation(@Query() query: Record<string,string>) {
     return this.research.fetchJplObservation(query);
   }
+  @Get("indian-imports") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
+  indianImports() { return this.research.listIndianSourceImports(true); }
   @Get("comparisons") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   list(@Req() req: { panditUser: { id: string } }, @Query("limit") limit?: string) {
     return this.research.list(req.panditUser.id, Number(limit ?? 50));
@@ -35,6 +37,8 @@ export class AdminEphemerisResearchController {
   constructor(private readonly research: EphemerisResearchService) {}
   @Get("sources") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   sources() { return this.research.getSources(); }
+  @Get("indian-imports") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
+  indianImports() { return this.research.listIndianSourceImports(false); }
   @Get("comparisons") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   list(@Query("limit") limit?: string) { return this.research.list(undefined, Number(limit ?? 50)); }
 }
@@ -50,6 +54,16 @@ export class SuperAdminEphemerisResearchController {
   @Get("jpl-observation") @SetMetadata(ADMIN_PERMISSION_KEY,"research:compare")
   jplObservation(@Query() query: Record<string,string>) {
     return this.research.fetchJplObservation(query);
+  }
+  @Get("indian-imports") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
+  indianImports() { return this.research.listIndianSourceImports(false); }
+  @Post("indian-imports") @SetMetadata(ADMIN_PERMISSION_KEY,"research:configure")
+  createIndianImport(@Req() req: { adminUser: { id: string } }, @Body() body: Parameters<EphemerisResearchService["createIndianSourceImport"]>[1]) {
+    return this.research.createIndianSourceImport(req.adminUser.id,body);
+  }
+  @Post("indian-imports/:id/verify") @SetMetadata(ADMIN_PERMISSION_KEY,"research:configure")
+  verifyIndianImport(@Req() req: { adminUser: { id: string } }, @Param("id") id: string, @Body() body: { reviewNotes?: unknown }) {
+    return this.research.verifyIndianSourceImport(req.adminUser.id,id,body.reviewNotes);
   }
   @Get("comparisons") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   list(@Query("limit") limit?: string) { return this.research.list(undefined, Number(limit ?? 50)); }
