@@ -49,9 +49,29 @@ export class EphemerisResearchService {
   getSources() {
     return {
       researchOnly: true,
-      notice: "JPL Horizons live observer observations are available; Indian Astronomical Ephemeris observations remain source-verified manual imports. No official endorsement is implied.",
+      notice: "JPL Horizons live apparent tropical observations are available. IMD/PAC Indian Astronomical Ephemeris observations require verified source import and matching metadata. No official endorsement is implied.",
       sources: SOURCES,
     };
+  }
+
+  async searchVerifiedLocations(queryValue: unknown) {
+    if (typeof queryValue !== "string") throw new BadRequestException("Enter a place name to search.");
+    const query = queryValue.trim().replace(/\\s+/g," ");
+    if (query.length < 2 || query.length > 100) throw new BadRequestException("Place search must be between 2 and 100 characters.");
+    const pattern = "%" + query.replace(/[\\\\%_]/g,"\\\\  async fetchJplObservation(input: { epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown; locationReferenceId?: unknown }) {") + "%";
+    const result = await this.database.query(
+      `SELECT id,locality_name AS "localityName",subdistrict_name AS "subdistrictName",
+              district_name AS "districtName",state_province_name AS "stateProvinceName",
+              country_name AS "countryName",latitude,longitude,elevation_meters AS "elevationMeters"
+         FROM birth_place_references
+        WHERE verification_status='verified'
+          AND (locality_name ILIKE $1 ESCAPE E'\\\\\\\\' OR district_name ILIKE $1 ESCAPE E'\\\\\\\\'
+            OR state_province_name ILIKE $1 ESCAPE E'\\\\\\\\')
+        ORDER BY CASE WHEN lower(locality_name)=lower($2) THEN 0 ELSE 1 END,locality_name,district_name
+        LIMIT 20`,
+      [pattern,query],
+    );
+    return result.rows.map((row) => ({...row,displayLabel:[row.localityName,row.subdistrictName,row.districtName,row.stateProvinceName,row.countryName].filter(Boolean).join(", ")}));
   }
 
   async fetchJplObservation(input: { epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown; locationReferenceId?: unknown }) {
@@ -65,25 +85,21 @@ export class EphemerisResearchService {
     if (!["geocentric","topocentric"].includes(String(input.coordinateOrigin))) {
       throw new BadRequestException("Coordinate origin must be geocentric or topocentric.");
     }
-    let center = "geo";
-    let siteCoordinates: string | null = null;
-    if (input.coordinateOrigin === "topocentric") {
-      if (typeof input.locationReferenceId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.locationReferenceId)) {
-        throw new BadRequestException("Topocentric JPL observation requires a valid verified place reference.");
-      }
-      const place = await this.database.query<{latitude:number;longitude:number;elevation_meters:number}>(
-        "SELECT latitude,longitude,elevation_meters FROM birth_place_references WHERE id=$1 AND verification_status='verified'",
-        [input.locationReferenceId],
-      );
-      const selected = place.rows[0];
-      if (!selected || !Number.isFinite(Number(selected.latitude)) || !Number.isFinite(Number(selected.longitude))) {
-        throw new BadRequestException("Selected verified place has no usable coordinates.");
-      }
-      const elevation = selected.elevation_meters === null ? 0 : Number(selected.elevation_meters);
-      if (!Number.isFinite(elevation)) throw new BadRequestException("Selected verified place has invalid elevation.");
-      center = "coord";
-      siteCoordinates = [Number(selected.longitude),Number(selected.latitude),elevation].join(",");
+    if (typeof input.locationReferenceId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.locationReferenceId)) {
+      throw new BadRequestException("Select a verified birth place before requesting JPL observations.");
     }
+    const place = await this.database.query<{latitude:number;longitude:number;elevation_meters:number}>(
+      "SELECT latitude,longitude,elevation_meters FROM birth_place_references WHERE id=$1 AND verification_status='verified'",
+      [input.locationReferenceId],
+    );
+    const selected = place.rows[0];
+    if (!selected || !Number.isFinite(Number(selected.latitude)) || !Number.isFinite(Number(selected.longitude))) {
+      throw new BadRequestException("Selected verified place has no usable coordinates.");
+    }
+    const elevation = selected.elevation_meters === null ? 0 : Number(selected.elevation_meters);
+    if (!Number.isFinite(elevation)) throw new BadRequestException("Selected verified place has invalid elevation.");
+    const center = input.coordinateOrigin === "topocentric" ? "coord" : "geo";
+    const siteCoordinates = center === "coord" ? [Number(selected.longitude),Number(selected.latitude),elevation].join(",") : null;
     const planets: Record<string,number> = {};
     for (let index=0; index<JPL_BODIES.length; index+=2) {
       const batch = JPL_BODIES.slice(index,index+2);
@@ -111,10 +127,12 @@ export class EphemerisResearchService {
     };
     return {
       epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,
-      locationReferenceId:input.coordinateOrigin==="topocentric"?input.locationReferenceId:null,
+      locationReferenceId:input.locationReferenceId,
+      selectedPlace:{latitude:Number(selected.latitude),longitude:Number(selected.longitude),elevationMeters:elevation},
       frame:"tropical",longitudeType:"apparent",source:"NASA/JPL Horizons",
       sourceVersion:"JPL_HORIZONS_CURRENT",quantity:"31 (observer-centered apparent ecliptic longitude/latitude)",
-      observation,planetCount:Object.keys(planets).length,
+      observation:{...observation,epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,locationReferenceId:input.locationReferenceId,frame:"tropical",longitudeType:"apparent"},
+      planetCount:Object.keys(planets).length,
       provenance:"Live response from the official JPL Horizons API. Horizons selects its current underlying planetary solution; this endpoint does not pin a DE440 or DE441 kernel.",
     };
   }
@@ -136,34 +154,39 @@ export class EphemerisResearchService {
       throw new BadRequestException("Sidereal comparisons must name the ayanamsha explicitly.");
     }
     const topocentric = input.coordinateOrigin === "topocentric";
-    if (input.locationReferenceId !== undefined && (typeof input.locationReferenceId !== "string" || !/^[0-9a-f-]{36}$/i.test(input.locationReferenceId))) {
-      throw new BadRequestException("Location reference ID must be a UUID.");
+    if (typeof input.locationReferenceId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.locationReferenceId)) {
+      throw new BadRequestException("Select a verified birth place for every research comparison.");
     }
-    if (topocentric && !input.locationReferenceId) {
-      throw new BadRequestException("Topocentric comparison requires a verified birth-place reference.");
+    const place = await this.database.query<{ latitude: number; longitude: number; elevation_meters: number | null }>(
+      "SELECT latitude,longitude,elevation_meters FROM birth_place_references WHERE id=$1 AND verification_status='verified'",
+      [input.locationReferenceId],
+    );
+    if (!place.rows[0] || !Number.isFinite(Number(place.rows[0].latitude)) || !Number.isFinite(Number(place.rows[0].longitude))) {
+      throw new BadRequestException("Research location must be an existing verified place with coordinates.");
     }
-    let resolvedLatitude: number | null = null;
-    let resolvedLongitude: number | null = null;
-    let resolvedElevation: number | null = null;
-    if (input.locationReferenceId !== undefined) {
-      const place = await this.database.query<{ latitude: number; longitude: number; elevation_meters: number }>(
-        "SELECT latitude,longitude,elevation_meters FROM birth_place_references WHERE id=$1 AND verification_status='verified'",
-        [input.locationReferenceId],
-      );
-      if (!place.rows[0]) throw new BadRequestException("Research location must be an existing verified birth-place reference.");
-      resolvedLatitude = Number(place.rows[0].latitude);
-      resolvedLongitude = Number(place.rows[0].longitude);
-      resolvedElevation = Number(place.rows[0].elevation_meters);
-    }
+    const resolvedLatitude = Number(place.rows[0].latitude);
+    const resolvedLongitude = Number(place.rows[0].longitude);
+    const resolvedElevation = place.rows[0].elevation_meters === null ? 0 : Number(place.rows[0].elevation_meters);
+    if (!Number.isFinite(resolvedElevation)) throw new BadRequestException("Research location has invalid elevation.");
     const jplVersion = String(input.jplVersion ?? "");
     const indianVersion = String(input.indianVersion ?? "");
     if (!["DE440","DE441","JPL_HORIZONS_CURRENT"].includes(jplVersion)) throw new BadRequestException("NASA/JPL version must be DE440, DE441 or JPL_HORIZONS_CURRENT.");
+    if (jplVersion === "JPL_HORIZONS_CURRENT" && (input.frame !== "tropical" || input.longitudeType !== "apparent")) {
+      throw new BadRequestException("JPL Horizons live observer longitudes are tropical and apparent; compare them in that same convention. Sidereal conversion requires a separately validated ayanamsha engine.");
+    }
     if (indianVersion.length < 2 || indianVersion.length > 80) throw new BadRequestException("Indian Ephemeris edition/version is required.");
     if (!Array.isArray(input.observations) || input.observations.length !== 2) throw new BadRequestException("Exactly two source observations are required.");
     const observations = input.observations as Observation[];
     const jpl = observations.find((item) => item?.source === "NASA_JPL");
     const indian = observations.find((item) => item?.source === "IMD_IAE");
     if (!jpl || !indian || jpl.version !== jplVersion || indian.version !== indianVersion) throw new BadRequestException("Provide one matching NASA_JPL and one IMD_IAE observation with declared versions.");
+    for (const source of [jpl,indian]) {
+      if (source.epochJulianDate !== input.epochJulianDate || source.timeScale !== input.timeScale ||
+          source.coordinateOrigin !== input.coordinateOrigin || source.locationReferenceId !== input.locationReferenceId ||
+          source.frame !== input.frame || source.longitudeType !== input.longitudeType) {
+        throw new BadRequestException("Both source observations must match the selected epoch, time scale, verified place, coordinate origin, frame and longitude convention.");
+      }
+    }
     for (const source of [jpl,indian]) {
       let reference: URL;
       try { reference = new URL(source.referenceUrl); } catch { throw new BadRequestException("Each source observation requires its original evidence URL."); }
@@ -208,8 +231,7 @@ export class EphemerisResearchService {
          observations,angular_differences,notes,created_by_user_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'NASA_JPL',$11,'IMD_IAE',$12,$13::jsonb,$14::jsonb,$15,$16)
        RETURNING id,created_at`,
-      [input.epochJulianDate,input.timeScale,input.coordinateOrigin,topocentric?resolvedLatitude:null,topocentric?resolvedLongitude:null,
-       topocentric?resolvedElevation:null,input.locationReferenceId??null,input.frame,input.longitudeType,
+      [input.epochJulianDate,input.timeScale,input.coordinateOrigin,resolvedLatitude,resolvedLongitude,resolvedElevation,input.locationReferenceId,input.frame,input.longitudeType,
        input.frame==="sidereal"?String(input.ayanamsha).trim():null,jplVersion,indianVersion,JSON.stringify(payload),
        JSON.stringify(differences),notes,actorId],
     );
