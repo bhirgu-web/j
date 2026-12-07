@@ -20,6 +20,7 @@ CREATE TABLE exceptional_consultation_refund_cases (
   status text NOT NULL DEFAULT 'submitted'
     CHECK (status IN ('submitted','in_review','approved','partially_approved','rejected')),
   submitted_by uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  updated_by uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   reviewed_by uuid REFERENCES users(id) ON DELETE RESTRICT,
   review_reason text,
   reviewed_at timestamptz,
@@ -83,9 +84,23 @@ BEGIN
        OR v_attempt.provider_order_id IS NULL OR v_attempt.provider_payment_id IS NULL THEN
       RAISE EXCEPTION 'Exceptional case must snapshot the original captured provider attempt.' USING ERRCODE = '23514';
     END IF;
+    NEW.updated_by := NEW.submitted_by;
     IF NEW.status <> 'submitted' OR NEW.reviewed_by IS NOT NULL OR NEW.reviewed_at IS NOT NULL THEN
       RAISE EXCEPTION 'New exceptional cases must enter submitted state.' USING ERRCODE = '23514';
     END IF;
+    INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata)
+    VALUES (
+      NEW.submitted_by,
+      'exceptional_consultation_refund_case.submitted',
+      'exceptional_consultation_refund_case',
+      NEW.id::text,
+      jsonb_build_object(
+        'requested_amount_paise', NEW.requested_amount_paise,
+        'payment_id', NEW.payment_id,
+        'payment_attempt_id', NEW.payment_attempt_id,
+        'consultation_transaction_id', NEW.consultation_transaction_id
+      )
+    );
     RETURN NEW;
   END IF;
 
@@ -107,6 +122,21 @@ BEGIN
      OR NEW.funding_linkage_evidence <> OLD.funding_linkage_evidence
      OR NEW.submitted_by <> OLD.submitted_by THEN
     RAISE EXCEPTION 'Exceptional case evidence and source references are immutable.' USING ERRCODE = '55000';
+  END IF;
+
+  IF NEW.status IS DISTINCT FROM OLD.status
+     OR NEW.reviewed_by IS DISTINCT FROM OLD.reviewed_by
+     OR NEW.reviewed_at IS DISTINCT FROM OLD.reviewed_at
+     OR NEW.approved_amount_paise IS DISTINCT FROM OLD.approved_amount_paise
+     OR NEW.review_reason IS DISTINCT FROM OLD.review_reason THEN
+    SELECT EXISTS (
+      SELECT 1 FROM user_roles ur
+      JOIN roles r ON r.id = ur.role_id
+      WHERE ur.user_id = NEW.updated_by AND r.code = 'super_admin'
+    ) INTO v_role;
+    IF NOT v_role THEN
+      RAISE EXCEPTION 'Only a Super Admin may update an exceptional consultation refund case.' USING ERRCODE = '42501';
+    END IF;
   END IF;
 
   IF NEW.status IS DISTINCT FROM OLD.status
@@ -142,6 +172,22 @@ BEGIN
     END IF;
   END IF;
   NEW.updated_at := now();
+  INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata)
+  VALUES (
+    NEW.updated_by,
+    CASE WHEN NEW.status IS DISTINCT FROM OLD.status THEN 'exceptional_consultation_refund_case.' || NEW.status ELSE 'exceptional_consultation_refund_case.updated' END,
+    'exceptional_consultation_refund_case',
+    NEW.id::text,
+    jsonb_build_object(
+      'status', NEW.status,
+      'requested_amount_paise', NEW.requested_amount_paise,
+      'approved_amount_paise', NEW.approved_amount_paise,
+      'payment_id', NEW.payment_id,
+      'payment_attempt_id', NEW.payment_attempt_id,
+      'consultation_transaction_id', NEW.consultation_transaction_id,
+      'review_reason', NEW.review_reason
+    )
+  );
   RETURN NEW;
 END;
 $$;
