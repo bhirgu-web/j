@@ -134,7 +134,7 @@ These are source changes only. The INR wallet recharge order route does not yet 
 
 ## INR per-minute session lifecycle and billing worker (source implemented; gated)
 
-- New per-minute INR booking can now start a session only when the customer wallet has at least one complete minute of the immutable INR price.
+- New per-minute INR booking can now start a session only when the customer wallet has at least one complete minute of the immutable INR price. The first minute is debited atomically with session creation, preventing concurrent sessions from spending the same starting balance; subsequent completed minutes are debited by the worker.
 - Session creation locks the booking and wallet, rejects legacy coin snapshots and fixed-duration rates, writes the INR price snapshot into the existing session lifecycle compatibility table, and transitions the accepted booking to `in_progress`.
 - Migration `0030_inr_consultation_session_compatibility.sql` allows the legacy coin rate snapshot to be NULL for new INR sessions. Existing coin snapshots are preserved.
 - Consultation billing worker has been changed to process only active sessions with a valid INR per-minute snapshot. It debits completed minutes through `InrWalletService.debitConsultationMinute` with a stable session/minute idempotency key and validates each debit against the session's immutable INR price.
