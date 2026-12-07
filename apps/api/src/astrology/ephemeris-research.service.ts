@@ -183,6 +183,9 @@ export class EphemerisResearchService {
     const jplVersion = String(input.jplVersion ?? "");
     const indianVersion = String(input.indianVersion ?? "");
     if (!["DE440","DE441","JPL_HORIZONS_CURRENT"].includes(jplVersion)) throw new BadRequestException("NASA/JPL version must be DE440, DE441 or JPL_HORIZONS_CURRENT.");
+    if (jplVersion === "JPL_HORIZONS_CURRENT" && input.referenceEpoch !== "ECLIPTIC_OF_DATE_IAU76_80") {
+      throw new BadRequestException("JPL Horizons quantity 31 is referenced to the IAU76/80 ecliptic of date. A J2000.5 comparison requires a separately validated frame transformation.");
+    }
     if (jplVersion === "JPL_HORIZONS_CURRENT" && (input.frame !== "tropical" || input.longitudeType !== "apparent")) {
       throw new BadRequestException("JPL Horizons live observer longitudes are tropical and apparent; compare them in that same convention. Sidereal conversion requires a separately validated ayanamsha engine.");
     }
@@ -203,7 +206,7 @@ export class EphemerisResearchService {
       if (source.epochJulianDate !== input.epochJulianDate || source.timeScale !== input.timeScale ||
           source.coordinateOrigin !== input.coordinateOrigin || source.locationReferenceId !== input.locationReferenceId ||
           source.frame !== input.frame || source.referenceEpoch !== input.referenceEpoch || source.longitudeType !== input.longitudeType) {
-        throw new BadRequestException("Both source observations must match the selected epoch, time scale, verified place, coordinate origin, frame and longitude convention.");
+        throw new BadRequestException("Both source observations must match the selected epoch, time scale, verified place, coordinate origin, frame, reference epoch and longitude convention.");
       }
     }
     for (const source of [jpl,indian]) {
@@ -258,7 +261,7 @@ export class EphemerisResearchService {
     );
     await this.database.query(
       "INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'research.ephemeris_comparison_created','ephemeris_research_comparison',$2,$3)",
-      [actorId, saved.rows[0].id, JSON.stringify({ jplVersion, indianVersion, frame: input.frame, timeScale: input.timeScale })],
+      [actorId, saved.rows[0].id, JSON.stringify({ jplVersion, indianVersion, frame: input.frame, referenceEpoch: input.referenceEpoch, coordinateOrigin: input.coordinateOrigin, locationReferenceId: input.locationReferenceId, timeScale: input.timeScale })],
     );
     return { id: saved.rows[0].id, epochJulianDate: input.epochJulianDate, timeScale: input.timeScale,
       coordinateOrigin: input.coordinateOrigin, frame: input.frame, longitudeType: input.longitudeType, ayanamsha: input.frame==="sidereal"?input.ayanamsha:null,
