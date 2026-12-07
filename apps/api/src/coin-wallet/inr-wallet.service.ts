@@ -373,6 +373,22 @@ export class InrWalletService {
     }
   }
 
+  async listTopupOrders(customerId: string) {
+    const result = await this.database.query<{
+      id:string; order_number:string; amount_paise:string; currency:string; status:string; created_at:Date|string; paid_at:Date|string|null;
+    }>(
+      `SELECT id,order_number,amount_paise,currency,status,created_at,paid_at
+       FROM wallet_topup_orders WHERE customer_id=$1
+       ORDER BY created_at DESC,id DESC LIMIT 50`,
+      [customerId],
+    );
+    return result.rows.map((row)=>({
+      id:row.id,orderNumber:row.order_number,amountPaise:Number(row.amount_paise),
+      amountRupees:Number(row.amount_paise)/100,currency:"INR",status:row.status,
+      createdAt:row.created_at,paidAt:row.paid_at,
+    }));
+  }
+
   async listTransactions(customerId: string) {
     const result = await this.database.query<LedgerRow>(
       `SELECT id,direction,reason,amount_paise,balance_after_paise,idempotency_key,created_at
