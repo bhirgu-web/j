@@ -272,7 +272,9 @@ export class EphemerisResearchService {
               concat_ws(', ',p.locality_name,p.subdistrict_name,p.district_name,p.state_province_name,p.country_name) AS "placeLabel",
               c.frame,c.longitude_type AS "longitudeType",c.ayanamsha,
               c.jpl_ephemeris_version AS "jplVersion",c.indian_ephemeris_version AS "indianVersion",
-              c.angular_differences AS differences,c.notes,c.created_by_user_id AS "createdByUserId",c.created_at AS "createdAt"
+              c.angular_differences AS differences,c.observations -> 'IMD_IAE' ->> 'sourcePage' AS "indianSourcePage",
+              c.observations -> 'IMD_IAE' ->> 'sourceTable' AS "indianSourceTable",
+              c.notes,c.created_by_user_id AS "createdByUserId",c.created_at AS "createdAt"
          FROM ephemeris_research_comparisons c
          LEFT JOIN birth_place_references p ON p.id=c.location_reference_id
         ${actorId ? "WHERE c.created_by_user_id = $1" : ""}
