@@ -37,19 +37,19 @@ const offerings = [
 ];
 
 async function getVisibleFeatureKeys(): Promise<Set<string> | null> {
-  const base = process.env.API_BASE_URL;
-  if (!base) return null;
+  const base = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (!base) return new Set<string>();
   try {
     const response = await fetch(`${base.endsWith("/") ? base.slice(0, -1) : base}/website/features`, { cache: "no-store" });
-    if (!response.ok) return null;
+    if (!response.ok) return new Set<string>();
     const rows = await response.json();
     return new Set(Array.isArray(rows) ? rows.map((item: { feature_key: string }) => item.feature_key) : []);
-  } catch { return null; }
+  } catch { return new Set<string>(); }
 }
 
 export default async function HomePage() {
   const visibleKeys = await getVisibleFeatureKeys();
-  const visibleOfferings = visibleKeys ? offerings.filter((item) => visibleKeys.has(item.featureKey)) : offerings;
+  const visibleOfferings = offerings.filter((item) => visibleKeys.has(item.featureKey));
   return (
     <main>
       <div className="announcement">
