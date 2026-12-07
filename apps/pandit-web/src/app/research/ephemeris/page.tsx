@@ -2,19 +2,20 @@
 import { FormEvent, useEffect, useState } from "react";
 
 type Source = { code:string; name:string; versions:string[]; status:string; liveCalculation:boolean; liveObservation?:boolean; url:string };
+type IndianImport = {id:string;edition:string;sourcePage:number;sourceTable:string;epochJulianDate:number;timeScale:string;frame:string;referenceEpoch:string;longitudeType:string;planets:Record<string,number>;status:string;sourceExcerptSha256:string};
 type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; placeLabel:string; indianSourcePage:string|null; indianSourceTable:string|null; frame:string; referenceEpoch:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
 const sample = "[]";
 export default function EphemerisResearchPage(){
- const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]);
+ const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]),[indianImports,setIndianImports]=useState<IndianImport[]>([]);
  const [jd,setJd]=useState("2461041.5"),[timeScale,setTimeScale]=useState("TT"),[origin,setOrigin]=useState("geocentric");
  const [frame,setFrame]=useState("tropical"),[referenceEpoch,setReferenceEpoch]=useState("J2000.5"),[longitudeType,setLongitudeType]=useState("apparent"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
  const [jplVersion,setJplVersion]=useState("JPL_HORIZONS_CURRENT"),[indianVersion,setIndianVersion]=useState("IAE-2027"),[observations,setObservations]=useState(sample),[notes,setNotes]=useState("");
  const [busy,setBusy]=useState(false),[jplBusy,setJplBusy]=useState(false),[locationQuery,setLocationQuery]=useState(""),[locations,setLocations]=useState<Array<{id:string;displayLabel:string}>>([]),[error,setError]=useState(""),[notice,setNotice]=useState("");
  async function load(){
-  const [s,r]=await Promise.all([fetch("/api/pandit/research/ephemeris/sources",{cache:"no-store"}),fetch("/api/pandit/research/ephemeris/comparisons",{cache:"no-store"})]);
-  if(s.status===401||r.status===401){window.location.href="/login";return;}
-  const sd=await s.json(),rd=await r.json();if(!s.ok||!r.ok)throw new Error(sd.message??rd.message??"Research data load nahi hua.");
-  setSources(sd.sources??[]);setRows(rd??[]);
+  const [s,r,i]=await Promise.all([fetch("/api/pandit/research/ephemeris/sources",{cache:"no-store"}),fetch("/api/pandit/research/ephemeris/comparisons",{cache:"no-store"}),fetch("/api/pandit/research/ephemeris/indian-imports",{cache:"no-store"})]);
+  if(s.status===401||r.status===401||i.status===401){window.location.href="/login";return;}
+  const sd=await s.json(),rd=await r.json(),id=await i.json();if(!s.ok||!r.ok||!i.ok)throw new Error(sd.message??rd.message??id.message??"Research data load nahi hua.");
+  setSources(sd.sources??[]);setRows(rd??[]);setIndianImports(id??[]);
  }
  useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:"लोड नहीं हुआ"));},[]);
  async function searchLocations(){
@@ -81,6 +82,7 @@ export default function EphemerisResearchPage(){
    {error&&<p role="alert" style={{color:"#b42318"}}>{error}</p>}{notice&&<p style={{color:"#247345"}}>{notice}</p>}
    <button disabled={busy} style={{...field,background:"#d7b77d",fontWeight:800,cursor:"pointer"}}>{busy?"Saving…":"Compare and save research"}</button>
   </form>
+  <section style={{marginTop:24}}><h2>Verified IMD/PAC source rows</h2><p>Only Super Admin-verified source rows appear here. They retain the printed page, exact heading, epoch and convention metadata.</p>{indianImports.map(item=><article key={item.id} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:10,padding:14,margin:"10px 0"}}><b>{item.edition} · JD {item.epochJulianDate} · printed page {item.sourcePage}</b><p>{item.sourceTable}</p><p>{item.frame} · {item.referenceEpoch} · {item.longitudeType} · {item.timeScale}</p><pre style={{whiteSpace:"pre-wrap"}}>{JSON.stringify(item.planets,null,2)}</pre><small>Verified source excerpt SHA-256: {item.sourceExcerptSha256}</small></article>)}{!indianImports.length&&<p>No verified IAE source rows have been published to the research workspace yet.</p>}</section>
   <section style={{marginTop:24}}><h2>My research comparisons</h2>{rows.map(r=><article key={r.id} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:10,padding:14,margin:"10px 0"}}><b>{r.epochJulianDate} JD · {r.frame} · {r.jplVersion} vs {r.indianVersion}</b><p>{Object.entries(r.differences??{}).map(([p,d])=><span key={p} style={{marginRight:16}}>{p}: {d.absoluteDifferenceDegrees.toFixed(6)}°</span>)}</p><small>{r.placeLabel} · {r.timeScale} · {r.coordinateOrigin} · IAE page {r.indianSourcePage}: {r.indianSourceTable} · {new Date(r.createdAt).toLocaleString()}</small></article>)}{!rows.length&&<p>अभी कोई comparison save नहीं हुआ।</p>}</section>
  </main>;
 }
