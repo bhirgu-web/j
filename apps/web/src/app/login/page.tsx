@@ -6,10 +6,20 @@ export default function CustomerLoginPage() {
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
+  const [resendSeconds, setResendSeconds] = useState(0);
+  const [otpExpiresSeconds, setOtpExpiresSeconds] = useState(0);
   const [step, setStep] = useState<"phone" | "otp">("phone");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setResendSeconds(value => Math.max(0, value - 1));
+      setOtpExpiresSeconds(value => Math.max(0, value - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("logout") === "server-pending") {
       setError("इस डिवाइस से लॉगआउट किया गया है, लेकिन सर्वर सेशन रद्द होने की पुष्टि नहीं हो सकी। कृपया सहायता से संपर्क करें।");
@@ -22,7 +32,7 @@ export default function CustomerLoginPage() {
       const response = await fetch("/api/customer/auth/send-otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phoneNumber: phone }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "OTP भेजा नहीं जा सका।");
-      setStep("otp"); setMessage("यदि इस नंबर पर SMS सेवा उपलब्ध है, तो OTP भेज दिया गया है।");
+      setOtp(""); setStep("otp");\n      setResendSeconds(Number(data.resendAfterSeconds) || 60);\n      setOtpExpiresSeconds(Number(data.expiresInSeconds) || 300);\n      setMessage("यदि इस नंबर पर SMS सेवा उपलब्ध है, तो OTP भेज दिया गया है।");
     } catch (e) { setError(e instanceof Error ? e.message : "कृपया पुनः प्रयास करें।"); }
     finally { setBusy(false); }
   }
@@ -57,7 +67,8 @@ export default function CustomerLoginPage() {
             <label htmlFor="customer-otp">6 अंकों का OTP</label>
             <input id="customer-otp" className="customer-otp-input" autoComplete="one-time-code" inputMode="numeric" maxLength={6} placeholder="••••••" value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0,6))} required />
             <button disabled={busy || otp.length !== 6}>{busy ? "सत्यापन हो रहा है…" : "लॉगिन करें"}</button>
-            <button type="button" className="customer-link-button" disabled={busy} onClick={sendOtp}>नया OTP भेजें</button>
+            {otpExpiresSeconds > 0 ? <p className="customer-auth-copy">OTP की वैधता: {Math.floor(otpExpiresSeconds / 60)}:{String(otpExpiresSeconds % 60).padStart(2, "0")}</p> : <p className="customer-auth-error" role="status">OTP की समय-सीमा समाप्त हो गई है। नया OTP मँगाएँ।</p>}
+            <button type="button" className="customer-link-button" disabled={busy || resendSeconds > 0} onClick={sendOtp}>{resendSeconds > 0 ? `नया OTP ${resendSeconds} सेकंड बाद भेजें` : "नया OTP भेजें"}</button>
           </form>
         )}
         {message && <p className="customer-auth-success" role="status">{message}</p>}
