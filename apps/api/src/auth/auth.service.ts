@@ -1,5 +1,5 @@
 import {
-  Injectable, UnauthorizedException, ForbiddenException, BadRequestException, ConflictException,
+  Injectable, UnauthorizedException, ForbiddenException, BadRequestException, ConflictException, ServiceUnavailableException,
 } from "@nestjs/common";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
