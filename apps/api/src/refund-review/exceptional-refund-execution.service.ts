@@ -108,7 +108,16 @@ export class ExceptionalRefundExecutionService {
     let response:Response, payload:Record<string,unknown>;
     try {
       response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
-      payload=await response.json() as Record<string,unknown>;
+      const rawPayload=await response.json() as Record<string,unknown>|Record<string,unknown>[];
+      // Cashfree's refund entity is documented as a one-item collection in some
+      // response examples and as a single entity in others. Normalize only the
+      // exact merchant refund reference; never guess when multiple entries exist.
+      if(refund.provider==="cashfree"&&Array.isArray(rawPayload)) {
+        const matches=rawPayload.filter(item=>String(item.refund_id??"")===String(refund.provider_refund_id??""));
+        if(matches.length!==1) throw new Error("Cashfree refund response did not contain exactly one matching refund.");
+        payload=matches[0];
+      } else if(!Array.isArray(rawPayload)) payload=rawPayload;
+      else throw new Error("Unexpected provider refund response shape.");
     } catch {
       await this.markReconciliation(refund.id,{reason:"provider_request_outcome_unknown"});
       return {refundId:refund.id,status:"needs_reconciliation",provider:refund.provider,
