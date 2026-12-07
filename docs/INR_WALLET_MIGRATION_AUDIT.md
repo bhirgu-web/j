@@ -163,3 +163,14 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - Cashfree INR reconciliation and webhook capture paths now persist `captured_amount_paise=amount_paise` only after provider status, currency and exact amount verification.
 - This is a database/source safety foundation only. It does not send a refund to a provider, does not decide customer refund entitlement, and does not mark a refund complete. No Razorpay capture/refund flow exists yet.
 - The checkout's booking-null insert is now supported by the forward-only migration; no historical payment rows are rewritten.
+
+
+## Owner-approved unused wallet balance refund policy
+
+- A remaining/unused INR wallet balance is not refunded automatically, including when a customer stops using the service or closes an account.
+- The customer must submit an explicit refund claim/request for the unused balance. A claim is a request for review, not an approval or promise of payment.
+- Admin has the final decision on each claim after case-by-case review of the circumstances and supporting information. The decision, approved amount, reason/evidence reference, reviewer and timestamp must be recorded in the audit trail.
+- Any approved refund remains subject to the confirmed captured-payment amount, existing refund reservations, original provider/attempt lineage and same-provider rule. A Cashfree-funded recharge is refunded through Cashfree; a Razorpay-funded recharge through Razorpay. Never switch providers.
+- No automatic wallet cash-out, auto-refund, or automatic refund on account closure is authorized.
+- This policy addresses unused wallet funds only. It does not authorize refunding consultation amounts already consumed/debited, creating a negative wallet balance, or recovering spent funds from a customer. Those exceptional cases and their accounting treatment require a separate explicit owner decision.
+- Provider acceptance is not completion; the customer claim remains pending until the original provider confirms/reconciliation establishes the refund outcome.
