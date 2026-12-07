@@ -92,3 +92,26 @@ test("fetches ten live JPL Horizons apparent ecliptic longitudes for a verified 
     globalThis.fetch = originalFetch;
   }
 });
+
+test("converts verified elevation metres to JPL SITE_COORD kilometres for topocentric requests", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedSite = "";
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    requestedSite = url.searchParams.get("SITE_COORD") ?? "";
+    return new Response(JSON.stringify({
+      result: "header\n$$SOE\n2461041.5,*,*,123.456000000,0.500000000\n$$EOE\nfooter",
+      signature: { version: "1.3" },
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const service = new EphemerisResearchService(mockDatabase().database);
+    await service.fetchJplObservation({
+      epochJulianDate: 2461041.5, timeScale: "TT", coordinateOrigin: "topocentric",
+      locationReferenceId: "00000000-0000-4000-8000-000000000001",
+    });
+    assert.equal(requestedSite,"'75.8,26.9,0.43'");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
