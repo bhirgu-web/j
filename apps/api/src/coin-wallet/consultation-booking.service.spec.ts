@@ -60,7 +60,7 @@ test("creates a fixed-duration INR snapshot without debiting wallet at booking r
 });
 test("rejects booking when no active INR rate exists",async()=>{
   const {service,statements}=fixture(null);
-  await assert.rejects(()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video"}),/INR/);
+  await assert.rejects(()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video"}),/अभी उपलब्ध नहीं है/);
   assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO bookings")));
   assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
 });
