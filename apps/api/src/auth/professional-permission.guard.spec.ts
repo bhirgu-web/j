@@ -38,7 +38,7 @@ test("professional permission guard blocks temporary-password sessions", async (
   await assert.rejects(makeGuard({ id: "j1", session_audience: "jyotishi", must_change_password: true })(), ForbiddenException);
 });
 
-test("professional permission guard does not bypass authentication when route has no permission metadata", async () => {
+test("professional permission guard skips only the permission lookup when route has no permission metadata", async () => {
   const reflector = { getAllAndOverride: () => undefined };
   const database = { query: async () => ({ rows: [{ allowed: false }] }) };
   const guard = new ProfessionalPermissionGuard(reflector as never, database as never);
