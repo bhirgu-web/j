@@ -3,7 +3,7 @@ import { DatabaseService } from "../database/database.service";
 
 const SOURCES = [
   { code: "NASA_JPL", name: "NASA/JPL Horizons", versions: ["JPL_HORIZONS_CURRENT", "DE440", "DE441"], status: "live_observation_available", liveCalculation: false, liveObservation: true, url: "https://ssd-api.jpl.nasa.gov/doc/horizons.html" },
-  { code: "IMD_IAE", name: "Indian Astronomical Ephemeris (IMD/PAC)", versions: ["IAE-2027"], status: "reference_only", liveCalculation: false, url: "https://mausam.imd.gov.in/" },
+  { code: "IMD_IAE", name: "Indian Astronomical Ephemeris (IMD/PAC)", versions: ["IAE-2027"], status: "manual_verified_import", liveCalculation: false, liveObservation: false, url: "https://mausam.imd.gov.in/responsive/indianAstronomicalEphemeris.php" },
 ] as const;
 const PLANETS = new Set(["sun","moon","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"]);
 const JPL_BODIES = [
@@ -260,13 +260,16 @@ export class EphemerisResearchService {
   async list(actorId?: string, limit = 50) {
     const safeLimit = Number.isInteger(limit) ? Math.min(100, Math.max(1, limit)) : 50;
     const result = await this.database.query(
-      `SELECT id,epoch_julian_date AS "epochJulianDate",time_scale AS "timeScale",coordinate_origin AS "coordinateOrigin",
-              latitude,longitude,elevation_meters AS "elevationMeters",frame,longitude_type AS "longitudeType",ayanamsha,
-              jpl_ephemeris_version AS "jplVersion",indian_ephemeris_version AS "indianVersion",
-              angular_differences AS differences,notes,created_by_user_id AS "createdByUserId",created_at AS "createdAt"
-         FROM ephemeris_research_comparisons
-        ${actorId ? "WHERE created_by_user_id = $1" : ""}
-        ORDER BY created_at DESC LIMIT $${actorId ? "2" : "1"}`,
+      `SELECT c.id,c.epoch_julian_date AS "epochJulianDate",c.time_scale AS "timeScale",c.coordinate_origin AS "coordinateOrigin",
+              c.latitude,c.longitude,c.elevation_meters AS "elevationMeters",
+              concat_ws(', ',p.locality_name,p.subdistrict_name,p.district_name,p.state_province_name,p.country_name) AS "placeLabel",
+              c.frame,c.longitude_type AS "longitudeType",c.ayanamsha,
+              c.jpl_ephemeris_version AS "jplVersion",c.indian_ephemeris_version AS "indianVersion",
+              c.angular_differences AS differences,c.notes,c.created_by_user_id AS "createdByUserId",c.created_at AS "createdAt"
+         FROM ephemeris_research_comparisons c
+         LEFT JOIN birth_place_references p ON p.id=c.location_reference_id
+        ${actorId ? "WHERE c.created_by_user_id = $1" : ""}
+        ORDER BY c.created_at DESC LIMIT ${actorId ? "2" : "1"}`,
       actorId ? [actorId,safeLimit] : [safeLimit],
     );
     return result.rows;
