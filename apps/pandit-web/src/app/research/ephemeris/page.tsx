@@ -76,7 +76,7 @@ export default function EphemerisResearchPage(){
    </div>
    <button type="button" disabled={jplBusy} onClick={fetchJpl} style={{...field,background:"#e9e1d4",fontWeight:800,cursor:"pointer"}}>{jplBusy?"Fetching from JPL…":"Fetch live NASA/JPL positions"}</button>
    <label>NASA/JPL + IMD/PAC source observations (JSON)<textarea rows={11} value={observations} onChange={e=>setObservations(e.target.value)} placeholder="Fetch JPL first, then add IMD/PAC observation with matching metadata" style={{...field,fontFamily:"monospace",fontSize:12}}/></label>
-   <small>Fake/demo longitude values are not prefilled. JPL observation metadata is added automatically; the Indian source record must include matching epochJulianDate, timeScale, coordinateOrigin, locationReferenceId, frame and longitudeType.</small>
+   <small>JPL quantity 31 is IAU76/80 ecliptic-of-date; IMD states its standard reference epoch is J2000.5. Do not save until the exact IAE table frame is verified and both source observations match. Printed sourcePage and exact sourceTable heading are mandatory.</small>
    <label>Research notes<textarea rows={3} maxLength={4000} value={notes} onChange={e=>setNotes(e.target.value)} style={field}/></label>
    {error&&<p role="alert" style={{color:"#b42318"}}>{error}</p>}{notice&&<p style={{color:"#247345"}}>{notice}</p>}
    <button disabled={busy} style={{...field,background:"#d7b77d",fontWeight:800,cursor:"pointer"}}>{busy?"Saving…":"Compare and save research"}</button>
