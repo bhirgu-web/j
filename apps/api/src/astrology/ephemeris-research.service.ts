@@ -153,7 +153,7 @@ export class EphemerisResearchService {
     epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown;
     latitude?: unknown; longitude?: unknown; elevationMeters?: unknown;
     locationReferenceId?: unknown; frame?: unknown; referenceEpoch?: unknown; longitudeType?: unknown; ayanamsha?: unknown;
-    jplVersion?: unknown; indianVersion?: unknown; observations?: unknown; notes?: unknown;
+    jplVersion?: unknown; indianVersion?: unknown; indianImportId?: unknown; observations?: unknown; notes?: unknown;
   }) {
     if (typeof input.epochJulianDate !== "number" || !Number.isFinite(input.epochJulianDate) || input.epochJulianDate < 1000000 || input.epochJulianDate > 3000000) {
       throw new BadRequestException("A valid Julian Date (JD) epoch is required.");
@@ -196,11 +196,44 @@ export class EphemerisResearchService {
     if (indianVersion.startsWith("IAE-") && input.coordinateOrigin !== "geocentric") {
       throw new BadRequestException("The annual Indian Astronomical Ephemeris comparison is geocentric. Keep the selected birth place for local chart context; do not compare it against topocentric JPL values.");
     }
-    if (!Array.isArray(input.observations) || input.observations.length !== 2) throw new BadRequestException("Exactly two source observations are required.");
+    const indianImportId = typeof input.indianImportId === "string" ? input.indianImportId : "";
+    if (indianVersion.startsWith("IAE-") && !indianImportId) {
+      throw new BadRequestException("IAE editions must be selected from a Super Admin-verified source import; manually typed IAE values are not accepted.");
+    }
+    if (!Array.isArray(input.observations) || (indianImportId ? input.observations.length < 1 || input.observations.length > 2 : input.observations.length !== 2)) {
+      throw new BadRequestException("Provide the NASA/JPL observation and a verified IAE source import.");
+    }
     const observations = input.observations as Observation[];
     const jpl = observations.find((item) => item?.source === "NASA_JPL");
-    const indian = observations.find((item) => item?.source === "IMD_IAE");
-    if (!jpl || !indian || jpl.version !== jplVersion || indian.version !== indianVersion) throw new BadRequestException("Provide one matching NASA_JPL and one IMD_IAE observation with declared versions.");
+    let indian = observations.find((item) => item?.source === "IMD_IAE");
+    if (indianImportId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(indianImportId)) {
+        throw new BadRequestException("Select a valid verified IAE source import.");
+      }
+      const imported = await this.database.query<{
+        id:string;edition:string;reference_url:string;source_page:number;source_table:string;
+        epoch_julian_date:number;time_scale:string;coordinate_origin:string;frame:string;
+        reference_epoch:string;longitude_type:string;ayanamsha:string|null;planets:Record<string,number>;
+        source_excerpt_sha256:string;
+      }>(
+        `SELECT id,edition,reference_url,source_page,source_table,epoch_julian_date,time_scale,coordinate_origin,
+                frame,reference_epoch,longitude_type,ayanamsha,planets,source_excerpt_sha256
+           FROM ephemeris_indian_source_imports WHERE id=$1 AND status='verified'`,
+        [indianImportId],
+      );
+      const row=imported.rows[0];
+      if (!row || row.edition !== indianVersion) throw new BadRequestException("The selected IAE import is not verified or does not match the selected edition.");
+      indian = {
+        source:"IMD_IAE",version:row.edition,referenceUrl:row.reference_url,planets:row.planets,
+        epochJulianDate:Number(row.epoch_julian_date),timeScale:row.time_scale,coordinateOrigin:row.coordinate_origin,
+        frame:row.frame,referenceEpoch:row.reference_epoch,longitudeType:row.longitude_type,
+        sourcePage:row.source_page,sourceTable:row.source_table,sourceExcerptSha256:row.source_excerpt_sha256,
+        indianImportId:row.id,
+      };
+    }
+    if (!jpl || !indian || jpl.version !== jplVersion || indian.version !== indianVersion) {
+      throw new BadRequestException("Provide one matching NASA_JPL observation and one verified IMD_IAE observation with declared versions.");
+    }
     if (!Number.isInteger(indian.sourcePage) || Number(indian.sourcePage) < 1 || Number(indian.sourcePage) > 1000 ||
         typeof indian.sourceTable !== "string" || indian.sourceTable.trim().length < 5 || indian.sourceTable.trim().length > 200) {
       throw new BadRequestException("IAE observations must include the printed source page and exact table heading for auditability.");
@@ -208,7 +241,8 @@ export class EphemerisResearchService {
     for (const source of [jpl,indian]) {
       if (source.epochJulianDate !== input.epochJulianDate || source.timeScale !== input.timeScale ||
           source.coordinateOrigin !== input.coordinateOrigin || source.locationReferenceId !== input.locationReferenceId ||
-          source.frame !== input.frame || source.referenceEpoch !== input.referenceEpoch || source.longitudeType !== input.longitudeType) {
+          source.frame !== input.frame || source.referenceEpoch !== input.referenceEpoch || source.longitudeType !== input.longitudeType ||
+          (source.source === "NASA_JPL" && source.locationReferenceId !== input.locationReferenceId)) {
         throw new BadRequestException("Both source observations must match the selected epoch, time scale, verified place, coordinate origin, frame, reference epoch and longitude convention.");
       }
     }
@@ -249,7 +283,7 @@ export class EphemerisResearchService {
     if (notes.length > 4000) throw new BadRequestException("Research notes must be 4000 characters or fewer.");
     const payload = {
       NASA_JPL: { ...jpl, version: jplVersion, planets: jplPlanets },
-      IMD_IAE: { ...indian, version: indianVersion, planets: indianPlanets },
+      IMD_IAE: { ...indian, version: indianVersion, planets: indianPlanets, ...(indianImportId ? {indianImportId} : {}) },
     };
     const saved = await this.database.query<{ id: string; created_at: string }>(
       `INSERT INTO ephemeris_research_comparisons
