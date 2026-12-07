@@ -131,13 +131,26 @@ BEGIN
      OR NEW.approved_amount_paise IS DISTINCT FROM OLD.approved_amount_paise
      OR NEW.review_reason IS DISTINCT FROM OLD.review_reason
      OR NEW.updated_by IS DISTINCT FROM OLD.updated_by THEN
-    SELECT EXISTS (
-      SELECT 1 FROM user_roles ur
-      JOIN roles r ON r.id = ur.role_id
-      WHERE ur.user_id = NEW.updated_by AND r.code = 'super_admin'
-    ) INTO v_role;
-    IF NOT v_role THEN
-      RAISE EXCEPTION 'Only a Super Admin may update an exceptional consultation refund case.' USING ERRCODE = '42501';
+    IF NEW.status = 'in_review' AND OLD.status = 'submitted'
+       AND NEW.reviewed_by IS NULL AND NEW.reviewed_at IS NULL
+       AND NEW.approved_amount_paise = 0 AND NEW.review_reason IS NULL THEN
+      SELECT EXISTS (
+        SELECT 1 FROM user_roles ur
+        JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = NEW.updated_by AND r.code IN ('admin','super_admin')
+      ) INTO v_role;
+      IF NOT v_role THEN
+        RAISE EXCEPTION 'Only an Admin may escalate an exceptional consultation claim.' USING ERRCODE = '42501';
+      END IF;
+    ELSE
+      SELECT EXISTS (
+        SELECT 1 FROM user_roles ur
+        JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = NEW.updated_by AND r.code = 'super_admin'
+      ) INTO v_role;
+      IF NOT v_role THEN
+        RAISE EXCEPTION 'Only a Super Admin may update an exceptional consultation refund case.' USING ERRCODE = '42501';
+      END IF;
     END IF;
   END IF;
 
