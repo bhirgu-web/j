@@ -45,7 +45,7 @@ export class ExceptionalRefundReviewService {
       RETURNING id,status,requested_amount_paise,created_at`,
       [paymentId,attemptId,transactionId,amount,reason,evidence,linkage,actorId,customerId ?? null],
     );
-    if (!result.rowCount) throw new BadRequestException("Recharge, captured provider attempt and consultation debit must belong to the same customer; requested amount must not exceed the referenced consultation debit.");
+    if (!result.rowCount) throw new BadRequestException("Recharge, captured provider attempt and consultation debit must belong to the same customer; requested amount must not exceed the total consultation debits for the selected booking.");
     return result.rows[0];
   }
 
