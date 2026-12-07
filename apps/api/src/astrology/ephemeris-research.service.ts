@@ -17,15 +17,15 @@ const JPL_HORIZONS_URL = "https://ssd.jpl.nasa.gov/api/horizons.api";
 export function parseHorizonsLongitude(responseText: string, bodyName: string): number {
   const start = responseText.indexOf("$$SOE");
   const end = responseText.indexOf("$$EOE", start + 5);
-  if (start < 0 || end < 0) throw new BadRequestException(\`JPL Horizons returned no ephemeris row for \${bodyName}.\`);
+  if (start < 0 || end < 0) throw new BadRequestException("JPL Horizons returned no ephemeris row for " + bodyName + ".");
   const row = responseText.slice(start + 5, end).split(/\r?\n/).map((line) => line.trim()).find(Boolean);
-  if (!row) throw new BadRequestException(\`JPL Horizons returned an empty ephemeris row for \${bodyName}.\`);
+  if (!row) throw new BadRequestException("JPL Horizons returned an empty ephemeris row for " + bodyName + ".");
   const values = row.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[Ee][-+]?\d+)?/g)?.map(Number) ?? [];
-  if (values.length < 3) throw new BadRequestException(\`JPL Horizons longitude could not be parsed for \${bodyName}.\`);
+  if (values.length < 3) throw new BadRequestException("JPL Horizons longitude could not be parsed for " + bodyName + ".");
   const longitude = values[values.length - 2];
   const latitude = values[values.length - 1];
   if (!Number.isFinite(longitude) || longitude < 0 || longitude >= 360 || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
-    throw new BadRequestException(\`JPL Horizons returned invalid ecliptic coordinates for \${bodyName}.\`);
+    throw new BadRequestException("JPL Horizons returned invalid ecliptic coordinates for " + bodyName + ".");
   }
   return Number(longitude.toFixed(9));
 }
