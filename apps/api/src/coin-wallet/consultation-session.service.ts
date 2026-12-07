@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 
 type Actor={kind:"customer"|"pandit";userId:string};
@@ -8,6 +8,12 @@ export class ConsultationSessionService {
   async start(actor:Actor,bookingId:string){
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId))
       throw new BadRequestException("Invalid booking ID.");
+    // A start request must never debit the first minute while the recurring
+    // INR billing worker or explicit runtime-policy approval is disabled.
+    if(process.env.CONSULTATION_SESSION_START_ENABLED!=="true"||
+       process.env.CONSULTATION_BILLING_WORKER_ENABLED!=="true")
+      throw new ServiceUnavailableException("INR consultations are not enabled yet. Session start remains disabled until billing, disconnect/refund policy and sandbox verification are approved.");
+
     const client=await this.db.getPool().connect();
     try{
       await client.query("BEGIN");
@@ -32,6 +38,15 @@ export class ConsultationSessionService {
         throw new ConflictException("Only an accepted consultation booking can be started.");
       if(!booking.consultation_mode)
         throw new ConflictException("This booking has no valid consultation mode.");
+      if(booking.consultation_mode!=="chat"){
+        if(process.env.KPFJ_100MS_CALLS_ENABLED!=="true")
+          throw new ServiceUnavailableException("Video/audio consultations are disabled until the dedicated 100ms environment and sandbox verification are approved.");
+        const rolePrefix=booking.consultation_mode.toUpperCase();
+        const required=["KPFJ_100MS_ACCESS_KEY","KPFJ_100MS_APP_SECRET","KPFJ_100MS_TEMPLATE_ID","KPFJ_100MS_WEBHOOK_SECRET",
+          "KPFJ_100MS_CUSTOMER_"+rolePrefix+"_ROLE","KPFJ_100MS_PANDIT_"+rolePrefix+"_ROLE"];
+        if(required.some((key)=>!process.env[key]))
+          throw new ServiceUnavailableException("100ms credentials, webhook secret, template and participant roles must be configured before video/audio sessions can start.");
+      }
       const snapshot=booking.inr_rate_snapshot;
       if(!snapshot)
         throw new ConflictException("Legacy coin-priced bookings cannot start through the INR consultation flow.");
