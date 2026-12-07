@@ -44,7 +44,8 @@ BEGIN
        OR NEW.original_provider_order_id IS DISTINCT FROM OLD.original_provider_order_id
        OR NEW.original_provider_payment_id IS DISTINCT FROM OLD.original_provider_payment_id
        OR NEW.idempotency_key <> OLD.idempotency_key
-       OR NEW.exceptional_case_id IS DISTINCT FROM OLD.exceptional_case_id THEN
+       OR NEW.exceptional_case_id IS DISTINCT FROM OLD.exceptional_case_id
+       OR (OLD.provider_refund_id IS NOT NULL AND NEW.provider_refund_id IS DISTINCT FROM OLD.provider_refund_id) THEN
       RAISE EXCEPTION 'Refund amount and original payment lineage are immutable.' USING ERRCODE = '55000';
     END IF;
   END IF;
