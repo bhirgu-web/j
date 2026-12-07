@@ -57,4 +57,4 @@ WHERE r.code='super_admin'
 ON CONFLICT DO NOTHING;
 
 COMMENT ON TABLE ephemeris_research_comparisons IS
- 'Research-only comparison of externally verified observations. This table does not represent a live NASA/ISRO/IMD calculation service.';
+ 'Research-only comparison store. JPL Horizons observations may be fetched live; IMD/PAC IAE observations are manually source-verified. This table is not an ISRO service or a Jyotish calculation engine.';
