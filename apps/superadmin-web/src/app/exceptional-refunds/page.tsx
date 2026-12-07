@@ -10,6 +10,7 @@ type CaseRow = {
   payment_id:string; payment_attempt_id:string; original_provider:string; original_provider_order_id:string;
   original_provider_payment_id:string; captured_amount_snapshot_paise:number;
   booking_id:string; consultation_transaction_id:string; submitted_by:string; reviewed_by:string|null;
+  execution_refund_id:string|null; execution_status:string|null; provider_refund_id:string|null; execution_provider:string|null;
 };
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(paise/100);
 
@@ -35,6 +36,27 @@ export default function ExceptionalRefundsPage(){
     catch(e){setError(e instanceof Error?e.message:"Cases could not be loaded.");}
   }
   useEffect(()=>{void load();},[]);
+
+  async function executeRefund(row:CaseRow){
+    if(!window.confirm("Original captured gateway par approved refund request bhejein? Is action ko reverse nahi kiya ja sakta."))return;
+    setBusy(row.id);setError("");setNotice("");
+    try{
+      const result=await api(`/refund-review-cases/${row.id}/execute`,{method:"POST"});
+      setNotice(`Refund request status: ${result.status}. Provider: ${result.provider??row.original_provider}. Pending/unknown ka matlab refund complete nahi hua.`);
+      await load();
+    }catch(e){setError(e instanceof Error?e.message:"Refund request execute nahi hua.");}
+    finally{setBusy("");}
+  }
+  async function reconcileRefund(row:CaseRow){
+    if(!row.execution_refund_id)return;
+    setBusy(row.id);setError("");setNotice("");
+    try{
+      const result=await api(`/refund-review-cases/execution/${row.execution_refund_id}/reconcile`,{method:"POST"});
+      setNotice(`Provider reconciliation: ${result.status}. Final: ${result.final?"Yes":"No"}.`);
+      await load();
+    }catch(e){setError(e instanceof Error?e.message:"Provider status reconcile nahi hua.");}
+    finally{setBusy("");}
+  }
 
   async function decide(row:CaseRow,status:"in_review"|"approved"|"partially_approved"|"rejected",approvedAmountPaise=0){
     const reason=reasons[row.id]?.trim()??"";
@@ -91,6 +113,11 @@ export default function ExceptionalRefundsPage(){
             <p><b>Original provider order/payment:</b> {row.original_provider_order_id} / {row.original_provider_payment_id}</p>
             <p><b>Payment / attempt / booking / consultation ledger:</b> {row.payment_id} / {row.payment_attempt_id} / {row.booking_id} / {row.consultation_transaction_id}</p>
             {row.review_reason&&<p><b>Decision reason:</b> {row.review_reason}</p>}
+            {row.execution_refund_id&&<p><b>Gateway refund record:</b> {row.execution_refund_id} · {row.execution_provider} · {row.execution_status} · Provider refund ID: {row.provider_refund_id??"Not yet received"}</p>}
+            {(row.status==="approved"||row.status==="partially_approved")&&<div style={{borderTop:"1px solid var(--admin-border,#ddd)",paddingTop:"14px",marginTop:"14px",display:"flex",gap:"8px",flexWrap:"wrap"}}>
+              {!row.execution_refund_id&&<button className="admin-table-action" disabled={busy===row.id} onClick={()=>void executeRefund(row)}>Execute Provider Refund</button>}
+              {row.execution_refund_id&&row.execution_status!=="processed"&&row.execution_status!=="failed"&&row.execution_status!=="cancelled"&&<button className="admin-table-action" disabled={busy===row.id} onClick={()=>void reconcileRefund(row)}>Reconcile Original Gateway</button>}
+            </div>}
             {["submitted","in_review"].includes(row.status)&&<div style={{borderTop:"1px solid var(--admin-border,#ddd)",paddingTop:"14px",marginTop:"14px"}}>
               <label style={{display:"block",marginBottom:"8px"}}>Super Admin review reason<textarea value={reasons[row.id]??""} onChange={e=>setReasons(v=>({...v,[row.id]:e.target.value}))} rows={3} placeholder="Decision ka reason / review note..." /></label>
               <div style={{display:"flex",gap:"8px",flexWrap:"wrap",marginBottom:"12px"}}>
