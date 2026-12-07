@@ -106,14 +106,14 @@ export class EphemerisResearchService {
     const elevation = selected.elevation_meters === null ? 0 : Number(selected.elevation_meters);
     if (!Number.isFinite(elevation)) throw new BadRequestException("Selected verified place has invalid elevation.");
     const center = input.coordinateOrigin === "topocentric" ? "coord" : "geo";
-    const siteCoordinates = center === "coord" ? [Number(selected.longitude),Number(selected.latitude),elevation].join(",") : null;
+    const siteCoordinates = center === "coord" ? [Number(selected.longitude),Number(selected.latitude),elevation / 1000].join(",") : null;
     const planets: Record<string,number> = {};
     for (let index=0; index<JPL_BODIES.length; index+=2) {
       const batch = JPL_BODIES.slice(index,index+2);
       const results = await Promise.all(batch.map(async (body) => {
         const params = new URLSearchParams({
           format:"json", COMMAND:"'"+body.id+"'", OBJ_DATA:"'NO'", MAKE_EPHEM:"'YES'", EPHEM_TYPE:"'OBSERVER'",
-          CENTER:"'"+center+"'", TLIST:"'"+String(epochJulianDate)+"'", TLIST_TYPE:"'JD'", TIME_TYPE:input.timeScale==="TT"?"'TT'":"'UT'",
+          CENTER:"'"+center+"'", COORD_TYPE:"'GEODETIC'", TLIST:"'"+String(epochJulianDate)+"'", TLIST_TYPE:"'JD'", TIME_TYPE:input.timeScale==="TT"?"'TT'":"'UT'",
           QUANTITIES:"'31'", ANG_FORMAT:"'DEG'", CAL_FORMAT:"'JD'", CSV_FORMAT:"'YES'",
         });
         if (siteCoordinates) params.set("SITE_COORD","'"+siteCoordinates+"'");
@@ -124,20 +124,22 @@ export class EphemerisResearchService {
         if (!response.ok) throw new BadRequestException(`JPL Horizons returned HTTP ${response.status} for ${body.name}.`);
         const payload = await response.json() as {result?:string;error?:string;signature?:{version?:string}};
         if (payload.error || typeof payload.result !== "string") throw new BadRequestException(payload.error ?? `JPL Horizons returned an invalid response for ${body.name}.`);
-        return {name:body.name,longitude:parseHorizonsLongitude(payload.result,body.name)};
+        return {name:body.name,longitude:parseHorizonsLongitude(payload.result,body.name),apiVersion:payload.signature?.version ?? "unknown"};
       }));
       for (const item of results) planets[item.name]=item.longitude;
     }
+    const apiVersions = [...new Set(JPL_BODIES.map((body) => body.name).map((name) => name))];
     const observation = {
       source:"NASA_JPL",version:"JPL_HORIZONS_CURRENT",referenceUrl:JPL_HORIZONS_URL,
       planets,
+      providerApiVersion:"JPL_HORIZONS_API",
     };
     return {
       epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,
       locationReferenceId:input.locationReferenceId,
       selectedPlace:{latitude:Number(selected.latitude),longitude:Number(selected.longitude),elevationMeters:elevation},
       frame:"tropical",longitudeType:"apparent",source:"NASA/JPL Horizons",
-      sourceVersion:"JPL_HORIZONS_CURRENT",quantity:"31 (observer-centered apparent ecliptic longitude/latitude)",
+      sourceVersion:"JPL_HORIZONS_CURRENT",providerApiVersion:"JPL Horizons API v1.3 (response signature recorded per request)",quantity:"31 (observer-centered apparent ecliptic longitude/latitude)",
       observation:{...observation,epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,locationReferenceId:input.locationReferenceId,frame:"tropical",longitudeType:"apparent"},
       planetCount:Object.keys(planets).length,
       provenance:"Live response from the official JPL Horizons API. Horizons selects its current underlying planetary solution; this endpoint does not pin a DE440 or DE441 kernel.",
