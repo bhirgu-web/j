@@ -147,3 +147,19 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - Customer and Pandit booking inbox APIs/UIs now display the saved INR rate snapshot rather than coin rates or minimum coin balances. Pandit booking list API returns `inr_rate_snapshot` and currency. New fixed-duration bookings are explicitly rejected until upfront debit, unused-time refund, cancellation and disconnect policies are approved; the Admin can configure the model but it is not customer-bookable.
 - Session start now fails closed before opening a DB transaction or charging the first minute unless both `CONSULTATION_SESSION_START_ENABLED=true` and `CONSULTATION_BILLING_WORKER_ENABLED=true`. Video/audio additionally require `KPFJ_100MS_CALLS_ENABLED=true` and all required 100ms credentials, webhook secret, template and customer/Pandit participant roles. All gates remain disabled by default; do not enable until owner policy approval and sandbox E2E acceptance.
 - Each successful minute debit and the session `last_billed_at` cursor advance are committed in the same PostgreSQL transaction. The worker passes the exact next minute end timestamp; the wallet service locks the active session, verifies that the timestamp is exactly one minute after the persisted cursor and verifies the amount against the immutable rate snapshot. This prevents stale worker cycles/restarts from repeatedly billing the same minute or skipping an unpaid interval.
+
+## Latest refund source audit and database safety foundation
+
+- The current API source contains `apps/api/src/payments/payment-routing.ts` only; there is no operational refund controller, refund service, Cashfree refund adapter or Razorpay payment/refund adapter yet.
+- Migration `0013_payment_gateway_foundation.sql` created a basic `payment_refunds` table, but it did not by itself enforce original captured-attempt lineage or reserve pending refunds against the captured amount.
+- Forward-only migration `0031_payment_refund_lineage_and_reservations.sql` now:
+  - makes `payments.booking_id` nullable for wallet-top-up payments (the earlier Cashfree INR checkout inserts `NULL` for booking);
+  - adds `payments.captured_amount_paise`, which must be populated only after server-side capture verification; historical captures are deliberately not backfilled from requested amounts;
+  - extends refund states with `needs_reconciliation`;
+  - adds immutable original attempt/order/payment ID snapshots, INR currency, actor/approver metadata and provider response fields;
+  - adds a database trigger that requires a verified captured payment and the exact captured provider attempt for every active refund reservation;
+  - serializes refund reservations on the payment row and prevents `created + pending + needs_reconciliation + processed` refunds from exceeding the verified captured amount;
+  - prevents changing a refund's payment, provider, attempt, amount, idempotency key or original provider identifiers after creation.
+- Cashfree INR reconciliation and webhook capture paths now persist `captured_amount_paise=amount_paise` only after provider status, currency and exact amount verification.
+- This is a database/source safety foundation only. It does not send a refund to a provider, does not decide customer refund entitlement, and does not mark a refund complete. No Razorpay capture/refund flow exists yet.
+- The checkout's booking-null insert is now supported by the forward-only migration; no historical payment rows are rewritten.
