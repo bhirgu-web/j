@@ -37,8 +37,8 @@ export class EphemerisResearchService {
     locationReferenceId?: unknown; frame?: unknown; ayanamsha?: unknown;
     jplVersion?: unknown; indianVersion?: unknown; observations?: unknown; notes?: unknown;
   }) {
-    if (typeof input.epochUtc !== "string" || !Number.isFinite(Date.parse(input.epochUtc)) || !/(Z|[+-]\d{2}:?\d{2})$/.test(input.epochUtc)) {
-      throw new BadRequestException("An ISO-8601 epoch with explicit UTC offset is required.");
+    if (typeof input.epochJulianDate !== "number" || !Number.isFinite(input.epochJulianDate) || input.epochJulianDate < 1000000 || input.epochJulianDate > 3000000) {
+      throw new BadRequestException("A valid Julian Date (JD) epoch is required.");
     }
     if (!["UTC","TT","TDB"].includes(String(input.timeScale))) throw new BadRequestException("A supported time scale (UTC, TT or TDB) is required.");
     if (!["geocentric","topocentric"].includes(String(input.coordinateOrigin))) throw new BadRequestException("Coordinate origin must be geocentric or topocentric.");
@@ -47,8 +47,9 @@ export class EphemerisResearchService {
       throw new BadRequestException("Sidereal comparisons must name the ayanamsha explicitly.");
     }
     const topocentric = input.coordinateOrigin === "topocentric";
-    const latitude = input.latitude;
-    const longitude = input.longitude;
+    if (input.locationReferenceId !== undefined && (typeof input.locationReferenceId !== "string" || !/^[0-9a-f-]{36}$/i.test(input.locationReferenceId))) {
+      throw new BadRequestException("Location reference ID must be a UUID.");
+    }
     if (topocentric && !input.locationReferenceId) {
       throw new BadRequestException("Topocentric comparison requires a verified birth-place reference.");
     }
@@ -64,9 +65,6 @@ export class EphemerisResearchService {
       resolvedLatitude = Number(place.rows[0].latitude);
       resolvedLongitude = Number(place.rows[0].longitude);
       resolvedElevation = Number(place.rows[0].elevation_meters);
-    }
-    if (input.locationReferenceId !== undefined && (typeof input.locationReferenceId !== "string" || !/^[0-9a-f-]{36}$/i.test(input.locationReferenceId))) {
-      throw new BadRequestException("Location reference ID must be a UUID.");
     }
     const jplVersion = String(input.jplVersion ?? "");
     const indianVersion = String(input.indianVersion ?? "");
