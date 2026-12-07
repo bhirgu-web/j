@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 
 @Injectable()
@@ -53,7 +53,8 @@ export class CmsAdminService {
       const menuId = menu.rows[0].id;
       const existing = await client.query<{ id: string }>("SELECT id FROM navigation_items WHERE menu_id=$1", [menuId]);
       const existingIds = new Set(existing.rows.map((row) => row.id));
-      const retained = new Set<string>();\n      for (const item of items) {
+      const retainedIds = new Set<string>();
+      for (const item of items) {
         if (item.parentId && !existingIds.has(item.parentId)) throw new BadRequestException("A submenu parent must already exist in this menu. Save its parent first.");
         if (item.id) {
           if (!existingIds.has(item.id)) throw new BadRequestException("Menu item does not belong to this menu.");
@@ -61,18 +62,18 @@ export class CmsAdminService {
             "UPDATE navigation_items SET parent_id=$1,label=$2,href=$3,locale=$4,is_visible=$5,sort_order=$6 WHERE id=$7 AND menu_id=$8",
             [item.parentId,item.label,item.href,item.locale,item.isVisible,item.sortOrder,item.id,menuId],
           );
+          retainedIds.add(item.id);
         } else {
           const inserted = await client.query<{ id: string }>(
             "INSERT INTO navigation_items(menu_id,parent_id,label,href,locale,is_visible,sort_order) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id",
             [menuId,item.parentId,item.label,item.href,item.locale,item.isVisible,item.sortOrder],
           );
-          existingIds.add(inserted.rows[0].id);\n          retained.add(inserted.rows[0].id);
+          retainedIds.add(inserted.rows[0].id);
         }
       }
-      const retained = items.filter((item) => item.id).map((item) => item.id);
       await client.query(
         "UPDATE navigation_items SET is_visible=false WHERE menu_id=$1 AND NOT (id = ANY($2::uuid[]))",
-        [menuId,retained],
+        [menuId,Array.from(retainedIds)],
       );
       await client.query(
         "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'cms.navigation_saved','navigation_menu',$2,$3)",
