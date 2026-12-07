@@ -5,10 +5,11 @@ import { ExceptionalRefundReviewController } from "./exceptional-refund-review.c
 import { ExceptionalRefundReviewService } from "./exceptional-refund-review.service";
 import { ExceptionalRefundExecutionService } from "./exceptional-refund-execution.service";
 import { CustomerExceptionalRefundReviewController } from "./customer-exceptional-refund-review.controller";
+import { RefundProviderWebhookController } from "./refund-provider-webhook.controller";
 
 @Module({
   imports: [AuthModule],
-  controllers: [ExceptionalRefundReviewController, CustomerExceptionalRefundReviewController],
+  controllers: [ExceptionalRefundReviewController, CustomerExceptionalRefundReviewController, RefundProviderWebhookController],
   providers: [ExceptionalRefundReviewService, ExceptionalRefundExecutionService, CustomerAuthGuard],
 })
 export class ExceptionalRefundReviewModule {}
