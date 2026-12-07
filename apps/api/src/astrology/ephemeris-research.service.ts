@@ -116,6 +116,10 @@ export class EphemerisResearchService {
        input.frame==="sidereal"?String(input.ayanamsha).trim():null,jplVersion,indianVersion,JSON.stringify(payload),
        JSON.stringify(differences),notes,actorId],
     );
+    await this.database.query(
+      "INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'research.ephemeris_comparison_created','ephemeris_research_comparison',$2,$3)",
+      [actorId, saved.rows[0].id, JSON.stringify({ jplVersion, indianVersion, frame: input.frame, timeScale: input.timeScale })],
+    );
     return { id: saved.rows[0].id, epochJulianDate: input.epochJulianDate, timeScale: input.timeScale,
       coordinateOrigin: input.coordinateOrigin, frame: input.frame, ayanamsha: input.frame==="sidereal"?input.ayanamsha:null,
       observations: payload, differences, createdAt: saved.rows[0].created_at,
