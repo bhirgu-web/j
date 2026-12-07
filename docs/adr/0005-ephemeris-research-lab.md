@@ -36,6 +36,7 @@ Every action is enforced by API authentication and database-backed permissions; 
 
 - JPL Horizons now supplies live observer-table apparent ecliptic longitude observations (quantity 31) for the Sun, Moon and planets using a verified place and selected epoch. Topocentric elevation is converted from the catalog's metres to Horizons' required kilometres. The API records this as the current Horizons solution, not a pinned DE440/DE441 kernel. IMD/PAC annual data remains a verified manual import.
 - JPL data may be described as a live NASA/JPL Horizons observation response, but not as an ISRO calculation or a pinned DE440/DE441 result.
+- JPL quantity 31 is referenced to the IAU76/80 ecliptic of date, while IMD describes J2000.5 as the publication's standard reference epoch. Keep reference epoch in each observation and block comparison unless the exact IAE table uses the same epoch or a validated transformation is applied.
 - Before production research claims, add official-source ingestion/download verification, source file checksums, time-scale/frame/coordinate-convention normalization, independent reference fixtures and documented uncertainty.
 - Before customer Kundli use, implement and validate the full Jyotish calculation pipeline separately. Research comparison does not itself implement Lahiri ayanamsha, sidereal conversion, Lagna, Bhava, Nakshatra or interpretation.
 - Apply API rate limits and retention/privacy controls before broad public access.
