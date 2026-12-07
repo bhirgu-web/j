@@ -12,7 +12,7 @@ function mockDatabase() {
   return { database, calls };
 }
 const valid = {
-  epochUtc: "2026-01-01T00:00:00Z", timeScale: "UTC", coordinateOrigin: "geocentric",
+  epochJulianDate: 2461041.5, timeScale: "UTC", coordinateOrigin: "geocentric",
   frame: "tropical", jplVersion: "DE440", indianVersion: "IAE-2026",
   observations: [
     { source: "NASA_JPL", version: "DE440", planets: { sun: 280.1, moon: 10.2, mars: 120.5 } },
@@ -41,7 +41,7 @@ test("compares matching source observations and persists reproducible provenance
 
 test("rejects a missing timezone offset, mismatched planets and invalid longitude", async () => {
   const service = new EphemerisResearchService(mockDatabase().database);
-  await assert.rejects(() => service.compare("user", { ...valid, epochUtc: "2026-01-01T00:00:00" }), BadRequestException);
+  await assert.rejects(() => service.compare("user", { ...valid, epochJulianDate: Number.NaN }), BadRequestException);
   await assert.rejects(() => service.compare("user", { ...valid, observations: [
     valid.observations[0], { source: "IMD_IAE", version: "IAE-2026", planets: { moon: 10.4 } },
   ] }), BadRequestException);
