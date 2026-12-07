@@ -25,12 +25,16 @@ export class ExceptionalRefundExecutionService {
       const environment=process.env.CASHFREE_ENVIRONMENT??"sandbox";
       if(!clientId||!clientSecret||!["sandbox","production"].includes(environment))
         throw new ServiceUnavailableException("Original Cashfree account credentials are not configured.");
+      if(environment==="production"&&process.env.KPFJ_REFUND_LIVE_ENABLED!=="true")
+        throw new ServiceUnavailableException("Live Cashfree refunds require the separate KPFJ_REFUND_LIVE_ENABLED approval gate.");
       return {baseUrl:environment==="production"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg",
         headers:{"x-client-id":clientId,"x-client-secret":clientSecret,
           "x-api-version":process.env.CASHFREE_API_VERSION??"2025-01-01"}};
     }
     const keyId=process.env.RAZORPAY_KEY_ID, keySecret=process.env.RAZORPAY_KEY_SECRET;
     if(!keyId||!keySecret) throw new ServiceUnavailableException("Original Razorpay account credentials are not configured.");
+    if(keyId.startsWith("rzp_live_")&&process.env.KPFJ_REFUND_LIVE_ENABLED!=="true")
+      throw new ServiceUnavailableException("Live Razorpay refunds require the separate KPFJ_REFUND_LIVE_ENABLED approval gate.");
     return {baseUrl:"https://api.razorpay.com/v1",
       headers:{Authorization:"Basic "+Buffer.from(keyId+":"+keySecret).toString("base64")}};
   }
