@@ -133,3 +133,8 @@ The recovery method, thresholds, role assignments and tax treatment require owne
 
 - Added a Razorpay refund webhook endpoint at `POST /api/v1/webhooks/razorpay-refunds`. It verifies the HMAC signature over the raw body with the dedicated `RAZORPAY_WEBHOOK_SECRET`, deduplicates provider event IDs, validates original captured payment ID/currency/exact paise amount and applies monotonic status updates for `refund.created`, `refund.processed` and `refund.failed`.
 - Cashfree refund webhooks are not yet wired; Cashfree refunds currently use authenticated provider fetch reconciliation. Do not configure or enable Cashfree refund webhooks until its exact event payload contract is verified and tested.
+
+
+- Added Cashfree refund status webhook at `POST /api/v1/webhooks/cashfree-refunds`. It verifies `x-webhook-signature` against the exact raw body and `x-webhook-timestamp` using the dedicated `CASHFREE_WEBHOOK_SECRET`; processes `REFUND_STATUS_WEBHOOK`; deduplicates deliveries; and checks merchant refund reference, original Cashfree order/payment IDs, INR currency and exact paise amount before monotonic status updates.
+- Cashfree webhook event IDs use the provider idempotency header when supplied, otherwise a SHA-256 hash of the exact raw body. Status changes with distinct payloads are processed as separate events; exact repeated payloads are idempotent.
+- Cashfree sandbox/live webhook secret must match the environment receiving the event. No webhook URL or credentials have been configured in a merchant account and no sandbox callback has been received yet.
