@@ -118,4 +118,6 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - Only Cashfree-verified capture can credit the wallet. UI does not expose Coins or coin purchase values.
 - **Not live:** no credentials, public callback URLs, production webhook secret, database deployment, sandbox/production E2E, or deployment has been configured. Admin must create and activate packages first.
 - Legacy booking/session billing and old coin API paths still exist for controlled migration. Do not claim the full consultation product has switched to INR until booking snapshots, actual wallet debit, fixed-duration debit and call/session enforcement are connected and tested.
+- Added customer recharge-order history (latest 50 orders), including pending/needs-reconciliation states and a per-order reconciliation action so a customer can recover after leaving the checkout page.
+- Cashfree return URL now carries the internal INR top-up order UUID (not the Cashfree provider order ID), matching the customer reconciliation endpoint's ownership lookup.
 
