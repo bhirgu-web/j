@@ -21,6 +21,11 @@ export class InrWalletController {
     return this.wallet.listActivePackages();
   }
 
+  @Get("orders")
+  listTopupOrders(@Req() request: { customerUser: { id: string } }) {
+    return this.wallet.listTopupOrders(request.customerUser.id);
+  }
+
   @Post("orders")
   createTopupOrder(
     @Req() request: { customerUser: { id: string } },
