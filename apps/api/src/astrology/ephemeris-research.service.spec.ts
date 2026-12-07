@@ -59,7 +59,7 @@ test("rejects an invalid Julian Date, mismatched planets and invalid longitude",
     {...valid.observations[0],planets:{moon:10.4}},
   ] }), BadRequestException);
   await assert.rejects(() => service.compare("user", { ...valid, observations: [
-    { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", planets: { sun: 360 } }, valid.observations[1],
+    { ...valid.observations[0], planets: { sun: 360 } }, valid.observations[1],
   ] }), BadRequestException);
 });
 
