@@ -6,9 +6,10 @@ import { WebsiteAdminModule } from "./website-admin/website-admin.module";
 import { PanditModule } from "./pandits/pandit.module";
 import { CustomerAuthModule } from "./auth/customer-auth.module";
 import { CoinWalletModule } from "./coin-wallet/coin-wallet.module";
+import { ExceptionalRefundReviewModule } from "./refund-review/refund-review.module";
 
 @Module({
-  imports: [DatabaseModule, AuthModule, CustomerAuthModule, WebsiteAdminModule, PanditModule, CoinWalletModule],
+  imports: [DatabaseModule, AuthModule, CustomerAuthModule, WebsiteAdminModule, PanditModule, CoinWalletModule, ExceptionalRefundReviewModule],
   controllers: [HealthController],
 })
 export class AppModule {}
