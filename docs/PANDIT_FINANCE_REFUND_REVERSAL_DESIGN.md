@@ -98,3 +98,14 @@ The recovery method, thresholds, role assignments and tax treatment require owne
 - No automatic wallet cash-out or automatic refund is approved.
 - Consultation charges already consumed/debited are for non-tangible services and are not automatically refundable. Any exceptional request concerning spent consultation charges must be escalated to Super Admin only; ordinary Admin cannot approve it. Super Admin reviews each case individually and may approve, reject or partially approve, recording reason/evidence, approved amount, reviewer and timestamp in the audit trail. This is discretionary exceptional review, not a guaranteed customer entitlement. No negative wallet balance, automatic clawback or automatic refund is permitted. Any approved refund remains capped by verified captured funds and existing reservations, uses the original captured provider/attempt, and requires separate audited Pandit/platform/tax accounting without rewriting immutable historical consultation or settlement records.
 - The refund remains pending until confirmed by the original provider and reconciled; provider acceptance alone is not final completion.
+
+
+## Exceptional approval-to-refund reservation bridge (source only)
+
+- Migration `0033_exceptional_refund_execution_reservation_bridge.sql` adds a unique optional link from `payment_refunds` to a final Super Admin-approved exceptional consultation case.
+- The refund row must exactly match the case's approved amount, captured payment, captured attempt, provider, provider order/payment identifiers and capture snapshot.
+- An approved case reserves captured funds before execution intent exists. Once linked, the reservation transfers to the refund row; the case and row are not double-counted.
+- A failed or otherwise non-active linked refund row continues to reserve its exceptional approval amount, so a failed provider request cannot silently free the same approval for another claim. Retry/reconciliation must use the same immutable refund row and provider idempotency key.
+- Case/refund linking is unique and immutable. This migration does not execute a refund, contact Cashfree/Razorpay, or change customer entitlement.
+- The migration also updates both reservation guards to exclude a linked case from the case-only aggregate, preventing double counting during later approvals.
+- CI is running for the migration commit; migration execution and tests must pass before this foundation is considered validated.
