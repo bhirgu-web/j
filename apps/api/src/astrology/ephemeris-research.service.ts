@@ -153,7 +153,8 @@ export class EphemerisResearchService {
     if (typeof input.epochJulianDate !== "number" || !Number.isFinite(input.epochJulianDate) || input.epochJulianDate < 1000000 || input.epochJulianDate > 3000000) {
       throw new BadRequestException("A valid Julian Date (JD) epoch is required.");
     }
-    if (!["UT","UTC","TT","TDB"].includes(String(input.timeScale))) throw new BadRequestException("A supported time scale (UTC, TT or TDB) is required.");
+    if (!["UT","UTC","TT","TDB"].includes(String(input.timeScale))) throw new BadRequestException("A supported time scale (UT, UTC, TT or TDB) is required.");
+    const topocentric = input.coordinateOrigin === "topocentric";
     if (!["geocentric","topocentric"].includes(String(input.coordinateOrigin))) throw new BadRequestException("Coordinate origin must be geocentric or topocentric.");
     if (!["tropical","sidereal"].includes(String(input.frame))) throw new BadRequestException("Frame must be tropical or sidereal.");
     if (!["apparent","astrometric","geometric"].includes(String(input.longitudeType))) throw new BadRequestException("Longitude type must be apparent, astrometric or geometric.");
