@@ -1,3 +1,4 @@
+import { CmsPageView, type CmsPageData } from "../components/cms-page";
 const offerings = [
   {
     featureKey: "jyotish",
@@ -47,7 +48,20 @@ async function getVisibleFeatureKeys(): Promise<Set<string> | null> {
   } catch { return new Set<string>(); }
 }
 
+
+async function getPublishedHomePage(): Promise<CmsPageData | null> {
+  const base = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (!base) return null;
+  try {
+    const response = await fetch(`${base.replace(/\/$/, "")}/website/pages/home?locale=hi`, { cache: "no-store" });
+    if (!response.ok) return null;
+    return await response.json() as CmsPageData;
+  } catch { return null; }
+}
+
 export default async function HomePage() {
+  const cmsHome = await getPublishedHomePage();
+  if (cmsHome) return <CmsPageView page={cmsHome} />;
   const visibleKeys = await getVisibleFeatureKeys();
   const visibleOfferings = offerings.filter((item) => visibleKeys.has(item.featureKey));
   return (
