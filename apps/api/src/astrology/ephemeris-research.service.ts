@@ -99,7 +99,7 @@ export class EphemerisResearchService {
     if (!Number.isFinite(epochJulianDate) || epochJulianDate < 1000000 || epochJulianDate > 3000000) {
       throw new BadRequestException("A valid Julian Date (JD) epoch is required.");
     }
-    if (!["UTC","TT"].includes(String(input.timeScale))) {
+    if (!["UT","UTC","TT"].includes(String(input.timeScale))) {
       throw new BadRequestException("JPL observer ephemerides support UTC/UT or TT input time scales; TDB is not supported by this observer-table request.");
     }
     if (!["geocentric","topocentric"].includes(String(input.coordinateOrigin))) {
@@ -126,7 +126,7 @@ export class EphemerisResearchService {
       const results = await Promise.all(batch.map(async (body) => {
         const params = new URLSearchParams({
           format:"json", COMMAND:"'"+body.id+"'", OBJ_DATA:"'NO'", MAKE_EPHEM:"'YES'", EPHEM_TYPE:"'OBSERVER'",
-          CENTER:"'"+center+"'", TLIST:"'"+String(epochJulianDate)+"'", TLIST_TYPE:"'JD'", TIME_TYPE:input.timeScale==="UTC"?"'UT'":"'TT'",
+          CENTER:"'"+center+"'", TLIST:"'"+String(epochJulianDate)+"'", TLIST_TYPE:"'JD'", TIME_TYPE:input.timeScale==="TT"?"'TT'":"'UT'",
           QUANTITIES:"'31'", ANG_FORMAT:"'DEG'", CAL_FORMAT:"'JD'", CSV_FORMAT:"'YES'",
         });
         if (siteCoordinates) params.set("SITE_COORD","'"+siteCoordinates+"'");
@@ -166,7 +166,7 @@ export class EphemerisResearchService {
     if (typeof input.epochJulianDate !== "number" || !Number.isFinite(input.epochJulianDate) || input.epochJulianDate < 1000000 || input.epochJulianDate > 3000000) {
       throw new BadRequestException("A valid Julian Date (JD) epoch is required.");
     }
-    if (!["UTC","TT","TDB"].includes(String(input.timeScale))) throw new BadRequestException("A supported time scale (UTC, TT or TDB) is required.");
+    if (!["UT","UTC","TT","TDB"].includes(String(input.timeScale))) throw new BadRequestException("A supported time scale (UTC, TT or TDB) is required.");
     if (!["geocentric","topocentric"].includes(String(input.coordinateOrigin))) throw new BadRequestException("Coordinate origin must be geocentric or topocentric.");
     if (!["tropical","sidereal"].includes(String(input.frame))) throw new BadRequestException("Frame must be tropical or sidereal.");
     if (!["apparent","astrometric","geometric"].includes(String(input.longitudeType))) throw new BadRequestException("Longitude type must be apparent, astrometric or geometric.");
