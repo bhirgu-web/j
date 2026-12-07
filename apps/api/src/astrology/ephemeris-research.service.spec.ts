@@ -14,10 +14,10 @@ function mockDatabase() {
 const valid = {
   epochJulianDate: 2461041.5, timeScale: "UTC", coordinateOrigin: "geocentric",
   locationReferenceId: "00000000-0000-4000-8000-000000000001",
-  frame: "tropical", longitudeType: "geometric", jplVersion: "DE440", indianVersion: "IAE-2026",
+  frame: "tropical", referenceEpoch:"ECLIPTIC_OF_DATE_IAU76_80", longitudeType: "geometric", jplVersion: "DE440", indianVersion: "IAE-2026",
   observations: [
-    { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",longitudeType:"geometric", planets: { sun: 280.1, moon: 10.2, mars: 120.5 } },
-    { source: "IMD_IAE", version: "IAE-2026", referenceUrl: "https://mausam.imd.gov.in/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",longitudeType:"geometric",sourcePage:42,sourceTable:"Part I apparent geocentric longitude", planets: { sun: 280.0, moon: 10.4, mars: 120.0 } },
+    { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",referenceEpoch:"ECLIPTIC_OF_DATE_IAU76_80",longitudeType:"geometric", planets: { sun: 280.1, moon: 10.2, mars: 120.5 } },
+    { source: "IMD_IAE", version: "IAE-2026", referenceUrl: "https://mausam.imd.gov.in/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",referenceEpoch:"ECLIPTIC_OF_DATE_IAU76_80",longitudeType:"geometric",sourcePage:42,sourceTable:"Part I apparent geocentric longitude", planets: { sun: 280.0, moon: 10.4, mars: 120.0 } },
   ],
 };
 
@@ -39,7 +39,7 @@ test("compares matching source observations and persists reproducible provenance
   assert.equal(result.differences.moon.signedDifferenceDegrees, -0.2);
   assert.ok(mock.calls.some((call) => call.sql.includes("ephemeris_research_comparisons")));
   const insert = mock.calls.find((call) => call.sql.includes("INSERT INTO ephemeris_research_comparisons"));
-  assert.equal(insert?.values[15], "researcher-id");
+  assert.equal(insert?.values[16], "researcher-id");
 });
 
 test("rejects an invalid Julian Date, mismatched planets and invalid longitude", async () => {
