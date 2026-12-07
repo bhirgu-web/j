@@ -92,12 +92,15 @@ export class EphemerisResearchService {
     if (!common.length || common.length !== Object.keys(jplPlanets).length || common.length !== Object.keys(indianPlanets).length) {
       throw new BadRequestException("Both sources must provide the same planetary bodies.");
     }
-    const differences = Object.fromEntries(common.map((planet) => [planet, {
-      nasaJplLongitude: jplPlanets[planet],
-      indianEphemerisLongitude: indianPlanets[planet],
-      signedDifferenceDegrees: signedAngularDifference(jplPlanets[planet], indianPlanets[planet]),
-      absoluteDifferenceDegrees: Math.abs(signedAngularDifference(jplPlanets[planet], indianPlanets[planet])),
-    }]));
+    const differences = Object.fromEntries(common.map((planet) => {
+      const signedDifferenceDegrees = Number(signedAngularDifference(jplPlanets[planet], indianPlanets[planet]).toFixed(9));
+      return [planet, {
+        nasaJplLongitude: jplPlanets[planet],
+        indianEphemerisLongitude: indianPlanets[planet],
+        signedDifferenceDegrees,
+        absoluteDifferenceDegrees: Math.abs(signedDifferenceDegrees),
+      }];
+    }));
     const notes = typeof input.notes === "string" ? input.notes.trim() : "";
     if (notes.length > 4000) throw new BadRequestException("Research notes must be 4000 characters or fewer.");
     const payload = {
