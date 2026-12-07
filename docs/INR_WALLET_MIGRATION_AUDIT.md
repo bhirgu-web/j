@@ -95,5 +95,6 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - Package prices are accepted and stored as positive integer paise; API responses include paise and rupee display values.
 - Package create/update actions write audit log entries. Package activation is explicit and defaults to inactive on creation.
 - Added validation tests for decimal/unsafe paise and invalid activation values.
-- This is API source only; no Admin UI form, role assignment in a deployed database, seed packages or live recharge checkout has been configured.
+- Added Admin UI at `/inr-wallet` and a dashboard shortcut for creating, editing and activating INR recharge packages. The page uses the existing same-origin Admin API proxy and checks the administrator role before loading data.
+- Role assignment exists in migration source only; it has not been applied to any deployed database. No seed packages or live recharge checkout have been configured.
 
