@@ -82,3 +82,9 @@ The recovery method, thresholds, role assignments and tax treatment require owne
 4. Implement Pandit earning holds/adjustments and settlement recovery with maker-checker.
 5. Add lifecycle, concurrency, cross-user isolation and immutable-history tests.
 6. Run full CI and provider sandbox E2E. Keep live payment/refund execution disabled until explicit production approval.
+## Current implementation checkpoint (source only)
+
+- Migration `0031_payment_refund_lineage_and_reservations.sql` adds verified captured-amount storage, immutable original provider-attempt snapshots and a serialized database reservation cap for active/successful refunds.
+- Cashfree INR wallet capture verification now records the exact captured amount after server-side validation.
+- There is still no refund execution API, provider adapter, refund webhook/reconciliation worker or customer refund-status UI. Razorpay payment/refund is not wired.
+- The migration does not approve refund entitlement. Actual refund execution remains disabled until the owner approves cancellation, no-show, partial-session and technical-failure rules and the provider flows pass sandbox tests.
