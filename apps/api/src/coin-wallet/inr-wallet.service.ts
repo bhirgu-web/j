@@ -288,8 +288,11 @@ export class InrWalletService {
     bookingId: string;
     amountPaise: number;
     idempotencyKey: string;
+    billingPeriodEndAt: Date;
   }) {
     this.assertPositivePaise(input.amountPaise);
+    if(!(input.billingPeriodEndAt instanceof Date)||!Number.isFinite(input.billingPeriodEndAt.getTime()))
+      throw new BadRequestException("A valid consultation billing period end time is required.");
     this.assertIdempotencyKey(input.idempotencyKey);
     const client = await this.database.getPool().connect();
     try {
@@ -326,8 +329,8 @@ export class InrWalletService {
       if (booking.status !== "in_progress") {
         throw new ConflictException("INR Wallet can only be debited for an active consultation.");
       }
-      const session = await client.query<{ id: string; inr_rate_snapshot: Record<string,unknown>|null }>(
-        "SELECT id,inr_rate_snapshot FROM consultation_coin_sessions WHERE booking_id=$1 AND customer_id=$2 AND status='active' FOR UPDATE",
+      const session = await client.query<{ id: string; inr_rate_snapshot: Record<string,unknown>|null; last_billed_at: Date|string|null }>(
+        "SELECT id,inr_rate_snapshot,last_billed_at FROM consultation_coin_sessions WHERE booking_id=$1 AND customer_id=$2 AND status='active' FOR UPDATE",
         [input.bookingId,input.customerId],
       );
       const activeSession=session.rows[0];
@@ -337,6 +340,10 @@ export class InrWalletService {
          !Number.isSafeInteger(sessionRate.pricePaise)||Number(sessionRate.pricePaise)!==input.amountPaise){
         throw new ConflictException("INR minute debit does not match the active session's immutable pricing snapshot.");
       }
+      if(!activeSession.last_billed_at)throw new ConflictException("Active INR session has no billing cursor.");
+      const lastBilledAt=new Date(activeSession.last_billed_at);
+      if(!Number.isFinite(lastBilledAt.getTime())||input.billingPeriodEndAt.getTime()!==lastBilledAt.getTime()+60_000)
+        throw new ConflictException("INR billing period does not match the session's next unbilled minute.");
 
       const walletResult = await client.query<WalletRow>(
         "SELECT id,customer_id,balance_paise,version FROM inr_wallets WHERE customer_id=$1 FOR UPDATE",
@@ -363,6 +370,10 @@ export class InrWalletService {
          VALUES($1,$2,'debit','consultation_minute',$3,$4,$5,$6,'{}'::jsonb)
          RETURNING id,direction,reason,amount_paise,balance_after_paise,idempotency_key`,
         [wallet.id,input.customerId,String(input.amountPaise),nextBalance.toString(),input.bookingId,input.idempotencyKey],
+      );
+      await client.query(
+        "UPDATE consultation_coin_sessions SET last_billed_at=$1,version=version+1,updated_at=now() WHERE id=$2 AND status='active'",
+        [input.billingPeriodEndAt,activeSession.id],
       );
       await client.query("COMMIT");
       return {
