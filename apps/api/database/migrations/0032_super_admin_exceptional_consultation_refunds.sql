@@ -129,7 +129,8 @@ BEGIN
      OR NEW.reviewed_by IS DISTINCT FROM OLD.reviewed_by
      OR NEW.reviewed_at IS DISTINCT FROM OLD.reviewed_at
      OR NEW.approved_amount_paise IS DISTINCT FROM OLD.approved_amount_paise
-     OR NEW.review_reason IS DISTINCT FROM OLD.review_reason THEN
+     OR NEW.review_reason IS DISTINCT FROM OLD.review_reason
+     OR NEW.updated_by IS DISTINCT FROM OLD.updated_by THEN
     SELECT EXISTS (
       SELECT 1 FROM user_roles ur
       JOIN roles r ON r.id = ur.role_id
@@ -149,7 +150,7 @@ BEGIN
       RAISE EXCEPTION 'Invalid exceptional review transition.' USING ERRCODE = '23514';
     END IF;
     IF NEW.status IN ('approved','partially_approved','rejected') THEN
-      IF NEW.reviewed_by IS NULL OR NEW.reviewed_at IS NULL
+      IF NEW.reviewed_by IS NULL OR NEW.reviewed_by <> NEW.updated_by OR NEW.reviewed_at IS NULL
          OR NEW.review_reason IS NULL OR length(trim(NEW.review_reason)) < 10 THEN
         RAISE EXCEPTION 'A Super Admin decision requires reviewer, timestamp and reason.' USING ERRCODE = '23514';
       END IF;
