@@ -1,6 +1,6 @@
 -- Do not cut over while a legacy coin-priced consultation is active.
 -- Operators must let it finish or reconcile it before applying this migration.
-DO $
+DO $kpfj$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM consultation_coin_sessions
@@ -9,7 +9,7 @@ BEGIN
     RAISE EXCEPTION 'Cannot enable INR session compatibility while legacy coin sessions are active; drain/reconcile them first.';
   END IF;
 END;
-$;
+$kpfj$;
 
 -- The legacy session table is retained as a compatibility container for existing
 -- 100ms room, participant, chat and event integrations. New INR sessions use the
