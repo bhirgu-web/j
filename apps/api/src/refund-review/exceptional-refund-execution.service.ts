@@ -337,8 +337,7 @@ export class ExceptionalRefundExecutionService {
   private async persistProviderResponse(id:string,providerRefundId:string,status:string,payload:Record<string,unknown>) {
     await this.db.query(
       `UPDATE payment_refunds SET provider_refund_id=COALESCE(provider_refund_id,$2),
-        status=CASE WHEN status='processed' THEN 'processed'
-          WHEN status IN ('failed','cancelled') AND $3='pending' THEN status ELSE $3 END,
+        status=CASE WHEN status IN ('processed','failed','cancelled') THEN status ELSE $3 END,
         provider_response=$4::jsonb,
         processed_at=CASE WHEN $3='processed' THEN COALESCE(processed_at,now()) ELSE processed_at END,
         reconciliation_required_at=CASE WHEN $3='pending' THEN COALESCE(reconciliation_required_at,now()) ELSE reconciliation_required_at END,
