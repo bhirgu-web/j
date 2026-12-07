@@ -45,6 +45,7 @@ export function calculateGeocentricTropicalLongitude(body: EphemerisBody, instan
     longitudeDegrees = position.elon;
     latitudeDegrees = position.elat;
   } else if (body === "moon") {
+    aberrationCorrected = false;
     const position = Astronomy.EclipticGeoMoon(instant);
     longitudeDegrees = position.lon;
     latitudeDegrees = position.lat;
