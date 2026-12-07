@@ -269,7 +269,7 @@ export class EphemerisResearchService {
          FROM ephemeris_research_comparisons c
          LEFT JOIN birth_place_references p ON p.id=c.location_reference_id
         ${actorId ? "WHERE c.created_by_user_id = $1" : ""}
-        ORDER BY c.created_at DESC LIMIT ${actorId ? "2" : "1"}`,
+        ORDER BY c.created_at DESC LIMIT $${actorId ? "2" : "1"}`,
       actorId ? [actorId,safeLimit] : [safeLimit],
     );
     return result.rows;
