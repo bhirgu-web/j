@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 };
 
 async function getActiveTheme(): Promise<"traditional" | "modern" | "hybrid"> {
-  const base = process.env.API_BASE_URL;
+  const base = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!base) return "hybrid";
   try {
     const response = await fetch(`${base.replace(/\/$/, "")}/website/theme`, { cache: "no-store" });
