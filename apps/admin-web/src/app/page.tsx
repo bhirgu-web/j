@@ -184,6 +184,7 @@ export default function AdminDashboardPage(){
       <a href="/inr-wallet">₹　INR Wallet</a>
       <a href="/consultation-rates">◷　INR Consultation Pricing</a>
       <a href="/exceptional-refunds">₹　Exceptional Refund Claims</a>
+      <a href="/research/ephemeris">◉　Ephemeris Research</a>
       <div className="admin-sidebar-bottom"><span>Independent project</span><strong>Karma Phal Jyotish</strong><small>Phase 1 · Development</small></div>
     </aside>
     <section className="admin-main">
