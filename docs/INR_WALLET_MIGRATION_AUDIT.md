@@ -121,3 +121,13 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - Added customer recharge-order history (latest 50 orders), including pending/needs-reconciliation states and a per-order reconciliation action so a customer can recover after leaving the checkout page.
 - Cashfree return URL now carries the internal INR top-up order UUID (not the Cashfree provider order ID), matching the customer reconciliation endpoint's ownership lookup.
 
+## Customer consultation booking cutover to INR snapshots
+
+- New customer consultation booking requests now resolve active Admin-configured INR rates from `consultation_inr_rates`, preferring a Pandit-specific override over the service-wide default.
+- New booking records persist `inr_rate_id` and an INR snapshot containing currency, exact paise/rupee price, pricing method, fixed duration, consultation mode, service and Pandit IDs.
+- Customer booking list responses expose INR snapshot fields and no longer expose coin rate/minimum-balance fields.
+- New bookings do not read or require a legacy coin wallet balance. No wallet debit or payment capture occurs when a booking request is submitted.
+- Session start now explicitly refuses legacy coin-priced bookings. It also refuses INR bookings until INR billing worker and transport enforcement are implemented; fixed-duration sessions additionally remain blocked pending upfront debit and unused-time/disconnect policy.
+- This fail-closed behavior prevents a new INR booking from falling through into the legacy coin session and billing worker. It is not yet a completed end-to-end INR consultation flow.
+- Regression tests cover INR per-minute and fixed-duration snapshots, missing rates, invalid rate data and input validation.
+
