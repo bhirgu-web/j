@@ -86,6 +86,7 @@ export class ConsultationBillingWorker implements OnModuleInit,OnModuleDestroy {
           const debit=await this.wallet.debitConsultationMinute({
             customerId:session.customer_id,bookingId:session.booking_id,amountPaise,
             idempotencyKey:"consultation:"+session.id+":minute:"+periodEnd.getTime(),
+            billingPeriodEndAt:periodEnd,
           });
           processed++;catchUpPeriods++;
           if(debit.stopRequired){
