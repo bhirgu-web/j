@@ -2,12 +2,12 @@
 import { FormEvent, useEffect, useState } from "react";
 
 type Source = { code:string; name:string; versions:string[]; status:string; liveCalculation:boolean; liveObservation?:boolean; url:string };
-type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; placeLabel:string; indianSourcePage:string|null; indianSourceTable:string|null; frame:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
+type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; placeLabel:string; indianSourcePage:string|null; indianSourceTable:string|null; frame:string; referenceEpoch:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
 const sample = "[]";
 export default function EphemerisResearchPage(){
  const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]);
  const [jd,setJd]=useState("2461041.5"),[timeScale,setTimeScale]=useState("TT"),[origin,setOrigin]=useState("geocentric");
- const [frame,setFrame]=useState("tropical"),[longitudeType,setLongitudeType]=useState("apparent"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
+ const [frame,setFrame]=useState("tropical"),[referenceEpoch,setReferenceEpoch]=useState("J2000.5"),[longitudeType,setLongitudeType]=useState("apparent"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
  const [jplVersion,setJplVersion]=useState("JPL_HORIZONS_CURRENT"),[indianVersion,setIndianVersion]=useState("IAE-2027"),[observations,setObservations]=useState(sample),[notes,setNotes]=useState("");
  const [busy,setBusy]=useState(false),[jplBusy,setJplBusy]=useState(false),[locationQuery,setLocationQuery]=useState(""),[locations,setLocations]=useState<Array<{id:string;displayLabel:string}>>([]),[error,setError]=useState(""),[notice,setNotice]=useState("");
  async function load(){
@@ -31,7 +31,7 @@ export default function EphemerisResearchPage(){
    const data=await response.json();if(!response.ok)throw new Error(data.message??"NASA/JPL data fetch nahi hua.");
    const current=JSON.parse(observations);
    const retained=Array.isArray(current)?current.filter((x:any)=>x.source!=="NASA_JPL"&&x.source!=="IMD_IAE"):[];
-   const indianTemplate={source:"IMD_IAE",version:indianVersion,referenceUrl:"https://mausam.imd.gov.in/responsive/indianAstronomicalEphemeris.php",epochJulianDate:Number(jd),timeScale,coordinateOrigin:origin,locationReferenceId:placeId,frame:"tropical",longitudeType:"apparent",sourcePage:null,sourceTable:"Part I — Time, Sun, Moon, Planets (enter exact table heading)",planets:{}};
+   const indianTemplate={source:"IMD_IAE",version:indianVersion,referenceUrl:"https://mausam.imd.gov.in/responsive/indianAstronomicalEphemeris.php",epochJulianDate:Number(jd),timeScale,coordinateOrigin:origin,locationReferenceId:placeId,frame:"tropical",referenceEpoch,longitudeType:"apparent",sourcePage:null,sourceTable:"Part I — Time, Sun, Moon, Planets (enter exact table heading)",planets:{}};
    const next=[...retained,data.observation,indianTemplate];
    setObservations(JSON.stringify(next,null,2));setJplVersion("JPL_HORIZONS_CURRENT");setLongitudeType("apparent");setFrame("tropical");
    setNotice("JPL Horizons se "+data.planetCount+" planetary positions aa gayi hain. Ab IMD/PAC source observations add karein. "+data.provenance);
@@ -43,7 +43,7 @@ export default function EphemerisResearchPage(){
   try{
    const parsed=JSON.parse(observations);
    const response=await fetch("/api/pandit/research/ephemeris/compare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-    epochJulianDate:Number(jd),timeScale,coordinateOrigin:origin,frame,longitudeType,ayanamsha:frame==="sidereal"?ayanamsha:undefined,
+    epochJulianDate:Number(jd),timeScale,coordinateOrigin:origin,frame,referenceEpoch,longitudeType,ayanamsha:frame==="sidereal"?ayanamsha:undefined,
     locationReferenceId:placeId,jplVersion,indianVersion,observations:parsed,notes
    })});
    const data=await response.json();if(!response.ok)throw new Error(data.message??"Comparison save nahi hua.");
@@ -66,6 +66,7 @@ export default function EphemerisResearchPage(){
    <button type="button" onClick={searchLocations} style={{...field,background:"#eee6d9"}}>Search verified places</button>
    <label>Selected verified place<select required value={placeId} onChange={e=>setPlaceId(e.target.value)} style={field}><option value="">Select a verified place</option>{locations.map(x=><option key={x.id} value={x.id}>{x.displayLabel}</option>)}</select></label>
    <label>Coordinate origin<select value={origin} onChange={e=>setOrigin(e.target.value)} style={field}><option value="geocentric">Geocentric (place retained for local chart context)</option></select></label>
+   <label>Reference epoch<select value={referenceEpoch} onChange={e=>setReferenceEpoch(e.target.value)} style={field}><option value="J2000.5">J2000.5 (IAE standard reference epoch)</option><option value="ECLIPTIC_OF_DATE_IAU76_80">Ecliptic of date (IAU76/80)</option></select></label>
    <label>Longitude frame<select value={frame} onChange={e=>setFrame(e.target.value)} style={field}><option value="tropical">Tropical</option><option value="sidereal">Sidereal</option></select></label>
    <label>Longitude type<select value={longitudeType} onChange={e=>setLongitudeType(e.target.value)} style={field}><option value="apparent">Apparent</option><option value="geometric">Geometric (manual sources only)</option><option value="astrometric">Astrometric (manual sources only)</option></select></label>
    {frame==="sidereal"&&<label>Ayanamsha<input required value={ayanamsha} onChange={e=>setAyanamsha(e.target.value)} style={field}/></label>}
