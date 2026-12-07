@@ -40,7 +40,7 @@ export async function CmsPageView({ page }: { page: CmsPageData }) {
           <span><strong>कर्म फल ज्योतिष</strong><small>KARMA PHAL JYOTISH</small></span>
         </a>
         <nav aria-label="मुख्य नेविगेशन">
-          {menuItems.length ? menuItems.filter(item => !item.parentId).map(item => <a key={item.id} href={safeHref(item.href)}>{item.label}</a>) : <><a href="/">होम</a><a href="/login">ग्राहक लॉगिन</a></>}
+          {menuItems.length ? menuItems.filter(item => !item.parentId).map(item => <div className="cms-nav-item" key={item.id}><a href={safeHref(item.href)}>{item.label}</a>{menuItems.some(child => child.parentId === item.id) ? <div className="cms-submenu">{menuItems.filter(child => child.parentId === item.id).map(child => <a key={child.id} href={safeHref(child.href)}>{child.label}</a>)}</div> : null}</div>) : <><a href="/">होम</a><a href="/login">ग्राहक लॉगिन</a></>}
         </nav>
       </header>
       <article className="cms-page-content">
