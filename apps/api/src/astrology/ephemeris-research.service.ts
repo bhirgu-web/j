@@ -34,7 +34,7 @@ export function parseHorizonsLongitude(responseText: string, bodyName: string): 
 type Observation = {
   source: "NASA_JPL" | "IMD_IAE"; version: string; referenceUrl: string; planets: Record<string, number>;
   epochJulianDate?: number; timeScale?: string; coordinateOrigin?: string; locationReferenceId?: string;
-  frame?: string; referenceEpoch?: string; longitudeType?: string; sourcePage?: number; sourceTable?: string; providerApiVersions?: string[];
+  frame?: string; referenceEpoch?: string; longitudeType?: string; sourcePage?: number; sourceTable?: string; providerApiVersions?: string[]; indianImportId?: string; sourceExcerptSha256?: string;
 };
 
 function normalizeLongitude(value: unknown, name: string): number {
