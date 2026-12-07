@@ -18,7 +18,7 @@ function makeWalletService(initialBalancePaise: number) {
         return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
       }
       if (sql.includes("FROM consultation_coin_sessions")) {
-        return { rows: [{ id: "session-1" }], rowCount: 1 };
+        return { rows: [{ id: "session-1", inr_rate_snapshot: { currency: "INR", pricingMethod: "per_minute", pricePaise: 1000 } }], rowCount: 1 };
       }
       if (sql.includes("FROM inr_wallets WHERE customer_id=$1")) {
         return {
