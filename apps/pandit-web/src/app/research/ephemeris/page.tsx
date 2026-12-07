@@ -11,7 +11,7 @@ export default function EphemerisResearchPage(){
  const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]);
  const [jd,setJd]=useState("2461041.5"),[timeScale,setTimeScale]=useState("UTC"),[origin,setOrigin]=useState("geocentric");
  const [frame,setFrame]=useState("tropical"),[longitudeType,setLongitudeType]=useState("geometric"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
- const [jplVersion,setJplVersion]=useState("DE440"),[indianVersion,setIndianVersion]=useState("IAE-2026"),[observations,setObservations]=useState(sample),[notes,setNotes]=useState("");
+ const [jplVersion,setJplVersion]=useState("JPL_HORIZONS_CURRENT"),[indianVersion,setIndianVersion]=useState("IAE-2026"),[observations,setObservations]=useState(sample),[notes,setNotes]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  async function load(){
   const [s,r]=await Promise.all([fetch("/api/pandit/research/ephemeris/sources",{cache:"no-store"}),fetch("/api/pandit/research/ephemeris/comparisons",{cache:"no-store"})]);
@@ -20,6 +20,20 @@ export default function EphemerisResearchPage(){
   setSources(sd.sources??[]);setRows(rd??[]);
  }
  useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:"लोड नहीं हुआ"));},[]);
+ async function fetchJpl(){
+  setError("");setNotice("");setJplBusy(true);
+  try{
+   const params=new URLSearchParams({epochJulianDate:jd,timeScale,coordinateOrigin:origin});
+   if(origin==="topocentric")params.set("locationReferenceId",placeId);
+   const response=await fetch("/api/pandit/research/ephemeris/jpl-observation?"+params.toString(),{cache:"no-store"});
+   const data=await response.json();if(!response.ok)throw new Error(data.message??"NASA/JPL data fetch nahi hua.");
+   const current=JSON.parse(observations);
+   const next=Array.isArray(current)?current.filter((x:any)=>x.source!=="NASA_JPL").concat(data.observation):[data.observation];
+   setObservations(JSON.stringify(next,null,2));setJplVersion("JPL_HORIZONS_CURRENT");setLongitudeType("apparent");
+   setNotice("JPL Horizons se "+data.planetCount+" planetary positions aa gayi hain. Ab IMD/PAC source observations add karein. "+data.provenance);
+  }catch(e){setError(e instanceof Error?e.message:"JPL fetch failed");}
+  finally{setJplBusy(false);}
+ }
  async function submit(e:FormEvent){
   e.preventDefault();setError("");setNotice("");setBusy(true);
   try{
@@ -50,9 +64,10 @@ export default function EphemerisResearchPage(){
    <label>Longitude type<select value={longitudeType} onChange={e=>setLongitudeType(e.target.value)} style={field}><option value="geometric">Geometric</option><option value="apparent">Apparent</option><option value="astrometric">Astrometric</option></select></label>
    {frame==="sidereal"&&<label>Ayanamsha<input required value={ayanamsha} onChange={e=>setAyanamsha(e.target.value)} style={field}/></label>}
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
-    <label>NASA/JPL Ephemeris<select value={jplVersion} onChange={e=>setJplVersion(e.target.value)} style={field}><option>DE440</option><option>DE441</option></select></label>
+    <label>NASA/JPL Ephemeris<select value={jplVersion} onChange={e=>setJplVersion(e.target.value)} style={field}><option>JPL_HORIZONS_CURRENT</option><option>DE440</option><option>DE441</option></select></label>
     <label>Indian Ephemeris edition<input value={indianVersion} onChange={e=>setIndianVersion(e.target.value)} required style={field}/></label>
    </div>
+   <button type="button" disabled={jplBusy} onClick={fetchJpl} style={{...field,background:"#e9e1d4",fontWeight:800,cursor:"pointer"}}>{jplBusy?"Fetching from JPL…":"Fetch live NASA/JPL positions"}</button>
    <label>दोनों स्रोतों के planet longitude observations (JSON)<textarea rows={11} value={observations} onChange={e=>setObservations(e.target.value)} style={{...field,fontFamily:"monospace",fontSize:12}}/></label>
    <label>Research notes<textarea rows={3} maxLength={4000} value={notes} onChange={e=>setNotes(e.target.value)} style={field}/></label>
    {error&&<p role="alert" style={{color:"#b42318"}}>{error}</p>}{notice&&<p style={{color:"#247345"}}>{notice}</p>}
