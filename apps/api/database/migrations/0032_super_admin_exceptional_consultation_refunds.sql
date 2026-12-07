@@ -218,6 +218,8 @@ BEGIN
       v_claim_amount := NEW.requested_amount_paise;
       IF NEW.status IN ('approved','partially_approved') THEN
         v_claim_amount := NEW.approved_amount_paise;
+      ELSIF NEW.status = 'rejected' THEN
+        v_claim_amount := 0;
       END IF;
       IF v_booking_reserved + v_claim_amount > v_consultation_total THEN
         RAISE EXCEPTION 'Exceptional claims for this booking exceed its total consultation debits.' USING ERRCODE = '23514';
