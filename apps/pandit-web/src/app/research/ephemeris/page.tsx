@@ -1,7 +1,7 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
 
-type Source = { code:string; name:string; versions:string[]; status:string; liveCalculation:boolean; url:string };
+type Source = { code:string; name:string; versions:string[]; status:string; liveCalculation:boolean; liveObservation?:boolean; url:string };
 type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; frame:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
 const sample = JSON.stringify([
   { source:"NASA_JPL", version:"DE440", referenceUrl:"https://ssd.jpl.nasa.gov/horizons/", planets:{ sun:280.1, moon:10.2, mars:120.5 } },
@@ -52,7 +52,7 @@ export default function EphemerisResearchPage(){
   <h1>Ephemeris Comparison</h1><p>NASA/JPL और Indian Astronomical Ephemeris से प्राप्त observations का तुलनात्मक शोध।</p>
   <section style={{background:"#fff4dc",padding:16,borderRadius:12,margin:"18px 0"}}><strong>महत्वपूर्ण:</strong> यह Research-only workspace है। अभी कोई live NASA/JPL या IMD calculation connector सक्रिय नहीं है। दोनों स्रोतों के सत्यापित ग्रह-देशांतर स्वयं उपलब्ध कराएँ; सिस्टम उनका angular difference निकालेगा।</section>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12,marginBottom:20}}>
-   {sources.map(s=><article key={s.code} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:12,padding:16}}><b>{s.name}</b><p>{s.code} · {s.status}</p><small>Live calculation: {s.liveCalculation?"Enabled":"Not connected"} · {s.versions.join(", ")}</small><p><a href={s.url} target="_blank" rel="noreferrer">Official/reference source ↗</a></p></article>)}
+   {sources.map(s=><article key={s.code} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:12,padding:16}}><b>{s.name}</b><p>{s.code} · {s.status}</p><small>Live observation: {s.liveObservation?"Connected":"Not connected"} · Calculation engine: {s.liveCalculation?"Enabled":"Not enabled"} · {s.versions.join(", ")}</small><p><a href={s.url} target="_blank" rel="noreferrer">Official/reference source ↗</a></p></article>)}
   </div>
   <form onSubmit={submit} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:14,padding:20,display:"grid",gap:12}}>
    <h2 style={{margin:0}}>New comparison</h2>
