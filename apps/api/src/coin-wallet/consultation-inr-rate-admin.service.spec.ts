@@ -15,8 +15,23 @@ const validBase={
 };
 
 test("INR per-minute rate accepts integer paise and no fixed duration",async()=>{
-  const rates=service();
-  await assert.rejects(rates.create("admin-1",{...validBase,pricingMethod:"per_minute",fixedDurationMinutes:null}));
+  const calls:string[]=[];
+  const row={
+    id:"22222222-2222-4222-8222-222222222222",service_id:validBase.serviceId,
+    pandit_profile_id:null,consultation_mode:"video",pricing_method:"per_minute",
+    price_paise:2500,fixed_duration_minutes:null,is_active:false,
+    created_at:new Date(0),updated_at:new Date(0),
+  };
+  const database={query:async(sql:string)=>{
+    calls.push(sql);
+    return {rows:sql.includes("INSERT INTO consultation_inr_rates")?[row]:[]};
+  }} as unknown as DatabaseService;
+  const rates=new ConsultationInrRateAdminService(database);
+  const result=await rates.create("admin-1",{...validBase,pricingMethod:"per_minute"});
+  assert.equal(result.pricePaise,2500);
+  assert.equal(result.priceRupees,25);
+  assert.equal(result.fixedDurationMinutes,null);
+  assert.equal(calls.length,2);
 });
 
 test("INR rate rejects decimal, zero and unsafe paise amounts",async()=>{
