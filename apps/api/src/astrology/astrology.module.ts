@@ -5,11 +5,23 @@ import { BirthLocationController } from "./birth-location.controller";
 import { BirthLocationService } from "./birth-location.service";
 import { BirthLocationAdminController } from "./birth-location-admin.controller";
 import { BirthLocationAdminService } from "./birth-location-admin.service";
+import {
+  AdminEphemerisResearchController,
+  PanditEphemerisResearchController,
+  SuperAdminEphemerisResearchController,
+} from "./ephemeris-research.controller";
+import { EphemerisResearchService } from "./ephemeris-research.service";
 
 @Module({
   imports: [AuthModule],
-  controllers: [BirthLocationController, BirthLocationAdminController],
-  providers: [BirthLocationService, BirthLocationAdminService, AdminPermissionGuard],
-  exports: [BirthLocationService],
+  controllers: [
+    BirthLocationController,
+    BirthLocationAdminController,
+    PanditEphemerisResearchController,
+    AdminEphemerisResearchController,
+    SuperAdminEphemerisResearchController,
+  ],
+  providers: [BirthLocationService, BirthLocationAdminService, EphemerisResearchService, AdminPermissionGuard],
+  exports: [BirthLocationService, EphemerisResearchService],
 })
 export class AstrologyModule {}
