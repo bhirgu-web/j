@@ -49,7 +49,7 @@ The API exposes administrator authentication at:
 - `GET /api/v1/admin/auth/me` with a Bearer access token.
 - `POST /api/v1/admin/auth/change-password` with `currentPassword` and `newPassword`.
 
-The first Super Admin is created only by the one-time `pnpm --filter @karma-phal/api admin:bootstrap` command after migrations are applied. It reads `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` from the private runtime environment, hashes the password with scrypt, assigns only the `super_admin` role and sets `must_change_password=true`. The requested initial username is `Admin`; the requested temporary password must be supplied privately as `Sandeep` at provisioning time. Neither credential is committed to source control.
+The first Super Admin is created only by the one-time `pnpm --filter @karma-phal/api admin:bootstrap` command after migrations are applied. It reads `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` from the private runtime environment, hashes the password with scrypt, assigns only the `super_admin` role and sets `must_change_password=true`. The initial username may be configured privately as `Admin`. Generate a unique, high-entropy temporary password privately at provisioning time; never put its value in source control, documentation, issues or logs.
 
 The initial password is intentionally temporary and weak by normal security standards. Change it immediately on first sign-in to a unique password of at least 12 characters. Password changes revoke all active sessions. The bootstrap command refuses to overwrite an existing username. Never use this shared bootstrap credential for additional administrators; create separate accounts with individual credentials once user administration is implemented.
 
@@ -61,7 +61,7 @@ Before deployment, configure a unique random `AUTH_TOKEN_SECRET` (at least 32 ch
 - Super Admin portal is a separate Next.js application at `apps/superadmin-web`, intended for the `superadmin` subdomain.
 - Customer website `apps/web` contains no Admin or Super Admin UI and no privileged Admin API proxy routes.
 - API login: `POST /api/v1/admin/auth/login`.
-- The initial Super Admin bootstrap username is configured privately as `Admin`; its temporary password is supplied privately as `Sandeep` only when the dedicated database is provisioned.
+- The initial Super Admin bootstrap username may be configured privately as `Admin`; generate its temporary password privately at provisioning time and never document or commit its value.
 - First login forces password rotation to a unique password of at least 12 characters.
 - Super Admin can create separate Administrator, Support, Finance and Verification Reviewer accounts, list them, and suspend/reactivate non-Super-Admin accounts.
 - New staff accounts must change their temporary password on first login.
