@@ -107,7 +107,7 @@ export class InrWalletCheckoutService {
       await this.db.query("UPDATE wallet_topup_orders SET status='failed',updated_at=now() WHERE id=$1 AND status='pending'",[topupOrderId]);
       throw new BadRequestException(result.message ?? "Cashfree could not create the recharge payment.");
     }
-    if (!result.payment_session_id || !result.order_id) {
+    if (!result.payment_session_id || !result.order_id || result.order_id !== providerOrderId) {
       await this.markUncertain(paymentId,attemptId,topupOrderId,"cashfree_missing_session_id");
       throw new ServiceUnavailableException("Cashfree response was incomplete; reconciliation is required.");
     }
