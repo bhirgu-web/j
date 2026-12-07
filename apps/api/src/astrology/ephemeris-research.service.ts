@@ -240,7 +240,8 @@ export class EphemerisResearchService {
     }
     for (const source of [jpl,indian]) {
       if (source.epochJulianDate !== input.epochJulianDate || source.timeScale !== input.timeScale ||
-          source.coordinateOrigin !== input.coordinateOrigin || source.locationReferenceId !== input.locationReferenceId ||
+          source.coordinateOrigin !== input.coordinateOrigin ||
+          (source.source === "NASA_JPL" && source.locationReferenceId !== input.locationReferenceId) ||
           source.frame !== input.frame || source.referenceEpoch !== input.referenceEpoch || source.longitudeType !== input.longitudeType ||
           (source.source === "NASA_JPL" && source.locationReferenceId !== input.locationReferenceId)) {
         throw new BadRequestException("Both source observations must match the selected epoch, time scale, verified place, coordinate origin, frame, reference epoch and longitude convention.");
@@ -314,7 +315,7 @@ export class EphemerisResearchService {
     ayanamsha?: unknown; planets?: unknown; notes?: unknown;
   }) {
     const edition = typeof input.edition === "string" ? input.edition.trim() : "";
-    if (!/^IAE-(19|20)\\d{2}$/.test(edition)) throw new BadRequestException("Use an edition such as IAE-2027.");
+    if (!/^IAE-(19|20)\d{2}$/.test(edition)) throw new BadRequestException("Use an edition such as IAE-2027.");
     let reference: URL;
     try { reference = new URL(String(input.referenceUrl ?? "")); } catch { throw new BadRequestException("Official IMD/PAC publication URL is required."); }
     if (reference.protocol !== "https:" || !["mausam.imd.gov.in","packolkata.imd.gov.in"].includes(reference.hostname.toLowerCase())) {
