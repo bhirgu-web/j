@@ -100,6 +100,9 @@ export class EphemerisResearchService {
     if (!selected || !Number.isFinite(Number(selected.latitude)) || !Number.isFinite(Number(selected.longitude))) {
       throw new BadRequestException("Selected verified place has no usable coordinates.");
     }
+    if (input.coordinateOrigin === "topocentric" && selected.elevation_meters === null) {
+      throw new BadRequestException("Topocentric JPL observations require a verified elevation for the selected place.");
+    }
     const elevation = selected.elevation_meters === null ? 0 : Number(selected.elevation_meters);
     if (!Number.isFinite(elevation)) throw new BadRequestException("Selected verified place has invalid elevation.");
     const center = input.coordinateOrigin === "topocentric" ? "coord" : "geo";
@@ -169,6 +172,7 @@ export class EphemerisResearchService {
     }
     const resolvedLatitude = Number(place.rows[0].latitude);
     const resolvedLongitude = Number(place.rows[0].longitude);
+    if (topocentric && place.rows[0].elevation_meters === null) throw new BadRequestException("Topocentric comparison requires verified place elevation.");
     const resolvedElevation = place.rows[0].elevation_meters === null ? 0 : Number(place.rows[0].elevation_meters);
     if (!Number.isFinite(resolvedElevation)) throw new BadRequestException("Research location has invalid elevation.");
     const jplVersion = String(input.jplVersion ?? "");
