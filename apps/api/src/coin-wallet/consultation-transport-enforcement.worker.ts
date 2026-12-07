@@ -37,7 +37,7 @@ export class ConsultationTransportEnforcementWorker implements OnModuleInit,OnMo
       const claimed=await client.query<ClaimedEvent>(
         `WITH due AS (
           SELECT id FROM consultation_session_events
-          WHERE event_type='balance_exhausted' AND (delivery_status='pending' OR (delivery_status='failed' AND (next_attempt_at IS NULL OR next_attempt_at<=now())) OR (delivery_status='processing' AND processing_started_at < now() - interval '2 minutes'))
+          WHERE event_type IN ('balance_exhausted','billing_error') AND (delivery_status='pending' OR (delivery_status='failed' AND (next_attempt_at IS NULL OR next_attempt_at<=now())) OR (delivery_status='processing' AND processing_started_at < now() - interval '2 minutes'))
           ORDER BY created_at
           FOR UPDATE SKIP LOCKED LIMIT 25
         )
