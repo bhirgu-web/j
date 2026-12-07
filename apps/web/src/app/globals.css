@@ -264,3 +264,12 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
   .cms-section { padding:30px 0; }
   .cms-hero { padding:32px 6vw; }
 }
+
+.cms-nav-item { position:relative; display:flex; align-items:center; }
+.cms-submenu { display:none; position:absolute; z-index:10; top:100%; left:0; min-width:190px; padding:8px; border:1px solid var(--line); background:var(--paper); box-shadow:0 12px 28px rgba(0,0,0,.1); }
+.cms-submenu a { display:block; padding:9px 12px; white-space:nowrap; }
+.cms-nav-item:hover .cms-submenu, .cms-nav-item:focus-within .cms-submenu { display:block; }
+@media (max-width:760px) {
+  .cms-submenu { position:static; min-width:0; box-shadow:none; }
+  .cms-nav-item { flex-wrap:wrap; }
+}
