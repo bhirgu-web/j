@@ -7,9 +7,10 @@ import { PanditModule } from "./pandits/pandit.module";
 import { CustomerAuthModule } from "./auth/customer-auth.module";
 import { CoinWalletModule } from "./coin-wallet/coin-wallet.module";
 import { ExceptionalRefundReviewModule } from "./refund-review/refund-review.module";
+import { AstrologyModule } from "./astrology/astrology.module";
 
 @Module({
-  imports: [DatabaseModule, AuthModule, CustomerAuthModule, WebsiteAdminModule, PanditModule, CoinWalletModule, ExceptionalRefundReviewModule],
+  imports: [DatabaseModule, AuthModule, CustomerAuthModule, WebsiteAdminModule, PanditModule, CoinWalletModule, ExceptionalRefundReviewModule, AstrologyModule],
   controllers: [HealthController],
 })
 export class AppModule {}
