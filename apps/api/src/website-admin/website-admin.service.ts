@@ -159,4 +159,49 @@ export class WebsiteAdminService {
     finally{client.release();}
   }
 
+  async saveSections(actorId: string, pageId: string, input: unknown) {
+    if (!/^[0-9a-f-]{36}$/i.test(pageId)) throw new BadRequestException("Invalid page id.");
+    if (!Array.isArray(input) || input.length > 30) throw new BadRequestException("Provide up to 30 page sections.");
+    const allowedTypes = new Set(["hero", "text", "service_grid", "image", "faq", "cta", "banner"]);
+    const sections = input.map((raw) => {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new BadRequestException("Invalid section.");
+      const item = raw as Record<string, unknown>;
+      const key = typeof item.key === "string" ? item.key.trim() : "";
+      const type = typeof item.type === "string" ? item.type : "";
+      const content = item.content;
+      const sortOrder = item.sortOrder === undefined ? 0 : item.sortOrder;
+      if (!/^[a-z][a-z0-9_-]{1,50}$/.test(key) || !allowedTypes.has(type)) throw new BadRequestException("Section key or type is invalid.");
+      if (!content || typeof content !== "object" || Array.isArray(content) || JSON.stringify(content).length > 20000) throw new BadRequestException("Section content must be a JSON object under 20 KB.");
+      if (!Number.isInteger(sortOrder) || Number(sortOrder) < 0 || Number(sortOrder) > 1000) throw new BadRequestException("Section sort order must be between 0 and 1000.");
+      return { key, type, content, sortOrder: Number(sortOrder), isVisible: item.isVisible !== false };
+    });
+    if (new Set(sections.map((item) => item.key)).size !== sections.length) throw new BadRequestException("Section keys must be unique within a page.");
+    const client = await this.database.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const page = await client.query("SELECT id FROM cms_pages WHERE id=$1 FOR UPDATE", [pageId]);
+      if (!page.rowCount) throw new NotFoundException("Page not found.");
+      for (const section of sections) {
+        await client.query(
+          `INSERT INTO cms_sections(page_id,section_key,section_type,content,is_visible,sort_order,updated_by,updated_at)
+           VALUES($1,$2,$3,$4::jsonb,$5,$6,$7,now())
+           ON CONFLICT(page_id,section_key) DO UPDATE SET section_type=EXCLUDED.section_type,
+             content=EXCLUDED.content,is_visible=EXCLUDED.is_visible,sort_order=EXCLUDED.sort_order,
+             updated_by=EXCLUDED.updated_by,updated_at=now()`,
+          [pageId, section.key, section.type, JSON.stringify(section.content), section.isVisible, section.sortOrder, actorId],
+        );
+      }
+      await client.query("UPDATE cms_pages SET updated_at=now() WHERE id=$1", [pageId]);
+      await client.query(
+        "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'cms.sections_saved','cms_page',$2,$3)",
+        [actorId, pageId, JSON.stringify({ sectionCount: sections.length, keys: sections.map((item) => item.key) })],
+      );
+      await client.query("COMMIT");
+      return { success: true, savedCount: sections.length };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
+  }
+
 }
