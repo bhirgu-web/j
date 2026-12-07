@@ -18,7 +18,7 @@ function fixture(options:{status?:string;owner?:boolean;rate?:Record<string,unkn
   statements.push({sql,values});
   if(sql.includes("SELECT b.id,b.customer_id"))return {rows:options.owner===false?[]:[booking],rowCount:options.owner===false?0:1};
   if(sql.includes("SELECT id,status FROM consultation_coin_sessions"))return {rows:options.existing?[{id:sessionId,status:"active"}]:[],rowCount:options.existing?1:0};
-  if(sql.includes("SELECT balance_paise FROM inr_wallets"))return {rows:options.balance==="0"?[]:[{balance_paise:options.balance??"10000"}],rowCount:options.balance==="0"?0:1};
+  if(sql.includes("SELECT balance_paise FROM inr_wallets"))return {rows:options.balance==="0"?[]:[{id:"wallet-1",balance_paise:options.balance??"10000"}],rowCount:options.balance==="0"?0:1};
   if(sql.includes("INSERT INTO consultation_coin_sessions"))return {rows:[{id:sessionId,started_at:new Date()}],rowCount:1};
   return {rows:[],rowCount:1};
  },release(){}};
@@ -36,6 +36,8 @@ test("customer starts funded INR per-minute booking and persists INR snapshot",a
  assert.ok(insert);
  assert.ok(insert.sql.includes("inr_rate_snapshot"));
  assert.equal(insert.values[4],JSON.stringify({currency:"INR",pricePaise:1250,pricingMethod:"per_minute"}));
+ assert.ok(statements.some(x=>x.sql.includes("UPDATE inr_wallets SET balance_paise")));
+ assert.ok(statements.some(x=>x.sql.includes("INSERT INTO inr_wallet_transactions")&&x.values.includes("consultation:"+sessionId+":minute:initial")));
  assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status='in_progress'")));
  assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
