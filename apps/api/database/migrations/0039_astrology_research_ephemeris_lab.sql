@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS ephemeris_research_comparisons (
   elevation_meters double precision,
   location_reference_id uuid REFERENCES birth_place_references(id) ON DELETE RESTRICT,
   frame text NOT NULL CHECK (frame IN ('tropical','sidereal')),
+  reference_epoch text NOT NULL CHECK (reference_epoch IN ('J2000.5','ECLIPTIC_OF_DATE_IAU76_80')),
   longitude_type text NOT NULL CHECK (longitude_type IN ('apparent','astrometric','geometric')),
   ayanamsha text,
   jpl_ephemeris_id text NOT NULL,
