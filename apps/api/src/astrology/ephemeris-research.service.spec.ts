@@ -157,7 +157,7 @@ test("stages official IMD IAE table excerpt with a computed SHA-256 and pending 
   assert.match(String(insert?.values[4]),/^[a-f0-9]{64}$/);
   assert.equal(result.verificationRequired,true);
   assert.equal(insert?.values[0],"IAE-2027");
-  assert.equal(insert?.values[8],"TT");
+  assert.ok(insert?.sql.includes("'TT'")); assert.equal(insert?.values[8],"tropical");
 });
 
 test("rejects non-IMD source URLs and non-TT or non-geocentric IAE imports", async () => {
