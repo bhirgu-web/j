@@ -201,7 +201,8 @@ export class ExceptionalRefundExecutionService {
 
   private async markReconciliation(id:string,metadata:Record<string,unknown>) {
     await this.db.query(
-      `UPDATE payment_refunds SET status='needs_reconciliation',provider_response=$2::jsonb,
+      `UPDATE payment_refunds SET status=CASE WHEN status IN ('processed','failed','cancelled') THEN status ELSE 'needs_reconciliation' END,
+        provider_response=$2::jsonb,
         reconciliation_required_at=COALESCE(reconciliation_required_at,now()),updated_at=now() WHERE id=$1`,
       [id,JSON.stringify(metadata)]);
   }
@@ -209,8 +210,10 @@ export class ExceptionalRefundExecutionService {
   private async persistProviderResponse(id:string,providerRefundId:string,status:string,payload:Record<string,unknown>) {
     await this.db.query(
       `UPDATE payment_refunds SET provider_refund_id=COALESCE(provider_refund_id,$2),
-        status=$3,provider_response=$4::jsonb,
-        processed_at=CASE WHEN $3='processed' THEN now() ELSE processed_at END,
+        status=CASE WHEN status='processed' THEN 'processed'
+          WHEN status IN ('failed','cancelled') AND $3='pending' THEN status ELSE $3 END,
+        provider_response=$4::jsonb,
+        processed_at=CASE WHEN $3='processed' THEN COALESCE(processed_at,now()) ELSE processed_at END,
         reconciliation_required_at=CASE WHEN $3='pending' THEN COALESCE(reconciliation_required_at,now()) ELSE reconciliation_required_at END,
         updated_at=now() WHERE id=$1`,
       [id,providerRefundId,status,JSON.stringify(payload)]);
