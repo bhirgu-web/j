@@ -237,9 +237,8 @@ export class ExceptionalRefundExecutionService {
     }
     const internalReference=refundEntity.notes?.refund_reference;
     const found=await this.db.query<RefundRow>(
-      `SELECT id,payment_id,payment_attempt_id,provider,provider_refund_id,amount_paise,status,
-        idempotency_key,original_provider_order_id,original_provider_payment_id,exceptional_case_id
-       FROM payment_refunds
+      `SELECT r.id,r.payment_id,r.payment_attempt_id,r.provider,r.provider_refund_id,r.amount_paise,r.status,
+        r.idempotency_key,r.original_provider_order_id,r.original_provider_payment_id,r.exceptional_case_id
        FROM payment_refunds r
        WHERE r.provider='razorpay' AND r.payment_id IN (
          SELECT payment_id FROM payment_attempts
