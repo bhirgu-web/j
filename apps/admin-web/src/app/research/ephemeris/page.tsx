@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-type Row={id:string;epochJulianDate:number;timeScale:string;coordinateOrigin:string;frame:string;ayanamsha:string|null;jplVersion:string;indianVersion:string;differences:Record<string,{absoluteDifferenceDegrees:number}>;notes:string;createdByUserId:string;createdAt:string};
+type Row={id:string;epochJulianDate:number;timeScale:string;coordinateOrigin:string;frame:string;longitudeType:string;ayanamsha:string|null;jplVersion:string;indianVersion:string;differences:Record<string,{absoluteDifferenceDegrees:number}>;notes:string;createdByUserId:string;createdAt:string};
 export default function ResearchPage(){
  const [rows,setRows]=useState<Row[]>([]),[error,setError]=useState(""),[loading,setLoading]=useState(true);
  useEffect(()=>{let live=true;fetch("/api/admin/research/ephemeris/comparisons",{cache:"no-store"}).then(async r=>{if(r.status===401){window.location.href="/login";return [];}const d=await r.json();if(!r.ok)throw new Error(d.message??"Research records load nahi hue");return d;}).then(d=>{if(live)setRows(d??[]);}).catch(e=>{if(live)setError(e instanceof Error?e.message:"Load failed");}).finally(()=>{if(live)setLoading(false);});return()=>{live=false};},[]);
