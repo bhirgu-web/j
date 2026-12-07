@@ -248,3 +248,19 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .customer-address-form>button{height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--saffron);color:white;font-weight:700;cursor:pointer}.customer-address-form>button:disabled{opacity:.6}
 .customer-feedback{max-width:600px;margin:12px auto}
 @media(max-width:600px){.customer-address-card{flex-direction:column}.customer-address-grid{grid-template-columns:1fr}.customer-address-form{padding:17px}}
+
+.cms-page-content { width:min(1120px,86vw); margin:0 auto; padding:72px 0 90px; }
+.cms-page-heading { max-width:760px; margin:0 auto 48px; text-align:center; }
+.cms-page-heading h1 { margin:18px 0; }
+.cms-section { padding:42px 0; border-top:1px solid var(--line); }
+.cms-section h2 { margin:0 0 18px; }
+.cms-section > p:not(.eyebrow) { max-width:780px; color:var(--muted); line-height:1.9; white-space:pre-wrap; }
+.cms-section .service-grid { margin-top:26px; }
+.cms-hero { padding:56px 5vw; border:1px solid var(--line); background:var(--cream); }
+.cms-public-page .site-header { gap:24px; }
+.cms-public-page .site-footer { gap:16px; }
+@media (max-width:760px) {
+  .cms-page-content { width:86vw; padding:48px 0 60px; }
+  .cms-section { padding:30px 0; }
+  .cms-hero { padding:32px 6vw; }
+}
