@@ -1,4 +1,5 @@
 import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { BadRequestException } from "@nestjs/common";
 import { EphemerisResearchService, parseHorizonsLongitude } from "./ephemeris-research.service";
@@ -14,7 +15,8 @@ function mockDatabase() {
         source_table:"Table I — Geocentric longitudes",epoch_julian_date:2461041.5,
         time_scale:"TT",coordinate_origin:"geocentric",frame:"tropical",reference_epoch:"J2000.5",
         longitude_type:"geometric",ayanamsha:null,planets:{sun:280.0,moon:10.4,mars:120.0},
-        source_excerpt_sha256:"a".repeat(64),
+        source_excerpt:"Verified source excerpt used by the research fixture for digest validation.",
+        source_excerpt_sha256:createHash("sha256").update("Verified source excerpt used by the research fixture for digest validation.","utf8").digest("hex"),
       }] : [{ id: "00000000-0000-4000-8000-000000000001", created_at: "2026-12-07T00:00:00.000Z" }] };
   } } as never;
   return { database, calls };
@@ -229,4 +231,16 @@ test("uses only a verified IAE import row as the Indian comparison observation",
   assert.equal(result.observations.IMD_IAE.indianImportId,importId);
   assert.equal(result.observations.IMD_IAE.sourceExcerptSha256,"a".repeat(64));
   assert.ok(calls.some(call=>call.sql.includes("status='verified'")));
+});
+
+test("refuses to verify an IAE import if the stored source excerpt digest was altered", async () => {
+  let updateCalled=false;
+  const database={query:async(sql:string):Promise<{rows:any[]}>=>{
+    if(sql.includes("SELECT source_excerpt"))return {rows:[{source_excerpt:"tampered text",source_excerpt_sha256:"0".repeat(64)}]};
+    if(sql.includes("UPDATE ephemeris_indian_source_imports"))updateCalled=true;
+    return {rows:[]};
+  }} as never;
+  const service=new EphemerisResearchService(database);
+  await assert.rejects(()=>service.verifyIndianSourceImport("reviewer-id","00000000-0000-4000-8000-000000000001","Checked the official printed page and exact table heading against the publication."),BadRequestException);
+  assert.equal(updateCalled,false);
 });
