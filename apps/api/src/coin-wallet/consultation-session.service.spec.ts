@@ -28,7 +28,7 @@ function fixture(options:{status?:string;owner?:boolean;rate?:Record<string,unkn
   statements.push({sql,values});
   if(sql.includes("SELECT b.id,b.customer_id"))return {rows:options.owner===false?[]:[booking],rowCount:options.owner===false?0:1};
   if(sql.includes("SELECT id,status FROM consultation_coin_sessions"))return {rows:options.existing?[{id:sessionId,status:"active"}]:[],rowCount:options.existing?1:0};
-  if(sql.includes("SELECT balance_paise FROM inr_wallets"))return {rows:options.balance==="0"?[]:[{id:"wallet-1",balance_paise:options.balance??"10000"}],rowCount:options.balance==="0"?0:1};
+  if(sql.includes("FROM inr_wallets"))return {rows:options.balance==="0"?[]:[{id:"wallet-1",balance_paise:options.balance??"10000"}],rowCount:options.balance==="0"?0:1};
   if(sql.includes("INSERT INTO consultation_coin_sessions"))return {rows:[{id:sessionId,started_at:new Date()}],rowCount:1};
   return {rows:[],rowCount:1};
  },release(){}};
