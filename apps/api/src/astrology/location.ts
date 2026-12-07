@@ -40,7 +40,7 @@ function requiredText(value: unknown, field: string, max = 120): string {
   if (typeof value !== "string" || value.trim().length < 2 || value.trim().length > max) {
     throw new TypeError(`${field} is required and must be between 2 and ${max} characters.`);
   }
-  return value.trim().replace(/\\s+/g, " ");
+  return value.trim().replace(/\s+/g, " ");
 }
 
 /**
