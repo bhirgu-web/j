@@ -13,6 +13,8 @@ export class PanditEphemerisResearchController {
   constructor(private readonly research: EphemerisResearchService) {}
   @Get("sources") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   sources() { return this.research.getSources(); }
+  @Get("locations") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
+  locations(@Query("q") query: string) { return this.research.searchVerifiedLocations(query); }
   @Get("jpl-observation") @SetMetadata(ADMIN_PERMISSION_KEY,"research:compare")
   jplObservation(@Req() req: { panditUser: { id: string } }, @Query() query: Record<string,string>) {
     return this.research.fetchJplObservation(query);
@@ -43,6 +45,8 @@ export class SuperAdminEphemerisResearchController {
   constructor(private readonly research: EphemerisResearchService) {}
   @Get("sources") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   sources() { return this.research.getSources(); }
+  @Get("locations") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
+  locations(@Query("q") query: string) { return this.research.searchVerifiedLocations(query); }
   @Get("jpl-observation") @SetMetadata(ADMIN_PERMISSION_KEY,"research:compare")
   jplObservation(@Req() req: { adminUser: { id: string } }, @Query() query: Record<string,string>) {
     return this.research.fetchJplObservation(query);
