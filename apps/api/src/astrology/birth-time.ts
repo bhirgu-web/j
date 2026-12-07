@@ -10,10 +10,10 @@ type LocalParts = { year:number; month:number; day:number; hour:number; minute:n
 
 function parseLocalParts(date:string,time:string):LocalParts {
   const dateMatch=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
-  const timeMatch=/^(\\d{2}):(\\d{2})(?::(\\d{2}))?$/.exec(time);
+  const timeMatch=/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$/.exec(time);
   if(!dateMatch||!timeMatch)throw new TypeError("Birth date must be YYYY-MM-DD and time must be HH:mm or HH:mm:ss.");
   const parts={year:Number(dateMatch[1]),month:Number(dateMatch[2]),day:Number(dateMatch[3]),hour:Number(timeMatch[1]),minute:Number(timeMatch[2]),second:Number(timeMatch[3]??0)};
-  const check=new Date(Date.UTC(parts.year,parts.month-1,parts.day,parts.hour,parts.minute,parts.second));
+  const check=new Date(0);\n  check.setUTCFullYear(parts.year,parts.month-1,parts.day);\n  check.setUTCHours(parts.hour,parts.minute,parts.second,0);
   if(parts.year<1||check.getUTCFullYear()!==parts.year||check.getUTCMonth()+1!==parts.month||check.getUTCDate()!==parts.day||
      parts.hour>23||parts.minute>59||parts.second>59)throw new TypeError("Birth date or time is not a valid calendar value.");
   return parts;
@@ -54,7 +54,7 @@ export function resolveBirthTimeToUtc(localDate:string,localTime:string,timeZone
   } catch {
     throw new TypeError("A valid IANA timezone is required.");
   }
-  const naiveUtc=Date.UTC(local.year,local.month-1,local.day,local.hour,local.minute,local.second);
+  const naiveDate=new Date(0);\n  naiveDate.setUTCFullYear(local.year,local.month-1,local.day);\n  naiveDate.setUTCHours(local.hour,local.minute,local.second,0);\n  const naiveUtc=naiveDate.getTime();
   const offsets=new Set<number>();
   for(let delta=-36;delta<=36;delta+=0.5) {
     offsets.add(offsetSecondsAt(naiveUtc+delta*3600000,formatter));
