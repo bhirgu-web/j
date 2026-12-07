@@ -13,6 +13,10 @@ export class PanditEphemerisResearchController {
   constructor(private readonly research: EphemerisResearchService) {}
   @Get("sources") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   sources() { return this.research.getSources(); }
+  @Get("jpl-observation") @SetMetadata(ADMIN_PERMISSION_KEY,"research:compare")
+  jplObservation(@Req() req: { panditUser: { id: string } }, @Query() query: Record<string,string>) {
+    return this.research.fetchJplObservation(req.panditUser.id,query);
+  }
   @Get("comparisons") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   list(@Req() req: { panditUser: { id: string } }, @Query("limit") limit?: string) {
     return this.research.list(req.panditUser.id, Number(limit ?? 50));
@@ -39,6 +43,10 @@ export class SuperAdminEphemerisResearchController {
   constructor(private readonly research: EphemerisResearchService) {}
   @Get("sources") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   sources() { return this.research.getSources(); }
+  @Get("jpl-observation") @SetMetadata(ADMIN_PERMISSION_KEY,"research:compare")
+  jplObservation(@Req() req: { adminUser: { id: string } }, @Query() query: Record<string,string>) {
+    return this.research.fetchJplObservation(req.adminUser.id,query);
+  }
   @Get("comparisons") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   list(@Query("limit") limit?: string) { return this.research.list(undefined, Number(limit ?? 50)); }
   @Post("compare") @SetMetadata(ADMIN_PERMISSION_KEY,"research:compare")
