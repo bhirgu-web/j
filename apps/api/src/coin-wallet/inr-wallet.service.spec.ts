@@ -120,7 +120,7 @@ test("successful debit signals stop when the remaining balance cannot fund the n
   const fixture = makeWalletService(1500);
   const result = await fixture.service.debitConsultationMinute({
     customerId: "customer-1", bookingId: "booking-1", amountPaise: 1000,
-    idempotencyKey: "session-1-minute-1",
+    idempotencyKey: "session-1-minute-1", billingPeriodEndAt: nextBillingPeriodEndAt,
   });
   assert.equal(result.debitedPaise, 1000);
   assert.equal(result.balanceAfterPaise, 500);
