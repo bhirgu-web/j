@@ -77,3 +77,14 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - This audit does not claim provider checkout/webhook credit, active INR billing worker, fixed-duration consultation, Admin configuration, customer UI cutover or INR session enforcement is implemented.
 - No production database is provisioned or migrated, no merchant credentials are configured, no live gateway payment/refund has been performed, and no deployment is LIVE.
 - Latest documentation commits are on the feature branch. CI run #1216 was still in progress at the time of this audit; do not call the documentation update CI-verified until it completes.
+
+## INR recharge checkout source update
+
+- Added `inr-wallet-checkout.service.ts` as a separate Cashfree INR checkout path. It creates a provider-neutral `payments` record with purpose `wallet_topup`, references `wallet_topup_orders`, and stores the Cashfree provider order attempt. It does not call or credit the legacy Coin Wallet.
+- Customer endpoint `POST /customer/inr-wallet/checkout` creates/returns the Cashfree payment session for an owned INR recharge order.
+- Dedicated webhook endpoint `POST /webhooks/cashfree-inr` verifies the Cashfree signature against the raw request body, verifies the payment against Cashfree's server API, checks exact INR amount/currency/provider-order lineage, records capture and invokes the idempotent INR wallet credit hook.
+- Customer reconciliation endpoint `POST /customer/inr-wallet/orders/:orderId/reconcile` checks payment status against Cashfree before allowing the customer to treat the recharge as paid/failed. Pending/unknown states remain reconciliation-required; the customer is told not to pay again.
+- Checkout is intentionally Cashfree-only at this stage. Razorpay checkout/failover is not wired; no failover is attempted. Same-provider refund implementation remains outstanding.
+- Added unit tests for webhook signature verification. Full API build, test suite, sandbox checkout, webhook delivery and reconciliation are not yet independently verified.
+- The checkout requires Cashfree credentials, `CASHFREE_WEBHOOK_SECRET`, a public API URL and the application's raw-body webhook support. No credentials have been configured and no real/sandbox payment has been made.
+
