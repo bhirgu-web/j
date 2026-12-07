@@ -82,7 +82,7 @@ export class InrWalletCheckoutService {
       customer_details:{customer_id:customerId,customer_name:customer.display_name,
         customer_phone:customer.phone_e164!.replace(/^\+91/,""),...(customer.email?{customer_email:customer.email}:{})},
       ...((api||web)?{order_meta:{...(api?{notify_url:`${api}/api/v1/webhooks/cashfree-inr`}:{}),
-        ...(web?{return_url:`${web}/wallet?inr_order_id={order_id}`}:{})}}:{}),
+        ...(web?{return_url:`${web}/wallet?inr_order_id=${encodeURIComponent(order.id)}`}:{})}}:{}),
       order_note:`INR Wallet recharge ${order.order_number}`
     };
     let response: Response, result: {order_id?:string;payment_session_id?:string;message?:string};
