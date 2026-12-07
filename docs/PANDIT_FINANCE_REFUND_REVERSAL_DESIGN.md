@@ -129,3 +129,7 @@ The recovery method, thresholds, role assignments and tax treatment require owne
 
 - Separate live-money gate: `KPFJ_REFUND_LIVE_ENABLED` must also be explicitly true if Cashfree is configured for production or Razorpay uses a live key. The sample environment leaves both execution and live gates false.
 - Provider API contracts were checked against the current Cashfree refund create/fetch endpoints and Razorpay payment-refund/idempotency documentation. Razorpay reconciliation of a response-lost request performs a read-only lookup against refunds for the original payment and matches the immutable internal refund reference; it does not issue a second create request.
+
+
+- Added a Razorpay refund webhook endpoint at `POST /api/v1/webhooks/razorpay-refunds`. It verifies the HMAC signature over the raw body with the dedicated `RAZORPAY_WEBHOOK_SECRET`, deduplicates provider event IDs, validates original captured payment ID/currency/exact paise amount and applies monotonic status updates for `refund.created`, `refund.processed` and `refund.failed`.
+- Cashfree refund webhooks are not yet wired; Cashfree refunds currently use authenticated provider fetch reconciliation. Do not configure or enable Cashfree refund webhooks until its exact event payload contract is verified and tested.
