@@ -71,6 +71,8 @@ BEGIN
       RAISE EXCEPTION 'Exceptional case must reference the same customer\x27s consultation debit.' USING ERRCODE = '23514';
     END IF;
 
+    -- Keep lock order consistent with the decision path: payment, then booking.
+    PERFORM 1 FROM payments WHERE id=NEW.payment_id FOR UPDATE;
     SELECT customer_id INTO v_booking_customer_id FROM bookings
       WHERE id=NEW.booking_id FOR UPDATE;
     IF NOT FOUND OR v_booking_customer_id <> NEW.customer_id THEN
