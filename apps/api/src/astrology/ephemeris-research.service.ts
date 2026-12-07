@@ -1,0 +1,128 @@
+import { BadRequestException, Injectable } from "@nestjs/common";
+import { DatabaseService } from "../database/database.service";
+
+const SOURCES = [
+  { code: "NASA_JPL", name: "NASA/JPL Development Ephemeris", versions: ["DE440", "DE441"], status: "reference_only", liveCalculation: false, url: "https://ssd.jpl.nasa.gov/planets/eph_export.html" },
+  { code: "IMD_IAE", name: "Indian Astronomical Ephemeris (IMD/PAC)", versions: ["annual_publication"], status: "reference_only", liveCalculation: false, url: "https://mausam.imd.gov.in/" },
+] as const;
+const PLANETS = new Set(["sun","moon","mercury","venus","earth","mars","jupiter","saturn","uranus","neptune","pluto"]);
+
+type Observation = { source: "NASA_JPL" | "IMD_IAE"; version: string; planets: Record<string, number> };
+
+function normalizeLongitude(value: unknown, name: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value >= 360) {
+    throw new BadRequestException(`Longitude for ${name} must be a finite value in [0, 360).`);
+  }
+  return value;
+}
+function signedAngularDifference(a: number, b: number): number {
+  return ((a - b + 540) % 360) - 180;
+}
+
+@Injectable()
+export class EphemerisResearchService {
+  constructor(private readonly database: DatabaseService) {}
+
+  getSources() {
+    return {
+      researchOnly: true,
+      notice: "Sources are registered for research comparison only. No live provider calculation or official endorsement is implied.",
+      sources: SOURCES,
+    };
+  }
+
+  async compare(actorId: string, input: {
+    epochUtc?: unknown; timeScale?: unknown; coordinateOrigin?: unknown;
+    latitude?: unknown; longitude?: unknown; elevationMeters?: unknown;
+    locationReferenceId?: unknown; frame?: unknown; ayanamsha?: unknown;
+    jplVersion?: unknown; indianVersion?: unknown; observations?: unknown; notes?: unknown;
+  }) {
+    if (typeof input.epochUtc !== "string" || !Number.isFinite(Date.parse(input.epochUtc)) || !/(Z|[+-]\d{2}:?\d{2})$/.test(input.epochUtc)) {
+      throw new BadRequestException("An ISO-8601 epoch with explicit UTC offset is required.");
+    }
+    if (!["UTC","TT","TDB"].includes(String(input.timeScale))) throw new BadRequestException("A supported time scale (UTC, TT or TDB) is required.");
+    if (!["geocentric","topocentric"].includes(String(input.coordinateOrigin))) throw new BadRequestException("Coordinate origin must be geocentric or topocentric.");
+    if (!["tropical","sidereal"].includes(String(input.frame))) throw new BadRequestException("Frame must be tropical or sidereal.");
+    if (input.frame === "sidereal" && (typeof input.ayanamsha !== "string" || input.ayanamsha.trim().length < 2 || input.ayanamsha.length > 80)) {
+      throw new BadRequestException("Sidereal comparisons must name the ayanamsha explicitly.");
+    }
+    const topocentric = input.coordinateOrigin === "topocentric";
+    const latitude = input.latitude;
+    const longitude = input.longitude;
+    if (topocentric && (typeof latitude !== "number" || latitude < -90 || latitude > 90 || typeof longitude !== "number" || longitude < -180 || longitude > 180)) {
+      throw new BadRequestException("Topocentric comparison requires valid latitude and longitude.");
+    }
+    if (input.locationReferenceId !== undefined && (typeof input.locationReferenceId !== "string" || !/^[0-9a-f-]{36}$/i.test(input.locationReferenceId))) {
+      throw new BadRequestException("Location reference ID must be a UUID.");
+    }
+    const jplVersion = String(input.jplVersion ?? "");
+    const indianVersion = String(input.indianVersion ?? "");
+    if (!["DE440","DE441"].includes(jplVersion)) throw new BadRequestException("NASA/JPL version must be DE440 or DE441.");
+    if (indianVersion.length < 2 || indianVersion.length > 80) throw new BadRequestException("Indian Ephemeris edition/version is required.");
+    if (!Array.isArray(input.observations) || input.observations.length !== 2) throw new BadRequestException("Exactly two source observations are required.");
+    const observations = input.observations as Observation[];
+    const jpl = observations.find((item) => item?.source === "NASA_JPL");
+    const indian = observations.find((item) => item?.source === "IMD_IAE");
+    if (!jpl || !indian || jpl.version !== jplVersion || indian.version !== indianVersion) throw new BadRequestException("Provide one matching NASA_JPL and one IMD_IAE observation with declared versions.");
+    const normalizePlanets = (source: Observation) => {
+      if (!source.planets || typeof source.planets !== "object" || Array.isArray(source.planets)) throw new BadRequestException("Each source must provide a planet-longitude map.");
+      const entries = Object.entries(source.planets);
+      if (entries.length < 1 || entries.length > 10) throw new BadRequestException("Each source must include 1 to 10 planetary observations.");
+      const result: Record<string, number> = {};
+      for (const [planet, value] of entries) {
+        if (!PLANETS.has(planet) || result[planet] !== undefined) throw new BadRequestException("Unsupported or duplicate planetary body.");
+        result[planet] = normalizeLongitude(value, planet);
+      }
+      return result;
+    };
+    const jplPlanets = normalizePlanets(jpl);
+    const indianPlanets = normalizePlanets(indian);
+    const common = Object.keys(jplPlanets).filter((planet) => indianPlanets[planet] !== undefined);
+    if (!common.length || common.length !== Object.keys(jplPlanets).length || common.length !== Object.keys(indianPlanets).length) {
+      throw new BadRequestException("Both sources must provide the same planetary bodies.");
+    }
+    const differences = Object.fromEntries(common.map((planet) => [planet, {
+      nasaJplLongitude: jplPlanets[planet],
+      indianEphemerisLongitude: indianPlanets[planet],
+      signedDifferenceDegrees: signedAngularDifference(jplPlanets[planet], indianPlanets[planet]),
+      absoluteDifferenceDegrees: Math.abs(signedAngularDifference(jplPlanets[planet], indianPlanets[planet])),
+    }]));
+    const notes = typeof input.notes === "string" ? input.notes.trim() : "";
+    if (notes.length > 4000) throw new BadRequestException("Research notes must be 4000 characters or fewer.");
+    const payload = {
+      NASA_JPL: { version: jplVersion, planets: jplPlanets },
+      IMD_IAE: { version: indianVersion, planets: indianPlanets },
+    };
+    const saved = await this.database.query<{ id: string; created_at: string }>(
+      `INSERT INTO ephemeris_research_comparisons
+        (epoch_utc,time_scale,coordinate_origin,latitude,longitude,elevation_meters,location_reference_id,
+         frame,ayanamsha,jpl_ephemeris_id,jpl_ephemeris_version,indian_ephemeris_id,indian_ephemeris_version,
+         observations,angular_differences,notes,created_by_user_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'NASA_JPL',$10,'IMD_IAE',$11,$12::jsonb,$13::jsonb,$14,$15)
+       RETURNING id,created_at`,
+      [new Date(input.epochUtc),input.timeScale,input.coordinateOrigin,topocentric?latitude:null,topocentric?longitude:null,
+       typeof input.elevationMeters==="number"?input.elevationMeters:null,input.locationReferenceId??null,input.frame,
+       input.frame==="sidereal"?String(input.ayanamsha).trim():null,jplVersion,indianVersion,JSON.stringify(payload),
+       JSON.stringify(differences),notes,actorId],
+    );
+    return { id: saved.rows[0].id, epochUtc: new Date(input.epochUtc).toISOString(), timeScale: input.timeScale,
+      coordinateOrigin: input.coordinateOrigin, frame: input.frame, ayanamsha: input.frame==="sidereal"?input.ayanamsha:null,
+      observations: payload, differences, createdAt: saved.rows[0].created_at,
+      calculationPerformed: false, provenanceRequired: true };
+  }
+
+  async list(actorId?: string, limit = 50) {
+    const safeLimit = Number.isInteger(limit) ? Math.min(100, Math.max(1, limit)) : 50;
+    const result = await this.database.query(
+      `SELECT id,epoch_utc AS "epochUtc",time_scale AS "timeScale",coordinate_origin AS "coordinateOrigin",
+              latitude,longitude,elevation_meters AS "elevationMeters",frame,ayanamsha,
+              jpl_ephemeris_version AS "jplVersion",indian_ephemeris_version AS "indianVersion",
+              angular_differences AS differences,notes,created_by_user_id AS "createdByUserId",created_at AS "createdAt"
+         FROM ephemeris_research_comparisons
+        ${actorId ? "WHERE created_by_user_id = $1" : ""}
+        ORDER BY created_at DESC LIMIT $${actorId ? "2" : "1"}`,
+      actorId ? [actorId,safeLimit] : [safeLimit],
+    );
+    return result.rows;
+  }
+}
