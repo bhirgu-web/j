@@ -69,7 +69,7 @@ export class ExceptionalRefundReviewService {
     if (!["in_review","approved","partially_approved","rejected"].includes(String(status))) {
       throw new BadRequestException("Choose in_review, approved, partially_approved or rejected.");
     }
-    const amount = input.approvedAmountPaise === undefined ? 0 : this.amount(input.approvedAmountPaise);
+    const amount = input.approvedAmountPaise === undefined ? 0 : this.nonNegativeAmount(input.approvedAmountPaise);
     const reason = status === "in_review" ? null : this.text(input.reviewReason, "reviewReason", 10, 2000);
     if (status === "approved" && amount <= 0) throw new BadRequestException("Approved amount must be positive.");
     if (status === "partially_approved" && amount <= 0) throw new BadRequestException("Partial approval amount must be positive.");
@@ -91,6 +91,12 @@ export class ExceptionalRefundReviewService {
 
   private uuid(value: unknown, field: string): string {
     if (typeof value !== "string" || !UUID.test(value)) throw new BadRequestException(`${field} must be a valid UUID.`);
+    return value;
+  }
+  private nonNegativeAmount(value: unknown): number {
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+      throw new BadRequestException("Amount must be a non-negative integer in paise.");
+    }
     return value;
   }
   private amount(value: unknown): number {
