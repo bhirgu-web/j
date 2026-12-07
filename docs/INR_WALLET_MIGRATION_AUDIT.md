@@ -88,3 +88,12 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - Added unit tests for webhook signature verification. Full API build, test suite, sandbox checkout, webhook delivery and reconciliation are not yet independently verified.
 - The checkout requires Cashfree credentials, `CASHFREE_WEBHOOK_SECRET`, a public API URL and the application's raw-body webhook support. No credentials have been configured and no real/sandbox payment has been made.
 
+## INR recharge package administration
+
+- Added `wallet:manage` permission in migration `0028_inr_wallet_package_admin_permission.sql`; assigned to super_admin, admin and finance roles. No coin permission is reused.
+- Added permission-guarded Admin endpoints: `GET/POST /api/v1/admin/inr-wallet/packages` and `PATCH /api/v1/admin/inr-wallet/packages/:id`.
+- Package prices are accepted and stored as positive integer paise; API responses include paise and rupee display values.
+- Package create/update actions write audit log entries. Package activation is explicit and defaults to inactive on creation.
+- Added validation tests for decimal/unsafe paise and invalid activation values.
+- This is API source only; no Admin UI form, role assignment in a deployed database, seed packages or live recharge checkout has been configured.
+
