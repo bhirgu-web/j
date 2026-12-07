@@ -10,7 +10,7 @@ type LocalParts = { year:number; month:number; day:number; hour:number; minute:n
 
 function parseLocalParts(date:string,time:string):LocalParts {
   const dateMatch=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  const timeMatch=/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(time);
+  const timeMatch=/^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(time);
   if(!dateMatch||!timeMatch)throw new TypeError("Birth date must be YYYY-MM-DD and time must be HH:mm or HH:mm:ss.");
   const parts={year:Number(dateMatch[1]),month:Number(dateMatch[2]),day:Number(dateMatch[3]),hour:Number(timeMatch[1]),minute:Number(timeMatch[2]),second:Number(timeMatch[3]??0)};
   const check=new Date(0);
