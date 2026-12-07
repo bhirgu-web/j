@@ -50,13 +50,10 @@ test("creates an INR per-minute booking with an immutable INR price snapshot",as
   assert.equal(insert.values[9],JSON.stringify(result.rateSnapshot));
   assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
-test("creates a fixed-duration INR snapshot without debiting wallet at booking request",async()=>{
+test("fixed-duration INR booking remains unavailable until upfront debit and refund policies are approved",async()=>{
   const {service,statements}=fixture({pricing_method:"fixed_duration",price_paise:"49900",fixed_duration_minutes:30});
-  const result=await service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video"});
-  assert.equal(result.rateSnapshot.pricingMethod,"fixed_duration");
-  assert.equal(result.rateSnapshot.priceRupees,499);
-  assert.equal(result.rateSnapshot.fixedDurationMinutes,30);
-  assert.equal(statements.find(x=>x.sql.includes("INSERT INTO bookings"))?.values[4],null);
+  await assert.rejects(()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video"}),/Fixed-duration consultation bookings are not available yet/);
+  assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO bookings")));
 });
 test("rejects booking when no active INR rate exists",async()=>{
   const {service,statements}=fixture(null);
