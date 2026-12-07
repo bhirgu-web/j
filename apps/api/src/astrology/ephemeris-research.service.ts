@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 
 const SOURCES = [
-  { code: "NASA_JPL", name: "NASA/JPL Horizons", versions: ["JPL_HORIZONS_CURRENT", "DE440", "DE441"], status: "live_observation_available", liveCalculation: true, url: "https://ssd-api.jpl.nasa.gov/doc/horizons.html" },
+  { code: "NASA_JPL", name: "NASA/JPL Horizons", versions: ["JPL_HORIZONS_CURRENT", "DE440", "DE441"], status: "live_observation_available", liveCalculation: false, liveObservation: true, url: "https://ssd-api.jpl.nasa.gov/doc/horizons.html" },
   { code: "IMD_IAE", name: "Indian Astronomical Ephemeris (IMD/PAC)", versions: ["annual_publication"], status: "reference_only", liveCalculation: false, url: "https://mausam.imd.gov.in/" },
 ] as const;
 const PLANETS = new Set(["sun","moon","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"]);
@@ -15,17 +15,17 @@ const JPL_BODIES = [
 const JPL_HORIZONS_URL = "https://ssd.jpl.nasa.gov/api/horizons.api";
 
 export function parseHorizonsLongitude(responseText: string, bodyName: string): number {
-  const start = responseText.indexOf("$SOE");
-  const end = responseText.indexOf("$EOE", start + 5);
-  if (start < 0 || end < 0) throw new BadRequestException(`JPL Horizons returned no ephemeris row for ${bodyName}.`);
-  const row = responseText.slice(start + 5, end).split(/\\r?\\n/).map((line) => line.trim()).find(Boolean);
-  if (!row) throw new BadRequestException(`JPL Horizons returned an empty ephemeris row for ${bodyName}.`);
-  const values = row.match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[Ee][-+]?\\d+)?/g)?.map(Number) ?? [];
-  if (values.length < 3) throw new BadRequestException(`JPL Horizons longitude could not be parsed for ${bodyName}.`);
+  const start = responseText.indexOf("$$SOE");
+  const end = responseText.indexOf("$$EOE", start + 5);
+  if (start < 0 || end < 0) throw new BadRequestException(\`JPL Horizons returned no ephemeris row for \${bodyName}.\`);
+  const row = responseText.slice(start + 5, end).split(/\r?\n/).map((line) => line.trim()).find(Boolean);
+  if (!row) throw new BadRequestException(\`JPL Horizons returned an empty ephemeris row for \${bodyName}.\`);
+  const values = row.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[Ee][-+]?\d+)?/g)?.map(Number) ?? [];
+  if (values.length < 3) throw new BadRequestException(\`JPL Horizons longitude could not be parsed for \${bodyName}.\`);
   const longitude = values[values.length - 2];
   const latitude = values[values.length - 1];
   if (!Number.isFinite(longitude) || longitude < 0 || longitude >= 360 || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
-    throw new BadRequestException(`JPL Horizons returned invalid ecliptic coordinates for ${bodyName}.`);
+    throw new BadRequestException(\`JPL Horizons returned invalid ecliptic coordinates for \${bodyName}.\`);
   }
   return Number(longitude.toFixed(9));
 }
@@ -49,12 +49,12 @@ export class EphemerisResearchService {
   getSources() {
     return {
       researchOnly: true,
-      notice: "Sources are registered for research comparison only. No live provider calculation or official endorsement is implied.",
+      notice: "JPL Horizons live observer observations are available; Indian Astronomical Ephemeris observations remain source-verified manual imports. No official endorsement is implied.",
       sources: SOURCES,
     };
   }
 
-  async fetchJplObservation(actorId: string, input: { epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown; locationReferenceId?: unknown }) {
+  async fetchJplObservation(input: { epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown; locationReferenceId?: unknown }) {
     const epochJulianDate = Number(input.epochJulianDate);
     if (!Number.isFinite(epochJulianDate) || epochJulianDate < 1000000 || epochJulianDate > 3000000) {
       throw new BadRequestException("A valid Julian Date (JD) epoch is required.");
@@ -85,7 +85,6 @@ export class EphemerisResearchService {
       siteCoordinates = [Number(selected.longitude),Number(selected.latitude),elevation].join(",");
     }
     const planets: Record<string,number> = {};
-    const failures: string[] = [];
     for (let index=0; index<JPL_BODIES.length; index+=2) {
       const batch = JPL_BODIES.slice(index,index+2);
       const results = await Promise.all(batch.map(async (body) => {
