@@ -105,7 +105,7 @@ export class ExceptionalRefundReviewService {
       consultationDebits: debits.rows.map((row) => ({
         transactionId: row.id, bookingId: row.booking_id, amountPaise: Number(row.amount_paise),
         amountRupees: Number(row.amount_paise) / 100, reason: row.reason,
-        bookingId: row.booking_id, createdAt: row.created_at,
+        createdAt: row.created_at,
       })),
     };
   }
