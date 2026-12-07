@@ -109,3 +109,19 @@ The recovery method, thresholds, role assignments and tax treatment require owne
 - Case/refund linking is unique and immutable. This migration does not execute a refund, contact Cashfree/Razorpay, or change customer entitlement.
 - The migration also updates both reservation guards to exclude a linked case from the case-only aggregate, preventing double counting during later approvals.
 - CI is running for the migration commit; migration execution and tests must pass before this foundation is considered validated.
+
+
+## Super Admin provider execution — source only, gated off
+
+- Added `ExceptionalRefundExecutionService` and Super Admin-only routes:
+  - `POST /admin/refund-review-cases/:id/execute`
+  - `POST /admin/refund-review-cases/execution/:refundId/reconcile`
+- Execution first creates one immutable-lineage `payment_refunds` intent linked to the approved exceptional case. The DB trigger verifies exact approved amount, original captured payment, original captured attempt and original provider IDs.
+- The unique case link and stable idempotency key prevent a second refund record for the same approved case.
+- Cashfree uses its original order-level refund endpoint and stable merchant refund reference/idempotency key. Razorpay uses its original captured payment ID, integer paise amount and `X-Refund-Idempotency` key. There is no provider-switch fallback.
+- Provider timeouts, unreadable responses and non-2xx responses become `needs_reconciliation`; the UI does not offer another execute action when an intent already exists. Reconciliation always targets the original provider.
+- Customer claim history and Super Admin queue now display the provider refund state. Provider acceptance is explicitly not presented as completed customer settlement.
+- `KPFJ_REFUND_EXECUTION_ENABLED` is false by default and must be explicitly set to true before either execute or reconcile route can call a provider. No live credentials have been configured and no provider request has been sent.
+- The Super Admin UI requires a confirmation before sending the provider request.
+- Automated tests verify that execute and reconcile make no database/provider calls while the feature gate is off.
+- Remaining before any production enablement: sandbox tests against both providers, Razorpay ambiguous-request lookup/retry handling, signed provider refund webhook processing, periodic reconciliation, lifecycle/concurrency tests, customer-visible final settlement proof, and accounting treatment for Pandit/platform/tax. No Pandit earnings or settlement ledger is changed by this service.
