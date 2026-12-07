@@ -157,7 +157,6 @@ export class EphemerisResearchService {
     if (input.frame === "sidereal" && (typeof input.ayanamsha !== "string" || input.ayanamsha.trim().length < 2 || input.ayanamsha.length > 80)) {
       throw new BadRequestException("Sidereal comparisons must name the ayanamsha explicitly.");
     }
-    const topocentric = input.coordinateOrigin === "topocentric";
     if (typeof input.locationReferenceId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.locationReferenceId)) {
       throw new BadRequestException("Select a verified birth place for every research comparison.");
     }
@@ -227,8 +226,8 @@ export class EphemerisResearchService {
     const notes = typeof input.notes === "string" ? input.notes.trim() : "";
     if (notes.length > 4000) throw new BadRequestException("Research notes must be 4000 characters or fewer.");
     const payload = {
-      NASA_JPL: { version: jplVersion, referenceUrl: jpl.referenceUrl, planets: jplPlanets },
-      IMD_IAE: { version: indianVersion, referenceUrl: indian.referenceUrl, planets: indianPlanets },
+      NASA_JPL: { ...jpl, version: jplVersion, planets: jplPlanets },
+      IMD_IAE: { ...indian, version: indianVersion, planets: indianPlanets },
     };
     const saved = await this.database.query<{ id: string; created_at: string }>(
       `INSERT INTO ephemeris_research_comparisons
