@@ -26,10 +26,11 @@ export class ExceptionalRefundReviewService {
         customer_id,payment_id,payment_attempt_id,original_provider,
         original_provider_order_id,original_provider_payment_id,captured_amount_snapshot_paise,
         consultation_transaction_id,requested_amount_paise,reason,evidence_reference,
+        booking_id,consultation_transaction_id,requested_amount_paise,reason,evidence_reference,
         funding_linkage_evidence,submitted_by
       )
       SELECT p.customer_id,p.id,pa.id,pa.provider,pa.provider_order_id,pa.provider_payment_id,
-        p.captured_amount_paise,t.id,$4,$5,$6,$7,$8
+        p.captured_amount_paise,t.booking_id,t.id,$4,$5,$6,$7,$8
       FROM payments p
       JOIN payment_attempts pa ON pa.id=$2 AND pa.payment_id=p.id
       JOIN inr_wallet_transactions t ON t.id=$3 AND t.customer_id=p.customer_id
@@ -38,7 +39,9 @@ export class ExceptionalRefundReviewService {
         AND p.captured_amount_paise IS NOT NULL
         AND pa.status='captured' AND pa.provider_order_id IS NOT NULL AND pa.provider_payment_id IS NOT NULL
         AND t.direction='debit' AND t.reason IN ('consultation_minute','consultation_fixed')
-        AND t.amount_paise >= $4
+        AND (SELECT COALESCE(SUM(tx.amount_paise),0) FROM inr_wallet_transactions tx
+             WHERE tx.customer_id=p.customer_id AND tx.booking_id=t.booking_id
+               AND tx.direction='debit' AND tx.reason IN ('consultation_minute','consultation_fixed')) >= $4
         AND ($9::uuid IS NULL OR p.customer_id=$9)
       RETURNING id,status,requested_amount_paise,created_at`,
       [paymentId,attemptId,transactionId,amount,reason,evidence,linkage,actorId,customerId ?? null],
@@ -79,11 +82,15 @@ export class ExceptionalRefundReviewService {
         [customerId],
       ),
       this.db.query(
-        `SELECT id,amount_paise,reason,booking_id,created_at
+        `SELECT MIN(id::text)::uuid AS id,booking_id,
+          SUM(amount_paise)::bigint AS amount_paise,
+          CASE WHEN bool_or(reason='consultation_fixed') THEN 'consultation_fixed' ELSE 'consultation_minute' END AS reason,
+          MAX(created_at) AS created_at
          FROM inr_wallet_transactions
          WHERE customer_id=$1 AND direction='debit'
            AND reason IN ('consultation_minute','consultation_fixed')
-         ORDER BY created_at DESC,id DESC LIMIT 100`,
+         GROUP BY booking_id
+         ORDER BY MAX(created_at) DESC LIMIT 100`,
         [customerId],
       ),
     ]);
@@ -97,7 +104,7 @@ export class ExceptionalRefundReviewService {
         capturedAt: row.captured_at ?? row.created_at,
       })),
       consultationDebits: debits.rows.map((row) => ({
-        transactionId: row.id, amountPaise: Number(row.amount_paise),
+        transactionId: row.id, bookingId: row.booking_id, amountPaise: Number(row.amount_paise),
         amountRupees: Number(row.amount_paise) / 100, reason: row.reason,
         bookingId: row.booking_id, createdAt: row.created_at,
       })),
@@ -110,7 +117,7 @@ export class ExceptionalRefundReviewService {
         c.funding_linkage_evidence,c.created_at,u.display_name AS customer_name,
         u.phone_e164 AS customer_phone,c.payment_id,c.original_provider,
         c.original_provider_order_id,c.original_provider_payment_id,
-        c.consultation_transaction_id
+        c.booking_id,c.consultation_transaction_id
        FROM exceptional_consultation_refund_cases c
        JOIN users u ON u.id=c.customer_id
        WHERE c.status='submitted'
