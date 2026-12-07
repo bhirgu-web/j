@@ -18,7 +18,16 @@ test("submission binds recharge, captured attempt and consultation debit in one 
   assert.equal(result.id,caseId);
   assert.match(captured!.sql,/JOIN payment_attempts/);
   assert.match(captured!.sql,/JOIN inr_wallet_transactions/);
-  assert.deepEqual(captured!.values,[payment,attempt,debit,5000,validSubmit.reason,validSubmit.evidenceReference,validSubmit.fundingLinkageEvidence,actor]);
+  assert.deepEqual(captured!.values,[payment,attempt,debit,5000,validSubmit.reason,validSubmit.evidenceReference,validSubmit.fundingLinkageEvidence,actor,null]);
+});
+
+test("customer submission binds the authenticated customer id into ownership verification",async()=>{
+  let captured:{sql:string;values:unknown[]}|undefined;
+  const db={query:async(sql:string,values:unknown[])=>{captured={sql,values};return {rowCount:1,rows:[{id:caseId,status:"submitted"}]};}};
+  const service=new ExceptionalRefundReviewService(db as never);
+  await service.submit(actor,validSubmit,actor);
+  assert.match(captured!.sql,/p.customer_id=\$9/);
+  assert.equal(captured!.values[8],actor);
 });
 
 test("submission rejects invalid amount before database access",async()=>{
