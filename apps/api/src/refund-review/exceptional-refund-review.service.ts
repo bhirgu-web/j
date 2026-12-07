@@ -51,10 +51,12 @@ export class ExceptionalRefundReviewService {
 
   async listCustomerCases(customerId: string) {
     const result = await this.db.query(
-      `SELECT id,status,requested_amount_paise,approved_amount_paise,reason,
-        review_reason,created_at,reviewed_at
-       FROM exceptional_consultation_refund_cases
-       WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 50`,
+      `SELECT c.id,c.status,c.requested_amount_paise,c.approved_amount_paise,c.reason,
+        c.review_reason,c.created_at,c.reviewed_at,r.id AS execution_refund_id,
+        r.status AS execution_status,r.provider AS execution_provider
+       FROM exceptional_consultation_refund_cases c
+       LEFT JOIN payment_refunds r ON r.exceptional_case_id=c.id
+       WHERE c.customer_id=$1 ORDER BY c.created_at DESC LIMIT 50`,
       [customerId],
     );
     return result.rows.map((row) => ({
