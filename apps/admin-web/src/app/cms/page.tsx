@@ -20,7 +20,11 @@ export default function CmsEditorPage() {
   const [titleHi, setTitleHi] = useState("");
   const [titleEn, setTitleEn] = useState("");
   const [descriptionHi, setDescriptionHi] = useState("");
-  const [descriptionEn, setDescriptionEn] = useState("");\n  const [seoTitleHi, setSeoTitleHi] = useState("");\n  const [seoDescriptionHi, setSeoDescriptionHi] = useState("");\n  const [seoTitleEn, setSeoTitleEn] = useState("");\n  const [seoDescriptionEn, setSeoDescriptionEn] = useState("");
+  const [descriptionEn, setDescriptionEn] = useState("");
+  const [seoTitleHi, setSeoTitleHi] = useState("");
+  const [seoDescriptionHi, setSeoDescriptionHi] = useState("");
+  const [seoTitleEn, setSeoTitleEn] = useState("");
+  const [seoDescriptionEn, setSeoDescriptionEn] = useState("");
   const [sectionsText, setSectionsText] = useState(EMPTY_SECTIONS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -47,7 +51,9 @@ export default function CmsEditorPage() {
     const hi = row.translations.find((item: { locale: string }) => item.locale === "hi");
     const en = row.translations.find((item: { locale: string }) => item.locale === "en");
     setTitleHi(hi?.title ?? ""); setDescriptionHi(hi?.description ?? "");
-    setTitleEn(en?.title ?? ""); setDescriptionEn(en?.description ?? "");\n    setSeoTitleHi(hi?.seo_title ?? ""); setSeoDescriptionHi(hi?.seo_description ?? "");\n    setSeoTitleEn(en?.seo_title ?? ""); setSeoDescriptionEn(en?.seo_description ?? "");
+    setTitleEn(en?.title ?? ""); setDescriptionEn(en?.description ?? "");
+    setSeoTitleHi(hi?.seo_title ?? ""); setSeoDescriptionHi(hi?.seo_description ?? "");
+    setSeoTitleEn(en?.seo_title ?? ""); setSeoDescriptionEn(en?.seo_description ?? "");
     const sections: CmsSection[] = row.sections.map((item: { section_key: string; section_type: string; content: Record<string, unknown>; is_visible: boolean; sort_order: number }) => ({
       key: item.section_key, type: item.section_type, content: item.content, isVisible: item.is_visible, sortOrder: item.sort_order
     }));
