@@ -98,3 +98,14 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - Added Admin UI at `/inr-wallet` and a dashboard shortcut for creating, editing and activating INR recharge packages. The page uses the existing same-origin Admin API proxy and checks the administrator role before loading data.
 - Role assignment exists in migration source only; it has not been applied to any deployed database. No seed packages or live recharge checkout have been configured.
 
+## INR consultation pricing administration
+
+- Added Admin-only APIs at `GET/POST /api/v1/admin/consultation-inr-rates`, `GET /options` and `PATCH /:id`.
+- Added Admin UI at `/consultation-rates` and dashboard/sidebar navigation.
+- Supports the two approved methods: INR per-minute and fixed INR price plus fixed duration; modes are video, audio and chat.
+- Prices are accepted/stored as integer paise; fixed duration is a positive whole number of minutes (maximum 1,440).
+- Rates may be service-wide (default) or overridden for a verified/active Pandit. Duplicate service/Pandit/mode scopes are rejected by the database unique index.
+- Create/update actions are audited. The existing `wallet:manage` permission guards both INR recharge package and INR consultation rate administration.
+- Validation tests cover paise precision, duration, pricing method and consultation mode.
+- **Important:** This is pricing configuration only. Booking creation still has legacy coin dependencies; INR booking snapshots, customer price display, wallet debit, fixed-duration upfront debit, session entitlement and disconnect handling are not wired. Do not activate rates for production consultation billing until those replacement paths and regression tests are complete.
+
