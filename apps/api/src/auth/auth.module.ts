@@ -8,6 +8,7 @@ import { AdminAuthGuard } from "./admin-auth.guard";
 import { SuperAdminAuthGuard } from "./super-admin-auth.guard";
 import { PanditAuthGuard } from "./pandit-auth.guard";
 import { JyotishiAuthGuard } from "./jyotishi-auth.guard";
+import { ProfessionalPermissionGuard } from "./professional-permission.guard";
 import { SuperAdminGuard } from "./super-admin.guard";
-@Module({controllers:[AuthController,SuperAdminAuthController,PanditAuthController],providers:[AuthService,PanditOtpService,AdminAuthGuard,SuperAdminAuthGuard,PanditAuthGuard,JyotishiAuthGuard,SuperAdminGuard],exports:[AuthService,AdminAuthGuard,SuperAdminAuthGuard,PanditAuthGuard,JyotishiAuthGuard,SuperAdminGuard]})
+@Module({controllers:[AuthController,SuperAdminAuthController,PanditAuthController],providers:[AuthService,PanditOtpService,AdminAuthGuard,SuperAdminAuthGuard,PanditAuthGuard,JyotishiAuthGuard,ProfessionalPermissionGuard,SuperAdminGuard],exports:[AuthService,AdminAuthGuard,SuperAdminAuthGuard,PanditAuthGuard,JyotishiAuthGuard,ProfessionalPermissionGuard,SuperAdminGuard]})
 export class AuthModule {}
