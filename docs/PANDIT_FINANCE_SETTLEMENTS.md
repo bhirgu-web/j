@@ -2,24 +2,25 @@
 
 ## Approved financial direction
 
-Karma Phal Jyotish is INR-only. The Coins / wallet model is rejected. See `docs/INR_ONLY_PAYMENTS_AND_REFUNDS.md` for canonical payment, consultation pricing and same-provider refund rules.
+Karma Phal Jyotish is INR-only and uses an **INR Wallet**. Customers recharge through a verified payment gateway; consultation debits and finance records are denominated in INR (integer paise internally). The Coins model is rejected. See `docs/INR_ONLY_PAYMENTS_AND_REFUNDS.md` and `docs/INR_WALLET_AND_CONSULTATION_BILLING.md` for canonical rules.
 
-- Customer pays platform directly in INR for every paid service/consultation/product.
+- Customer recharges INR Wallet through platform checkout; wallet credit occurs only after server-side provider verification and is idempotent.
+- Consultation usage is paid from the wallet: per-minute sessions debit INR for each completed billable minute; fixed-price/fixed-duration sessions debit the fixed INR amount before starting.
 - Basic Kundli and Short Kundli remain free at launch.
 - Cashfree primary, Razorpay backup; customer does not choose gateway.
-- Refund always uses same provider and original payment lineage.
-- No coin wallet, top-ups, conversion, coin rates, coin billing or coin-based Pandit earning calculations.
+- Gateway refunds always use the original captured payment provider and payment lineage.
+- No coins, coin conversion, coin rates, coin billing or coin-based Pandit earning calculations.
 - Pandit settlements are manually reviewed/approved in Phase 1; no instant split payout or automatic bank transfer.
 
 ## Consultation pricing
 
 Two INR consultation methods are approved:
-1. Per-minute INR pricing, based on actual billable consultation duration under a configured rule.
-2. One fixed INR price for one fixed, explicitly displayed duration.
+1. **Per-minute:** customer recharges INR Wallet first; the server deducts the configured INR rate for each completed billable minute.
+2. **Fixed-price/fixed-duration:** the fixed INR amount is deducted from the wallet before the session starts; the session ends at the configured duration.
 
-Admin configures price and method per service/mode and optional Pandit override. Booking/payment stores an immutable snapshot. Do not enable paid consultation until the payment and session enforcement implementation is ready.
+Admin configures price and method per service/mode and optional Pandit override. Booking/payment/session stores an immutable snapshot. Never allow a negative wallet balance. Do not enable paid consultation until verified recharge, atomic ledger debits and session enforcement are implemented and tested.
 
-Still undecided: per-minute collection timing (prepaid blocks vs postpaid elapsed billing), rounding/grace/minimum, extension, fixed-duration end behavior, unused time, early disconnect, cancellation/no-show, technical failure and partial-session refund rules. Do not infer these or reuse legacy coin billing units.
+Still undecided: recharge package denominations/minimum/maximum, minimum starting wallet balance, low-balance warning threshold/timing, minute rounding/grace/minimum, recharge during an active session, extension, early disconnect, unused fixed-duration refund, cancellation/no-show, technical failure and partial-session refund rules. Do not infer these or reuse legacy coin billing units.
 
 ## Accounting boundaries
 
@@ -32,7 +33,7 @@ Still undecided: per-minute collection timing (prepaid blocks vs postpaid elapse
 
 2. **Consultation revenue**
    - Paid consultation requires Admin-configured INR method/price and immutable booking/payment snapshot.
-   - Never derive revenue from legacy coin packages/debits.
+   - Derive revenue from verified INR wallet debits linked to captured INR recharge/payment lineage and approved consultation price snapshots; never derive revenue from legacy coin packages/debits.
    - Only completed, eligible services enter earning calculations under approved policy.
 
 3. **Pandit earnings**
@@ -66,7 +67,7 @@ Until decisions are approved, do not show a misleading INR payable amount or ena
 
 ## Existing code and rollout status
 
-Migrations `0025` and `0026` plus Admin/Pandit Finance APIs/UI, maker-checker, source drill-down and paid-ledger immutability exist on the feature branch. They are not deployed. Existing consultation booking/session/worker code remains coin-dependent legacy source and must not be enabled as the INR product.
+Migrations `0025` and `0026` plus Admin/Pandit Finance APIs/UI, maker-checker, source drill-down and paid-ledger immutability exist on the feature branch. They are not deployed. Existing consultation booking/session/worker code remains coin-dependent legacy source and must not be enabled as the INR product. Replace coin balances and coin ledger entries with a forward-only INR wallet ledger; do not rewrite historical coin financial records.
 
 A forward-only migration/replacement plan is required. Preserve historical migration/audit records; replace coin-dependent booking/session billing with INR-priced payment-before-service flow and same-provider refunds; then remove obsolete wallet/coin UI, APIs, permissions and workers after tests.
 
