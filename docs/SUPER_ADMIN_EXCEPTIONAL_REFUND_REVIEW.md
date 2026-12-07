@@ -34,11 +34,11 @@ Before any execution implementation:
 
 ## Not yet implemented
 
-- Customer-facing exceptional claim submission.
-- Admin escalation UI (the authenticated Admin API intake endpoint exists).
-- Super Admin API queue/decision endpoints and the dedicated Super Admin review page are implemented in source.
+- Customer claim submission form and customer claim history are implemented in the wallet page, backed by customer-authenticated API routes.
+- Admin claim queue and escalation API/UI are implemented; Admin can move a submitted claim into the Super Admin queue but cannot approve/reject it.
+- Super Admin API queue/decision endpoints and dedicated review page are implemented in source.
 - Gateway refund execution adapters and reconciliation.
 - Pandit/platform/tax accounting treatment for an approved spent-consultation exception.
 - End-to-end tests and production migration.
 
-No production database migration, provider call or deployment is performed by this change. The new API and page still require CI validation.
+No production database migration, provider call or deployment is performed by this change. The latest combined customer/Admin/Super Admin source changes require CI validation.
