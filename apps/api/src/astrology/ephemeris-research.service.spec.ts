@@ -17,7 +17,7 @@ const valid = {
   frame: "tropical", longitudeType: "geometric", jplVersion: "DE440", indianVersion: "IAE-2026",
   observations: [
     { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",longitudeType:"geometric", planets: { sun: 280.1, moon: 10.2, mars: 120.5 } },
-    { source: "IMD_IAE", version: "IAE-2026", referenceUrl: "https://mausam.imd.gov.in/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",longitudeType:"geometric", planets: { sun: 280.0, moon: 10.4, mars: 120.0 } },
+    { source: "IMD_IAE", version: "IAE-2026", referenceUrl: "https://mausam.imd.gov.in/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",longitudeType:"geometric",sourcePage:42,sourceTable:"Part I apparent geocentric longitude", planets: { sun: 280.0, moon: 10.4, mars: 120.0 } },
   ],
 };
 
