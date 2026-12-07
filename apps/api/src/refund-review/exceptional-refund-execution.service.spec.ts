@@ -126,3 +126,98 @@ test("Cashfree refund webhook verifies signature, original payment lineage and I
     else process.env.CASHFREE_WEBHOOK_SECRET=prior;
   }
 });
+
+
+function executionDb(provider:"cashfree"|"razorpay") {
+  const refundId="77777777-7777-4777-8777-777777777777";
+  const paymentId="88888888-8888-4888-8888-888888888888";
+  const attemptId="99999999-9999-4999-8999-999999999999";
+  const orderId=provider==="cashfree"?"cf-order-sandbox-001":"rzp-order-sandbox-001";
+  const paymentRef=provider==="cashfree"?"cf-payment-sandbox-001":"pay_sandbox_001";
+  const providerRefundId=provider==="cashfree"?"KPFJ555555555555455585555555555555":"";
+  const refundRow={id:refundId,payment_id:paymentId,payment_attempt_id:attemptId,provider,
+    provider_refund_id:providerRefundId||null,amount_paise:"1234",status:"created",
+    idempotency_key:"kpfj-exceptional-555555555555455585555555555555",
+    original_provider_order_id:orderId,original_provider_payment_id:paymentRef,exceptional_case_id:caseId};
+  const queries:string[]=[];
+  const client={
+    query:async(sql:string)=>{
+      queries.push(sql);
+      if(sql.includes("FROM payment_refunds r WHERE r.exceptional_case_id"))
+        return {rowCount:0,rows:[]};
+      if(sql.includes("FROM exceptional_consultation_refund_cases"))
+        return {rowCount:1,rows:[{id:caseId,status:"approved",payment_id:paymentId,payment_attempt_id:attemptId,
+          original_provider:provider,original_provider_order_id:orderId,original_provider_payment_id:paymentRef,
+          approved_amount_paise:"1234",captured_amount_snapshot_paise:"5000",review_reason:"Verified sandbox test case"}]};
+      if(sql.includes("INSERT INTO payment_refunds"))
+        return {rowCount:1,rows:[refundRow]};
+      return {rowCount:1,rows:[]};
+    },
+    release:()=>{}
+  };
+  const db={
+    getPool:()=>({connect:async()=>client}),
+    query:async(sql:string)=>{queries.push(sql);return {rowCount:1,rows:[]};}
+  };
+  return {db,queries,refundRow,orderId,paymentRef,providerRefundId};
+}
+
+test("Cashfree sandbox execution sends one INR refund against the original order and verifies response",async()=>{
+  const envKeys=["KPFJ_REFUND_EXECUTION_ENABLED","KPFJ_REFUND_LIVE_ENABLED","CASHFREE_CLIENT_ID","CASHFREE_CLIENT_SECRET","CASHFREE_ENVIRONMENT","CASHFREE_API_VERSION"];
+  const prior=Object.fromEntries(envKeys.map(k=>[k,process.env[k]]));
+  const originalFetch=globalThis.fetch;
+  const fixture=executionDb("cashfree");
+  let request:{url:string;init?:RequestInit}|undefined;
+  Object.assign(process.env,{KPFJ_REFUND_EXECUTION_ENABLED:"true",KPFJ_REFUND_LIVE_ENABLED:"false",
+    CASHFREE_CLIENT_ID:"sandbox-client",CASHFREE_CLIENT_SECRET:"sandbox-secret",
+    CASHFREE_ENVIRONMENT:"sandbox",CASHFREE_API_VERSION:"2025-01-01"});
+  globalThis.fetch=(async(input:RequestInfo|URL,init?:RequestInit)=>{
+    request={url:String(input),init};
+    return new Response(JSON.stringify({refund_id:fixture.providerRefundId,order_id:fixture.orderId,
+      refund_amount:12.34,refund_currency:"INR",refund_status:"PENDING"}),{status:200});
+  }) as typeof fetch;
+  try{
+    const service=new ExceptionalRefundExecutionService(fixture.db as never);
+    const result=await service.execute(caseId,"11111111-1111-4111-8111-111111111111");
+    assert.equal(result.status,"pending");
+    assert.equal(request?.url,"https://sandbox.cashfree.com/pg/orders/"+fixture.orderId+"/refunds");
+    assert.equal(request?.init?.method,"POST");
+    assert.equal((request?.init?.headers as Record<string,string>)["x-idempotency-key"],fixture.refundRow.idempotency_key);
+    const body=JSON.parse(String(request?.init?.body));
+    assert.equal(body.refund_amount,12.34);
+    assert.equal(body.refund_id,fixture.providerRefundId);
+    assert.ok(fixture.queries.some(q=>q.includes("UPDATE payment_refunds")));
+  }finally{
+    globalThis.fetch=originalFetch;
+    for(const key of envKeys){if(prior[key]===undefined)delete process.env[key];else process.env[key]=prior[key];}
+  }
+});
+
+test("Razorpay sandbox execution uses original captured payment ID and integer paise idempotency",async()=>{
+  const envKeys=["KPFJ_REFUND_EXECUTION_ENABLED","KPFJ_REFUND_LIVE_ENABLED","RAZORPAY_KEY_ID","RAZORPAY_KEY_SECRET"];
+  const prior=Object.fromEntries(envKeys.map(k=>[k,process.env[k]]));
+  const originalFetch=globalThis.fetch;
+  const fixture=executionDb("razorpay");
+  let request:{url:string;init?:RequestInit}|undefined;
+  Object.assign(process.env,{KPFJ_REFUND_EXECUTION_ENABLED:"true",KPFJ_REFUND_LIVE_ENABLED:"false",
+    RAZORPAY_KEY_ID:"rzp_test_sandbox",RAZORPAY_KEY_SECRET:"sandbox-secret"});
+  globalThis.fetch=(async(input:RequestInfo|URL,init?:RequestInit)=>{
+    request={url:String(input),init};
+    return new Response(JSON.stringify({id:"rfnd_sandbox_001",payment_id:fixture.paymentRef,
+      amount:1234,currency:"INR",status:"pending"}),{status:200});
+  }) as typeof fetch;
+  try{
+    const service=new ExceptionalRefundExecutionService(fixture.db as never);
+    const result=await service.execute(caseId,"11111111-1111-4111-8111-111111111111");
+    assert.equal(result.status,"pending");
+    assert.equal(request?.url,"https://api.razorpay.com/v1/payments/"+fixture.paymentRef+"/refund");
+    assert.equal(request?.init?.method,"POST");
+    assert.equal((request?.init?.headers as Record<string,string>)["X-Refund-Idempotency"],fixture.refundRow.idempotency_key);
+    assert.deepEqual(JSON.parse(String(request?.init?.body)),{
+      amount:1234,notes:{platform:"Karma Phal Jyotish",refund_reference:fixture.refundRow.id}
+    });
+  }finally{
+    globalThis.fetch=originalFetch;
+    for(const key of envKeys){if(prior[key]===undefined)delete process.env[key];else process.env[key]=prior[key];}
+  }
+});
