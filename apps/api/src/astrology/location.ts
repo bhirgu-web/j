@@ -1,0 +1,106 @@
+export type BirthLocalityType = "village" | "town" | "city" | "other";
+export type LocationSourceProvider = "google_maps" | "openstreetmap" | "government_registry" | "manual_verified";
+
+export interface ResolvedBirthLocationInput {
+  localityName?: unknown;
+  localityType?: unknown;
+  subdistrictName?: unknown;
+  districtName?: unknown;
+  stateProvinceName?: unknown;
+  countryName?: unknown;
+  countryCode?: unknown;
+  latitude?: unknown;
+  longitude?: unknown;
+  elevationMeters?: unknown;
+  timeZone?: unknown;
+  sourceProvider?: unknown;
+  sourcePlaceId?: unknown;
+  administrativeHierarchy?: unknown;
+}
+
+export interface ResolvedBirthLocation {
+  localityName: string;
+  localityType: BirthLocalityType;
+  subdistrictName: string;
+  districtName: string;
+  stateProvinceName: string;
+  countryName: string;
+  countryCode: string;
+  latitude: number;
+  longitude: number;
+  elevationMeters: number;
+  timeZone: string;
+  sourceProvider: LocationSourceProvider;
+  sourcePlaceId: string;
+  administrativeHierarchy: Array<{ level: string; name: string; code?: string }>;
+  displayLabel: string;
+}
+
+function requiredText(value: unknown, field: string, max = 120): string {
+  if (typeof value !== "string" || value.trim().length < 2 || value.trim().length > max) {
+    throw new TypeError(`${field} is required and must be between 2 and ${max} characters.`);
+  }
+  return value.trim().replace(/\\s+/g, " ");
+}
+
+/**
+ * Validates a fully-resolved place, not a free-text city name.
+ * For India, locality + tehsil/subdistrict + district + state are mandatory
+ * to disambiguate same-named villages, towns and cities.
+ * Other countries use the corresponding administrative hierarchy labels.
+ */
+export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput): ResolvedBirthLocation {
+  const localityName = requiredText(input.localityName, "Village/town/city name");
+  const subdistrictName = requiredText(input.subdistrictName, "Tehsil/sub-district name");
+  const districtName = requiredText(input.districtName, "District name");
+  const stateProvinceName = requiredText(input.stateProvinceName, "State/province name");
+  const countryName = requiredText(input.countryName, "Country name");
+  const countryCode = requiredText(input.countryCode, "ISO country code", 2).toUpperCase();
+  if (!/^[A-Z]{2}$/.test(countryCode)) throw new TypeError("Country code must be ISO 3166-1 alpha-2.");
+  const localityTypes: BirthLocalityType[] = ["village", "town", "city", "other"];
+  if (typeof input.localityType !== "string" || !localityTypes.includes(input.localityType as BirthLocalityType)) {
+    throw new TypeError("Location type must be village, town, city or other.");
+  }
+  if (typeof input.latitude !== "number" || !Number.isFinite(input.latitude) || input.latitude < -90 || input.latitude > 90) {
+    throw new TypeError("Latitude must be between -90 and 90 degrees.");
+  }
+  if (typeof input.longitude !== "number" || !Number.isFinite(input.longitude) || input.longitude < -180 || input.longitude > 180) {
+    throw new TypeError("Longitude must be between -180 and 180 degrees.");
+  }
+  const elevationMeters = input.elevationMeters === undefined ? 0 : input.elevationMeters;
+  if (typeof elevationMeters !== "number" || !Number.isFinite(elevationMeters) || elevationMeters < -500 || elevationMeters > 9000) {
+    throw new TypeError("Elevation must be between -500 and 9000 metres.");
+  }
+  const timeZone = requiredText(input.timeZone, "IANA timezone", 80);
+  try {
+    new Intl.DateTimeFormat("en", { timeZone }).format(new Date(0));
+  } catch {
+    throw new TypeError("A valid IANA timezone is required for the selected location.");
+  }
+  const providers: LocationSourceProvider[] = ["google_maps", "openstreetmap", "government_registry", "manual_verified"];
+  if (typeof input.sourceProvider !== "string" || !providers.includes(input.sourceProvider as LocationSourceProvider)) {
+    throw new TypeError("A supported location source provider is required.");
+  }
+  const sourcePlaceId = requiredText(input.sourcePlaceId, "Source place ID", 300);
+  if (!Array.isArray(input.administrativeHierarchy) || input.administrativeHierarchy.length < 3 || input.administrativeHierarchy.length > 12) {
+    throw new TypeError("The selected location must include its administrative hierarchy.");
+  }
+  const administrativeHierarchy = input.administrativeHierarchy.map((entry, index) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new TypeError(`Invalid administrative hierarchy item ${index + 1}.`);
+    const item = entry as Record<string, unknown>;
+    const level = requiredText(item.level, "Administrative level", 40).toLowerCase();
+    const name = requiredText(item.name, "Administrative area name");
+    if (item.code !== undefined && (typeof item.code !== "string" || item.code.length > 80)) {
+      throw new TypeError("Administrative area code must be a short string.");
+    }
+    return { level, name, ...(typeof item.code === "string" ? { code: item.code } : {}) };
+  });
+  const displayLabel = [localityName, subdistrictName, districtName, stateProvinceName, countryName].join(", ");
+  return {
+    localityName, localityType: input.localityType as BirthLocalityType,
+    subdistrictName, districtName, stateProvinceName, countryName, countryCode,
+    latitude: input.latitude, longitude: input.longitude, elevationMeters,
+    timeZone, sourceProvider: input.sourceProvider as LocationSourceProvider,
+    sourcePlaceId, administrativeHierarchy, displayLabel
+  };
+}
