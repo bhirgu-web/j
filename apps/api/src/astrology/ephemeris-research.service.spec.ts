@@ -73,7 +73,7 @@ test("fetches ten live JPL Horizons apparent ecliptic longitudes for a verified 
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     requestUrls.push(new URL(String(input)));
     return new Response(JSON.stringify({
-      result: "header\\n$$SOE\\n2461041.5,*,*,123.456000000,0.500000000\\n$$EOE\\nfooter",
+      result: "header\n$$SOE\n2461041.5,*,*,123.456000000,0.500000000\n$$EOE\nfooter",
     }), { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
   try {
