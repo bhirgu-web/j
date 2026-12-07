@@ -47,6 +47,23 @@ export class ExceptionalRefundReviewService {
     return result.rows[0];
   }
 
+  async listCustomerCases(customerId: string) {
+    const result = await this.db.query(
+      `SELECT id,status,requested_amount_paise,approved_amount_paise,reason,
+        review_reason,created_at,reviewed_at
+       FROM exceptional_consultation_refund_cases
+       WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 50`,
+      [customerId],
+    );
+    return result.rows.map((row) => ({
+      ...row,
+      requestedAmountPaise: Number(row.requested_amount_paise),
+      requestedAmountRupees: Number(row.requested_amount_paise) / 100,
+      approvedAmountPaise: Number(row.approved_amount_paise),
+      approvedAmountRupees: Number(row.approved_amount_paise) / 100,
+    }));
+  }
+
   async listCustomerSources(customerId: string) {
     const [payments, debits] = await Promise.all([
       this.db.query(
