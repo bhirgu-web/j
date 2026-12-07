@@ -24,7 +24,7 @@ export class WebsiteAdminController {
 
   @Post("pages")
   @SetMetadata(ADMIN_PERMISSION_KEY, "content:manage")
-  createPage(@Req() request: { adminUser:{id:string} }, @Body() body: { slug?:unknown; status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown }) {
+  createPage(@Req() request: { adminUser:{id:string} }, @Body() body: { slug?:unknown; status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown; seoTitleHi?:unknown; seoDescriptionHi?:unknown; seoTitleEn?:unknown; seoDescriptionEn?:unknown }) {
     return this.website.createPage(request.adminUser.id,body);
   }
 
