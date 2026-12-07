@@ -9,8 +9,7 @@ export default function EphemerisResearchPage(){
  const [jd,setJd]=useState("2461041.5"),[timeScale,setTimeScale]=useState("UTC"),[origin,setOrigin]=useState("geocentric");
  const [frame,setFrame]=useState("tropical"),[longitudeType,setLongitudeType]=useState("apparent"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
  const [jplVersion,setJplVersion]=useState("JPL_HORIZONS_CURRENT"),[indianVersion,setIndianVersion]=useState("IAE-2026"),[observations,setObservations]=useState(sample),[notes,setNotes]=useState("");
- const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- async function load(){
+ const [busy,setBusy]=useState(false),[jplBusy,setJplBusy]=useState(false),[locationQuery,setLocationQuery]=useState(""),[locations,setLocations]=useState<Array<{id:string;displayLabel:string}>>([]),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const [s,r]=await Promise.all([fetch("/api/pandit/research/ephemeris/sources",{cache:"no-store"}),fetch("/api/pandit/research/ephemeris/comparisons",{cache:"no-store"})]);
   if(s.status===401||r.status===401){window.location.href="/login";return;}
   const sd=await s.json(),rd=await r.json();if(!s.ok||!r.ok)throw new Error(sd.message??rd.message??"Research data load nahi hua.");
