@@ -7,11 +7,12 @@ import { hashPassword, hashSessionToken, verifyPassword } from "./password";
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 type AuthUser = { id:string; username:string; display_name:string; password_hash:string; must_change_password:boolean; roles:string[] };
-export type PortalAudience = "admin" | "super_admin" | "pandit" | "customer";
+export type PortalAudience = "admin" | "super_admin" | "pandit" | "jyotishi" | "customer";
 const PORTAL_ROLES: Record<PortalAudience,string[]> = {
   admin:["admin","support","finance","reviewer"],
   super_admin:["super_admin"],
   pandit:["pandit"],
+  jyotishi:["jyotishi"],
   customer:["customer"],
 };
 @Injectable()
@@ -35,7 +36,7 @@ export class AuthService {
     if(actual.length!==expected.length||!timingSafeEqual(actual,expected))throw new UnauthorizedException("Invalid session.");
     try {
       const payload=JSON.parse(Buffer.from(body,"base64url").toString("utf8"));
-      if(typeof payload.sub!=="string"||typeof payload.exp!=="number"||payload.exp<Date.now()||!["admin","super_admin","pandit","customer"].includes(payload.aud))throw new UnauthorizedException("Session expired.");
+      if(typeof payload.sub!=="string"||typeof payload.exp!=="number"||payload.exp<Date.now()||!["admin","super_admin","pandit","jyotishi","customer"].includes(payload.aud))throw new UnauthorizedException("Session expired.");
       return payload;
     } catch { throw new UnauthorizedException("Invalid session."); }
   }
@@ -50,7 +51,9 @@ export class AuthService {
        WHERE lower(u.username)=lower($1) AND u.status='active' GROUP BY u.id`,[username]);
     const user=result.rows[0];
     if(!user?.password_hash||!(await verifyPassword(passwordInput,user.password_hash)))throw new UnauthorizedException("Username or password is incorrect.");
-    const authorized=audience==="pandit"?user.roles.length===1&&user.roles[0]==="pandit":user.roles.some(role=>PORTAL_ROLES[audience].includes(role));
+    const authorized=audience==="pandit"||audience==="jyotishi"
+      ? user.roles.length===1&&user.roles[0]===audience
+      : user.roles.some(role=>PORTAL_ROLES[audience].includes(role));
     if(!authorized)throw new ForbiddenException("This account is not authorized for this portal.");
     const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
     const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:audience});
