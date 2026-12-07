@@ -37,7 +37,7 @@ const offerings = [
   },
 ];
 
-async function getVisibleFeatureKeys(): Promise<Set<string> | null> {
+async function getVisibleFeatureKeys(): Promise<Set<string>> {
   const base = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!base) return new Set<string>();
   try {
