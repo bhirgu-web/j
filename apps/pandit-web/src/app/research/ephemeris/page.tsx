@@ -2,7 +2,7 @@
 import { FormEvent, useEffect, useState } from "react";
 
 type Source = { code:string; name:string; versions:string[]; status:string; liveCalculation:boolean; liveObservation?:boolean; url:string };
-type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; frame:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
+type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; placeLabel:string; frame:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
 const sample = "[]";
 export default function EphemerisResearchPage(){
  const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]);
