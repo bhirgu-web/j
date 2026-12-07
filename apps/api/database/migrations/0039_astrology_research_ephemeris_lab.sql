@@ -2,7 +2,7 @@
 CREATE TABLE IF NOT EXISTS ephemeris_research_comparisons (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   comparison_label text NOT NULL DEFAULT '',
-  epoch_utc timestamptz NOT NULL,
+  epoch_julian_date double precision NOT NULL CHECK (epoch_julian_date BETWEEN 1000000 AND 3000000),
   time_scale text NOT NULL CHECK (time_scale IN ('UTC','TT','TDB')),
   coordinate_origin text NOT NULL CHECK (coordinate_origin IN ('geocentric','topocentric')),
   latitude double precision,
