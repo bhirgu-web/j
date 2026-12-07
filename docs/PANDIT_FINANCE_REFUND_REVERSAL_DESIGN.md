@@ -88,3 +88,13 @@ The recovery method, thresholds, role assignments and tax treatment require owne
 - Cashfree INR wallet capture verification now records the exact captured amount after server-side validation.
 - There is still no refund execution API, provider adapter, refund webhook/reconciliation worker or customer refund-status UI. Razorpay payment/refund is not wired.
 - The migration does not approve refund entitlement. Actual refund execution remains disabled until the owner approves cancellation, no-show, partial-session and technical-failure rules and the provider flows pass sandbox tests.
+
+
+## Owner-approved unused INR wallet balance claims
+
+- Refund of unused INR wallet balance is not automatic. The customer must submit an explicit claim; account closure or inactivity alone does not initiate a refund.
+- Admin makes the final case-by-case decision after reviewing the claim and relevant evidence. Record the decision, approved amount, reason, reviewer and timestamp in the audit log. Submission alone does not create an entitlement.
+- Any approved amount must remain within verified captured funds less active/successful refund reservations and must use the original captured provider and payment attempt. Cashfree capture means Cashfree refund; Razorpay capture means Razorpay refund.
+- No automatic wallet cash-out or automatic refund is approved.
+- This owner decision covers unused wallet balance only. It does not approve refunds of consultation charges already consumed/debited, negative wallet balances or customer fund recovery. Those cases need a separate explicit policy decision and accounting treatment.
+- The refund remains pending until confirmed by the original provider and reconciled; provider acceptance alone is not final completion.
