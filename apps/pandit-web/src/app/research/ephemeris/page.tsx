@@ -4,13 +4,13 @@ import { FormEvent, useEffect, useState } from "react";
 type Source = { code:string; name:string; versions:string[]; status:string; liveCalculation:boolean; url:string };
 type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; frame:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
 const sample = JSON.stringify([
-  { source:"NASA_JPL", version:"DE440", planets:{ sun:280.1, moon:10.2, mars:120.5 } },
-  { source:"IMD_IAE", version:"IAE-2026", planets:{ sun:280.0, moon:10.4, mars:120.0 } }
+  { source:"NASA_JPL", version:"DE440", referenceUrl:"https://ssd.jpl.nasa.gov/horizons/", planets:{ sun:280.1, moon:10.2, mars:120.5 } },
+  { source:"IMD_IAE", version:"IAE-2026", referenceUrl:"https://mausam.imd.gov.in/", planets:{ sun:280.0, moon:10.4, mars:120.0 } }
 ],null,2);
 export default function EphemerisResearchPage(){
  const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]);
  const [jd,setJd]=useState("2461041.5"),[timeScale,setTimeScale]=useState("UTC"),[origin,setOrigin]=useState("geocentric");
- const [frame,setFrame]=useState("tropical"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
+ const [frame,setFrame]=useState("tropical"),[longitudeType,setLongitudeType]=useState("geometric"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
  const [jplVersion,setJplVersion]=useState("DE440"),[indianVersion,setIndianVersion]=useState("IAE-2026"),[observations,setObservations]=useState(sample),[notes,setNotes]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  async function load(){
@@ -25,7 +25,7 @@ export default function EphemerisResearchPage(){
   try{
    const parsed=JSON.parse(observations);
    const response=await fetch("/api/pandit/research/ephemeris/compare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-    epochJulianDate:Number(jd),timeScale,coordinateOrigin:origin,frame,ayanamsha:frame==="sidereal"?ayanamsha:undefined,
+    epochJulianDate:Number(jd),timeScale,coordinateOrigin:origin,frame,longitudeType,ayanamsha:frame==="sidereal"?ayanamsha:undefined,
     locationReferenceId:origin==="topocentric"?placeId:undefined,jplVersion,indianVersion,observations:parsed,notes
    })});
    const data=await response.json();if(!response.ok)throw new Error(data.message??"Comparison save nahi hua.");
@@ -47,6 +47,7 @@ export default function EphemerisResearchPage(){
    <label>Coordinate origin<select value={origin} onChange={e=>setOrigin(e.target.value)} style={field}><option value="geocentric">Geocentric</option><option value="topocentric">Topocentric (verified place required)</option></select></label>
    {origin==="topocentric"&&<label>Verified birth-place reference UUID<input required value={placeId} onChange={e=>setPlaceId(e.target.value)} placeholder="UUID from verified place catalog" style={field}/></label>}
    <label>Longitude frame<select value={frame} onChange={e=>setFrame(e.target.value)} style={field}><option value="tropical">Tropical</option><option value="sidereal">Sidereal</option></select></label>
+   <label>Longitude type<select value={longitudeType} onChange={e=>setLongitudeType(e.target.value)} style={field}><option value="geometric">Geometric</option><option value="apparent">Apparent</option><option value="astrometric">Astrometric</option></select></label>
    {frame==="sidereal"&&<label>Ayanamsha<input required value={ayanamsha} onChange={e=>setAyanamsha(e.target.value)} style={field}/></label>}
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
     <label>NASA/JPL Ephemeris<select value={jplVersion} onChange={e=>setJplVersion(e.target.value)} style={field}><option>DE440</option><option>DE441</option></select></label>
