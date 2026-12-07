@@ -9,6 +9,7 @@ async function handler(req:NextRequest,ctx:Ctx){
  if(!isLogin&&!token)return NextResponse.json({message:"Please sign in."},{status:401});
  let upstreamPath="admin/"+endpoint;
  if(endpoint==="auth/login"||endpoint==="auth/me"||endpoint==="auth/change-password"||endpoint==="logout")upstreamPath="super-admin/"+(endpoint==="logout"?"auth/logout":endpoint);
+ else if(endpoint.startsWith("research/"))upstreamPath="super-admin/"+endpoint;
  const headers=new Headers({Accept:"application/json"});
  if(req.method!=="GET"&&req.method!=="HEAD")headers.set("Content-Type",req.headers.get("content-type")??"application/json");
  if(token&&!isLogin)headers.set("Authorization","Bearer "+token);
