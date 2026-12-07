@@ -39,3 +39,60 @@ test("customer OTP cannot enroll unassigned, suspended, or mixed-role accounts",
   assert.equal(canSignInAsCustomer("active", ["customer", "admin"]), false);
   assert.equal(canSignInAsCustomer("suspended", ["customer"]), false);
 });
+
+test("MSG91 OTP delivery uses the configured six-digit custom OTP request", async () => {
+  const service = new CustomerOtpService({} as never, {} as never);
+  const send = (service as unknown as { sendWithMsg91(phone: string, otp: string): Promise<void> }).sendWithMsg91.bind(service);
+  const oldAuth = process.env.MSG91_AUTH_KEY;
+  const oldTemplate = process.env.MSG91_OTP_TEMPLATE_ID;
+  const oldFetch = globalThis.fetch;
+  let requestUrl = "";
+  let requestInit: RequestInit | undefined;
+  process.env.MSG91_AUTH_KEY = "test-auth-key";
+  process.env.MSG91_OTP_TEMPLATE_ID = "test-template-id";
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    requestUrl = String(input);
+    requestInit = init;
+    return new Response(JSON.stringify({ type: "success", request_id: "test-request" }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    await send("+919876543210", "123456");
+    const url = new URL(requestUrl);
+    assert.equal(url.origin, "https://control.msg91.com");
+    assert.equal(url.pathname, "/api/v5/otp");
+    assert.equal(url.searchParams.get("template_id"), "test-template-id");
+    assert.equal(url.searchParams.get("mobile"), "919876543210");
+    assert.equal(url.searchParams.get("otp"), "123456");
+    assert.equal(url.searchParams.get("otp_length"), "6");
+    assert.equal(url.searchParams.get("otp_expiry"), "5");
+    assert.equal(requestInit?.method, "POST");
+    assert.equal(new Headers(requestInit?.headers).get("authkey"), "test-auth-key");
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldAuth === undefined) delete process.env.MSG91_AUTH_KEY; else process.env.MSG91_AUTH_KEY = oldAuth;
+    if (oldTemplate === undefined) delete process.env.MSG91_OTP_TEMPLATE_ID; else process.env.MSG91_OTP_TEMPLATE_ID = oldTemplate;
+  }
+});
+
+test("MSG91 delivery fails closed when credentials are missing or provider rejects the request", async () => {
+  const service = new CustomerOtpService({} as never, {} as never);
+  const send = (service as unknown as { sendWithMsg91(phone: string, otp: string): Promise<void> }).sendWithMsg91.bind(service);
+  const oldAuth = process.env.MSG91_AUTH_KEY;
+  const oldTemplate = process.env.MSG91_OTP_TEMPLATE_ID;
+  const oldFetch = globalThis.fetch;
+  try {
+    delete process.env.MSG91_AUTH_KEY;
+    delete process.env.MSG91_OTP_TEMPLATE_ID;
+    await assert.rejects(send("+919876543210", "123456"), ServiceUnavailableException);
+    process.env.MSG91_AUTH_KEY = "test-auth-key";
+    process.env.MSG91_OTP_TEMPLATE_ID = "test-template-id";
+    globalThis.fetch = (async () => new Response(JSON.stringify({ type: "error", message: "provider rejection" }), { status: 200 })) as typeof fetch;
+    await assert.rejects(send("+919876543210", "123456"), ServiceUnavailableException);
+    globalThis.fetch = (async () => { throw new Error("network failure"); }) as typeof fetch;
+    await assert.rejects(send("+919876543210", "123456"), ServiceUnavailableException);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldAuth === undefined) delete process.env.MSG91_AUTH_KEY; else process.env.MSG91_AUTH_KEY = oldAuth;
+    if (oldTemplate === undefined) delete process.env.MSG91_OTP_TEMPLATE_ID; else process.env.MSG91_OTP_TEMPLATE_ID = oldTemplate;
+  }
+});
