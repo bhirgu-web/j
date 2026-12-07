@@ -6,6 +6,11 @@ CREATE TABLE exceptional_consultation_refund_cases (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   customer_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   payment_id uuid NOT NULL REFERENCES payments(id) ON DELETE RESTRICT,
+  payment_attempt_id uuid NOT NULL REFERENCES payment_attempts(id) ON DELETE RESTRICT,
+  original_provider text NOT NULL CHECK (original_provider IN ('cashfree','razorpay')),
+  original_provider_order_id text NOT NULL,
+  original_provider_payment_id text NOT NULL,
+  captured_amount_snapshot_paise bigint NOT NULL CHECK (captured_amount_snapshot_paise > 0),
   consultation_transaction_id uuid NOT NULL REFERENCES inr_wallet_transactions(id) ON DELETE RESTRICT,
   requested_amount_paise bigint NOT NULL CHECK (requested_amount_paise > 0),
   approved_amount_paise bigint NOT NULL DEFAULT 0 CHECK (approved_amount_paise >= 0),
@@ -47,6 +52,8 @@ AS $$
 DECLARE
   v_txn inr_wallet_transactions%ROWTYPE;
   v_payment payments%ROWTYPE;
+  v_attempt payment_attempts%ROWTYPE;
+  v_reserved bigint;
   v_role boolean;
 BEGIN
   IF TG_OP = 'INSERT' THEN
@@ -63,8 +70,18 @@ BEGIN
     IF NOT FOUND OR v_payment.customer_id <> NEW.customer_id
        OR v_payment.purpose <> 'wallet_topup'
        OR v_payment.status NOT IN ('captured','refund_pending','partially_refunded','refunded')
-       OR v_payment.captured_amount_paise IS NULL THEN
+       OR v_payment.captured_amount_paise IS NULL
+       OR NEW.captured_amount_snapshot_paise <> v_payment.captured_amount_paise THEN
       RAISE EXCEPTION 'Exceptional case must reference a verified captured INR wallet recharge.' USING ERRCODE = '23514';
+    END IF;
+    SELECT * INTO v_attempt FROM payment_attempts
+      WHERE id = NEW.payment_attempt_id AND payment_id = NEW.payment_id FOR SHARE;
+    IF NOT FOUND OR v_attempt.status <> 'captured'
+       OR v_attempt.provider <> NEW.original_provider
+       OR v_attempt.provider_order_id IS DISTINCT FROM NEW.original_provider_order_id
+       OR v_attempt.provider_payment_id IS DISTINCT FROM NEW.original_provider_payment_id
+       OR v_attempt.provider_order_id IS NULL OR v_attempt.provider_payment_id IS NULL THEN
+      RAISE EXCEPTION 'Exceptional case must snapshot the original captured provider attempt.' USING ERRCODE = '23514';
     END IF;
     IF NEW.status <> 'submitted' OR NEW.reviewed_by IS NOT NULL OR NEW.reviewed_at IS NOT NULL THEN
       RAISE EXCEPTION 'New exceptional cases must enter submitted state.' USING ERRCODE = '23514';
@@ -72,8 +89,17 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  IF OLD.status IN ('approved','partially_approved','rejected') THEN
+    RAISE EXCEPTION 'A final Super Admin decision is immutable; create a separately audited follow-up case.' USING ERRCODE = '55000';
+  END IF;
+
   IF NEW.customer_id <> OLD.customer_id
      OR NEW.payment_id <> OLD.payment_id
+     OR NEW.payment_attempt_id <> OLD.payment_attempt_id
+     OR NEW.original_provider <> OLD.original_provider
+     OR NEW.original_provider_order_id <> OLD.original_provider_order_id
+     OR NEW.original_provider_payment_id <> OLD.original_provider_payment_id
+     OR NEW.captured_amount_snapshot_paise <> OLD.captured_amount_snapshot_paise
      OR NEW.consultation_transaction_id <> OLD.consultation_transaction_id
      OR NEW.requested_amount_paise <> OLD.requested_amount_paise
      OR NEW.reason <> OLD.reason
@@ -95,6 +121,13 @@ BEGIN
       IF NEW.reviewed_by IS NULL OR NEW.reviewed_at IS NULL
          OR NEW.review_reason IS NULL OR length(trim(NEW.review_reason)) < 10 THEN
         RAISE EXCEPTION 'A Super Admin decision requires reviewer, timestamp and reason.' USING ERRCODE = '23514';
+      END IF;
+      SELECT COALESCE(SUM(amount_paise),0) INTO v_reserved
+      FROM payment_refunds
+      WHERE payment_id = NEW.payment_id
+        AND status IN ('created','pending','needs_reconciliation','processed');
+      IF v_reserved + NEW.approved_amount_paise > NEW.captured_amount_snapshot_paise THEN
+        RAISE EXCEPTION 'Approved exceptional amount exceeds unreserved verified capture.' USING ERRCODE = '23514';
       END IF;
       SELECT EXISTS (
         SELECT 1 FROM user_roles ur
@@ -118,4 +151,4 @@ BEFORE INSERT OR UPDATE ON exceptional_consultation_refund_cases
 FOR EACH ROW EXECUTE FUNCTION guard_exceptional_consultation_refund_case();
 
 COMMENT ON TABLE exceptional_consultation_refund_cases IS
-  'Manual Super Admin-only exception review for non-tangible consultation debits. Decisions do not execute refunds; provider lineage and accounting must be revalidated before any separate execution.';
+  'Manual Super Admin-only exception review for non-tangible consultation debits. Captures the original provider attempt; decisions do not execute refunds.';
