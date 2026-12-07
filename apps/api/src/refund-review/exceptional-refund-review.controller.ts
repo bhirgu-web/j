@@ -3,10 +3,11 @@ import { AdminAuthGuard } from "../auth/admin-auth.guard";
 import { SuperAdminAuthGuard } from "../auth/super-admin-auth.guard";
 import { SuperAdminGuard } from "../auth/super-admin.guard";
 import { ExceptionalRefundReviewService } from "./exceptional-refund-review.service";
+import { ExceptionalRefundExecutionService } from "./exceptional-refund-execution.service";
 
 @Controller("admin/refund-review-cases")
 export class ExceptionalRefundReviewController {
-  constructor(private readonly reviews: ExceptionalRefundReviewService) {}
+  constructor(private readonly reviews: ExceptionalRefundReviewService, private readonly execution: ExceptionalRefundExecutionService) {}
 
   @UseGuards(AdminAuthGuard)
   @Get("admin-queue")
@@ -38,6 +39,20 @@ export class ExceptionalRefundReviewController {
   ) {
     if (!req.adminUser.roles.includes("super_admin")) throw new ForbiddenException("Super Admin access required.");
     return this.reviews.decide(req.adminUser.id, id, body);
+  }
+
+  @UseGuards(SuperAdminAuthGuard, SuperAdminGuard)
+  @Post(":id/execute")
+  execute(@Req() req: { adminUser: { id: string; roles: string[] } }, @Param("id") id: string) {
+    if (!req.adminUser.roles.includes("super_admin")) throw new ForbiddenException("Super Admin access required.");
+    return this.execution.execute(id, req.adminUser.id);
+  }
+
+  @UseGuards(SuperAdminAuthGuard, SuperAdminGuard)
+  @Post("execution/:refundId/reconcile")
+  reconcile(@Req() req: { adminUser: { roles: string[] } }, @Param("refundId") refundId: string) {
+    if (!req.adminUser.roles.includes("super_admin")) throw new ForbiddenException("Super Admin access required.");
+    return this.execution.reconcile(refundId);
   }
 
   private assertAdminRole(roles: string[]) {
