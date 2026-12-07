@@ -32,7 +32,10 @@ export default function CustomerLoginPage() {
       const response = await fetch("/api/customer/auth/send-otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phoneNumber: phone }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "OTP भेजा नहीं जा सका।");
-      setOtp(""); setStep("otp");\n      setResendSeconds(Number(data.resendAfterSeconds) || 60);\n      setOtpExpiresSeconds(Number(data.expiresInSeconds) || 300);\n      setMessage("यदि इस नंबर पर SMS सेवा उपलब्ध है, तो OTP भेज दिया गया है।");
+      setOtp(""); setStep("otp");
+      setResendSeconds(Number(data.resendAfterSeconds) || 60);
+      setOtpExpiresSeconds(Number(data.expiresInSeconds) || 300);
+      setMessage("यदि इस नंबर पर SMS सेवा उपलब्ध है, तो OTP भेज दिया गया है।");
     } catch (e) { setError(e instanceof Error ? e.message : "कृपया पुनः प्रयास करें।"); }
     finally { setBusy(false); }
   }
