@@ -132,3 +132,16 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - Regression tests cover INR per-minute and fixed-duration snapshots, missing rates, invalid rate data and input validation.
 - Added forward-only migration `0029_inr_booking_legacy_coin_columns_nullable.sql` so new INR bookings can leave legacy coin rate/snapshot/minimum fields NULL without inventing coin values; historical coin booking data is retained.
 
+## INR per-minute session lifecycle and billing worker (source implemented; gated)
+
+- New per-minute INR booking can now start a session only when the customer wallet has at least one complete minute of the immutable INR price.
+- Session creation locks the booking and wallet, rejects legacy coin snapshots and fixed-duration rates, writes the INR price snapshot into the existing session lifecycle compatibility table, and transitions the accepted booking to `in_progress`.
+- Migration `0030_inr_consultation_session_compatibility.sql` allows the legacy coin rate snapshot to be NULL for new INR sessions. Existing coin snapshots are preserved.
+- Consultation billing worker has been changed to process only active sessions with a valid INR per-minute snapshot. It debits completed minutes through `InrWalletService.debitConsultationMinute` with a stable session/minute idempotency key and validates each debit against the session's immutable INR price.
+- If the wallet cannot fund the next minute, or the snapshot is invalid, the worker ends the session and booking and writes an idempotent `balance_exhausted` or `billing_error` event. A warning event is queued when the wallet can fund this minute but not two full minutes.
+- The 100ms transport enforcement worker now also processes `billing_error` stop events, not only balance exhaustion. Existing 100ms room lookup, participant presence and webhook lifecycle still use the compatibility session table.
+- Added regression tests for INR session start, insufficient first-minute balance, fixed-duration and legacy booking rejection, worker minute debit/idempotency, catch-up, warning, stop and advisory-lock behavior.
+- This does not mean live consultation is enabled. `CONSULTATION_BILLING_WORKER_ENABLED` remains opt-in; 100ms calls remain opt-in. No credentials, provider sandbox E2E, database deployment, monitoring/alerting or production approval is present.
+- Important operational note: the compatibility session table retains its historical `consultation_coin_sessions` name while supporting INR session lifecycle. A later cleanup/rename must be forward-only and preserve existing 100ms/chat/event foreign keys and historical coin sessions.
+- Fixed-duration consultation remains blocked. Disconnect/reconnect, cancellation/no-show, technical-failure refunds, unused time and extension policies remain undecided and must not be inferred.
+
