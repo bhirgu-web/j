@@ -1,4 +1,5 @@
-import { ConflictException, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
 
 type Provider = "cashfree" | "razorpay";
@@ -197,6 +198,66 @@ export class ExceptionalRefundExecutionService {
     if(!resolvedProviderRefundId) throw new ConflictException("Provider refund identifier is missing from the verified status response.");
     await this.persistProviderResponse(refund.id,resolvedProviderRefundId,status,payload);
     return {refundId:refund.id,providerRefundId:resolvedProviderRefundId,status,provider:refund.provider,final:status==="processed"||status==="failed"};
+  }
+
+
+  async handleRazorpayRefundWebhook(input:{rawBody:Buffer;signature:string;eventId:string}) {
+    const secret=process.env.RAZORPAY_WEBHOOK_SECRET;
+    if(!secret) throw new ServiceUnavailableException("Razorpay refund webhook secret is not configured.");
+    const received=Buffer.from(input.signature??"","hex");
+    const expected=createHmac("sha256",secret).update(input.rawBody).digest();
+    if(received.length!==expected.length||!timingSafeEqual(received,expected))
+      throw new BadRequestException("Invalid Razorpay refund webhook signature.");
+    let payload:Record<string,any>;
+    try{payload=JSON.parse(input.rawBody.toString("utf8")) as Record<string,any>;}
+    catch{throw new BadRequestException("Invalid Razorpay refund webhook payload.");}
+    const event=String(payload.event??"");
+    if(!["refund.created","refund.processed","refund.failed"].includes(event))
+      return {received:true,ignored:true,event};
+    const refundEntity=payload.payload?.refund?.entity as Record<string,any>|undefined;
+    const paymentEntity=payload.payload?.payment?.entity as Record<string,any>|undefined;
+    if(!refundEntity?.id||!refundEntity.payment_id||!paymentEntity?.id)
+      throw new BadRequestException("Razorpay refund webhook is missing refund/payment identifiers.");
+    const eventKey=input.eventId||createHash("sha256").update(input.rawBody).digest("hex");
+    const hash=createHash("sha256").update(input.rawBody).digest("hex");
+    const inserted=await this.db.query<{id:string;payload_sha256:string;processing_status:string}>(
+      `INSERT INTO payment_webhook_events(provider,provider_event_id,payload_sha256,payload)
+       VALUES('razorpay',$1,$2,$3::jsonb) ON CONFLICT(provider,provider_event_id) DO NOTHING
+       RETURNING id,payload_sha256,processing_status`,
+      [eventKey,hash,input.rawBody.toString("utf8")]);
+    let webhook=inserted.rows[0];
+    if(!webhook){
+      const prior=await this.db.query<{id:string;payload_sha256:string;processing_status:string}>(
+        "SELECT id,payload_sha256,processing_status FROM payment_webhook_events WHERE provider='razorpay' AND provider_event_id=$1",
+        [eventKey]);
+      webhook=prior.rows[0];
+      if(!webhook||webhook.payload_sha256!==hash)
+        throw new ConflictException("Conflicting duplicate Razorpay refund webhook event.");
+      if(webhook.processing_status==="processed") return {received:true,duplicate:true};
+    }
+    const internalReference=refundEntity.notes?.refund_reference;
+    const found=await this.db.query<RefundRow>(
+      `SELECT id,payment_id,payment_attempt_id,provider,provider_refund_id,amount_paise,status,
+        idempotency_key,original_provider_order_id,original_provider_payment_id,exceptional_case_id
+       FROM payment_refunds
+       WHERE provider='razorpay' AND payment_id IN (
+         SELECT id FROM payments WHERE id=$1
+       ) AND (provider_refund_id=$2 OR id::text=$3)
+       LIMIT 1`,
+      [paymentEntity.id,String(refundEntity.id),typeof internalReference==="string"?internalReference:""]);
+    const row=found.rows[0];
+    if(!row) throw new ConflictException("Razorpay refund webhook does not match a known original payment/refund intent.");
+    if(refundEntity.payment_id!==row.original_provider_payment_id
+      ||paymentEntity.id!==row.original_provider_payment_id
+      ||refundEntity.currency!=="INR"
+      ||Number(refundEntity.amount)!==Number(row.amount_paise))
+      throw new ConflictException("Razorpay refund webhook does not match the immutable original payment and exact INR amount.");
+    const status=event==="refund.processed"?"processed":event==="refund.failed"?"failed":"pending";
+    await this.persistProviderResponse(row.id,String(refundEntity.id),status,refundEntity);
+    await this.db.query(
+      "UPDATE payment_webhook_events SET processing_status='processed',processed_at=now() WHERE id=$1",
+      [webhook.id]);
+    return {received:true,refundId:row.id,status};
   }
 
   private async markReconciliation(id:string,metadata:Record<string,unknown>) {
