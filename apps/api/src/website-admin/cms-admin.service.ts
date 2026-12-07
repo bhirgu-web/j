@@ -53,7 +53,7 @@ export class CmsAdminService {
       const menuId = menu.rows[0].id;
       const existing = await client.query<{ id: string }>("SELECT id FROM navigation_items WHERE menu_id=$1", [menuId]);
       const existingIds = new Set(existing.rows.map((row) => row.id));
-      for (const item of items) {
+      const retained = new Set<string>();\n      for (const item of items) {
         if (item.parentId && !existingIds.has(item.parentId)) throw new BadRequestException("A submenu parent must already exist in this menu. Save its parent first.");
         if (item.id) {
           if (!existingIds.has(item.id)) throw new BadRequestException("Menu item does not belong to this menu.");
@@ -66,7 +66,7 @@ export class CmsAdminService {
             "INSERT INTO navigation_items(menu_id,parent_id,label,href,locale,is_visible,sort_order) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id",
             [menuId,item.parentId,item.label,item.href,item.locale,item.isVisible,item.sortOrder],
           );
-          existingIds.add(inserted.rows[0].id);
+          existingIds.add(inserted.rows[0].id);\n          retained.add(inserted.rows[0].id);
         }
       }
       const retained = items.filter((item) => item.id).map((item) => item.id);
