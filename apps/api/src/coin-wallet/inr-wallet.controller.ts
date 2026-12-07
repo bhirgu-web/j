@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Headers, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Headers, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { CustomerAuthGuard } from "../auth/customer-auth.guard";
 import { InrWalletCheckoutService } from "./inr-wallet-checkout.service";
 import { InrWalletService } from "./inr-wallet.service";
@@ -36,6 +36,11 @@ export class InrWalletController {
     @Body() body: { topupOrderId?: string },
   ) {
     return this.checkout.createCheckout(request.customerUser.id, body?.topupOrderId ?? "");
+  }
+
+  @Post("orders/:orderId/reconcile")
+  reconcileOrder(@Req() request: { customerUser: { id: string } }, @Param("orderId") orderId: string) {
+    return this.checkout.reconcile(request.customerUser.id, orderId);
   }
 
   @Get("transactions")
