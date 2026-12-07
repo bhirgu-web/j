@@ -120,7 +120,10 @@ export class InrWalletService {
       let order = inserted.rows[0];
       let duplicate = false;
       if (!order) {
-        const raced = await client.query<typeof order>(
+        const raced = await client.query<{
+          id: string; order_number: string; customer_id: string; package_id: string;
+          amount_paise: string; currency: string; status: string; created_at: Date | string;
+        }>(
           `SELECT id,order_number,customer_id,package_id,amount_paise,currency,status,created_at
            FROM wallet_topup_orders WHERE idempotency_key=$1 FOR UPDATE`,
           [idempotencyKey],
@@ -253,7 +256,7 @@ export class InrWalletService {
          VALUES($1,$2,'credit','recharge',$3,$4,$5,$6,$7,$8::jsonb)
          RETURNING id,direction,reason,amount_paise,balance_after_paise,idempotency_key`,
         [wallet.id,input.customerId,order.amount_paise,nextBalance.toString(),order.id,payment.id,
-          `wallet-recharge:${order.id}`,JSON.stringify({provider:attempt.provider,paymentAttemptId:attempt.id})],
+          input.idempotencyKey,JSON.stringify({provider:attempt.provider,paymentAttemptId:attempt.id})],
       );
       await client.query(
         "UPDATE wallet_topup_orders SET status='paid',paid_at=now(),updated_at=now() WHERE id=$1",
