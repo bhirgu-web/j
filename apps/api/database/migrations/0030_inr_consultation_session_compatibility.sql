@@ -1,3 +1,16 @@
+-- Do not cut over while a legacy coin-priced consultation is active.
+-- Operators must let it finish or reconcile it before applying this migration.
+DO $
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM consultation_coin_sessions
+    WHERE status='active' AND inr_rate_snapshot IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Cannot enable INR session compatibility while legacy coin sessions are active; drain/reconcile them first.';
+  END IF;
+END;
+$;
+
 -- The legacy session table is retained as a compatibility container for existing
 -- 100ms room, participant, chat and event integrations. New INR sessions use the
 -- dedicated INR snapshot; no coin pricing snapshot is fabricated.
