@@ -130,4 +130,5 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - Session start now explicitly refuses legacy coin-priced bookings. It also refuses INR bookings until INR billing worker and transport enforcement are implemented; fixed-duration sessions additionally remain blocked pending upfront debit and unused-time/disconnect policy.
 - This fail-closed behavior prevents a new INR booking from falling through into the legacy coin session and billing worker. It is not yet a completed end-to-end INR consultation flow.
 - Regression tests cover INR per-minute and fixed-duration snapshots, missing rates, invalid rate data and input validation.
+- Added forward-only migration `0029_inr_booking_legacy_coin_columns_nullable.sql` so new INR bookings can leave legacy coin rate/snapshot/minimum fields NULL without inventing coin values; historical coin booking data is retained.
 
