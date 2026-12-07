@@ -53,6 +53,7 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
   v_txn inr_wallet_transactions%ROWTYPE;
+  v_booking_customer_id uuid;
   v_payment payments%ROWTYPE;
   v_attempt payment_attempts%ROWTYPE;
   v_consultation_total bigint;
@@ -69,6 +70,12 @@ BEGIN
       RAISE EXCEPTION 'Exceptional case must reference the same customer\x27s consultation debit.' USING ERRCODE = '23514';
     END IF;
 
+    SELECT customer_id INTO v_booking_customer_id FROM bookings
+      WHERE id=NEW.booking_id FOR SHARE;
+    IF NOT FOUND OR v_booking_customer_id <> NEW.customer_id THEN
+      RAISE EXCEPTION 'Exceptional claim booking must belong to the same customer.' USING ERRCODE = '23514';
+    END IF;
+
     SELECT COALESCE(SUM(amount_paise),0) INTO v_consultation_total
       FROM inr_wallet_transactions
       WHERE customer_id=NEW.customer_id AND booking_id=NEW.booking_id
@@ -81,6 +88,7 @@ BEGIN
       WHERE id = NEW.payment_id FOR SHARE;
     IF NOT FOUND OR v_payment.customer_id <> NEW.customer_id
        OR v_payment.purpose <> 'wallet_topup'
+       OR v_payment.currency <> 'INR'
        OR v_payment.status NOT IN ('captured','refund_pending','partially_refunded','refunded')
        OR v_payment.captured_amount_paise IS NULL
        OR NEW.captured_amount_snapshot_paise <> v_payment.captured_amount_paise THEN
@@ -89,6 +97,7 @@ BEGIN
     SELECT * INTO v_attempt FROM payment_attempts
       WHERE id = NEW.payment_attempt_id AND payment_id = NEW.payment_id FOR SHARE;
     IF NOT FOUND OR v_attempt.status <> 'captured'
+       OR v_attempt.provider NOT IN ('cashfree','razorpay')
        OR v_attempt.provider <> NEW.original_provider
        OR v_attempt.provider_order_id IS DISTINCT FROM NEW.original_provider_order_id
        OR v_attempt.provider_payment_id IS DISTINCT FROM NEW.original_provider_payment_id
