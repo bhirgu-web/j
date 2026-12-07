@@ -25,7 +25,6 @@ export class ExceptionalRefundReviewService {
       `INSERT INTO exceptional_consultation_refund_cases (
         customer_id,payment_id,payment_attempt_id,original_provider,
         original_provider_order_id,original_provider_payment_id,captured_amount_snapshot_paise,
-        consultation_transaction_id,requested_amount_paise,reason,evidence_reference,
         booking_id,consultation_transaction_id,requested_amount_paise,reason,evidence_reference,
         funding_linkage_evidence,submitted_by
       )
