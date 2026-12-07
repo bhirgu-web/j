@@ -123,8 +123,10 @@ export class EphemerisResearchService {
         try { response = await fetch(url,{method:"GET",headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000),cache:"no-store"}); }
         catch { throw new BadRequestException(`JPL Horizons request failed for ${body.name}; retry later.`); }
         if (!response.ok) throw new BadRequestException(`JPL Horizons returned HTTP ${response.status} for ${body.name}.`);
-        const payload = await response.json() as {result?:string;error?:string;signature?:{version?:string}};
-        if (payload.error || typeof payload.result !== "string") throw new BadRequestException(payload.error ?? `JPL Horizons returned an invalid response for ${body.name}.`);
+        const payload = await response.json() as {result?:string;error?:string;signature?:{version?:string;source?:string}};
+        if (payload.error || typeof payload.result !== "string" || payload.signature?.source !== "NASA/JPL Horizons API") {
+          throw new BadRequestException(payload.error ?? `JPL Horizons returned an invalid or unverified API response for ${body.name}.`);
+        }
         return {name:body.name,longitude:parseHorizonsLongitude(payload.result,body.name),apiVersion:payload.signature?.version ?? "unknown"};
       }));
       for (const item of results) { planets[item.name]=item.longitude; providerApiVersions.add(item.apiVersion); }
