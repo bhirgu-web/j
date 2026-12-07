@@ -130,3 +130,57 @@ test("blocks live JPL comparison when caller labels ecliptic-of-date data as J20
     BadRequestException,
   );
 });
+
+const validIndianImport = {
+  edition:"IAE-2027",
+  referenceUrl:"https://mausam.imd.gov.in/responsive/indianAstronomicalEphemeris.php",
+  sourceFileName:"IAE-2027-Part-I.pdf",
+  sourceExcerpt:"TABLE I. APPARENT GEOCENTRIC LONGITUDES\\nDate TT Sun Moon Mercury Venus Mars Jupiter Saturn",
+  sourcePage:42,
+  sourceTable:"Table I — Apparent geocentric longitudes",
+  epochJulianDate:2461041.5,
+  timeScale:"TT",
+  coordinateOrigin:"geocentric",
+  frame:"tropical",
+  referenceEpoch:"J2000.5",
+  longitudeType:"apparent",
+  planets:{sun:280.1,moon:10.2,mars:120.5},
+  notes:"Copied from the official annual publication for independent research.",
+};
+
+test("stages official IMD IAE table excerpt with a computed SHA-256 and pending review", async () => {
+  const {database,calls}=mockDatabase();
+  const service=new EphemerisResearchService(database);
+  const result=await service.createIndianSourceImport("researcher-id",validIndianImport);
+  const insert=calls.find((call)=>call.sql.includes("INSERT INTO ephemeris_indian_source_imports"));
+  assert.ok(insert);
+  assert.match(String(insert?.values[4]),/^[a-f0-9]{64}$/);
+  assert.equal(result.verificationRequired,true);
+  assert.equal(insert?.values[0],"IAE-2027");
+  assert.equal(insert?.values[8],"TT");
+});
+
+test("rejects non-IMD source URLs and non-TT or non-geocentric IAE imports", async () => {
+  const service=new EphemerisResearchService(mockDatabase().database);
+  await assert.rejects(()=>service.createIndianSourceImport("researcher-id",{...validIndianImport,referenceUrl:"https://example.com/iae.pdf"}),BadRequestException);
+  await assert.rejects(()=>service.createIndianSourceImport("researcher-id",{...validIndianImport,timeScale:"UTC"}),BadRequestException);
+  await assert.rejects(()=>service.createIndianSourceImport("researcher-id",{...validIndianImport,coordinateOrigin:"topocentric"}),BadRequestException);
+  await assert.rejects(()=>service.createIndianSourceImport("researcher-id",{...validIndianImport,sourceExcerpt:"too short"}),BadRequestException);
+});
+
+test("requires explicit source frame, longitude convention and printed table provenance", async () => {
+  const service=new EphemerisResearchService(mockDatabase().database);
+  await assert.rejects(()=>service.createIndianSourceImport("researcher-id",{...validIndianImport,frame:""}),BadRequestException);
+  await assert.rejects(()=>service.createIndianSourceImport("researcher-id",{...validIndianImport,longitudeType:""}),BadRequestException);
+  await assert.rejects(()=>service.createIndianSourceImport("researcher-id",{...validIndianImport,sourcePage:0}),BadRequestException);
+  await assert.rejects(()=>service.createIndianSourceImport("researcher-id",{...validIndianImport,planets:{sun:360}}),BadRequestException);
+});
+
+test("verifies only a pending import with written source-review notes", async () => {
+  const {database,calls}=mockDatabase();
+  const service=new EphemerisResearchService(database);
+  await assert.rejects(()=>service.verifyIndianSourceImport("reviewer-id","00000000-0000-4000-8000-000000000001","checked"),BadRequestException);
+  const result=await service.verifyIndianSourceImport("reviewer-id","00000000-0000-4000-8000-000000000001","Checked the official printed page and exact table heading against the publication.");
+  assert.equal(result.status,"verified");
+  assert.ok(calls.some((call)=>call.sql.includes("UPDATE ephemeris_indian_source_imports")));
+});
