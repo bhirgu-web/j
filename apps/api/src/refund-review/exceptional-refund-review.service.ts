@@ -104,6 +104,34 @@ export class ExceptionalRefundReviewService {
     };
   }
 
+  async listAdminQueue() {
+    const result = await this.db.query(
+      `SELECT c.id,c.status,c.requested_amount_paise,c.reason,c.evidence_reference,
+        c.funding_linkage_evidence,c.created_at,u.display_name AS customer_name,
+        u.phone_e164 AS customer_phone,c.payment_id,c.original_provider,
+        c.original_provider_order_id,c.original_provider_payment_id,
+        c.consultation_transaction_id
+       FROM exceptional_consultation_refund_cases c
+       JOIN users u ON u.id=c.customer_id
+       WHERE c.status='submitted'
+       ORDER BY c.created_at ASC LIMIT 200`,
+    );
+    return result.rows;
+  }
+
+  async escalate(actorId: string, id: string) {
+    const caseId = this.uuid(id, "caseId");
+    const result = await this.db.query(
+      `UPDATE exceptional_consultation_refund_cases
+       SET status='in_review',updated_by=$2
+       WHERE id=$1 AND status='submitted'
+       RETURNING id,status,requested_amount_paise,updated_at`,
+      [caseId,actorId],
+    );
+    if (!result.rowCount) throw new NotFoundException("Submitted claim not found or already escalated.");
+    return result.rows[0];
+  }
+
   async list() {
     const result = await this.db.query(
       `SELECT c.id,c.status,c.requested_amount_paise,c.approved_amount_paise,c.reason,
