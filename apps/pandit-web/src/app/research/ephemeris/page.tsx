@@ -2,7 +2,7 @@
 import { FormEvent, useEffect, useState } from "react";
 
 type Source = { code:string; name:string; versions:string[]; status:string; liveCalculation:boolean; liveObservation?:boolean; url:string };
-type IndianImport = {id:string;edition:string;sourcePage:number;sourceTable:string;sourceExcerpt:string;sourceExcerptSha256:string;sourceTable:string;epochJulianDate:number;timeScale:string;frame:string;referenceEpoch:string;longitudeType:string;planets:Record<string,number>;status:string;sourceExcerptSha256:string};
+type IndianImport = {id:string;edition:string;sourcePage:number;sourceTable:string;sourceExcerpt:string;sourceExcerptSha256:string;epochJulianDate:number;timeScale:string;frame:string;referenceEpoch:string;longitudeType:string;planets:Record<string,number>;status:string};
 type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; placeLabel:string; indianSourcePage:string|null; indianSourceTable:string|null; frame:string; referenceEpoch:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
 const sample = "[]";
 export default function EphemerisResearchPage(){
