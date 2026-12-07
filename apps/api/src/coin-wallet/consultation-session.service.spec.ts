@@ -1,7 +1,17 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { DatabaseService } from "../database/database.service";
 import { ConsultationSessionService } from "./consultation-session.service";
+
+
+const priorStartEnabled=process.env.CONSULTATION_SESSION_START_ENABLED;
+const priorBillingEnabled=process.env.CONSULTATION_BILLING_WORKER_ENABLED;
+process.env.CONSULTATION_SESSION_START_ENABLED="true";
+process.env.CONSULTATION_BILLING_WORKER_ENABLED="true";
+after(()=>{
+ if(priorStartEnabled===undefined)delete process.env.CONSULTATION_SESSION_START_ENABLED;else process.env.CONSULTATION_SESSION_START_ENABLED=priorStartEnabled;
+ if(priorBillingEnabled===undefined)delete process.env.CONSULTATION_BILLING_WORKER_ENABLED;else process.env.CONSULTATION_BILLING_WORKER_ENABLED=priorBillingEnabled;
+});
 
 const bookingId="11111111-1111-4111-8111-111111111111";
 const customerId="22222222-2222-4222-8222-222222222222";
@@ -25,6 +35,22 @@ function fixture(options:{status?:string;owner?:boolean;rate?:Record<string,unkn
  const db={getPool:()=>({connect:async()=>client})};
  return {service:new ConsultationSessionService(db as unknown as DatabaseService),statements};
 }
+
+test("session start is disabled before billing worker and runtime policy approval",async()=>{
+ const previousStart=process.env.CONSULTATION_SESSION_START_ENABLED;
+ const previousBilling=process.env.CONSULTATION_BILLING_WORKER_ENABLED;
+ delete process.env.CONSULTATION_SESSION_START_ENABLED;
+ delete process.env.CONSULTATION_BILLING_WORKER_ENABLED;
+ const {service,statements}=fixture();
+ try{
+  await assert.rejects(()=>service.start({kind:"customer",userId:customerId},bookingId),/not enabled yet/);
+  assert.equal(statements.length,0);
+ }finally{
+  if(previousStart===undefined)delete process.env.CONSULTATION_SESSION_START_ENABLED;else process.env.CONSULTATION_SESSION_START_ENABLED=previousStart;
+  if(previousBilling===undefined)delete process.env.CONSULTATION_BILLING_WORKER_ENABLED;else process.env.CONSULTATION_BILLING_WORKER_ENABLED=previousBilling;
+ }
+});
+
 test("customer starts funded INR per-minute booking and persists INR snapshot",async()=>{
  const {service,statements}=fixture();
  const result=await service.start({kind:"customer",userId:customerId},bookingId);
