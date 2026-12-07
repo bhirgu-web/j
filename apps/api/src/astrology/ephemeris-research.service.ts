@@ -33,7 +33,7 @@ export function parseHorizonsLongitude(responseText: string, bodyName: string): 
 type Observation = {
   source: "NASA_JPL" | "IMD_IAE"; version: string; referenceUrl: string; planets: Record<string, number>;
   epochJulianDate?: number; timeScale?: string; coordinateOrigin?: string; locationReferenceId?: string;
-  frame?: string; longitudeType?: string;
+  frame?: string; longitudeType?: string; sourcePage?: number; sourceTable?: string;
 };
 
 function normalizeLongitude(value: unknown, name: string): number {
@@ -190,6 +190,10 @@ export class EphemerisResearchService {
     const jpl = observations.find((item) => item?.source === "NASA_JPL");
     const indian = observations.find((item) => item?.source === "IMD_IAE");
     if (!jpl || !indian || jpl.version !== jplVersion || indian.version !== indianVersion) throw new BadRequestException("Provide one matching NASA_JPL and one IMD_IAE observation with declared versions.");
+    if (!Number.isInteger(indian.sourcePage) || Number(indian.sourcePage) < 1 || Number(indian.sourcePage) > 1000 ||
+        typeof indian.sourceTable !== "string" || indian.sourceTable.trim().length < 5 || indian.sourceTable.trim().length > 200) {
+      throw new BadRequestException("IAE observations must include the printed source page and exact table heading for auditability.");
+    }
     for (const source of [jpl,indian]) {
       if (source.epochJulianDate !== input.epochJulianDate || source.timeScale !== input.timeScale ||
           source.coordinateOrigin !== input.coordinateOrigin || source.locationReferenceId !== input.locationReferenceId ||
