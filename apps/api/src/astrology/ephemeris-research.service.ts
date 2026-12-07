@@ -108,6 +108,7 @@ export class EphemerisResearchService {
     const center = input.coordinateOrigin === "topocentric" ? "coord" : "geo";
     const siteCoordinates = center === "coord" ? [Number(selected.longitude),Number(selected.latitude),elevation / 1000].join(",") : null;
     const planets: Record<string,number> = {};
+    const providerApiVersions = new Set<string>();
     for (let index=0; index<JPL_BODIES.length; index+=2) {
       const batch = JPL_BODIES.slice(index,index+2);
       const results = await Promise.all(batch.map(async (body) => {
@@ -126,21 +127,20 @@ export class EphemerisResearchService {
         if (payload.error || typeof payload.result !== "string") throw new BadRequestException(payload.error ?? `JPL Horizons returned an invalid response for ${body.name}.`);
         return {name:body.name,longitude:parseHorizonsLongitude(payload.result,body.name),apiVersion:payload.signature?.version ?? "unknown"};
       }));
-      for (const item of results) planets[item.name]=item.longitude;
+      for (const item of results) { planets[item.name]=item.longitude; providerApiVersions.add(item.apiVersion); }
     }
-    const apiVersions = [...new Set(JPL_BODIES.map((body) => body.name).map((name) => name))];
     const observation = {
       source:"NASA_JPL",version:"JPL_HORIZONS_CURRENT",referenceUrl:JPL_HORIZONS_URL,
       planets,
-      providerApiVersion:"JPL_HORIZONS_API",
+      providerApiVersions:[...providerApiVersions],
     };
     return {
       epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,
       locationReferenceId:input.locationReferenceId,
       selectedPlace:{latitude:Number(selected.latitude),longitude:Number(selected.longitude),elevationMeters:elevation},
       frame:"tropical",longitudeType:"apparent",source:"NASA/JPL Horizons",
-      sourceVersion:"JPL_HORIZONS_CURRENT",providerApiVersion:"JPL Horizons API v1.3 (response signature recorded per request)",quantity:"31 (observer-centered apparent ecliptic longitude/latitude)",
-      observation:{...observation,epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,locationReferenceId:input.locationReferenceId,frame:"tropical",longitudeType:"apparent"},
+      sourceVersion:"JPL_HORIZONS_CURRENT",providerApiVersions:[...providerApiVersions],quantity:"31 (observer-centered apparent ecliptic longitude/latitude)",
+      observation:{...observation,epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,locationReferenceId:input.locationReferenceId,frame:"tropical",longitudeType:"apparent",providerApiVersions:[...providerApiVersions]},
       planetCount:Object.keys(planets).length,
       provenance:"Live response from the official JPL Horizons API. Horizons selects its current underlying planetary solution; this endpoint does not pin a DE440 or DE441 kernel.",
     };
