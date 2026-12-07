@@ -10,7 +10,7 @@ type Transaction={id:string;direction:"credit"|"debit";reason:string;amountPaise
 type TopupOrder={id:string;orderNumber:string;amountPaise:number;amountRupees:number;status:string;createdAt:string;paidAt:string|null};
 type CashfreeInstance={checkout:(options:{paymentSessionId:string;redirectTarget:"_self"})=>Promise<unknown>};
 type RefundSources={capturedRecharges:{paymentId:string;paymentAttemptId:string;provider:string;providerOrderId:string;providerPaymentId:string;capturedAmountPaise:number;capturedAmountRupees:number;capturedAt:string}[];consultationDebits:{transactionId:string;amountPaise:number;amountRupees:number;reason:string;bookingId:string|null;createdAt:string}[]};
-type RefundCase={id:string;status:string;requestedAmountRupees:number;approvedAmountRupees:number;reason:string;review_reason:string|null;created_at:string};
+type RefundCase={id:string;status:string;requestedAmountRupees:number;approvedAmountRupees:number;reason:string;review_reason:string|null;created_at:string;execution_status:string|null;execution_provider:string|null};
 declare global{interface Window{Cashfree?:(options:{mode:"sandbox"|"production"})=>CashfreeInstance}}
 const money=(value:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(value);
 const reasonLabel:Record<string,string>={recharge:"Wallet recharge",consultation_minute:"Consultation debit",consultation_fixed:"Fixed consultation",refund:"Refund",admin_adjustment:"Admin adjustment",reversal:"Reversal"};
@@ -171,7 +171,7 @@ export default function WalletPage(){
      <button type="submit" disabled={refundBusy||!refundSources.capturedRecharges.length||!refundSources.consultationDebits.length}>{refundBusy?"जमा हो रहा है…":"Super Admin Review के लिए जमा करें"}</button>
     </form>
     <div className="wallet-orders"><h3>आपके exceptional claims</h3>
-     {refundCases.length===0?<p className="wallet-empty">अभी कोई claim जमा नहीं हुआ है।</p>:refundCases.map(item=><article key={item.id}><div><strong>{money(item.requestedAmountRupees)} · {item.status.replaceAll("_"," ")}</strong><span>{new Date(item.created_at).toLocaleString("hi-IN")}</span>{item.review_reason&&<small>{item.review_reason}</small>}</div><div className="wallet-order-status"><span>{item.status==="approved"?"Approved":item.status==="partially_approved"?"Partially approved":item.status==="rejected"?"Rejected":item.status==="in_review"?"Under review":"Submitted"}</span></div></article>)}
+     {refundCases.length===0?<p className="wallet-empty">अभी कोई claim जमा नहीं हुआ है।</p>:refundCases.map(item=><article key={item.id}><div><strong>{money(item.requestedAmountRupees)} · {item.status.replaceAll("_"," ")}</strong><span>{new Date(item.created_at).toLocaleString("hi-IN")}</span>{item.review_reason&&<small>{item.review_reason}</small>}{item.execution_status&&<small>Gateway: {item.execution_provider?.toUpperCase()} · {item.execution_status==="processed"?"Provider reports processed":item.execution_status==="pending"?"Provider accepted; settlement pending":item.execution_status==="needs_reconciliation"?"Provider reconciliation required":item.execution_status}</small>}</div><div className="wallet-order-status"><span>{item.status==="approved"?"Approved":item.status==="partially_approved"?"Partially approved":item.status==="rejected"?"Rejected":item.status==="in_review"?"Under review":"Submitted"}</span></div></article>)}
     </div>
    </section>
 
