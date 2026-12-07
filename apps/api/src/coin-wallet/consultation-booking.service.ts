@@ -53,6 +53,8 @@ export class ConsultationBookingService {
       if(!Number.isSafeInteger(pricePaise)||pricePaise<=0) throw new ConflictException("Configured INR consultation price is invalid.");
       if(selected.pricing_method==="fixed_duration"&&(!Number.isSafeInteger(selected.fixed_duration_minutes)||!selected.fixed_duration_minutes||selected.fixed_duration_minutes<=0))
         throw new ConflictException("Configured fixed consultation duration is invalid.");
+      if(selected.pricing_method==="fixed_duration")
+        throw new ConflictException("Fixed-duration consultation bookings are not available yet; upfront debit, unused-time refunds and disconnect rules need approval.");
 
       const snapshot={
         rateId:selected.id,currency:"INR",pricePaise,priceRupees:pricePaise/100,
