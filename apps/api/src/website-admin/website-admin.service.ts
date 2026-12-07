@@ -122,15 +122,19 @@ export class WebsiteAdminService {
     finally{client.release();}
   }
 
-  async updatePage(actorId: string, id: string, input: { status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown }) {
+  async updatePage(actorId: string, id: string, input: { status?:unknown; titleHi?:unknown; descriptionHi?:unknown; titleEn?:unknown; descriptionEn?:unknown; seoTitleHi?:unknown; seoDescriptionHi?:unknown; seoTitleEn?:unknown; seoDescriptionEn?:unknown }) {
     if(!/^[0-9a-f-]{36}$/i.test(id))throw new BadRequestException("Invalid page id.");
     const status=input.status==="published"?"published":input.status==="draft"?"draft":input.status==="archived"?"archived":null;
     const titleHi=typeof input.titleHi==="string"?input.titleHi.trim():null;
     const titleEn=typeof input.titleEn==="string"?input.titleEn.trim():null;
     const descriptionHi=typeof input.descriptionHi==="string"?input.descriptionHi.trim():null;
     const descriptionEn=typeof input.descriptionEn==="string"?input.descriptionEn.trim():null;
+    const seoTitleHi=typeof input.seoTitleHi==="string"?input.seoTitleHi.trim():null;
+    const seoDescriptionHi=typeof input.seoDescriptionHi==="string"?input.seoDescriptionHi.trim():null;
+    const seoTitleEn=typeof input.seoTitleEn==="string"?input.seoTitleEn.trim():null;
+    const seoDescriptionEn=typeof input.seoDescriptionEn==="string"?input.seoDescriptionEn.trim():null;
     if(input.status!==undefined&&!["draft","published","archived"].includes(String(input.status)))throw new BadRequestException("Invalid page status.");
-    if((titleHi!==null&&(titleHi.length<1||titleHi.length>180))||(titleEn!==null&&(titleEn.length<1||titleEn.length>180))||(descriptionHi!==null&&descriptionHi.length>5000)||(descriptionEn!==null&&descriptionEn.length>5000))throw new BadRequestException("Page titles are limited to 180 characters and descriptions to 5000 characters.");
+    if((titleHi!==null&&(titleHi.length<1||titleHi.length>180))||(titleEn!==null&&(titleEn.length<1||titleEn.length>180))||(descriptionHi!==null&&descriptionHi.length>5000)||(descriptionEn!==null&&descriptionEn.length>5000)||(seoTitleHi!==null&&seoTitleHi.length>180)||(seoTitleEn!==null&&seoTitleEn.length>180)||(seoDescriptionHi!==null&&seoDescriptionHi.length>320)||(seoDescriptionEn!==null&&seoDescriptionEn.length>320))throw new BadRequestException("Page titles are limited to 180 characters, descriptions to 5000, SEO titles to 180 and SEO descriptions to 320 characters.");
     const client=await this.database.getPool().connect();
     try{
       await client.query("BEGIN");
@@ -151,6 +155,8 @@ export class WebsiteAdminService {
          ON CONFLICT (page_id,locale) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description`,
         [id,titleEn,descriptionEn]);
       else if(descriptionEn!==null)await client.query("UPDATE cms_page_translations SET description=$1 WHERE page_id=$2 AND locale='en'",[descriptionEn,id]);
+      if(seoTitleHi!==null||seoDescriptionHi!==null)await client.query("UPDATE cms_page_translations SET seo_title=COALESCE($1,seo_title),seo_description=COALESCE($2,seo_description) WHERE page_id=$3 AND locale='hi'",[seoTitleHi,seoDescriptionHi,id]);
+      if(seoTitleEn!==null||seoDescriptionEn!==null)await client.query("UPDATE cms_page_translations SET seo_title=COALESCE($1,seo_title),seo_description=COALESCE($2,seo_description) WHERE page_id=$3 AND locale='en'",[seoTitleEn,seoDescriptionEn,id]);
       await client.query("UPDATE cms_pages SET updated_at=now() WHERE id=$1",[id]);
       await client.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'cms.page_updated','cms_page',$2,$3)",[actorId,id,JSON.stringify({status,titleHiChanged:titleHi!==null,titleEnChanged:titleEn!==null})]);
       await client.query("COMMIT");
