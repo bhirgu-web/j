@@ -33,7 +33,7 @@ export function parseHorizonsLongitude(responseText: string, bodyName: string): 
 type Observation = {
   source: "NASA_JPL" | "IMD_IAE"; version: string; referenceUrl: string; planets: Record<string, number>;
   epochJulianDate?: number; timeScale?: string; coordinateOrigin?: string; locationReferenceId?: string;
-  frame?: string; longitudeType?: string; sourcePage?: number; sourceTable?: string; providerApiVersions?: string[];
+  frame?: string; referenceEpoch?: string; longitudeType?: string; sourcePage?: number; sourceTable?: string; providerApiVersions?: string[];
 };
 
 function normalizeLongitude(value: unknown, name: string): number {
@@ -138,9 +138,9 @@ export class EphemerisResearchService {
       epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,
       locationReferenceId:input.locationReferenceId,
       selectedPlace:{latitude:Number(selected.latitude),longitude:Number(selected.longitude),elevationMeters:elevation},
-      frame:"tropical",longitudeType:"apparent",source:"NASA/JPL Horizons",
+      frame:"tropical",referenceEpoch:"ECLIPTIC_OF_DATE_IAU76_80",longitudeType:"apparent",source:"NASA/JPL Horizons",
       sourceVersion:"JPL_HORIZONS_CURRENT",providerApiVersions:[...providerApiVersions],quantity:"31 (observer-centered apparent ecliptic longitude/latitude)",
-      observation:{...observation,epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,locationReferenceId:input.locationReferenceId,frame:"tropical",longitudeType:"apparent",providerApiVersions:[...providerApiVersions]},
+      observation:{...observation,epochJulianDate,timeScale:input.timeScale,coordinateOrigin:input.coordinateOrigin,locationReferenceId:input.locationReferenceId,frame:"tropical",referenceEpoch:"ECLIPTIC_OF_DATE_IAU76_80",longitudeType:"apparent",providerApiVersions:[...providerApiVersions]},
       planetCount:Object.keys(planets).length,
       provenance:"Live response from the official JPL Horizons API. Horizons selects its current underlying planetary solution; this endpoint does not pin a DE440 or DE441 kernel.",
     };
@@ -159,6 +159,8 @@ export class EphemerisResearchService {
     const topocentric = input.coordinateOrigin === "topocentric";
     if (!["geocentric","topocentric"].includes(String(input.coordinateOrigin))) throw new BadRequestException("Coordinate origin must be geocentric or topocentric.");
     if (!["tropical","sidereal"].includes(String(input.frame))) throw new BadRequestException("Frame must be tropical or sidereal.");
+    if (!["J2000.5","ECLIPTIC_OF_DATE_IAU76_80"].includes(String(input.referenceEpoch))) throw new BadRequestException("Select a supported reference epoch.");
+
     if (!["apparent","astrometric","geometric"].includes(String(input.longitudeType))) throw new BadRequestException("Longitude type must be apparent, astrometric or geometric.");
     if (input.frame === "sidereal" && (typeof input.ayanamsha !== "string" || input.ayanamsha.trim().length < 2 || input.ayanamsha.length > 80)) {
       throw new BadRequestException("Sidereal comparisons must name the ayanamsha explicitly.");
@@ -200,7 +202,7 @@ export class EphemerisResearchService {
     for (const source of [jpl,indian]) {
       if (source.epochJulianDate !== input.epochJulianDate || source.timeScale !== input.timeScale ||
           source.coordinateOrigin !== input.coordinateOrigin || source.locationReferenceId !== input.locationReferenceId ||
-          source.frame !== input.frame || source.longitudeType !== input.longitudeType) {
+          source.frame !== input.frame || source.referenceEpoch !== input.referenceEpoch || source.longitudeType !== input.longitudeType) {
         throw new BadRequestException("Both source observations must match the selected epoch, time scale, verified place, coordinate origin, frame and longitude convention.");
       }
     }
@@ -246,11 +248,11 @@ export class EphemerisResearchService {
     const saved = await this.database.query<{ id: string; created_at: string }>(
       `INSERT INTO ephemeris_research_comparisons
         (epoch_julian_date,time_scale,coordinate_origin,latitude,longitude,elevation_meters,location_reference_id,
-         frame,longitude_type,ayanamsha,jpl_ephemeris_id,jpl_ephemeris_version,indian_ephemeris_id,indian_ephemeris_version,
+         frame,reference_epoch,longitude_type,ayanamsha,jpl_ephemeris_id,jpl_ephemeris_version,indian_ephemeris_id,indian_ephemeris_version,
          observations,angular_differences,notes,created_by_user_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'NASA_JPL',$11,'IMD_IAE',$12,$13::jsonb,$14::jsonb,$15,$16)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'NASA_JPL',$12,'IMD_IAE',$13,$14::jsonb,$15::jsonb,$16,$17)
        RETURNING id,created_at`,
-      [input.epochJulianDate,input.timeScale,input.coordinateOrigin,resolvedLatitude,resolvedLongitude,resolvedElevation,input.locationReferenceId,input.frame,input.longitudeType,
+      [input.epochJulianDate,input.timeScale,input.coordinateOrigin,resolvedLatitude,resolvedLongitude,resolvedElevation,input.locationReferenceId,input.frame,input.referenceEpoch,input.longitudeType,
        input.frame==="sidereal"?String(input.ayanamsha).trim():null,jplVersion,indianVersion,JSON.stringify(payload),
        JSON.stringify(differences),notes,actorId],
     );
@@ -270,7 +272,7 @@ export class EphemerisResearchService {
       `SELECT c.id,c.epoch_julian_date AS "epochJulianDate",c.time_scale AS "timeScale",c.coordinate_origin AS "coordinateOrigin",
               c.latitude,c.longitude,c.elevation_meters AS "elevationMeters",
               concat_ws(', ',p.locality_name,p.subdistrict_name,p.district_name,p.state_province_name,p.country_name) AS "placeLabel",
-              c.frame,c.longitude_type AS "longitudeType",c.ayanamsha,
+              c.frame,c.reference_epoch AS "referenceEpoch",c.longitude_type AS "longitudeType",c.ayanamsha,
               c.jpl_ephemeris_version AS "jplVersion",c.indian_ephemeris_version AS "indianVersion",
               c.angular_differences AS differences,c.observations -> 'IMD_IAE' ->> 'sourcePage' AS "indianSourcePage",
               c.observations -> 'IMD_IAE' ->> 'sourceTable' AS "indianSourceTable",
