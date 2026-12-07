@@ -129,3 +129,41 @@ COMMENT ON COLUMN payments.captured_amount_paise IS
   'Exact INR amount verified as captured by the original provider; required before refund.';
 COMMENT ON TABLE payment_refunds IS
   'Refund reservations are bound to the original captured provider attempt; pending and processed amounts count against capture.';
+
+-- Capture facts are immutable after first verification.
+CREATE OR REPLACE FUNCTION prevent_verified_capture_snapshot_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF OLD.captured_amount_paise IS NOT NULL
+     AND NEW.captured_amount_paise IS DISTINCT FROM OLD.captured_amount_paise THEN
+    RAISE EXCEPTION 'Verified captured amount is immutable.' USING ERRCODE = '55000';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER payments_capture_snapshot_immutable
+BEFORE UPDATE OF captured_amount_paise ON payments
+FOR EACH ROW EXECUTE FUNCTION prevent_verified_capture_snapshot_mutation();
+
+CREATE OR REPLACE FUNCTION prevent_captured_attempt_lineage_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF OLD.status = 'captured'
+     AND (NEW.payment_id <> OLD.payment_id
+       OR NEW.provider <> OLD.provider
+       OR NEW.provider_order_id IS DISTINCT FROM OLD.provider_order_id
+       OR NEW.provider_payment_id IS DISTINCT FROM OLD.provider_payment_id) THEN
+    RAISE EXCEPTION 'Captured provider payment lineage is immutable.' USING ERRCODE = '55000';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER payment_attempt_captured_lineage_immutable
+BEFORE UPDATE ON payment_attempts
+FOR EACH ROW EXECUTE FUNCTION prevent_captured_attempt_lineage_mutation();
