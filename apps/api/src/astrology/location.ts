@@ -55,7 +55,7 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
   const districtName = requiredText(input.districtName, "District name");
   const stateProvinceName = requiredText(input.stateProvinceName, "State/province name");
   const countryName = requiredText(input.countryName, "Country name");
-  const countryCode = requiredText(input.countryCode, "ISO country code", 2).toUpperCase();
+  const countryCode = requiredText(input.countryCode, "ISO country code", 3).toUpperCase();
   if (!/^[A-Z]{2}$/.test(countryCode)) throw new TypeError("Country code must be ISO 3166-1 alpha-2.");
   const localityTypes: BirthLocalityType[] = ["village", "town", "city", "other"];
   if (typeof input.localityType !== "string" || !localityTypes.includes(input.localityType as BirthLocalityType)) {
