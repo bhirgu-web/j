@@ -1,0 +1,178 @@
+import { ConflictException, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { createHash } from "node:crypto";
+import { DatabaseService } from "../database/database.service";
+
+type Provider = "cashfree" | "razorpay";
+type RefundRow = {
+  id:string; payment_id:string; payment_attempt_id:string; provider:Provider;
+  provider_refund_id:string|null; amount_paise:string; status:string; idempotency_key:string;
+  original_provider_order_id:string; original_provider_payment_id:string;
+  exceptional_case_id:string;
+};
+
+@Injectable()
+export class ExceptionalRefundExecutionService {
+  constructor(private readonly db:DatabaseService) {}
+
+  private enabled() {
+    if (process.env.KPFJ_REFUND_EXECUTION_ENABLED !== "true") {
+      throw new ServiceUnavailableException("Refund execution is disabled. Enable only after sandbox verification and owner approval.");
+    }
+  }
+
+  private async credentials(provider:Provider) {
+    if(provider==="cashfree") {
+      const clientId=process.env.CASHFREE_CLIENT_ID, clientSecret=process.env.CASHFREE_CLIENT_SECRET;
+      const environment=process.env.CASHFREE_ENVIRONMENT??"sandbox";
+      if(!clientId||!clientSecret||!["sandbox","production"].includes(environment))
+        throw new ServiceUnavailableException("Original Cashfree account credentials are not configured.");
+      return {baseUrl:environment==="production"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg",
+        headers:{"x-client-id":clientId,"x-client-secret":clientSecret,
+          "x-api-version":process.env.CASHFREE_API_VERSION??"2025-01-01"}};
+    }
+    const keyId=process.env.RAZORPAY_KEY_ID, keySecret=process.env.RAZORPAY_KEY_SECRET;
+    if(!keyId||!keySecret) throw new ServiceUnavailableException("Original Razorpay account credentials are not configured.");
+    return {baseUrl:"https://api.razorpay.com/v1",
+      headers:{Authorization:"Basic "+Buffer.from(keyId+":"+keySecret).toString("base64")}};
+  }
+
+  private async loadOrCreate(caseId:string,actorId:string):Promise<RefundRow> {
+    const client=await this.db.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const found=await client.query<RefundRow>(
+        `SELECT r.id,r.payment_id,r.payment_attempt_id,r.provider,r.provider_refund_id,
+          r.amount_paise,r.status,r.idempotency_key,r.original_provider_order_id,
+          r.original_provider_payment_id,r.exceptional_case_id
+         FROM payment_refunds r WHERE r.exceptional_case_id=$1 FOR UPDATE`,[caseId]);
+      if(found.rows[0]) { await client.query("COMMIT"); return found.rows[0]; }
+      const c=await client.query<{
+        id:string;status:string;payment_id:string;payment_attempt_id:string;original_provider:Provider;
+        original_provider_order_id:string;original_provider_payment_id:string;approved_amount_paise:string;
+        captured_amount_snapshot_paise:string;review_reason:string;
+      }>(
+        `SELECT id,status,payment_id,payment_attempt_id,original_provider,original_provider_order_id,
+          original_provider_payment_id,approved_amount_paise,captured_amount_snapshot_paise,review_reason
+         FROM exceptional_consultation_refund_cases WHERE id=$1 FOR UPDATE`,[caseId]);
+      const row=c.rows[0];
+      if(!row||!["approved","partially_approved"].includes(row.status))
+        throw new ConflictException("Only a final approved Super Admin case can be executed.");
+      if(Number(row.approved_amount_paise)<=0) throw new ConflictException("Approved refund amount must be positive.");
+      const idempotencyKey="kpfj-exceptional-"+row.id.replace(/-/g,"");
+      const requestRef="KPFJ"+row.id.replace(/-/g,"").toUpperCase();
+      const inserted=await client.query<RefundRow>(
+        `INSERT INTO payment_refunds(payment_id,payment_attempt_id,provider,provider_refund_id,
+          amount_paise,status,reason,idempotency_key,currency,captured_amount_snapshot_paise,
+          original_provider_order_id,original_provider_payment_id,requested_by,approved_by,approved_at,
+          exceptional_case_id)
+         VALUES($1,$2,$3,$4,$5,'created',$6,$7,'INR',$8,$9,$10,$11,$12,now(),$13)
+         RETURNING id,payment_id,payment_attempt_id,provider,provider_refund_id,amount_paise,status,
+          idempotency_key,original_provider_order_id,original_provider_payment_id,exceptional_case_id`,
+        [row.payment_id,row.payment_attempt_id,row.original_provider,
+          row.original_provider==="cashfree"?requestRef:null,row.approved_amount_paise,
+          "Super Admin exceptional consultation refund: "+row.review_reason,idempotencyKey,
+          row.captured_amount_snapshot_paise,row.original_provider_order_id,row.original_provider_payment_id,
+          actorId,actorId,row.id]);
+      await client.query(
+        `INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
+         VALUES($1,'exceptional_consultation_refund.execution_intent_created','payment_refund',$2,
+          jsonb_build_object('case_id',$3,'provider',$4,'amount_paise',$5,'idempotency_key',$6))`,
+        [actorId,inserted.rows[0].id,row.id,row.original_provider,row.approved_amount_paise,idempotencyKey]);
+      await client.query("COMMIT");
+      return inserted.rows[0];
+    } catch(e) { await client.query("ROLLBACK"); throw e; }
+    finally { client.release(); }
+  }
+
+  async execute(caseId:string,actorId:string) {
+    this.enabled();
+    const refund=await this.loadOrCreate(caseId,actorId);
+    if(refund.status!=="created") return {refundId:refund.id,status:refund.status,
+      message:"An existing provider request must be reconciled; no second request was sent."};
+    const cfg=await this.credentials(refund.provider);
+    const amount=Number(refund.amount_paise);
+    const body=refund.provider==="cashfree"
+      ? {refund_amount:amount/100,refund_id:refund.provider_refund_id,
+          refund_note:"Karma Phal Jyotish approved exceptional consultation refund"}
+      : {amount,notes:{platform:"Karma Phal Jyotish",refund_reference:refund.id}};
+    const url=refund.provider==="cashfree"
+      ? cfg.baseUrl+"/orders/"+encodeURIComponent(refund.original_provider_order_id)+"/refunds"
+      : cfg.baseUrl+"/payments/"+encodeURIComponent(refund.original_provider_payment_id)+"/refund";
+    const headers:Record<string,string>={...cfg.headers,"Content-Type":"application/json"};
+    if(refund.provider==="cashfree") headers["x-idempotency-key"]=refund.idempotency_key;
+    else headers["X-Refund-Idempotency"]=refund.idempotency_key;
+    let response:Response, payload:Record<string,unknown>;
+    try {
+      response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+      payload=await response.json() as Record<string,unknown>;
+    } catch {
+      await this.markReconciliation(refund.id,{reason:"provider_request_outcome_unknown"});
+      return {refundId:refund.id,status:"needs_reconciliation",provider:refund.provider,
+        message:"Provider outcome is unknown. Reconcile with the same provider before retrying."};
+    }
+    if(!response.ok) {
+      await this.markReconciliation(refund.id,{httpStatus:response.status,response:payload});
+      return {refundId:refund.id,status:"needs_reconciliation",provider:refund.provider,
+        message:"Provider did not return a verified final outcome. Manual reconciliation is required."};
+    }
+    const providerRefundId=refund.provider==="cashfree"
+      ? String(payload.cf_refund_id??payload.refund_id??refund.provider_refund_id??"")
+      : String(payload.id??"");
+    const providerStatus=String(refund.provider==="cashfree"?payload.refund_status??"":payload.status??"").toUpperCase();
+    const status=providerStatus==="SUCCESS"||providerStatus==="PROCESSED"?"processed"
+      :providerStatus==="FAILED"?"failed":"pending";
+    if(!providerRefundId) {
+      await this.markReconciliation(refund.id,{response:payload,reason:"provider_refund_id_missing"});
+      return {refundId:refund.id,status:"needs_reconciliation",provider:refund.provider};
+    }
+    await this.persistProviderResponse(refund.id,providerRefundId,status,payload);
+    return {refundId:refund.id,providerRefundId,provider:refund.provider,status,
+      message:status==="processed"?"Provider reports refund processed; customer settlement still requires reconciliation.":"Provider accepted the request; this is not a completed refund."};
+  }
+
+  async reconcile(refundId:string) {
+    this.enabled();
+    const found=await this.db.query<RefundRow>(
+      `SELECT id,payment_id,payment_attempt_id,provider,provider_refund_id,amount_paise,status,
+        idempotency_key,original_provider_order_id,original_provider_payment_id,exceptional_case_id
+       FROM payment_refunds WHERE id=$1`,[refundId]);
+    const refund=found.rows[0];
+    if(!refund) throw new ConflictException("Refund execution record not found.");
+    if(refund.status==="processed"||refund.status==="failed"||refund.status==="cancelled")
+      return {refundId:refund.id,status:refund.status,final:true};
+    if(refund.provider==="cashfree"&&!refund.provider_refund_id)
+      throw new ConflictException("Cashfree refund reference is missing; manual provider reconciliation is required.");
+    if(refund.provider==="razorpay"&&!refund.provider_refund_id)
+      throw new ConflictException("Razorpay refund ID is not known yet; use the same idempotent request only after provider lookup.");
+    const cfg=await this.credentials(refund.provider);
+    const url=refund.provider==="cashfree"
+      ? cfg.baseUrl+"/orders/"+encodeURIComponent(refund.original_provider_order_id)+"/refunds/"+encodeURIComponent(refund.provider_refund_id)
+      : cfg.baseUrl+"/payments/"+encodeURIComponent(refund.original_provider_payment_id)+"/refunds/"+encodeURIComponent(refund.provider_refund_id);
+    let response:Response,payload:Record<string,unknown>;
+    try { response=await fetch(url,{headers:cfg.headers,signal:AbortSignal.timeout(15000)});payload=await response.json() as Record<string,unknown>; }
+    catch { throw new ServiceUnavailableException("Original provider refund status is unavailable; keep the refund reserved."); }
+    if(!response.ok) throw new ServiceUnavailableException("Original provider refund status could not be verified.");
+    const providerStatus=String(refund.provider==="cashfree"?payload.refund_status??"":payload.status??"").toUpperCase();
+    const status=providerStatus==="SUCCESS"||providerStatus==="PROCESSED"?"processed"
+      :providerStatus==="FAILED"?"failed":"pending";
+    await this.persistProviderResponse(refund.id,refund.provider_refund_id,status,payload);
+    return {refundId:refund.id,status,provider:refund.provider,final:status==="processed"||status==="failed"};
+  }
+
+  private async markReconciliation(id:string,metadata:Record<string,unknown>) {
+    await this.db.query(
+      `UPDATE payment_refunds SET status='needs_reconciliation',provider_response=$2::jsonb,
+        reconciliation_required_at=COALESCE(reconciliation_required_at,now()),updated_at=now() WHERE id=$1`,
+      [id,JSON.stringify(metadata)]);
+  }
+
+  private async persistProviderResponse(id:string,providerRefundId:string,status:string,payload:Record<string,unknown>) {
+    await this.db.query(
+      `UPDATE payment_refunds SET provider_refund_id=COALESCE(provider_refund_id,$2),
+        status=$3,provider_response=$4::jsonb,
+        processed_at=CASE WHEN $3='processed' THEN now() ELSE processed_at END,
+        reconciliation_required_at=CASE WHEN $3='pending' THEN COALESCE(reconciliation_required_at,now()) ELSE reconciliation_required_at END,
+        updated_at=now() WHERE id=$1`,
+      [id,providerRefundId,status,JSON.stringify(payload)]);
+  }
+}
