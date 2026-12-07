@@ -17,12 +17,12 @@ const bookingId="11111111-1111-4111-8111-111111111111";
 const customerId="22222222-2222-4222-8222-222222222222";
 const panditUserId="33333333-3333-4333-8333-333333333333";
 const sessionId="55555555-5555-4555-8555-555555555555";
-function fixture(options:{status?:string;owner?:boolean;rate?:Record<string,unknown>|null;balance?:string;existing?:boolean}={}){
+function fixture(options:{status?:string;owner?:boolean;rate?:Record<string,unknown>|null;balance?:string;existing?:boolean;mode?:string}={}){
  const statements:{sql:string;values:unknown[]}[]=[];
  const booking={
   id:bookingId,customer_id:customerId,pandit_profile_id:"44444444-4444-4444-8444-444444444444",
   pandit_user_id:panditUserId,pandit_status:"active",status:options.status??"accepted",
-  consultation_mode:"video",inr_rate_snapshot:options.rate===undefined?{currency:"INR",pricePaise:1250,pricingMethod:"per_minute"}:options.rate
+  consultation_mode:options.mode??"chat",inr_rate_snapshot:options.rate===undefined?{currency:"INR",pricePaise:1250,pricingMethod:"per_minute"}:options.rate
  };
  const client={async query(sql:string,values:unknown[]=[]){
   statements.push({sql,values});
@@ -48,6 +48,19 @@ test("session start is disabled before billing worker and runtime policy approva
  }finally{
   if(previousStart===undefined)delete process.env.CONSULTATION_SESSION_START_ENABLED;else process.env.CONSULTATION_SESSION_START_ENABLED=previousStart;
   if(previousBilling===undefined)delete process.env.CONSULTATION_BILLING_WORKER_ENABLED;else process.env.CONSULTATION_BILLING_WORKER_ENABLED=previousBilling;
+ }
+});
+
+
+test("video/audio session start remains blocked until 100ms is enabled and configured",async()=>{
+ const previous=process.env.KPFJ_100MS_CALLS_ENABLED;
+ delete process.env.KPFJ_100MS_CALLS_ENABLED;
+ const {service,statements}=fixture({mode:"video"});
+ try{
+  await assert.rejects(()=>service.start({kind:"customer",userId:customerId},bookingId),/Video\/audio consultations are disabled/);
+  assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO consultation_coin_sessions")));
+ }finally{
+  if(previous===undefined)delete process.env.KPFJ_100MS_CALLS_ENABLED;else process.env.KPFJ_100MS_CALLS_ENABLED=previous;
  }
 });
 
