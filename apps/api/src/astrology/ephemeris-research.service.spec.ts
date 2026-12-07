@@ -39,7 +39,7 @@ test("compares matching source observations and persists reproducible provenance
   assert.equal(mock.calls[0].values[14], "researcher-id");
 });
 
-test("rejects a missing timezone offset, mismatched planets and invalid longitude", async () => {
+test("rejects an invalid Julian Date, mismatched planets and invalid longitude", async () => {
   const service = new EphemerisResearchService(mockDatabase().database);
   await assert.rejects(() => service.compare("user", { ...valid, epochJulianDate: Number.NaN }), BadRequestException);
   await assert.rejects(() => service.compare("user", { ...valid, observations: [
