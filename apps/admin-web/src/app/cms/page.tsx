@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type CmsPage = { id: string; slug: string; status: string; translations: { locale: string; title: string; description: string | null }[] };
+type CmsPage = { id: string; slug: string; status: string; translations: { locale: string; title: string; description: string | null; seo_title: string | null; seo_description: string | null }[] };
 type CmsSection = { key: string; type: string; content: Record<string, unknown>; isVisible: boolean; sortOrder: number };
 
 const API = "/api/admin";
@@ -20,7 +20,7 @@ export default function CmsEditorPage() {
   const [titleHi, setTitleHi] = useState("");
   const [titleEn, setTitleEn] = useState("");
   const [descriptionHi, setDescriptionHi] = useState("");
-  const [descriptionEn, setDescriptionEn] = useState("");
+  const [descriptionEn, setDescriptionEn] = useState("");\n  const [seoTitleHi, setSeoTitleHi] = useState("");\n  const [seoDescriptionHi, setSeoDescriptionHi] = useState("");\n  const [seoTitleEn, setSeoTitleEn] = useState("");\n  const [seoDescriptionEn, setSeoDescriptionEn] = useState("");
   const [sectionsText, setSectionsText] = useState(EMPTY_SECTIONS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -47,7 +47,7 @@ export default function CmsEditorPage() {
     const hi = row.translations.find((item: { locale: string }) => item.locale === "hi");
     const en = row.translations.find((item: { locale: string }) => item.locale === "en");
     setTitleHi(hi?.title ?? ""); setDescriptionHi(hi?.description ?? "");
-    setTitleEn(en?.title ?? ""); setDescriptionEn(en?.description ?? "");
+    setTitleEn(en?.title ?? ""); setDescriptionEn(en?.description ?? "");\n    setSeoTitleHi(hi?.seo_title ?? ""); setSeoDescriptionHi(hi?.seo_description ?? "");\n    setSeoTitleEn(en?.seo_title ?? ""); setSeoDescriptionEn(en?.seo_description ?? "");
     const sections: CmsSection[] = row.sections.map((item: { section_key: string; section_type: string; content: Record<string, unknown>; is_visible: boolean; sort_order: number }) => ({
       key: item.section_key, type: item.section_type, content: item.content, isVisible: item.is_visible, sortOrder: item.sort_order
     }));
@@ -62,7 +62,7 @@ export default function CmsEditorPage() {
     try {
       const parsed = JSON.parse(sectionsText);
       if (!Array.isArray(parsed)) throw new Error("Sections का JSON array होना चाहिए।");
-      await api("/website/pages/" + selected, { method: "PATCH", body: JSON.stringify({ titleHi, titleEn, descriptionHi, descriptionEn, status }) });
+      await api("/website/pages/" + selected, { method: "PATCH", body: JSON.stringify({ titleHi, titleEn, descriptionHi, descriptionEn, seoTitleHi, seoDescriptionHi, seoTitleEn, seoDescriptionEn, status }) });
       const result = await api("/website/pages/" + selected + "/sections", { method: "PUT", body: JSON.stringify({ sections: parsed }) });
       setNotice(`पेज और ${result.savedCount} sections सुरक्षित कर दिए गए।`);
       await loadPages();
@@ -94,6 +94,14 @@ export default function CmsEditorPage() {
           <div className="admin-grid-two">
             <label>Hindi Description<textarea value={descriptionHi} onChange={e => setDescriptionHi(e.target.value)} rows={4} maxLength={5000} /></label>
             <label>English Description<textarea value={descriptionEn} onChange={e => setDescriptionEn(e.target.value)} rows={4} maxLength={5000} /></label>
+          </div>
+          <div className="admin-grid-two">
+            <label>Hindi SEO Title<input value={seoTitleHi} onChange={e => setSeoTitleHi(e.target.value)} maxLength={180} /></label>
+            <label>English SEO Title<input value={seoTitleEn} onChange={e => setSeoTitleEn(e.target.value)} maxLength={180} /></label>
+          </div>
+          <div className="admin-grid-two">
+            <label>Hindi SEO Description<textarea value={seoDescriptionHi} onChange={e => setSeoDescriptionHi(e.target.value)} rows={3} maxLength={320} /></label>
+            <label>English SEO Description<textarea value={seoDescriptionEn} onChange={e => setSeoDescriptionEn(e.target.value)} rows={3} maxLength={320} /></label>
           </div>
           <label>Page Sections (JSON) <small>Allowed types: hero, text, service_grid, image, faq, cta, banner. Content keys: eyebrow, heading/title, description/body, ctaLabel, ctaHref, items.</small><textarea className="cms-json-editor" value={sectionsText} onChange={e => setSectionsText(e.target.value)} rows={18} spellCheck={false} /></label>
           <button className="admin-primary" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save CMS Page"}</button>
