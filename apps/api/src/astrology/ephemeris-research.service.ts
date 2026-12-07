@@ -110,8 +110,8 @@ export class EphemerisResearchService {
     const notes = typeof input.notes === "string" ? input.notes.trim() : "";
     if (notes.length > 4000) throw new BadRequestException("Research notes must be 4000 characters or fewer.");
     const payload = {
-      NASA_JPL: { version: jplVersion, planets: jplPlanets },
-      IMD_IAE: { version: indianVersion, planets: indianPlanets },
+      NASA_JPL: { version: jplVersion, referenceUrl: jpl.referenceUrl, planets: jplPlanets },
+      IMD_IAE: { version: indianVersion, referenceUrl: indian.referenceUrl, planets: indianPlanets },
     };
     const saved = await this.database.query<{ id: string; created_at: string }>(
       `INSERT INTO ephemeris_research_comparisons
