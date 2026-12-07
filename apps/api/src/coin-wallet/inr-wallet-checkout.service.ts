@@ -174,7 +174,7 @@ export class InrWalletCheckoutService {
         if(locked.rows[0].status!=="captured") {
           await client.query("UPDATE payment_attempts SET status='captured',provider_payment_id=$1,completed_at=now() WHERE id=$2",
             [String(paid.cf_payment_id),row.attempt_id]);
-          await client.query("UPDATE payments SET status='captured',captured_at=now(),updated_at=now() WHERE id=$1",[row.payment_id]);
+          await client.query("UPDATE payments SET status='captured',captured_amount_paise=amount_paise,captured_at=COALESCE(captured_at,now()),updated_at=now() WHERE id=$1",[row.payment_id]);
         }
         await client.query("COMMIT");
       } catch(e) { await client.query("ROLLBACK"); throw e; }
@@ -251,7 +251,7 @@ export class InrWalletCheckoutService {
       if(!locked.rows[0]) throw new ConflictException("Payment record no longer exists.");
       if(locked.rows[0].status!=="captured") {
         await client.query("UPDATE payment_attempts SET status='captured',provider_payment_id=$1,completed_at=now() WHERE id=$2",[cfPaymentId,attempt.id]);
-        await client.query("UPDATE payments SET status='captured',captured_at=now(),updated_at=now() WHERE id=$1",[payment.id]);
+        await client.query("UPDATE payments SET status='captured',captured_amount_paise=amount_paise,captured_at=COALESCE(captured_at,now()),updated_at=now() WHERE id=$1",[payment.id]);
       }
       await client.query("COMMIT");
     } catch(e) { await client.query("ROLLBACK"); throw e; }
