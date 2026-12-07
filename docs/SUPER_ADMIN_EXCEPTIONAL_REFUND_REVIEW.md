@@ -11,12 +11,12 @@ Unused wallet balance remains a separate customer-initiated claim workflow; its 
 ## Implemented database foundation
 
 Migration `0032_super_admin_exceptional_consultation_refunds.sql` adds `exceptional_consultation_refund_cases` with:
-- Customer, verified captured wallet-top-up payment and consultation debit references.
+- Customer, verified captured wallet-top-up payment, exact captured provider-attempt reference and consultation debit references.
 - Requested and approved amounts in integer paise.
 - Customer reason, evidence reference and explicit evidence describing the relationship between the recharge and the consultation debit.
 - Submitted / in-review / approved / partially-approved / rejected states.
 - Immutable source/evidence fields after submission.
-- Database enforcement that final decisions reference a user assigned the `super_admin` role.
+- Database enforcement that final decisions reference a user assigned the `super_admin` role, cannot exceed unreserved verified capture, and become immutable once finalized.
 - Database checks for decision amount, reviewer, timestamp and reason.
 
 ## Critical execution boundary
@@ -24,7 +24,7 @@ Migration `0032_super_admin_exceptional_consultation_refunds.sql` adds `exceptio
 This migration is a review record only. It does not call Cashfree or Razorpay, credit/debit the wallet, post a refund ledger entry, or change a consultation booking/session. A Super Admin approval is not proof that a gateway refund has been submitted or completed.
 
 Before any execution implementation:
-1. Verify the captured payment and exact captured provider attempt again.
+1. Verify the captured payment and exact captured provider attempt again; the case stores the provider, order ID, payment ID and capture amount snapshot.
 2. Resolve the funding allocation evidence. Wallet balances are pooled; a recharge payment is not automatically attributable to a particular consultation debit. The case therefore requires explicit evidence and does not infer allocation.
 3. Enforce the original captured provider only (Cashfree capture -> Cashfree refund; Razorpay capture -> Razorpay refund).
 4. Reserve against verified captured amount and all active/successful refund reservations.
