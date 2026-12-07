@@ -1,3 +1,5 @@
+> **DEPRECATED — NOT APPROVED FOR PHASE 1.** The project owner has rejected the Coins / wallet model and approved INR-only payments. This document describes legacy source code that must not be enabled or deployed. Follow [INR-only payments and same-provider refunds](INR_ONLY_PAYMENTS_AND_REFUNDS.md). Coin wallet, coin top-up, coin package/rate, coin-based consultation billing and related UI/routes/workers are scheduled for a carefully tested removal/replacement; do not treat them as product requirements.
+
 # Consultation Coin Wallet Payments
 
 ## Current implementation
