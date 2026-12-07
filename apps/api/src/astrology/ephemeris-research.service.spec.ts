@@ -213,7 +213,7 @@ test("uses only a verified IAE import row as the Indian comparison observation",
   }} as never;
   const service=new EphemerisResearchService(database);
   const result=await service.compare("researcher-id",{
-    ...valid,epochJulianDate:2461041.5,timeScale:"TT",indianVersion:"IAE-2027",indianImportId:importId,
+    ...valid,epochJulianDate:2461041.5,timeScale:"TT",referenceEpoch:"J2000.5",longitudeType:"geometric",indianVersion:"IAE-2027",indianImportId:importId,
     jplVersion:"DE440",
     observations:[{...valid.observations[0],version:"DE440",epochJulianDate:2461041.5,timeScale:"TT",
       frame:"tropical",referenceEpoch:"J2000.5",longitudeType:"geometric",planets:{sun:280.1,moon:10.2,mars:120.5}}],
