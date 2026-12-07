@@ -7,16 +7,17 @@ function mockDatabase() {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const database = { query: async (sql: string, values: unknown[] = []) => {
     calls.push({ sql, values });
-    return { rows: [{ id: "00000000-0000-4000-8000-000000000001", created_at: "2026-12-07T00:00:00.000Z" }] };
+    return { rows: sql.includes("FROM birth_place_references") ? [{latitude:26.9,longitude:75.8,elevation_meters:430}] : [{ id: "00000000-0000-4000-8000-000000000001", created_at: "2026-12-07T00:00:00.000Z" }] };
   } } as never;
   return { database, calls };
 }
 const valid = {
   epochJulianDate: 2461041.5, timeScale: "UTC", coordinateOrigin: "geocentric",
+  locationReferenceId: "00000000-0000-4000-8000-000000000001",
   frame: "tropical", longitudeType: "geometric", jplVersion: "DE440", indianVersion: "IAE-2026",
   observations: [
-    { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", planets: { sun: 280.1, moon: 10.2, mars: 120.5 } },
-    { source: "IMD_IAE", version: "IAE-2026", referenceUrl: "https://mausam.imd.gov.in/", planets: { sun: 280.0, moon: 10.4, mars: 120.0 } },
+    { source: "NASA_JPL", version: "DE440", referenceUrl: "https://ssd.jpl.nasa.gov/horizons/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",longitudeType:"geometric", planets: { sun: 280.1, moon: 10.2, mars: 120.5 } },
+    { source: "IMD_IAE", version: "IAE-2026", referenceUrl: "https://mausam.imd.gov.in/", epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",locationReferenceId:"00000000-0000-4000-8000-000000000001",frame:"tropical",longitudeType:"geometric", planets: { sun: 280.0, moon: 10.4, mars: 120.0 } },
   ],
 };
 
