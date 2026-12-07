@@ -1,0 +1,121 @@
+-- Forward-only exceptional review workflow for already-consumed consultation charges.
+-- This records Super Admin decisions only; it does NOT execute a gateway refund.
+-- Original payment and append-only wallet ledger records remain immutable.
+
+CREATE TABLE exceptional_consultation_refund_cases (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  payment_id uuid NOT NULL REFERENCES payments(id) ON DELETE RESTRICT,
+  consultation_transaction_id uuid NOT NULL REFERENCES inr_wallet_transactions(id) ON DELETE RESTRICT,
+  requested_amount_paise bigint NOT NULL CHECK (requested_amount_paise > 0),
+  approved_amount_paise bigint NOT NULL DEFAULT 0 CHECK (approved_amount_paise >= 0),
+  reason text NOT NULL CHECK (length(trim(reason)) BETWEEN 10 AND 4000),
+  evidence_reference text NOT NULL CHECK (length(trim(evidence_reference)) BETWEEN 3 AND 1000),
+  funding_linkage_evidence text NOT NULL CHECK (length(trim(funding_linkage_evidence)) BETWEEN 10 AND 2000),
+  status text NOT NULL DEFAULT 'submitted'
+    CHECK (status IN ('submitted','in_review','approved','partially_approved','rejected')),
+  submitted_by uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  reviewed_by uuid REFERENCES users(id) ON DELETE RESTRICT,
+  review_reason text,
+  reviewed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (approved_amount_paise <= requested_amount_paise),
+  CHECK (
+    (status IN ('submitted','in_review') AND reviewed_by IS NULL AND reviewed_at IS NULL AND approved_amount_paise = 0)
+    OR
+    (status = 'approved' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND approved_amount_paise = requested_amount_paise)
+    OR
+    (status = 'partially_approved' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND approved_amount_paise > 0 AND approved_amount_paise < requested_amount_paise)
+    OR
+    (status = 'rejected' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND approved_amount_paise = 0)
+  )
+);
+
+CREATE INDEX exceptional_consultation_refund_cases_queue_idx
+  ON exceptional_consultation_refund_cases(status, created_at DESC);
+CREATE INDEX exceptional_consultation_refund_cases_customer_idx
+  ON exceptional_consultation_refund_cases(customer_id, created_at DESC);
+CREATE UNIQUE INDEX exceptional_consultation_refund_cases_active_payment_idx
+  ON exceptional_consultation_refund_cases(payment_id)
+  WHERE status IN ('submitted','in_review');
+
+CREATE OR REPLACE FUNCTION guard_exceptional_consultation_refund_case()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_txn inr_wallet_transactions%ROWTYPE;
+  v_payment payments%ROWTYPE;
+  v_role boolean;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    SELECT * INTO v_txn FROM inr_wallet_transactions
+      WHERE id = NEW.consultation_transaction_id FOR SHARE;
+    IF NOT FOUND OR v_txn.customer_id <> NEW.customer_id
+       OR v_txn.direction <> 'debit'
+       OR v_txn.reason NOT IN ('consultation_minute','consultation_fixed') THEN
+      RAISE EXCEPTION 'Exceptional case must reference the same customer\x27s consultation debit.' USING ERRCODE = '23514';
+    END IF;
+
+    SELECT * INTO v_payment FROM payments
+      WHERE id = NEW.payment_id FOR SHARE;
+    IF NOT FOUND OR v_payment.customer_id <> NEW.customer_id
+       OR v_payment.purpose <> 'wallet_topup'
+       OR v_payment.status NOT IN ('captured','refund_pending','partially_refunded','refunded')
+       OR v_payment.captured_amount_paise IS NULL THEN
+      RAISE EXCEPTION 'Exceptional case must reference a verified captured INR wallet recharge.' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.status <> 'submitted' OR NEW.reviewed_by IS NOT NULL OR NEW.reviewed_at IS NOT NULL THEN
+      RAISE EXCEPTION 'New exceptional cases must enter submitted state.' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.customer_id <> OLD.customer_id
+     OR NEW.payment_id <> OLD.payment_id
+     OR NEW.consultation_transaction_id <> OLD.consultation_transaction_id
+     OR NEW.requested_amount_paise <> OLD.requested_amount_paise
+     OR NEW.reason <> OLD.reason
+     OR NEW.evidence_reference <> OLD.evidence_reference
+     OR NEW.funding_linkage_evidence <> OLD.funding_linkage_evidence
+     OR NEW.submitted_by <> OLD.submitted_by THEN
+    RAISE EXCEPTION 'Exceptional case evidence and source references are immutable.' USING ERRCODE = '55000';
+  END IF;
+
+  IF NEW.status IS DISTINCT FROM OLD.status
+     OR NEW.reviewed_by IS DISTINCT FROM OLD.reviewed_by
+     OR NEW.reviewed_at IS DISTINCT FROM OLD.reviewed_at
+     OR NEW.approved_amount_paise IS DISTINCT FROM OLD.approved_amount_paise
+     OR NEW.review_reason IS DISTINCT FROM OLD.review_reason THEN
+    IF NEW.status NOT IN ('approved','partially_approved','rejected','in_review') THEN
+      RAISE EXCEPTION 'Invalid exceptional review transition.' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.status IN ('approved','partially_approved','rejected') THEN
+      IF NEW.reviewed_by IS NULL OR NEW.reviewed_at IS NULL
+         OR NEW.review_reason IS NULL OR length(trim(NEW.review_reason)) < 10 THEN
+        RAISE EXCEPTION 'A Super Admin decision requires reviewer, timestamp and reason.' USING ERRCODE = '23514';
+      END IF;
+      SELECT EXISTS (
+        SELECT 1 FROM user_roles ur
+        JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = NEW.reviewed_by AND r.code = 'super_admin'
+      ) INTO v_role;
+      IF NOT v_role THEN
+        RAISE EXCEPTION 'Only a Super Admin may decide an exceptional consultation refund.' USING ERRCODE = '42501';
+      END IF;
+    ELSIF NEW.reviewed_by IS NOT NULL OR NEW.reviewed_at IS NOT NULL OR NEW.approved_amount_paise <> 0 THEN
+      RAISE EXCEPTION 'In-review state cannot contain a final decision.' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER exceptional_consultation_refund_case_guard
+BEFORE INSERT OR UPDATE ON exceptional_consultation_refund_cases
+FOR EACH ROW EXECUTE FUNCTION guard_exceptional_consultation_refund_case();
+
+COMMENT ON TABLE exceptional_consultation_refund_cases IS
+  'Manual Super Admin-only exception review for non-tangible consultation debits. Decisions do not execute refunds; provider lineage and accounting must be revalidated before any separate execution.';
