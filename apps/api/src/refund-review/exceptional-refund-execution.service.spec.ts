@@ -134,7 +134,7 @@ function executionDb(provider:"cashfree"|"razorpay") {
   const attemptId="99999999-9999-4999-8999-999999999999";
   const orderId=provider==="cashfree"?"cf-order-sandbox-001":"rzp-order-sandbox-001";
   const paymentRef=provider==="cashfree"?"cf-payment-sandbox-001":"pay_sandbox_001";
-  const providerRefundId=provider==="cashfree"?"KPFJ555555555555455585555555555555":"";
+  const providerRefundId=provider==="cashfree"?"KPFJ"+caseId.replace(/-/g,"").toUpperCase():"";
   const refundRow={id:refundId,payment_id:paymentId,payment_attempt_id:attemptId,provider,
     provider_refund_id:providerRefundId||null,amount_paise:"1234",status:"created",
     idempotency_key:"kpfj-exceptional-555555555555455585555555555555",
