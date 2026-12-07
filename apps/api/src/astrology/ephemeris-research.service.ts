@@ -3,7 +3,7 @@ import { DatabaseService } from "../database/database.service";
 
 const SOURCES = [
   { code: "NASA_JPL", name: "NASA/JPL Horizons", versions: ["JPL_HORIZONS_CURRENT", "DE440", "DE441"], status: "live_observation_available", liveCalculation: false, liveObservation: true, url: "https://ssd-api.jpl.nasa.gov/doc/horizons.html" },
-  { code: "IMD_IAE", name: "Indian Astronomical Ephemeris (IMD/PAC)", versions: ["annual_publication"], status: "reference_only", liveCalculation: false, url: "https://mausam.imd.gov.in/" },
+  { code: "IMD_IAE", name: "Indian Astronomical Ephemeris (IMD/PAC)", versions: ["IAE-2027"], status: "reference_only", liveCalculation: false, url: "https://mausam.imd.gov.in/" },
 ] as const;
 const PLANETS = new Set(["sun","moon","mercury","venus","mars","jupiter","saturn","uranus","neptune","pluto"]);
 const JPL_BODIES = [
