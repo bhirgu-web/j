@@ -1,0 +1,47 @@
+# ADR 0005: Ephemeris Research Lab
+
+- Status: Approved for research-foundation implementation; provider integration remains pending.
+- Date: 2026-12-07.
+- Scope: Pandit/Jyotishi, Admin and Super Admin research portals only.
+
+## Decision
+
+Create a separate, role-protected Astrology Research & Ephemeris Lab to compare independently sourced planetary-longitude observations from:
+
+1. NASA/JPL Development Ephemeris (DE440/DE441).
+2. Indian Astronomical Ephemeris published through IMD's Positional Astronomy Centre.
+
+The registry is a source catalogue, not a claim of an active API connection. The initial implementation does not download ephemeris files, call Horizons, ingest IMD publications, or independently calculate planetary positions. Researchers must supply observations with source/version provenance. The API computes only the angular difference between the submitted values.
+
+## Role access
+
+- Pandit/Jyotishi: read source metadata, submit and compare observations, and view their own saved comparisons.
+- Admin: read all research comparisons and oversee records. Admin cannot configure providers.
+- Super Admin: read all records, submit comparisons, and hold the exclusive source-configuration permission.
+- Customer: no access to research endpoints. Research data is never automatically copied into customer Kundli outputs.
+
+Every action is enforced by API authentication and database-backed permissions; portal navigation is not a security boundary.
+
+## Comparison requirements
+
+- Store Julian Date and explicitly identify the time scale (UTC, TT or TDB).
+- Identify geocentric or topocentric origin. Topocentric comparisons must reference a persisted, verified birth-place record; coordinates are loaded from that record, not trusted from the browser.
+- Identify tropical or sidereal frame. Sidereal comparisons must name the ayanamsha.
+- Require one NASA/JPL and one Indian Ephemeris observation, the same body set and supported longitudes in [0, 360).
+- Preserve source identifiers, versions, raw observations, differences, notes, actor and timestamp.
+- Record a signed wrapped angular difference in [-180, 180) and its absolute value.
+- Record an audit event for each saved comparison.
+
+## Release gates
+
+- The current registry marks both sources as reference-only and liveCalculation=false.
+- No output may be described as a live NASA/JPL or ISRO calculation.
+- Before production research claims, add official-source ingestion/download verification, source file checksums, time-scale/frame/coordinate-convention normalization, independent reference fixtures and documented uncertainty.
+- Before customer Kundli use, implement and validate the full Jyotish calculation pipeline separately. Research comparison does not itself implement Lahiri ayanamsha, sidereal conversion, Lagna, Bhava, Nakshatra or interpretation.
+- Apply API rate limits and retention/privacy controls before broad public access.
+
+## References
+
+- NASA/JPL Solar System Dynamics: https://ssd.jpl.nasa.gov/
+- JPL Horizons: https://ssd.jpl.nasa.gov/horizons/
+- Indian Meteorological Department: https://mausam.imd.gov.in/
