@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Controller, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { AdminAuthGuard } from "../auth/admin-auth.guard";
 import { SuperAdminAuthGuard } from "../auth/super-admin-auth.guard";
 import { SuperAdminGuard } from "../auth/super-admin.guard";
@@ -7,13 +7,6 @@ import { ExceptionalRefundReviewService } from "./exceptional-refund-review.serv
 @Controller("admin/refund-review-cases")
 export class ExceptionalRefundReviewController {
   constructor(private readonly reviews: ExceptionalRefundReviewService) {}
-
-  // Staff may escalate a customer request; this endpoint cannot approve or execute a refund.
-  @UseGuards(AdminAuthGuard)
-  @Post()
-  submit(@Req() req: { adminUser: { id: string } }, @Body() body: Record<string, unknown>) {
-    return this.reviews.submit(req.adminUser.id, body);
-  }
 
   @UseGuards(AdminAuthGuard)
   @Get("admin-queue")
