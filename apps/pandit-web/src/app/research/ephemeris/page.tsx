@@ -54,7 +54,7 @@ export default function EphemerisResearchPage(){
  return <main style={{maxWidth:1100,margin:"32px auto",padding:"0 18px",color:"#30243a"}}>
   <a href="/" style={{color:"#8b642e"}}>← Pandit Dashboard</a><p style={{letterSpacing:2,fontSize:11,color:"#987345",fontWeight:800}}>ASTROLOGY RESEARCH LAB</p>
   <h1>Ephemeris Comparison</h1><p>NASA/JPL और Indian Astronomical Ephemeris से प्राप्त observations का तुलनात्मक शोध।</p>
-  <section style={{background:"#fff4dc",padding:16,borderRadius:12,margin:"18px 0"}}><strong>महत्वपूर्ण:</strong> JPL Horizons से live tropical apparent observations मिलेंगी। IMD/PAC values को उसी तारीख, समय, स्थान और coordinate convention के प्रमाण सहित दर्ज करना जरूरी है। JPL live mode अभी sidereal conversion नहीं करता।</section>
+  <section style={{background:"#fff4dc",padding:16,borderRadius:12,margin:"18px 0"}}><strong>महत्वपूर्ण:</strong> JPL Horizons से live tropical apparent observations मिलेंगी। IMD/PAC IAE-2027 values को उसी तारीख, समय, स्थान और coordinate convention के प्रमाण सहित दर्ज करना जरूरी है। JPL live mode अभी sidereal conversion नहीं करता।</section>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12,marginBottom:20}}>
    {sources.map(s=><article key={s.code} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:12,padding:16}}><b>{s.name}</b><p>{s.code} · {s.status}</p><small>Live observation: {s.liveObservation?"Connected":"Not connected"} · Calculation engine: {s.liveCalculation?"Enabled":"Not enabled"} · {s.versions.join(", ")}</small><p><a href={s.url} target="_blank" rel="noreferrer">Official/reference source ↗</a></p></article>)}
   </div>
