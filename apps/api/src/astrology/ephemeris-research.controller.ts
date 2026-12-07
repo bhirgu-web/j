@@ -16,7 +16,7 @@ export class PanditEphemerisResearchController {
   @Get("locations") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   locations(@Query("q") query: string) { return this.research.searchVerifiedLocations(query); }
   @Get("jpl-observation") @SetMetadata(ADMIN_PERMISSION_KEY,"research:compare")
-  jplObservation(@Req() req: { panditUser: { id: string } }, @Query() query: Record<string,string>) {
+  jplObservation(@Query() query: Record<string,string>) {
     return this.research.fetchJplObservation(query);
   }
   @Get("comparisons") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
@@ -48,7 +48,7 @@ export class SuperAdminEphemerisResearchController {
   @Get("locations") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
   locations(@Query("q") query: string) { return this.research.searchVerifiedLocations(query); }
   @Get("jpl-observation") @SetMetadata(ADMIN_PERMISSION_KEY,"research:compare")
-  jplObservation(@Req() req: { adminUser: { id: string } }, @Query() query: Record<string,string>) {
+  jplObservation(@Query() query: Record<string,string>) {
     return this.research.fetchJplObservation(query);
   }
   @Get("comparisons") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
