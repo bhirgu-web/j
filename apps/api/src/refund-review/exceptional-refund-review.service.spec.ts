@@ -18,6 +18,7 @@ test("submission binds recharge, captured attempt and consultation debit in one 
   assert.equal(result.id,caseId);
   assert.match(captured!.sql,/JOIN payment_attempts/);
   assert.match(captured!.sql,/JOIN inr_wallet_transactions/);
+  assert.match(captured!.sql,/SUM\(tx.amount_paise\)/);
   assert.deepEqual(captured!.values,[payment,attempt,debit,5000,validSubmit.reason,validSubmit.evidenceReference,validSubmit.fundingLinkageEvidence,actor,null]);
 });
 
@@ -83,4 +84,18 @@ test("Admin queue query returns only submitted cases",async()=>{
   const service=new ExceptionalRefundReviewService(db as never);
   await service.listAdminQueue();
   assert.match(query,/WHERE c.status='submitted'/);
+});
+
+test("customer claim source groups per-minute debits into one booking total",async()=>{
+  const queries:string[]=[];
+  const db={query:async(sql:string)=>{
+    queries.push(sql);
+    if(sql.includes("FROM payments p"))return {rowCount:0,rows:[]};
+    return {rowCount:1,rows:[{id:debit,booking_id:caseId,amount_paise:"70000",reason:"consultation_minute",created_at:"2026-12-07T10:00:00Z"}]};
+  }};
+  const service=new ExceptionalRefundReviewService(db as never);
+  const result=await service.listCustomerSources(actor);
+  assert.match(queries[1],/GROUP BY booking_id/);
+  assert.equal(result.consultationDebits[0].bookingId,caseId);
+  assert.equal(result.consultationDebits[0].amountPaise,70000);
 });
