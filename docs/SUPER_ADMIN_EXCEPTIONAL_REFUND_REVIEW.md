@@ -16,7 +16,7 @@ Migration `0032_super_admin_exceptional_consultation_refunds.sql` adds `exceptio
 - Customer reason, evidence reference and explicit evidence describing the relationship between the recharge and the consultation debit.
 - Submitted / in-review / approved / partially-approved / rejected states.
 - Immutable source/evidence fields after submission.
-- Database enforcement that final decisions reference a user assigned the `super_admin` role, cannot exceed unreserved verified capture, and become immutable once finalized.
+- Database enforcement that the requested amount cannot exceed the referenced consultation debit; final decisions reference a user assigned the `super_admin` role, cannot exceed unreserved capture or prior approved exceptions, and become immutable once finalized.
 - Database checks for decision amount, reviewer, timestamp and reason.
 
 ## Critical execution boundary
