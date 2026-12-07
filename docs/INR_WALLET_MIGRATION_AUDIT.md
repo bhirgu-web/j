@@ -63,8 +63,17 @@
 - Wallet refunds, unused balance cash-out, cancellation/no-show and technical-failure entitlements remain disabled until owner policy is approved.
 - Settlement records remain immutable; reversals use compensating records.
 
+## Implemented source components on the feature branch
+
+- Forward-only migration `0027_inr_wallet_foundation.sql` creates INR recharge packages/orders, INR wallet accounts, append-only INR ledger, INR consultation pricing scopes and new booking/session INR snapshot columns. It retains historical coin tables/columns.
+- `apps/api/src/coin-wallet/inr-wallet.service.ts` adds authenticated-customer wallet balance, active recharge package listing, idempotent recharge-order creation, trusted captured-payment credit with persisted payment + captured provider-attempt checks, INR ledger listing, and an atomic per-minute debit primitive.
+- `apps/api/src/coin-wallet/inr-wallet.controller.ts` exposes read/order/ledger routes under `/customer/inr-wallet`; the routes are registered in the existing module.
+- `apps/api/src/coin-wallet/inr-wallet.service.spec.ts` adds unit coverage for paise debit, idempotent repeat, insufficient funds, and stop-before-next-unfunded-minute behavior.
+
+These are source changes only. The INR wallet recharge order route does not yet create a provider checkout, and the trusted captured-payment credit method is not yet wired to a wallet-top-up webhook. The per-minute debit primitive is not yet connected to the active billing worker or media/chat enforcement. Fixed-duration upfront debit, INR booking/session start, Admin pricing/package configuration, customer UI replacement, refund integration and Razorpay checkout/failover remain outstanding.
+
 ## Not yet implemented / verification limits
 
-- This audit does not claim an INR Wallet API, rupee ledger, new recharge checkout, INR billing worker, new Admin configuration or INR session enforcement is implemented.
+- This audit does not claim provider checkout/webhook credit, active INR billing worker, fixed-duration consultation, Admin configuration, customer UI cutover or INR session enforcement is implemented.
 - No production database is provisioned or migrated, no merchant credentials are configured, no live gateway payment/refund has been performed, and no deployment is LIVE.
 - Latest documentation commits are on the feature branch. CI run #1216 was still in progress at the time of this audit; do not call the documentation update CI-verified until it completes.
