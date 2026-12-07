@@ -77,7 +77,7 @@ export default function CmsEditorPage() {
       <a href="/">← Dashboard</a><a className="admin-side-active" href="/cms">Website Content</a>
     </aside>
     <section className="admin-main">
-      <header className="admin-topbar"><div><span className="admin-eyebrow">CONTENT MANAGEMENT</span><h1>Website CMS Editor</h1></div><a className="admin-ghost" href="/">Dashboard</a></header>
+      <header className="admin-topbar"><div><span className="admin-eyebrow">CONTENT MANAGEMENT</span><h1>Website CMS Editor</h1></div><div><a className="admin-ghost" href="/cms/navigation">Navigation Menus</a>　<a className="admin-ghost" href="/">Dashboard</a></div></header>
       {error ? <p className="admin-error admin-alert">{error}</p> : null}
       {notice ? <p className="admin-success">{notice}</p> : null}
       {loading ? <p className="admin-muted">CMS लोड हो रहा है…</p> : <div className="admin-panel">
