@@ -47,10 +47,11 @@ export class ConsultationSessionService {
       if(existing.rows[0])
         throw new ConflictException("A consultation session record already exists for this booking. It requires reconciliation and cannot be restarted.");
 
-      const wallet=await client.query<{balance_paise:string}>(
-        "SELECT balance_paise FROM inr_wallets WHERE customer_id=$1 FOR UPDATE",[booking.customer_id]);
+      const wallet=await client.query<{id:string;balance_paise:string}>(
+        "SELECT id,balance_paise FROM inr_wallets WHERE customer_id=$1 FOR UPDATE",[booking.customer_id]);
+      const walletRow=wallet.rows[0];
       const required=BigInt(Number(snapshot.pricePaise));
-      const balance=BigInt(wallet.rows[0]?.balance_paise??"0");
+      const balance=BigInt(walletRow?.balance_paise??"0");
       if(balance<required)
         throw new ConflictException("INR Wallet balance is insufficient for the first consultation minute. Please recharge before starting.");
 
@@ -61,6 +62,20 @@ export class ConsultationSessionService {
          VALUES($1,$2,$3,$4,NULL,$5::jsonb,'active',now(),now())
          RETURNING id,started_at`,
         [bookingId,booking.customer_id,booking.pandit_profile_id,booking.consultation_mode,JSON.stringify(snapshot)]);
+      // Reserve/pay the first minute in the same transaction as session creation.
+      // This prevents concurrent sessions from spending the same initial wallet balance.
+      const balanceAfterInitialMinute=balance-required;
+      await client.query(
+        "UPDATE inr_wallets SET balance_paise=$1,version=version+1,updated_at=now() WHERE id=$2",
+        [balanceAfterInitialMinute.toString(),walletRow!.id]);
+      await client.query(
+        `INSERT INTO inr_wallet_transactions
+          (wallet_id,customer_id,direction,reason,amount_paise,balance_after_paise,
+           booking_id,idempotency_key,metadata)
+         VALUES($1,$2,'debit','consultation_minute',$3,$4,$5,$6,$7::jsonb)`,
+        [walletRow!.id,booking.customer_id,required.toString(),balanceAfterInitialMinute.toString(),bookingId,
+          "consultation:"+session.rows[0].id+":minute:initial",
+          JSON.stringify({sessionId:session.rows[0].id,period:"initial_minute",pricingMethod:"per_minute"})]);
       await client.query(
         "UPDATE bookings SET status='in_progress',updated_at=now() WHERE id=$1 AND status='accepted'",
         [bookingId]);
@@ -69,7 +84,7 @@ export class ConsultationSessionService {
         sessionId:session.rows[0].id,bookingId,status:"active",startedAt:session.rows[0].started_at,
         currency:"INR",pricingMethod:"per_minute",pricePaise:Number(snapshot.pricePaise),
         priceRupees:Number(snapshot.pricePaise)/100,
-        message:"Consultation started. INR wallet is billed for each completed minute; the session stops when the next minute is not funded.",
+        message:"The first INR minute is charged when the consultation starts. Further minutes are charged from the wallet as they are completed; the session stops when the next minute is not funded.",
       };
     }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
   }
