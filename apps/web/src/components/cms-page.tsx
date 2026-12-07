@@ -23,7 +23,15 @@ function safeHref(input: string): string {
   return input.startsWith("/") && !input.startsWith("//") ? input : "#";
 }
 
-export function CmsPageView({ page }: { page: CmsPageData }) {
+export async function CmsPageView({ page }: { page: CmsPageData }) {
+  const base = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL;
+  let menuItems: { id: string; label: string; href: string; parentId: string | null }[] = [];
+  if (base) {
+    try {
+      const response = await fetch(`${base.replace(/\/$/, "")}/website/menus/main?locale=hi`, { cache: "no-store" });
+      if (response.ok) { const menu = await response.json(); menuItems = Array.isArray(menu.items) ? menu.items : []; }
+    } catch { menuItems = []; }
+  }
   return (
     <main className="cms-public-page">
       <header className="site-header">
@@ -32,7 +40,7 @@ export function CmsPageView({ page }: { page: CmsPageData }) {
           <span><strong>कर्म फल ज्योतिष</strong><small>KARMA PHAL JYOTISH</small></span>
         </a>
         <nav aria-label="मुख्य नेविगेशन">
-          <a href="/">होम</a><a href="/login">ग्राहक लॉगिन</a>
+          {menuItems.length ? menuItems.filter(item => !item.parentId).map(item => <a key={item.id} href={safeHref(item.href)}>{item.label}</a>) : <><a href="/">होम</a><a href="/login">ग्राहक लॉगिन</a></>}
         </nav>
       </header>
       <article className="cms-page-content">
