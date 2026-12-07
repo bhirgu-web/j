@@ -22,3 +22,11 @@ test("Pandit guard rejects mixed-role sessions even when one role is Pandit", as
 test("Pandit guard rejects a non-Pandit audience even when the role is Pandit", async () => {
   await assert.rejects(guardFor({ id: "p1", session_audience: "customer", roles: ["pandit"] })(), ForbiddenException);
 });
+
+test("Pandit with a temporary password can still log out", async () => {
+  const auth = { authenticate: async () => ({ id: "p1", session_audience: "pandit", roles: ["pandit"], must_change_password: true }) };
+  const guard = new PanditAuthGuard(auth as never);
+  const request = { headers: { authorization: "Bearer test-session" }, originalUrl: "/api/v1/pandit/auth/logout" };
+  const context = { switchToHttp: () => ({ getRequest: () => request }) };
+  assert.equal(await guard.canActivate(context as never), true);
+});
