@@ -326,11 +326,17 @@ export class InrWalletService {
       if (booking.status !== "in_progress") {
         throw new ConflictException("INR Wallet can only be debited for an active consultation.");
       }
-      const session = await client.query<{ id: string }>(
-        "SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 AND customer_id=$2 AND status='active' FOR UPDATE",
+      const session = await client.query<{ id: string; inr_rate_snapshot: Record<string,unknown>|null }>(
+        "SELECT id,inr_rate_snapshot FROM consultation_coin_sessions WHERE booking_id=$1 AND customer_id=$2 AND status='active' FOR UPDATE",
         [input.bookingId,input.customerId],
       );
-      if (!session.rows[0]) throw new ConflictException("An active consultation session is required.");
+      const activeSession=session.rows[0];
+      if (!activeSession?.inr_rate_snapshot) throw new ConflictException("An active INR-priced consultation session is required.");
+      const sessionRate=activeSession.inr_rate_snapshot;
+      if(sessionRate.currency!=="INR"||sessionRate.pricingMethod!=="per_minute"||
+         !Number.isSafeInteger(sessionRate.pricePaise)||Number(sessionRate.pricePaise)!==input.amountPaise){
+        throw new ConflictException("INR minute debit does not match the active session's immutable pricing snapshot.");
+      }
 
       const walletResult = await client.query<WalletRow>(
         "SELECT id,customer_id,balance_paise,version FROM inr_wallets WHERE customer_id=$1 FOR UPDATE",
