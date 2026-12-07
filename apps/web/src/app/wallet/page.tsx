@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 type Wallet={balancePaise:number;balanceRupees:number;currency:"INR"};
 type Package={id:string;code:string;display_name:string;description?:string|null;amountPaise:number;amountRupees:number;currency:"INR"};
 type Transaction={id:string;direction:"credit"|"debit";reason:string;amountPaise:number;amountRupees:number;balanceAfterPaise:number;balanceAfterRupees:number;createdAt:string};
+type TopupOrder={id:string;orderNumber:string;amountPaise:number;amountRupees:number;status:string;createdAt:string;paidAt:string|null};
 type CashfreeInstance={checkout:(options:{paymentSessionId:string;redirectTarget:"_self"})=>Promise<unknown>};
 declare global{interface Window{Cashfree?:(options:{mode:"sandbox"|"production"})=>CashfreeInstance}}
 const money=(value:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(value);
@@ -17,6 +18,7 @@ export default function WalletPage(){
  const [wallet,setWallet]=useState<Wallet|null>(null);
  const [packages,setPackages]=useState<Package[]>([]);
  const [transactions,setTransactions]=useState<Transaction[]>([]);
+ const [orders,setOrders]=useState<TopupOrder[]>([]);
  const [busy,setBusy]=useState(true);
  const [active,setActive]=useState("");
  const [lastOrderId,setLastOrderId]=useState("");
@@ -26,15 +28,16 @@ export default function WalletPage(){
 
  const load=useCallback(async()=>{
   setError("");
-  const [w,p,t]=await Promise.all([
+  const [w,p,t,o]=await Promise.all([
    fetch("/api/customer/inr-wallet",{cache:"no-store"}),
    fetch("/api/customer/inr-wallet/packages",{cache:"no-store"}),
    fetch("/api/customer/inr-wallet/transactions",{cache:"no-store"}),
+   fetch("/api/customer/inr-wallet/orders",{cache:"no-store"}),
   ]);
-  if(w.status===401||p.status===401||t.status===401){router.replace("/login?next=/wallet");return;}
-  const [wd,pd,td]=await Promise.all([w.json(),p.json(),t.json()]);
-  if(!w.ok||!p.ok||!t.ok)throw new Error(wd.message||pd.message||td.message||"INR Wallet डेटा लोड नहीं हुआ।");
-  setWallet(wd);setPackages(pd);setTransactions(td);
+  if(w.status===401||p.status===401||t.status===401||o.status===401){router.replace("/login?next=/wallet");return;}
+  const [wd,pd,td,od]=await Promise.all([w.json(),p.json(),t.json(),o.json()]);
+  if(!w.ok||!p.ok||!t.ok||!o.ok)throw new Error(wd.message||pd.message||td.message||od.message||"INR Wallet डेटा लोड नहीं हुआ।");
+  setWallet(wd);setPackages(pd);setTransactions(td);setOrders(od);
  },[router]);
 
  useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:"INR Wallet लोड नहीं हुआ।")).finally(()=>setBusy(false));},[load]);
@@ -93,9 +96,11 @@ export default function WalletPage(){
    {error&&<p className="wallet-error" role="alert">{error}</p>}
    {message&&<p className="wallet-success" role="status">{message}</p>}
    <div className="wallet-section-title"><div><p className="wallet-kicker">ADD INR BALANCE</p><h2>Recharge पैकेज</h2></div><span>सभी कीमतें INR में</span></div>
-   {busy?<p>Wallet जानकारी लोड हो रही है…</p>:packages.length===0?<p className="wallet-empty">अभी कोई recharge package उपलब्ध नहीं है। Admin द्वारा INR packages activate होने के बाद यहाँ दिखेंगे।</p>:<div className="wallet-packages">{packages.map(item=><article className="wallet-package" key={item.id}><span className="wallet-coin">₹</span><h3>{item.display_name}</h3><strong>{money(item.amountRupees)}</strong><p>{item.description||"INR consultation wallet recharge"}</p><div className="wallet-price">{money(item.amountRupees)}</div><button disabled={!!active||!sdkReady} onClick={()=>void buy(item)}>{active===item.id?"तैयार हो रहा है…":!sdkReady?"Secure payment लोड हो रहा है…":"Recharge करें"}</button></article>)}</div>}
+   {busy?<p>Wallet जानकारी लोड हो रही है…</p>:packages.length===0?<p className="wallet-empty">अभी कोई recharge package उपलब्ध नहीं है। Admin द्वारा INR packages activate होने के बाद यहाँ दिखेंगे।</p>:<div className="wallet-packages">{packages.map(item=><article className="wallet-package" key={item.id}><span className="wallet-coin">₹</span><h3>{item.display_name}</h3><strong>Recharge amount</strong><p>{item.description||"INR consultation wallet recharge"}</p><div className="wallet-price">{money(item.amountRupees)}</div><button disabled={!!active||!sdkReady} onClick={()=>void buy(item)}>{active===item.id?"तैयार हो रहा है…":!sdkReady?"Secure payment लोड हो रहा है…":"Recharge करें"}</button></article>)}</div>}
    <div className="wallet-notice">Recharge राशि Cashfree की server-side capture verification के बाद ही wallet में credit होगी। Payment pending या uncertain हो तो दोबारा payment न करें; पहले status जाँचें।</div>
    {lastOrderId&&<div className="wallet-orders"><article><div><strong>Recharge status check</strong><span>{lastOrderId}</span><small>Pending या uncertain payment को verify करने के लिए उपयोग करें।</small></div><div className="wallet-order-status"><button disabled={!!active} onClick={()=>void reconcile(lastOrderId)}>{active==="reconcile"?"जाँच हो रही है…":"भुगतान जाँचें"}</button></div></article></div>}
+   <div className="wallet-section-title wallet-orders-title"><div><p className="wallet-kicker">RECHARGE HISTORY</p><h2>Recharge इतिहास</h2></div></div>
+   {orders.length===0?<p className="wallet-empty">अभी कोई recharge order नहीं है।</p>:<div className="wallet-orders">{orders.map(o=><article key={o.id}><div><strong>{o.orderNumber}</strong><span>{money(o.amountRupees)} · {new Date(o.createdAt).toLocaleString("hi-IN")}</span><small>{o.status==="paid"?"Payment verified":o.status==="failed"?"Payment failed":o.status==="needs_reconciliation"?"Payment verification pending":"Payment pending"}</small></div><div className="wallet-order-status"><span data-status={o.status==="paid"?"paid":o.status==="failed"?"failed":"pending"}>{o.status==="paid"?"सफल":o.status==="failed"?"असफल":o.status==="needs_reconciliation"?"जाँच आवश्यक":"लंबित"}</span>{["pending","needs_reconciliation","refund_pending"].includes(o.status)&&<button disabled={!!active} onClick={()=>void reconcile(o.id)}>{active==="reconcile"&&lastOrderId===o.id?"जाँच हो रही है…":"भुगतान जाँचें"}</button>}</div></article>)}</div>}
    <div className="wallet-section-title wallet-orders-title"><div><p className="wallet-kicker">LEDGER</p><h2>Wallet लेन-देन</h2></div></div>
    {transactions.length===0?<p className="wallet-empty">अभी कोई INR Wallet transaction नहीं है।</p>:<div className="wallet-orders">{transactions.map(t=><article key={t.id}><div><strong>{reasonLabel[t.reason]||t.reason}</strong><span>{new Date(t.createdAt).toLocaleString("hi-IN")}</span><small>Balance after transaction: {money(t.balanceAfterRupees)}</small></div><div className="wallet-order-status"><span data-status={t.direction==="credit"?"paid":"pending"}>{t.direction==="credit"?"+":"−"}{money(t.amountRupees)}</span></div></article>)}</div>}
   </section>
