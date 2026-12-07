@@ -31,7 +31,7 @@ export default function EphemerisResearchPage(){
    const data=await response.json();if(!response.ok)throw new Error(data.message??"NASA/JPL data fetch nahi hua.");
    const current=JSON.parse(observations);
    const next=Array.isArray(current)?current.filter((x:any)=>x.source!=="NASA_JPL").concat(data.observation):[data.observation];
-   setObservations(JSON.stringify(next,null,2));setJplVersion("JPL_HORIZONS_CURRENT");setLongitudeType("apparent");
+   setObservations(JSON.stringify(next,null,2));setJplVersion("JPL_HORIZONS_CURRENT");setLongitudeType("apparent");setFrame("tropical");
    setNotice("JPL Horizons se "+data.planetCount+" planetary positions aa gayi hain. Ab IMD/PAC source observations add karein. "+data.provenance);
   }catch(e){setError(e instanceof Error?e.message:"JPL fetch failed");}
   finally{setJplBusy(false);}
