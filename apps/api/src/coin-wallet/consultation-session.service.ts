@@ -64,11 +64,6 @@ export class ConsultationSessionService {
       await client.query(
         "UPDATE bookings SET status='in_progress',updated_at=now() WHERE id=$1 AND status='accepted'",
         [bookingId]);
-      await client.query(
-        `INSERT INTO consultation_session_events(session_id,booking_id,customer_id,event_type,event_key,payload)
-         VALUES($1,$2,$3,'session_started',$4,$5::jsonb) ON CONFLICT(event_key) DO NOTHING`,
-        [session.rows[0].id,bookingId,booking.customer_id,"session:"+session.rows[0].id+":started",
-          JSON.stringify({currency:"INR",pricingMethod:"per_minute",pricePaise:Number(snapshot.pricePaise),consultationMode:booking.consultation_mode})]);
       await client.query("COMMIT");
       return {
         sessionId:session.rows[0].id,bookingId,status:"active",startedAt:session.rows[0].started_at,
