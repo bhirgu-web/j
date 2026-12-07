@@ -32,7 +32,7 @@ export class EphemerisResearchService {
   }
 
   async compare(actorId: string, input: {
-    epochUtc?: unknown; timeScale?: unknown; coordinateOrigin?: unknown;
+    epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown;
     latitude?: unknown; longitude?: unknown; elevationMeters?: unknown;
     locationReferenceId?: unknown; frame?: unknown; ayanamsha?: unknown;
     jplVersion?: unknown; indianVersion?: unknown; observations?: unknown; notes?: unknown;
@@ -49,8 +49,21 @@ export class EphemerisResearchService {
     const topocentric = input.coordinateOrigin === "topocentric";
     const latitude = input.latitude;
     const longitude = input.longitude;
-    if (topocentric && (typeof latitude !== "number" || latitude < -90 || latitude > 90 || typeof longitude !== "number" || longitude < -180 || longitude > 180)) {
-      throw new BadRequestException("Topocentric comparison requires valid latitude and longitude.");
+    if (topocentric && !input.locationReferenceId) {
+      throw new BadRequestException("Topocentric comparison requires a verified birth-place reference.");
+    }
+    let resolvedLatitude: number | null = null;
+    let resolvedLongitude: number | null = null;
+    let resolvedElevation: number | null = null;
+    if (input.locationReferenceId !== undefined) {
+      const place = await this.database.query<{ latitude: number; longitude: number; elevation_meters: number }>(
+        "SELECT latitude,longitude,elevation_meters FROM birth_place_references WHERE id=$1 AND verification_status='verified'",
+        [input.locationReferenceId],
+      );
+      if (!place.rows[0]) throw new BadRequestException("Research location must be an existing verified birth-place reference.");
+      resolvedLatitude = Number(place.rows[0].latitude);
+      resolvedLongitude = Number(place.rows[0].longitude);
+      resolvedElevation = Number(place.rows[0].elevation_meters);
     }
     if (input.locationReferenceId !== undefined && (typeof input.locationReferenceId !== "string" || !/^[0-9a-f-]{36}$/i.test(input.locationReferenceId))) {
       throw new BadRequestException("Location reference ID must be a UUID.");
@@ -95,17 +108,17 @@ export class EphemerisResearchService {
     };
     const saved = await this.database.query<{ id: string; created_at: string }>(
       `INSERT INTO ephemeris_research_comparisons
-        (epoch_utc,time_scale,coordinate_origin,latitude,longitude,elevation_meters,location_reference_id,
+        (epoch_julian_date,time_scale,coordinate_origin,latitude,longitude,elevation_meters,location_reference_id,
          frame,ayanamsha,jpl_ephemeris_id,jpl_ephemeris_version,indian_ephemeris_id,indian_ephemeris_version,
          observations,angular_differences,notes,created_by_user_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'NASA_JPL',$10,'IMD_IAE',$11,$12::jsonb,$13::jsonb,$14,$15)
        RETURNING id,created_at`,
-      [new Date(input.epochUtc),input.timeScale,input.coordinateOrigin,topocentric?latitude:null,topocentric?longitude:null,
-       typeof input.elevationMeters==="number"?input.elevationMeters:null,input.locationReferenceId??null,input.frame,
+      [input.epochJulianDate,input.timeScale,input.coordinateOrigin,topocentric?resolvedLatitude:null,topocentric?resolvedLongitude:null,
+       topocentric?resolvedElevation:null,input.locationReferenceId??null,input.frame,
        input.frame==="sidereal"?String(input.ayanamsha).trim():null,jplVersion,indianVersion,JSON.stringify(payload),
        JSON.stringify(differences),notes,actorId],
     );
-    return { id: saved.rows[0].id, epochUtc: new Date(input.epochUtc).toISOString(), timeScale: input.timeScale,
+    return { id: saved.rows[0].id, epochJulianDate: input.epochJulianDate, timeScale: input.timeScale,
       coordinateOrigin: input.coordinateOrigin, frame: input.frame, ayanamsha: input.frame==="sidereal"?input.ayanamsha:null,
       observations: payload, differences, createdAt: saved.rows[0].created_at,
       calculationPerformed: false, provenanceRequired: true };
@@ -114,7 +127,7 @@ export class EphemerisResearchService {
   async list(actorId?: string, limit = 50) {
     const safeLimit = Number.isInteger(limit) ? Math.min(100, Math.max(1, limit)) : 50;
     const result = await this.database.query(
-      `SELECT id,epoch_utc AS "epochUtc",time_scale AS "timeScale",coordinate_origin AS "coordinateOrigin",
+      `SELECT id,epoch_julian_date AS "epochJulianDate",time_scale AS "timeScale",coordinate_origin AS "coordinateOrigin",
               latitude,longitude,elevation_meters AS "elevationMeters",frame,ayanamsha,
               jpl_ephemeris_version AS "jplVersion",indian_ephemeris_version AS "indianVersion",
               angular_differences AS differences,notes,created_by_user_id AS "createdByUserId",created_at AS "createdAt"
