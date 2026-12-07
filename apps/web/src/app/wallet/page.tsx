@@ -1,7 +1,7 @@
 "use client";
 import "./wallet.css";
 import Script from "next/script";
-import { useCallback,useEffect,useState } from "react";
+import { FormEvent,useCallback,useEffect,useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Wallet={balancePaise:number;balanceRupees:number;currency:"INR"};
@@ -113,7 +113,7 @@ export default function WalletPage(){
   return()=>{alive=false;};
  },[router]);
 
- async function submitExceptionalClaim(e:React.FormEvent<HTMLFormElement>){
+ async function submitExceptionalClaim(e:FormEvent<HTMLFormElement>){
   e.preventDefault();setRefundBusy(true);setRefundMessage("");setError("");
   try{
    const payment=refundSources.capturedRecharges.find(x=>x.paymentId===refundPayment&&x.paymentAttemptId===refundAttempt);
