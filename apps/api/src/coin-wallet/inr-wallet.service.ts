@@ -371,10 +371,11 @@ export class InrWalletService {
          RETURNING id,direction,reason,amount_paise,balance_after_paise,idempotency_key`,
         [wallet.id,input.customerId,String(input.amountPaise),nextBalance.toString(),input.bookingId,input.idempotencyKey],
       );
-      await client.query(
+      const cursorUpdate=await client.query(
         "UPDATE consultation_coin_sessions SET last_billed_at=$1,version=version+1,updated_at=now() WHERE id=$2 AND status='active'",
         [input.billingPeriodEndAt,activeSession.id],
       );
+      if(cursorUpdate.rowCount!==1)throw new ConflictException("INR session billing cursor could not be advanced safely.");
       await client.query("COMMIT");
       return {
         transactionId: inserted.rows[0].id, debitedPaise: input.amountPaise,
