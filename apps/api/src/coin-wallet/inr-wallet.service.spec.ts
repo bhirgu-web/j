@@ -108,3 +108,16 @@ test("invalid paise amount is rejected before database access", async () => {
     /positive integer number of paise/,
   );
 });
+
+test("successful debit signals stop when the remaining balance cannot fund the next minute", async () => {
+  const fixture = makeWalletService(1500);
+  const result = await fixture.service.debitConsultationMinute({
+    customerId: "customer-1", bookingId: "booking-1", amountPaise: 1000,
+    idempotencyKey: "session-1-minute-1",
+  });
+  assert.equal(result.debitedPaise, 1000);
+  assert.equal(result.balanceAfterPaise, 500);
+  assert.equal(result.stopRequired, true);
+  assert.equal(result.stopReason, "balance_insufficient_for_next_minute");
+  assert.equal(fixture.getBalance(), 500);
+});
