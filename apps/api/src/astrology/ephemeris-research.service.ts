@@ -30,7 +30,11 @@ export function parseHorizonsLongitude(responseText: string, bodyName: string): 
   return Number(longitude.toFixed(9));
 }
 
-type Observation = { source: "NASA_JPL" | "IMD_IAE"; version: string; referenceUrl: string; planets: Record<string, number> };
+type Observation = {
+  source: "NASA_JPL" | "IMD_IAE"; version: string; referenceUrl: string; planets: Record<string, number>;
+  epochJulianDate?: number; timeScale?: string; coordinateOrigin?: string; locationReferenceId?: string;
+  frame?: string; longitudeType?: string;
+};
 
 function normalizeLongitude(value: unknown, name: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value >= 360) {
@@ -207,6 +211,8 @@ export class EphemerisResearchService {
       let reference: URL;
       try { reference = new URL(source.referenceUrl); } catch { throw new BadRequestException("Each source observation requires its original evidence URL."); }
       if (reference.protocol !== "https:") throw new BadRequestException("Source evidence URLs must use HTTPS.");
+      const allowedHosts = source.source === "NASA_JPL" ? ["ssd.jpl.nasa.gov"] : ["mausam.imd.gov.in","packolkata.imd.gov.in"];
+      if (!allowedHosts.includes(reference.hostname.toLowerCase())) throw new BadRequestException("Source evidence must link to the official JPL or IMD/PAC domain.");
     }
     const normalizePlanets = (source: Observation) => {
       if (!source.planets || typeof source.planets !== "object" || Array.isArray(source.planets)) throw new BadRequestException("Each source must provide a planet-longitude map.");
