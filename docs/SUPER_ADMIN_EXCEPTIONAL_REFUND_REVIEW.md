@@ -35,10 +35,10 @@ Before any execution implementation:
 ## Not yet implemented
 
 - Customer-facing exceptional claim submission.
-- Admin escalation/intake UI and API.
-- Super Admin queue/detail/decision API and UI.
+- Admin escalation UI (the authenticated Admin API intake endpoint exists).
+- Super Admin API queue/decision endpoints and the dedicated Super Admin review page are implemented in source.
 - Gateway refund execution adapters and reconciliation.
 - Pandit/platform/tax accounting treatment for an approved spent-consultation exception.
 - End-to-end tests and production migration.
 
-No production database migration, provider call or deployment is performed by this change.
+No production database migration, provider call or deployment is performed by this change. The new API and page still require CI validation.
