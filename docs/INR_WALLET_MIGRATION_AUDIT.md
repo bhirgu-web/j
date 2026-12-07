@@ -109,3 +109,13 @@ These are source changes only. The INR wallet recharge order route does not yet 
 - Validation tests cover paise precision, duration, pricing method and consultation mode.
 - **Important:** This is pricing configuration only. Booking creation still has legacy coin dependencies; INR booking snapshots, customer price display, wallet debit, fixed-duration upfront debit, session entitlement and disconnect handling are not wired. Do not activate rates for production consultation billing until those replacement paths and regression tests are complete.
 
+## Customer INR Wallet experience
+
+- Replaced the customer `/wallet` page's Coins balance, coin packages and coin-ledger presentation with INR Wallet balance, INR recharge packages and INR transaction history.
+- Added same-origin customer API proxy routes under `/api/customer/inr-wallet`; mutating requests require same-origin validation and the existing customer session cookie.
+- Recharge creates an INR top-up order with an idempotency key, then requests the Cashfree INR checkout session. Return URLs use `inr_order_id` and trigger server-side reconciliation.
+- The customer can explicitly reconcile an uncertain recharge; the UI warns against paying again while payment status is pending/unknown.
+- Only Cashfree-verified capture can credit the wallet. UI does not expose Coins or coin purchase values.
+- **Not live:** no credentials, public callback URLs, production webhook secret, database deployment, sandbox/production E2E, or deployment has been configured. Admin must create and activate packages first.
+- Legacy booking/session billing and old coin API paths still exist for controlled migration. Do not claim the full consultation product has switched to INR until booking snapshots, actual wallet debit, fixed-duration debit and call/session enforcement are connected and tested.
+
