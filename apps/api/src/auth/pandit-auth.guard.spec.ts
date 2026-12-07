@@ -22,3 +22,15 @@ test("Pandit guard rejects mixed-role sessions even when one role is Pandit", as
 test("Pandit guard rejects a non-Pandit audience even when the role is Pandit", async () => {
   await assert.rejects(guardFor({ id: "p1", session_audience: "customer", roles: ["pandit"] })(), ForbiddenException);
 });
+
+test("Professional guard accepts a Jyotishi-audience session with exactly the Jyotishi role", async () => {
+  assert.equal(await guardFor({ id: "j1", session_audience: "jyotishi", roles: ["jyotishi"] })(), true);
+});
+
+test("Professional guard rejects a Jyotishi role using a Pandit audience", async () => {
+  await assert.rejects(guardFor({ id: "j1", session_audience: "pandit", roles: ["jyotishi"] })(), ForbiddenException);
+});
+
+test("Professional guard rejects mixed Jyotishi roles", async () => {
+  await assert.rejects(guardFor({ id: "j1", session_audience: "jyotishi", roles: ["jyotishi", "customer"] })(), ForbiddenException);
+});
