@@ -40,7 +40,7 @@ export class InrWalletPackageAdminService {
       values.display_name = name;
     }
     if (!partial || input.description !== undefined) {
-      const description = input.description === null || input.description === ""
+      const description = input.description === undefined || input.description === null || input.description === ""
         ? null : typeof input.description === "string" ? input.description.trim() : undefined;
       if (description === undefined || (description !== null && description.length > 500)) {
         throw new BadRequestException("Description must be text up to 500 characters.");
