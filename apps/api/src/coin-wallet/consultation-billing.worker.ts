@@ -26,7 +26,7 @@ export class ConsultationBillingWorker implements OnModuleInit,OnModuleDestroy {
     try{await this.processDueSessions();}catch(error){console.error("INR consultation billing worker cycle failed",error);}finally{this.running=false;}
   }
 
-  private async stopForInsufficientBalance(session:ActiveInrSession,reason:"balance_exhausted"|"billing_configuration_error",payload:Record<string,unknown>){
+  private async stopForInsufficientBalance(session:ActiveInrSession,reason:"balance_exhausted"|"technical_failure",payload:Record<string,unknown>){
     const client=await this.db.getPool().connect();
     try{
       await client.query("BEGIN");
@@ -74,7 +74,7 @@ export class ConsultationBillingWorker implements OnModuleInit,OnModuleDestroy {
         const amountPaise=Number(snapshot?.pricePaise);
         if(snapshot?.currency!=="INR"||pricingMethod!=="per_minute"||
            !Number.isSafeInteger(amountPaise)||amountPaise<=0){
-          if(await this.stopForInsufficientBalance(session,"billing_configuration_error",{reason:"invalid_or_unsupported_inr_snapshot"}))stopped++;
+          if(await this.stopForInsufficientBalance(session,"technical_failure",{reason:"invalid_or_unsupported_inr_snapshot"}))stopped++;
           continue;
         }
         if(!session.last_billed_at)continue;
