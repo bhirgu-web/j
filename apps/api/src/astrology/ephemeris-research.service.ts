@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 
@@ -269,6 +270,103 @@ export class EphemerisResearchService {
       coordinateOrigin: input.coordinateOrigin, frame: input.frame, longitudeType: input.longitudeType, ayanamsha: input.frame==="sidereal"?input.ayanamsha:null,
       observations: payload, differences, createdAt: saved.rows[0].created_at,
       calculationPerformed: false, provenanceRequired: true };
+  }
+
+
+  async createIndianSourceImport(actorId: string, input: {
+    edition?: unknown; referenceUrl?: unknown; sourceFileName?: unknown; sourceExcerpt?: unknown;
+    sourcePage?: unknown; sourceTable?: unknown; epochJulianDate?: unknown; timeScale?: unknown;
+    coordinateOrigin?: unknown; frame?: unknown; referenceEpoch?: unknown; longitudeType?: unknown;
+    ayanamsha?: unknown; planets?: unknown; notes?: unknown;
+  }) {
+    const edition = typeof input.edition === "string" ? input.edition.trim() : "";
+    if (!/^IAE-(19|20)\\d{2}$/.test(edition)) throw new BadRequestException("Use an edition such as IAE-2027.");
+    let reference: URL;
+    try { reference = new URL(String(input.referenceUrl ?? "")); } catch { throw new BadRequestException("Official IMD/PAC publication URL is required."); }
+    if (reference.protocol !== "https:" || !["mausam.imd.gov.in","packolkata.imd.gov.in"].includes(reference.hostname.toLowerCase())) {
+      throw new BadRequestException("Source evidence must link to the official IMD/PAC HTTPS domain.");
+    }
+    const sourceFileName = typeof input.sourceFileName === "string" ? input.sourceFileName.trim() : "";
+    if (!sourceFileName || sourceFileName.length > 200 || /[\\/\\\\]/.test(sourceFileName)) throw new BadRequestException("Enter the official publication file name (without a path).");
+    const sourceExcerpt = typeof input.sourceExcerpt === "string" ? input.sourceExcerpt.trim() : "";
+    if (sourceExcerpt.length < 30 || sourceExcerpt.length > 12000) throw new BadRequestException("Paste a 30–12,000 character excerpt from the printed source table, including its headings.");
+    const sourcePage = Number(input.sourcePage);
+    if (!Number.isInteger(sourcePage) || sourcePage < 1 || sourcePage > 1000) throw new BadRequestException("Printed source page must be between 1 and 1000.");
+    const sourceTable = typeof input.sourceTable === "string" ? input.sourceTable.trim() : "";
+    if (sourceTable.length < 5 || sourceTable.length > 200) throw new BadRequestException("Enter the exact printed table heading.");
+    const epochJulianDate = Number(input.epochJulianDate);
+    if (!Number.isFinite(epochJulianDate) || epochJulianDate < 1000000 || epochJulianDate > 3000000) throw new BadRequestException("A valid Julian Date (JD) epoch is required.");
+    if (input.timeScale !== "TT" || input.coordinateOrigin !== "geocentric" || input.referenceEpoch !== "J2000.5") {
+      throw new BadRequestException("The IMD/PAC IAE import must use its documented TT time argument, geocentric origin and J2000.5 standard reference epoch.");
+    }
+    if (!["tropical","sidereal"].includes(String(input.frame))) throw new BadRequestException("Select the frame explicitly from the printed table notes.");
+    if (!["apparent","astrometric","geometric"].includes(String(input.longitudeType))) throw new BadRequestException("Select the longitude convention explicitly from the printed table notes.");
+    const ayanamsha = typeof input.ayanamsha === "string" ? input.ayanamsha.trim() : "";
+    if (input.frame === "sidereal" && ayanamsha.length < 2) throw new BadRequestException("A sidereal table must name its ayanamsha.");
+    if (ayanamsha.length > 80) throw new BadRequestException("Ayanamsha label is too long.");
+    if (!input.planets || typeof input.planets !== "object" || Array.isArray(input.planets)) throw new BadRequestException("Planetary longitude JSON is required.");
+    const planets: Record<string,number> = {};
+    for (const [body,value] of Object.entries(input.planets as Record<string,unknown>)) {
+      if (!PLANETS.has(body) || planets[body] !== undefined) throw new BadRequestException("Unsupported or duplicate planetary body.");
+      planets[body] = normalizeLongitude(value,body);
+    }
+    if (Object.keys(planets).length < 1 || Object.keys(planets).length > 10) throw new BadRequestException("Import between 1 and 10 planetary longitudes.");
+    const notes = typeof input.notes === "string" ? input.notes.trim() : "";
+    if (notes.length > 4000) throw new BadRequestException("Research notes must be 4000 characters or fewer.");
+    const excerptHash = createHash("sha256").update(sourceExcerpt,"utf8").digest("hex");
+    const saved = await this.database.query<{id:string;status:string;source_excerpt_sha256:string;created_at:string}>(
+      `INSERT INTO ephemeris_indian_source_imports
+        (edition,reference_url,source_file_name,source_excerpt,source_excerpt_sha256,source_page,source_table,
+         epoch_julian_date,time_scale,coordinate_origin,frame,reference_epoch,longitude_type,ayanamsha,planets,notes,submitted_by_user_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'TT','geocentric',$9,'J2000.5',$10,$11,$12::jsonb,$13,$14)
+       RETURNING id,status,source_excerpt_sha256,created_at`,
+      [edition,reference.toString(),sourceFileName,sourceExcerpt,excerptHash,sourcePage,sourceTable,epochJulianDate,
+       input.frame,input.longitudeType,input.frame==="sidereal"?ayanamsha:null,JSON.stringify(planets),notes,actorId],
+    );
+    await this.database.query(
+      "INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'research.iae_source_import_submitted','ephemeris_indian_source_import',$2,$3)",
+      [actorId,saved.rows[0].id,JSON.stringify({edition,sourcePage,sourceTable,epochJulianDate,sourceExcerptSha256:excerptHash})],
+    );
+    return { ...saved.rows[0], edition, epochJulianDate, sourcePage, sourceTable, planets, verificationRequired:true };
+  }
+
+  async listIndianSourceImports(verifiedOnly = false, limit = 100) {
+    const safeLimit = Number.isInteger(limit) ? Math.min(200,Math.max(1,limit)) : 100;
+    const result = await this.database.query(
+      `SELECT id,edition,reference_url AS "referenceUrl",source_file_name AS "sourceFileName",
+              source_excerpt AS "sourceExcerpt",source_excerpt_sha256 AS "sourceExcerptSha256",
+              source_page AS "sourcePage",source_table AS "sourceTable",epoch_julian_date AS "epochJulianDate",
+              time_scale AS "timeScale",coordinate_origin AS "coordinateOrigin",frame,reference_epoch AS "referenceEpoch",
+              longitude_type AS "longitudeType",ayanamsha,planets,notes,status,submitted_by_user_id AS "submittedByUserId",
+              verified_by_user_id AS "verifiedByUserId",verified_at AS "verifiedAt",review_notes AS "reviewNotes",created_at AS "createdAt"
+         FROM ephemeris_indian_source_imports
+        ${verifiedOnly ? "WHERE status='verified'" : ""}
+        ORDER BY created_at DESC LIMIT $1`,
+      [safeLimit],
+    );
+    return result.rows;
+  }
+
+  async verifyIndianSourceImport(actorId: string, id: string, reviewNotes: unknown) {
+    if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      throw new BadRequestException("A valid source import ID is required.");
+    }
+    if (typeof reviewNotes !== "string" || reviewNotes.trim().length < 20 || reviewNotes.trim().length > 2000) {
+      throw new BadRequestException("Verification notes must be 20–2000 characters and explain the source check.");
+    }
+    const updated = await this.database.query<{id:string;edition:string;source_page:number;source_table:string}>(
+      `UPDATE ephemeris_indian_source_imports
+          SET status='verified',verified_by_user_id=$2,verified_at=now(),review_notes=$3
+        WHERE id=$1 AND status='pending_review'
+        RETURNING id,edition,source_page,source_table`,
+      [id,actorId,reviewNotes.trim()],
+    );
+    if (!updated.rows[0]) throw new BadRequestException("Only a pending IAE source import can be verified.");
+    await this.database.query(
+      "INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'research.iae_source_import_verified','ephemeris_indian_source_import',$2,$3)",
+      [actorId,id,JSON.stringify({edition:updated.rows[0].edition,sourcePage:updated.rows[0].source_page,sourceTable:updated.rows[0].source_table})],
+    );
+    return { ...updated.rows[0], status:"verified" };
   }
 
   async list(actorId?: string, limit = 50) {
