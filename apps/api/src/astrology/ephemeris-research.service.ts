@@ -149,7 +149,7 @@ export class EphemerisResearchService {
   async compare(actorId: string, input: {
     epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown;
     latitude?: unknown; longitude?: unknown; elevationMeters?: unknown;
-    locationReferenceId?: unknown; frame?: unknown; longitudeType?: unknown; ayanamsha?: unknown;
+    locationReferenceId?: unknown; frame?: unknown; referenceEpoch?: unknown; longitudeType?: unknown; ayanamsha?: unknown;
     jplVersion?: unknown; indianVersion?: unknown; observations?: unknown; notes?: unknown;
   }) {
     if (typeof input.epochJulianDate !== "number" || !Number.isFinite(input.epochJulianDate) || input.epochJulianDate < 1000000 || input.epochJulianDate > 3000000) {
