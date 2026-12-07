@@ -69,7 +69,7 @@ export class ConsultationBookingService {
           scheduled_at,customer_timezone,amount_paise,currency,customer_notes,
           consultation_mode,inr_rate_id,inr_rate_snapshot,minimum_start_balance_coins,
           coin_rate_id,coin_rate_snapshot
-        ) VALUES($1,$2,$3,$4,'requested','online',$5,$6,0,'INR',$7,$8,$9,$10::jsonb,0,NULL,NULL)
+        ) VALUES($1,$2,$3,$4,'requested','online',$5,$6,0,'INR',$7,$8,$9,$10::jsonb,NULL,NULL,NULL)
         RETURNING id,booking_number,status,service_id,pandit_profile_id,consultation_mode,scheduled_at,created_at`,
         [bookingNumber,customerId,panditId,serviceId,scheduledAt,timezone,notes||null,mode,selected.id,JSON.stringify(snapshot)]);
       const row=created.rows[0];
