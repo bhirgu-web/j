@@ -1,126 +1,84 @@
-# Refund, Dispute and Pandit Settlement Reversal Design — Phase 1
+# INR Refund, Dispute and Pandit Settlement Reversal Design — Phase 1
 
-## Status and boundary
+## Approved payment direction
 
-This is a policy-neutral engineering design proposal. It does not authorize a refund, reverse a settlement, move money, debit a Pandit's future earnings, or determine a customer entitlement. The owner must approve the business/accounting decisions in the final section before monetary workflows are implemented.
+The owner has rejected the Coins / wallet model. Karma Phal Jyotish is INR-only. The canonical policy is `docs/INR_ONLY_PAYMENTS_AND_REFUNDS.md`.
 
-Target branch: `feature/theme-cms-foundation`.
-Current finance foundation: migrations `0025` and `0026`; manual settlement only. No live payout is implemented.
+- No coin top-ups, coin wallet, coin refunds, coin clawbacks or coin valuation.
+- Refunds must use the same provider and original payment lineage that captured the INR payment: Cashfree-to-Cashfree; Razorpay-to-Razorpay.
+- Never refund through the other gateway, even if it is currently the primary provider.
+- Pending/unknown captures must be reconciled with the original provider before refund.
+- A provider-accepted refund remains pending until provider confirmation/reconciliation.
+- Refund amount is capped by the confirmed captured INR amount; pending plus successful refund reservations cannot exceed capture.
+- Provider outage does not authorize switching refund providers. Keep the refund pending and reconcile/retry the original provider.
 
-## Current schema observations
+## Refund workflow still requiring implementation
 
-- `payments` already includes `refund_pending`, `partially_refunded`, `refunded`, and `needs_reconciliation` states.
-- `payment_refunds` records provider, payment/attempt, amount, provider refund ID, status, reason and idempotency key.
-- `coin_transactions.reason` includes `refund` and `reversal`, but no approved policy determines how many coins may be reversed after some coins have been spent.
-- Pandit earning entries and settlement batches have a `reversed` status, but no compensating-entry relation or reversal API.
-- Migration `0026` protects paid settlement batches/lines and settled/reversed earning entries from mutation. Preserve this immutability.
+The existing `payments` and `payment_refunds` schema fields are not proof of an operational refund API or provider adapter. Implementation must include:
+1. Authenticated, permission-protected refund preparation and approval.
+2. Original payment/provider/attempt lineage validation.
+3. Idempotent provider-specific refund request.
+4. Webhook and reconciliation handling for pending, succeeded, failed and ambiguous outcomes.
+5. Partial/full refund amount accounting in paise and INR.
+6. Customer-visible refund status and audit trail.
+7. Tests for duplicate requests, duplicate/out-of-order webhooks, provider timeouts, partial refunds and captured-amount caps.
 
-These are schema capabilities, not proof that refund provider execution, webhook reconciliation, customer wallet clawback, dispute handling, or settlement reversal workflows are operational.
+No refund is marked complete until the original provider confirms it.
 
-## Keep four accounting events separate
+## Customer refund entitlement remains undecided
 
-### 1. Customer payment refund (INR)
+Same-provider routing is approved, but the business rules deciding *whether* and *how much* to refund still require owner approval:
+- customer cancellation and timing;
+- Pandit cancellation/no-show;
+- customer no-show;
+- technical failure, disconnect or service not delivered;
+- partial consultation/session and minimum charge;
+- duplicate payment;
+- evidence, dispute window and escalation;
+- who approves each refund amount and any maker-checker thresholds.
 
-A refund returns some/all captured INR to the original customer payment through the same provider/payment lineage. It is not a Pandit settlement reversal and must not directly alter a Pandit's earning row.
+Do not invent these rules or automatically refund based only on a booking status.
 
-Required controls:
-- Only a captured payment can be refunded; never refund a pending/unknown payment until provider reconciliation confirms capture.
-- Sum of successful plus pending refund reservations must not exceed captured amount.
-- Each refund request has a unique idempotency key and provider refund ID when available.
-- Provider response/webhook is authoritative for processed/failed state; a request accepted by provider remains pending until confirmed.
-- Reconcile out-of-order/duplicate webhook events and unknown outcomes before retry.
-- Customer payment state is derived from captured amount and confirmed refunds: captured, partially_refunded, refunded, or needs_reconciliation.
-- Refund reason, actor, approver, amount, currency, provider, payment attempt, provider reference and timestamps are audited. Never store card/UPI secrets.
+## Pandit earning adjustment before settlement
 
-### 2. Coin wallet top-up refund / coin reversal
+- Hold disputed, incomplete or reconciliation-required earning entries.
+- Exclude held entries from new settlement drafts.
+- If a draft/submitted batch contains an affected entry, prevent approval/payment until the case is resolved; do not silently remove submitted lines.
+- The exact financial effect of a customer refund on Pandit earnings, platform commission and taxes remains a separate owner/accounting decision.
+- Keep original source facts immutable and record any approved adjustment as a separate audited entry.
 
-The customer paid INR for a coin package; coins may already have been spent across multiple Pandit consultations. A refund policy must decide how to handle unused and already-spent coins.
+## Pandit settlement reversal after payment
 
-Possible policy models (owner decision required):
-- **Unused-balance-only:** refund only the unspent coin value; reverse no more coins than the wallet's available balance.
-- **Full package refund with clawback:** refund full INR and create a negative coin liability/collection workflow for already-spent coins. The present wallet schema forbids negative balances, so this requires a separately approved debt/receivable model; do not force a negative wallet.
-- **Usage-adjusted refund:** calculate refund from a formally approved package allocation and consumed-coin valuation method. This requires an accounting valuation policy and cannot be inferred from the package price.
+A paid settlement batch and its lines remain immutable. Never change its amount, delete lines or flip its status to `reversed` as a shortcut.
 
-Until selected, do not auto-refund top-ups or silently debit coins. Any coin adjustment must be an append-only ledger transaction, reference the original purchase/payment and refund, be idempotent, and be reflected in the wallet balance atomically. A refund request must be held for manual review if the policy cannot determine the amount.
+A later recovery must:
+- create a separate reversal/recovery case linked to the original paid batch and earning entries;
+- record reason, evidence, amount, requester, reviewer and status;
+- enforce maker-checker;
+- distinguish actual external repayment, approved future-settlement offset and write-off;
+- mark funds recovered only after the actual recovery is evidenced;
+- use append-only compensating records without editing the original paid history.
 
-### 3. Pandit earning adjustment (before settlement)
-
-A consultation dispute, refund, cancellation, no-show or technical failure may affect whether an earning is eligible. The owner must define which events qualify and how partial service is treated.
-
-Policy-neutral engineering behavior:
-- Place the affected earning entry on hold with a reason and case reference; do not delete or overwrite source facts.
-- Exclude held/disputed/reconciliation-required entries from new settlement drafts.
-- If a draft already includes the entry, lock the batch and prevent approval/payment until the case is resolved; do not silently remove the line from a submitted/approved batch.
-- Resolution creates an audited decision: release hold, void eligibility with a reason, or create an approved adjustment record. The exact financial effect is owner policy.
-
-### 4. Pandit settlement reversal (after settlement marked paid)
-
-A paid batch represents an externally completed payment and is immutable. Never change its amount, delete its lines, or flip it to `reversed` as a status-only shortcut.
-
-Proposed compensating model:
-- Keep the original paid batch and lines unchanged.
-- Create a separate reversal case referencing the original batch and the affected earning entries.
-- Record the reason, evidence/reference, requested amount, currency, requester, reviewer, approval, timestamps and status.
-- Require maker-checker: requester/preparer cannot approve their own reversal.
-- Record the actual recovery method/reference separately: external repayment, approved offset against a future settlement, or write-off. These methods have different accounting implications and require owner approval.
-- If recovery is not yet completed, show it as outstanding/recovery-pending; do not mark cash recovered merely because an offset was proposed.
-- Any future offset must be explicit, approved, traceable to a later settlement, and must not edit the original paid batch.
-- Use append-only debit/credit adjustment entries or a dedicated reversal ledger with foreign keys to original source records. Do not repurpose the existing `reversed` enum without a defined state machine and migration.
-
-## Dispute and case workflow proposal
-
-Suggested case states: `opened` → `under_review` → one of `released`, `adjustment_approved`, `refund_approved`, `rejected`, `recovery_pending`, `closed`.
-
-- A case may concern a customer payment, coin purchase, booking/session, earning entry, or paid settlement.
-- One case has an immutable event history; status transitions require actor, permission and reason.
-- Opening a case can apply a temporary hold to affected *unpaid* earning rows and prevent new settlement allocation.
-- Opening a case must not automatically refund a customer, claw back coins, or reverse a paid Pandit settlement.
-- A paid settlement is never frozen by mutating it; a recovery case is opened against it.
-- Provide customer/admin support escalation and a Pandit-visible neutral status where appropriate. Do not expose internal evidence or another user's private information.
-- All mutations are idempotent and transactionally lock the case plus affected payment/earning/settlement rows.
-
-## Permissions and maker-checker proposal
-
-Separate permissions rather than one broad finance-admin role:
-- `refund:read`, `refund:prepare`, `refund:approve`, `refund:record`
-- `finance:dispute_read`, `finance:dispute_resolve`
-- `finance:reversal_prepare`, `finance:reversal_approve`, `finance:recovery_record`
-
-Require distinct actors for preparation and approval of refunds above an owner-defined threshold, all Pandit settlement reversals, and manual write-offs. Thresholds and role assignment require owner approval. Provider webhook handlers are system actors and must not be treated as human approvers.
+The recovery method, thresholds, role assignments and tax treatment require owner/accounting approval.
 
 ## Mandatory invariants
 
-1. No refund total exceeds the confirmed captured amount.
-2. No refund is executed against an unresolved/unknown capture.
-3. Duplicate API calls/webhooks cannot create duplicate refunds, coin adjustments, earning adjustments or recovery entries.
-4. Coin balances never become negative under the current wallet contract.
-5. No disputed/held/reconciliation-required earning is newly allocated or paid.
-6. Paid settlement history is immutable; recovery uses separate compensating records.
-7. No refund/reversal changes a consultation's historical coin debits or rate snapshot.
-8. All manual decisions include actor, reason, timestamps, idempotency and audit trail.
-9. Provider refund status is reconciled before marking customer money returned.
-10. No bank transfer or Pandit payout is executed by this workflow in Phase 1.
+1. All customer payment/refund amounts are INR integer paise.
+2. A refund always uses the original captured payment's provider and payment lineage.
+3. No refund exceeds confirmed captured amount.
+4. No refund is executed against an unresolved capture.
+5. Provider acceptance is not equivalent to completed refund.
+6. Duplicate API calls/webhooks cannot create duplicate refunds or adjustments.
+7. Refunds do not silently rewrite Pandit earnings or paid settlements.
+8. Paid settlement history is immutable; recoveries use separate compensating records.
+9. Every manual decision records actor, reason, timestamp, idempotency and audit trail.
+10. No automatic Pandit payout is enabled in Phase 1.
 
-## Owner decisions required before implementation
+## Safe implementation order
 
-Please approve or define each item; engineering must not guess:
-
-1. **Coin top-up refund model:** unused-balance-only, full refund with separate recoverable debt, or usage-adjusted refund.
-2. **Customer consultation refund eligibility:** no-show, customer cancellation, Pandit cancellation, technical failure, short/partial session, duplicate charge, service not delivered.
-3. **Partial-session valuation:** whether time/coins consumed, a minimum charge, or another method determines the refundable portion.
-4. **Pandit earning treatment:** whether each case holds, reduces, voids or preserves an earning; how platform commission and taxes are adjusted.
-5. **After-payment recovery:** external repayment, offset from future settlements, write-off, or combinations; who bears unrecoverable amounts.
-6. **Approval thresholds and roles:** which refund amounts require second approval; who may open, approve, record and close cases.
-7. **Evidence and time limits:** customer/Pandit dispute window, evidence requirements, response deadlines and escalation.
-8. **Provider refund operating policy:** Cashfree/Razorpay provider-specific restrictions, supported refund windows, and manual reconciliation owner.
-9. **Accounting/tax review:** GST/TDS and credit-note treatment confirmed by a qualified accountant/legal adviser.
-
-## Safe next implementation sequence after approval
-
-1. Finalize the written owner policy and have accounting/legal review where applicable.
-2. Add a dispute/refund case ledger and state-transition model without changing existing paid rows.
-3. Add payment refund request + provider adapter/reconciliation only after merchant credentials and sandbox tests are approved.
-4. Add coin wallet adjustments only for the selected top-up policy.
-5. Add earning holds/adjustments and settlement recovery/offset entries with maker-checker.
-6. Add full lifecycle, concurrency, duplicate webhook, partial refund, cross-customer/Pandit isolation and immutable-history tests.
-7. Run migrations and full CI; then sandbox E2E. Live execution remains separately disabled until explicitly approved.
+1. Approve the remaining customer refund-entitlement and partial-consultation rules.
+2. Audit and replace coin-dependent consultation pricing/booking/session billing with an INR-priced flow.
+3. Implement same-provider refund API, provider adapters, webhook reconciliation and customer status.
+4. Implement Pandit earning holds/adjustments and settlement recovery with maker-checker.
+5. Add lifecycle, concurrency, cross-user isolation and immutable-history tests.
+6. Run full CI and provider sandbox E2E. Keep live payment/refund execution disabled until explicit production approval.
