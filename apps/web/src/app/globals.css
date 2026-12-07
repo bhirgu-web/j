@@ -270,6 +270,6 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .cms-submenu a { display:block; padding:9px 12px; white-space:nowrap; }
 .cms-nav-item:hover .cms-submenu, .cms-nav-item:focus-within .cms-submenu { display:block; }
 @media (max-width:760px) {
-  .cms-submenu { position:static; min-width:0; box-shadow:none; }
+  .cms-submenu { display:block; position:static; min-width:0; box-shadow:none; }
   .cms-nav-item { flex-wrap:wrap; }
 }
