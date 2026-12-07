@@ -2,83 +2,72 @@
 
 ## Approved financial direction
 
-Karma Phal Jyotish is **INR-only**. The owner has rejected the Coins / wallet model. See `docs/INR_ONLY_PAYMENTS_AND_REFUNDS.md` for the canonical payment and refund rules.
+Karma Phal Jyotish is INR-only. The Coins / wallet model is rejected. See `docs/INR_ONLY_PAYMENTS_AND_REFUNDS.md` for canonical payment, consultation pricing and same-provider refund rules.
 
-- Customer pays the platform directly in INR for each paid service/consultation/product.
-- Free Basic Kundli and Short Kundli remain free at launch.
-- Cashfree is primary and Razorpay is backup; the customer does not select a gateway.
-- A refund must be sent through the same provider and original payment lineage that captured the payment.
-- No coin wallet, coin top-ups, coin conversion, coin rates, coin billing or coin-based Pandit earning calculations are approved.
-- Phase 1 Pandit settlements remain manually reviewed/approved. No instant split payout or automatic bank transfer is promised.
+- Customer pays platform directly in INR for every paid service/consultation/product.
+- Basic Kundli and Short Kundli remain free at launch.
+- Cashfree primary, Razorpay backup; customer does not choose gateway.
+- Refund always uses same provider and original payment lineage.
+- No coin wallet, top-ups, conversion, coin rates, coin billing or coin-based Pandit earning calculations.
+- Pandit settlements are manually reviewed/approved in Phase 1; no instant split payout or automatic bank transfer.
+
+## Consultation pricing
+
+Two INR consultation methods are approved:
+1. Per-minute INR pricing, based on actual billable consultation duration under a configured rule.
+2. One fixed INR price for one fixed, explicitly displayed duration.
+
+Admin configures price and method per service/mode and optional Pandit override. Booking/payment stores an immutable snapshot. Do not enable paid consultation until the payment and session enforcement implementation is ready.
+
+Still undecided: per-minute collection timing (prepaid blocks vs postpaid elapsed billing), rounding/grace/minimum, extension, fixed-duration end behavior, unused time, early disconnect, cancellation/no-show, technical failure and partial-session refund rules. Do not infer these or reuse legacy coin billing units.
 
 ## Accounting boundaries
 
-1. **Customer payments and refunds**
-   - Store INR amounts as integer paise and currency as INR.
-   - Preserve original payment, gateway, provider order/payment IDs and captured amount.
-   - Refunds must reference the original captured payment and use the same gateway. Pending/unknown payments must be reconciled before refund.
-   - Pending plus successful refund reservations cannot exceed the confirmed captured amount.
-   - Provider acceptance is not final completion; reconcile provider status before marking refunded.
+1. **Customer payments/refunds**
+   - Store INR integer paise.
+   - Preserve original payment/provider/order/payment IDs and captured amount.
+   - Refund through original provider only; reconcile pending/unknown capture first.
+   - Pending plus successful refund reservations cannot exceed confirmed capture.
+   - Provider acceptance is not final completion; reconcile before marking refunded.
 
 2. **Consultation revenue**
-   - Paid consultation must have an explicit Admin-configured INR price and approved charging basis before checkout is enabled.
-   - Preserve the INR price/rate snapshot on the booking/payment.
-   - Do not derive INR revenue from legacy coin package or coin debit data.
-   - Charging basis (fixed, per-minute or other), minimum charge, partial-session calculation, cancellation/no-show and technical-failure rules remain owner decisions. Do not infer them from legacy coin rates.
+   - Paid consultation requires Admin-configured INR method/price and immutable booking/payment snapshot.
+   - Never derive revenue from legacy coin packages/debits.
+   - Only completed, eligible services enter earning calculations under approved policy.
 
 3. **Pandit earnings**
-   - Create an immutable, auditable earning entry only after a consultation is conclusively completed and eligible for settlement.
-   - Each entry must reference the booking, session, captured INR payment and approved INR price snapshot.
-   - Pending, disputed, refunded, cancelled or reconciliation-required sessions must not become payable automatically.
-   - Pandit share, platform commission, deductions and taxes remain configurable business rules and must not be hardcoded; obtain accounting/legal review for GST/TDS.
+   - Immutable auditable earning entry references booking, session, captured INR payment and approved price snapshot.
+   - Pending, disputed, refunded, cancelled or reconciliation-required sessions are not automatically payable.
+   - Pandit share, commission, deductions and taxes require explicit business/accounting decisions; no hardcoding.
 
 4. **Settlement ledger**
-   - Track settlement batches separately from earnings.
-   - Each batch has a unique reference, Pandit, currency INR, amount in paise, covered earning-entry IDs, status, reviewer/approver, timestamps and sanitized payment reference metadata.
-   - Suggested statuses: draft, pending_review, approved, paid, rejected, reversed.
-   - A settlement cannot be marked paid without an authorized admin action and recorded external payment reference.
-   - Repeated approval/payment requests must be idempotent.
-   - Never edit or delete paid ledger entries; use separate compensating reversal/recovery records with an audit reason.
+   - Separate settlement batches with unique reference, Pandit, INR amount in paise, earning IDs, status, reviewer/approver, timestamps and sanitized payment reference.
+   - Maker-checker enforced; repeated transitions idempotent.
+   - Paid batch/lines immutable; later recovery uses separate compensating records.
+   - Mark paid only after external payment is made and reference recorded by authorized operator.
 
 ## Required safeguards
 
-- Finance access is RBAC-protected; Pandits see only their own earnings and settlement history.
-- Separate permissions for viewing finance, preparing settlements, approving settlements and recording payment completion.
-- Maker-checker: the person who prepares a settlement cannot approve that same batch.
-- Require a reason for rejection, adjustment, reversal or manual override.
-- Record every state transition in the audit log without storing bank credentials or sensitive account data in general logs.
-- No automated bank transfer, UPI payout or third-party payout API in Phase 1.
+- RBAC-protected finance; Pandits see only their own statements.
+- Separate view/prepare/approve/record-payment permissions.
+- Maker-checker; reasons and audit events for rejection/adjustment/reversal.
+- No sensitive bank credentials in logs/email.
+- No automated payout integration in Phase 1.
 
-## Owner decisions still required — do not guess
+## Owner decisions still required
 
-- Consultation charging basis, billing granularity, minimum charge and price overrides by service/mode/Pandit.
-- Pandit share / platform commission model.
-- GST/TDS and other applicable taxes, with qualified accounting/legal review.
-- Customer/Pandit cancellation, no-show, technical failure, partial consultation, dispute and refund allocation rules.
-- Settlement cadence, minimum payout threshold and eligible payment methods.
-- Refund approval thresholds, role assignments, evidence and dispute window.
+- Per-minute collection mechanics, rounding/grace/minimum and fixed-duration end/extension policy.
+- Pandit share / platform commission.
+- GST/TDS and other taxes, with qualified accounting/legal review.
+- Customer/Pandit cancellation, no-show, technical failure, early disconnect, partial consultation, dispute and refund allocation.
+- Settlement cadence, minimum payout threshold, payment method and refund approval thresholds.
 
-Until these decisions are approved, preserve source facts and operational status only; do not show a misleading INR payable amount or enable paid consultation checkout.
+Until decisions are approved, do not show a misleading INR payable amount or enable paid consultation checkout.
 
-## Proposed Phase 1 Admin workflow
+## Existing code and rollout status
 
-1. Finance operator reviews completed consultation and its immutable INR price/payment snapshots.
-2. System flags unresolved payment, webhook, refund, billing or session reconciliation cases and excludes them from settlement.
-3. Authorized operator prepares a draft batch from eligible earning entries.
-4. A separate authorized approver reviews the batch and approves or rejects it with a reason.
-5. After payment is made outside the application, an authorized finance operator records the payment reference, paid date and amount.
-6. System marks the batch paid exactly once and records an immutable audit event.
-7. Pandit can view statement lines and settlement status, but cannot edit earnings or settlement records.
+Migrations `0025` and `0026` plus Admin/Pandit Finance APIs/UI, maker-checker, source drill-down and paid-ledger immutability exist on the feature branch. They are not deployed. Existing consultation booking/session/worker code remains coin-dependent legacy source and must not be enabled as the INR product.
 
-## Existing code foundation and migration status
+A forward-only migration/replacement plan is required. Preserve historical migration/audit records; replace coin-dependent booking/session billing with INR-priced payment-before-service flow and same-provider refunds; then remove obsolete wallet/coin UI, APIs, permissions and workers after tests.
 
-The current branch contains a finance foundation in migrations `0025` and `0026`, Admin/Pandit Finance APIs and UI, maker-checker settlement workflow, source drill-down and paid-ledger immutability. This foundation is not deployed.
-
-**Important:** Existing consultation booking/session/worker code is still coin-dependent. It is legacy source and must not be enabled or deployed as the approved INR product. A forward-only migration/replacement plan is required; do not rewrite historical migrations or delete immutable financial history. Replace coin-dependent booking/session billing with INR-priced payment-before-service flow and same-provider refunds, then remove obsolete wallet/coin UI, APIs, permissions and workers after regression coverage is ready.
-
-- No code currently calculates eligible INR Pandit earnings; this awaits approved pricing/share/commission/tax rules.
-- No bank transfer, UPI payout, payout provider or automatic settlement is implemented.
-- No live merchant credentials, production payments/refunds or deployment are configured.
-- Latest full CI for the previous code commit `1f1fb3acd6d603bcedf219c6c59b23275cf9add5` passed (Run `47610619748`). Later commits require their own CI.
-- PR #1 remains open and unmerged.
-- Refund, dispute and post-payment recovery code is not implemented. See `docs/PANDIT_FINANCE_REFUND_REVERSAL_DESIGN.md`.
+No INR earning calculation is active until pricing/share/commission/tax rules are approved. No bank transfer, UPI payout, payout provider, live merchant credentials, production payment/refund or deployment is configured. PR #1 remains open/unmerged. Refund/dispute/recovery code is not implemented; see `docs/PANDIT_FINANCE_REFUND_REVERSAL_DESIGN.md`.
