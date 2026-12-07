@@ -78,22 +78,6 @@ export class EphemerisResearchService {
     }));
   }
 
-  async fetchJplObservation(input: { epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown; locationReferenceId?: unknown }) {") + "%";
-    const result = await this.database.query(
-      `SELECT id,locality_name AS "localityName",subdistrict_name AS "subdistrictName",
-              district_name AS "districtName",state_province_name AS "stateProvinceName",
-              country_name AS "countryName",latitude,longitude,elevation_meters AS "elevationMeters"
-         FROM birth_place_references
-        WHERE verification_status='verified'
-          AND (locality_name ILIKE $1 ESCAPE E'\\\\\\\\' OR district_name ILIKE $1 ESCAPE E'\\\\\\\\'
-            OR state_province_name ILIKE $1 ESCAPE E'\\\\\\\\')
-        ORDER BY CASE WHEN lower(locality_name)=lower($2) THEN 0 ELSE 1 END,locality_name,district_name
-        LIMIT 20`,
-      [pattern,query],
-    );
-    return result.rows.map((row) => ({...row,displayLabel:[row.localityName,row.subdistrictName,row.districtName,row.stateProvinceName,row.countryName].filter(Boolean).join(", ")}));
-  }
-
   async fetchJplObservation(input: { epochJulianDate?: unknown; timeScale?: unknown; coordinateOrigin?: unknown; locationReferenceId?: unknown }) {
     const epochJulianDate = Number(input.epochJulianDate);
     if (!Number.isFinite(epochJulianDate) || epochJulianDate < 1000000 || epochJulianDate > 3000000) {
