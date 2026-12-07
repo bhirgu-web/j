@@ -126,6 +126,72 @@ export class InrWalletCheckoutService {
     await this.db.query("UPDATE wallet_topup_orders SET status='needs_reconciliation',updated_at=now() WHERE id=$1",[orderId]);
   }
 
+  async reconcile(customerId:string, topupOrderId:string) {
+    const cfg=this.config();
+    const found=await this.db.query<{
+      topup_id:string; order_status:string; customer_id:string; amount_paise:string;
+      payment_id:string|null; payment_status:string|null; attempt_id:string|null;
+      provider_order_id:string|null; provider_payment_id:string|null;
+    }>(
+      `SELECT o.id AS topup_id,o.status AS order_status,o.customer_id,o.amount_paise,
+              p.id AS payment_id,p.status AS payment_status,a.id AS attempt_id,
+              a.provider_order_id,a.provider_payment_id
+       FROM wallet_topup_orders o
+       LEFT JOIN payments p ON p.wallet_topup_order_id=o.id AND p.purpose='wallet_topup'
+       LEFT JOIN LATERAL (SELECT id,status,provider_order_id,provider_payment_id
+         FROM payment_attempts WHERE payment_id=p.id AND provider='cashfree'
+         ORDER BY created_at DESC LIMIT 1) a ON true
+       WHERE o.id=$1 AND o.customer_id=$2`,
+      [topupOrderId,customerId]);
+    const row=found.rows[0];
+    if(!row) throw new ConflictException("INR recharge order was not found.");
+    if(row.payment_status==="captured"&&row.payment_id) {
+      const credit=await this.wallet.creditCapturedTopup({customerId,topupOrderId,paymentId:row.payment_id,
+        idempotencyKey:`cashfree-inr-wallet-credit-${row.payment_id}`});
+      return {topupOrderId,status:"paid",credited:true,duplicate:credit.duplicate,balanceAfterPaise:credit.balanceAfterPaise};
+    }
+    if(!row.payment_id||!row.attempt_id||!row.provider_order_id)
+      return {topupOrderId,status:row.order_status,credited:false,actionRequired:false};
+    const response=await fetch(`${cfg.baseUrl}/orders/${encodeURIComponent(row.provider_order_id)}/payments`,{
+      headers:{"x-client-id":cfg.clientId,"x-client-secret":cfg.clientSecret,"x-api-version":cfg.apiVersion,Accept:"application/json"},
+      signal:AbortSignal.timeout(15000)});
+    if(!response.ok) throw new ServiceUnavailableException("Cashfree payment status is unavailable; do not pay again.");
+    const payments=await response.json() as Array<{cf_payment_id?:number|string;payment_status?:string;payment_amount?:number;payment_currency?:string}>;
+    if(!Array.isArray(payments)) throw new ServiceUnavailableException("Cashfree returned an unreadable payment status.");
+    const successful=payments.filter(p=>p.payment_status==="SUCCESS");
+    if(successful.length>1) throw new ConflictException("Multiple successful payments require manual duplicate-payment review.");
+    const paid=successful[0];
+    if(paid) {
+      if(paid.payment_currency!=="INR"||!Number.isFinite(Number(paid.payment_amount))||
+        Math.round(Number(paid.payment_amount)*100)!==Number(row.amount_paise)||paid.cf_payment_id===undefined)
+        throw new ConflictException("Cashfree successful payment does not match this INR recharge.");
+      const client=await this.db.getPool().connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT id FROM payment_attempts WHERE id=$1 FOR UPDATE",[row.attempt_id]);
+        const locked=await client.query<{status:string}>("SELECT status FROM payments WHERE id=$1 FOR UPDATE",[row.payment_id]);
+        if(!locked.rows[0]) throw new ConflictException("Payment record no longer exists.");
+        if(locked.rows[0].status!=="captured") {
+          await client.query("UPDATE payment_attempts SET status='captured',provider_payment_id=$1,completed_at=now() WHERE id=$2",
+            [String(paid.cf_payment_id),row.attempt_id]);
+          await client.query("UPDATE payments SET status='captured',captured_at=now(),updated_at=now() WHERE id=$1",[row.payment_id]);
+        }
+        await client.query("COMMIT");
+      } catch(e) { await client.query("ROLLBACK"); throw e; }
+      finally { client.release(); }
+      const credit=await this.wallet.creditCapturedTopup({customerId,topupOrderId,paymentId:row.payment_id,
+        idempotencyKey:`cashfree-inr-wallet-credit-${row.payment_id}`});
+      return {topupOrderId,status:"paid",credited:true,duplicate:credit.duplicate,balanceAfterPaise:credit.balanceAfterPaise};
+    }
+    const pending=payments.some(p=>p.payment_status==="PENDING"||p.payment_status==="AUTHORIZED");
+    if(pending||payments.length===0||!payments.every(p=>p.payment_status==="FAILED"||p.payment_status==="USER_DROPPED"))
+      return {topupOrderId,status:"needs_reconciliation",credited:false,actionRequired:true};
+    await this.db.query("UPDATE payment_attempts SET status='failed',failure_kind='other',completed_at=now() WHERE id=$1 AND status<>'captured'",[row.attempt_id]);
+    await this.db.query("UPDATE payments SET status='failed',updated_at=now() WHERE id=$1 AND status<>'captured'",[row.payment_id]);
+    await this.db.query("UPDATE wallet_topup_orders SET status='failed',updated_at=now() WHERE id=$1 AND status<>'paid'",[topupOrderId]);
+    return {topupOrderId,status:"failed",credited:false,actionRequired:false};
+  }
+
   async handleWebhook(input:{rawBody:Buffer;signature:string;timestamp:string}) {
     const cfg=this.config(), secret=process.env.CASHFREE_WEBHOOK_SECRET;
     if (!secret) throw new ServiceUnavailableException("Cashfree webhook secret is not configured.");
