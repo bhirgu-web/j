@@ -182,6 +182,9 @@ export class EphemerisResearchService {
       throw new BadRequestException("JPL Horizons live observer longitudes are tropical and apparent; compare them in that same convention. Sidereal conversion requires a separately validated ayanamsha engine.");
     }
     if (indianVersion.length < 2 || indianVersion.length > 80) throw new BadRequestException("Indian Ephemeris edition/version is required.");
+    if (indianVersion.startsWith("IAE-") && input.coordinateOrigin !== "geocentric") {
+      throw new BadRequestException("The annual Indian Astronomical Ephemeris comparison is geocentric. Keep the selected birth place for local chart context; do not compare it against topocentric JPL values.");
+    }
     if (!Array.isArray(input.observations) || input.observations.length !== 2) throw new BadRequestException("Exactly two source observations are required.");
     const observations = input.observations as Observation[];
     const jpl = observations.find((item) => item?.source === "NASA_JPL");
