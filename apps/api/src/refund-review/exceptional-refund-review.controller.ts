@@ -15,6 +15,18 @@ export class ExceptionalRefundReviewController {
     return this.reviews.submit(req.adminUser.id, body);
   }
 
+  @UseGuards(AdminAuthGuard)
+  @Get("admin-queue")
+  adminQueue() {
+    return this.reviews.listAdminQueue();
+  }
+
+  @UseGuards(AdminAuthGuard)
+  @Post(":id/escalate")
+  escalate(@Req() req: { adminUser: { id: string } }, @Param("id") id: string) {
+    return this.reviews.escalate(req.adminUser.id, id);
+  }
+
   @UseGuards(SuperAdminAuthGuard, SuperAdminGuard)
   @Get()
   list() {
