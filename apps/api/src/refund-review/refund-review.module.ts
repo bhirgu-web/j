@@ -8,6 +8,6 @@ import { CustomerExceptionalRefundReviewController } from "./customer-exceptiona
 @Module({
   imports: [AuthModule],
   controllers: [ExceptionalRefundReviewController, CustomerExceptionalRefundReviewController],
-  providers: [ExceptionalRefundReviewService, CustomerAuthGuard],
+  providers: [ExceptionalRefundReviewService, ExceptionalRefundExecutionService, CustomerAuthGuard],
 })
 export class ExceptionalRefundReviewModule {}
