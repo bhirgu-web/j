@@ -1,0 +1,70 @@
+# INR Wallet Replacement — Source Dependency Audit
+
+## Audit scope and verified branch
+
+- Repository: `bhirgu-web/j`.
+- Working branch: `feature/theme-cms-foundation`.
+- PR: #1, currently open and unmerged.
+- Audit basis: current PR changed-file inventory and source reads from the current branch. This is a source-level audit, not a runtime or database audit.
+
+## Current implementation findings
+
+### Wallet and recharge
+
+- `apps/api/src/coin-wallet/coin-wallet.service.ts` is explicitly coin-denominated: `balance_coins`, `amount_coins`, `balance_after`, `COIN` currency, coin credit/debit and coin-specific transaction reasons.
+- `apps/api/src/coin-wallet/coin-purchase.service.ts` creates coin package purchase orders and snapshots `coin_amount`.
+- `apps/api/src/coin-wallet/coin-checkout.service.ts` creates Cashfree checkout for coin purchase orders. The payment gateway foundation can be reused conceptually, but this checkout currently funds Coins, not rupees.
+- `apps/web/src/app/wallet/page.tsx` exposes Coins, coin packages, coin ledger and coin-specific customer messages. It must be replaced with INR balance, rupee recharge, INR ledger and rupee consultation status.
+- `apps/web/src/app/api/customer/wallet/[...path]/route.ts` and `apps/web/src/app/api/customer/wallet/route.ts` proxy the legacy wallet API and require contract updates.
+
+### Consultation booking and session
+
+- `apps/api/src/coin-wallet/consultation-booking.service.ts` selects `consultation_coin_rates` and snapshots coin rates/minimum coin balance on bookings.
+- `apps/api/src/coin-wallet/consultation-session.service.ts` checks the snapshotted minimum coin balance before session start.
+- `apps/api/src/coin-wallet/consultation-billing.worker.ts` debits coin units per billing period and emits balance warning/exhaustion events.
+- `apps/api/src/coin-wallet/consultation-transport-enforcement.worker.ts` consumes balance-exhausted events to end media rooms; adapt the event source to INR wallet exhaustion rather than removing the safety control.
+- `apps/api/src/coin-wallet/consultation-chat.service.ts`, `consultation-notification.service.ts`, customer/Pandit consultation pages and RoomKit UI depend on active session state and billing notifications. Preserve these workflows while changing the financial source of truth.
+
+### Admin, permissions and database
+
+- Admin coin package management: `coin-package-admin.controller.ts` and `coin-package-admin.service.ts`.
+- Admin consultation coin rate management: `consultation-coin-rate-admin.controller.ts` and `consultation-coin-rate-admin.service.ts`.
+- Migration `0014_consultation_coin_wallet.sql` creates coin packages, coin purchase orders, coin wallets, coin transactions, consultation coin rates and coin sessions; it also adds `coin_purchase` payment purpose/reference.
+- Migration `0015_coin_package_admin_permission.sql` adds coin package permissions.
+- Migration `0016_consultation_coin_rate_scope_unique.sql` enforces unique coin-rate scope.
+- Migration `0017_consultation_booking_coin_snapshot.sql` adds coin rate and minimum coin balance snapshots to bookings.
+- Migrations `0018`–`0023` add session outbox, notifications, chat, 100ms room references and event-processing controls. These are session infrastructure and should be preserved/adapted, not blindly removed.
+- Migrations `0025`–`0026` add Pandit finance and immutable settlement controls. Preserve their historical financial records and adapt only future earning source calculations after business-share/tax policies are approved.
+
+## Required replacement boundaries
+
+1. **New forward-only database migration:** add INR wallet accounts/ledger, INR top-up packages/orders and provider-capture references. Do not rewrite or delete migrations `0014`–`0017`, coin tables, or historical ledger rows.
+2. **Payment purpose:** extend the payment schema for INR wallet top-ups with a dedicated order reference. Preserve original provider, provider order/payment IDs, captured amount, idempotency and reconciliation state. Never infer gateway refund provider from the currently configured primary provider.
+3. **Wallet credit:** replace coin credit with a verified captured-INR credit. The same capture may credit exactly once only; exact amount/currency/provider/order matching is mandatory.
+4. **Wallet debit:** replace coin debit with integer-paise debit, atomic per session/minute idempotency, serialized wallet locking and a database-enforced nonnegative balance.
+5. **Booking/session snapshot:** replace coin rate fields for new bookings with immutable INR method, INR price-per-minute or fixed price, fixed duration and policy-version snapshots. Legacy columns remain for historical records.
+6. **Billing worker:** implement INR per-minute debit and fixed-duration expiry. A per-minute session must stop before an unfunded minute; a fixed-duration session must stop at its snapshotted expiry. Adapt the existing outbox and transport-enforcement flow.
+7. **Customer UI/API:** replace coin labels/fields and messages with INR wallet balance, recharge orders, INR transactions and consultation pricing. Never display Coins or a coin conversion ratio.
+8. **Admin UI/API:** replace coin packages with INR recharge packages and coin rates with INR consultation pricing (per-minute or fixed-price/fixed-duration). Keep audit logs and RBAC.
+9. **Pandit Finance:** link eligible earnings to captured INR payments and consultation debit snapshots. Do not compute Pandit payable amounts until share, commission and tax policy is approved.
+10. **Removal:** delete/disable legacy coin routes, UI, permissions and workers only after the replacement endpoints, migrations, tests and customer/Pandit/Admin flows are ready.
+
+## High-risk invariants and tests
+
+- Duplicate/out-of-order provider webhooks never duplicate recharge credit.
+- Unknown/pending payment is reconciled with its original provider before another attempt or refund.
+- Cashfree recharge refund remains Cashfree; Razorpay recharge refund remains Razorpay.
+- Concurrent consultation billing ticks cannot double-debit a minute.
+- Wallet balance never becomes negative, including concurrent sessions.
+- Customer cannot read or debit another customer's wallet.
+- Session start requires sufficient INR balance or fixed-session amount; client cannot supply the rate or balance.
+- Fixed-duration expiry and per-minute exhaustion both end the session and enforce media/chat transport restrictions.
+- Recharge during an active consultation follows an explicitly approved policy; do not assume a pending recharge funds an active session.
+- Wallet refunds, unused balance cash-out, cancellation/no-show and technical-failure entitlements remain disabled until owner policy is approved.
+- Settlement records remain immutable; reversals use compensating records.
+
+## Not yet implemented / verification limits
+
+- This audit does not claim an INR Wallet API, rupee ledger, new recharge checkout, INR billing worker, new Admin configuration or INR session enforcement is implemented.
+- No production database is provisioned or migrated, no merchant credentials are configured, no live gateway payment/refund has been performed, and no deployment is LIVE.
+- Latest documentation commits are on the feature branch. CI run #1216 was still in progress at the time of this audit; do not call the documentation update CI-verified until it completes.
