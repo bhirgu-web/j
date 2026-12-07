@@ -7,6 +7,11 @@ import { ExceptionalRefundReviewService } from "./exceptional-refund-review.serv
 export class CustomerExceptionalRefundReviewController {
   constructor(private readonly reviews: ExceptionalRefundReviewService) {}
 
+  @Get()
+  list(@Req() req: { customerUser: { id: string } }) {
+    return this.reviews.listCustomerCases(req.customerUser.id);
+  }
+
   @Get("sources")
   sources(@Req() req: { customerUser: { id: string } }) {
     return this.reviews.listCustomerSources(req.customerUser.id);
