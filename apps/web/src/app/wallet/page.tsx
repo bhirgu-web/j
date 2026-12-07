@@ -9,6 +9,8 @@ type Package={id:string;code:string;display_name:string;description?:string|null
 type Transaction={id:string;direction:"credit"|"debit";reason:string;amountPaise:number;amountRupees:number;balanceAfterPaise:number;balanceAfterRupees:number;createdAt:string};
 type TopupOrder={id:string;orderNumber:string;amountPaise:number;amountRupees:number;status:string;createdAt:string;paidAt:string|null};
 type CashfreeInstance={checkout:(options:{paymentSessionId:string;redirectTarget:"_self"})=>Promise<unknown>};
+type RefundSources={capturedRecharges:{paymentId:string;paymentAttemptId:string;provider:string;providerOrderId:string;providerPaymentId:string;capturedAmountPaise:number;capturedAmountRupees:number;capturedAt:string}[];consultationDebits:{transactionId:string;amountPaise:number;amountRupees:number;reason:string;bookingId:string|null;createdAt:string}[]};
+type RefundCase={id:string;status:string;requestedAmountRupees:number;approvedAmountRupees:number;reason:string;review_reason:string|null;created_at:string};
 declare global{interface Window{Cashfree?:(options:{mode:"sandbox"|"production"})=>CashfreeInstance}}
 const money=(value:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(value);
 const reasonLabel:Record<string,string>={recharge:"Wallet recharge",consultation_minute:"Consultation debit",consultation_fixed:"Fixed consultation",refund:"Refund",admin_adjustment:"Admin adjustment",reversal:"Reversal"};
@@ -25,6 +27,17 @@ export default function WalletPage(){
  const [message,setMessage]=useState("");
  const [error,setError]=useState("");
  const [sdkReady,setSdkReady]=useState(false);
+ const [refundSources,setRefundSources]=useState<RefundSources>({capturedRecharges:[],consultationDebits:[]});
+ const [refundCases,setRefundCases]=useState<RefundCase[]>([]);
+ const [refundPayment,setRefundPayment]=useState("");
+ const [refundAttempt,setRefundAttempt]=useState("");
+ const [refundDebit,setRefundDebit]=useState("");
+ const [refundAmount,setRefundAmount]=useState("");
+ const [refundReason,setRefundReason]=useState("");
+ const [refundEvidence,setRefundEvidence]=useState("");
+ const [refundLinkage,setRefundLinkage]=useState("");
+ const [refundBusy,setRefundBusy]=useState(false);
+ const [refundMessage,setRefundMessage]=useState("");
 
  const load=useCallback(async()=>{
   setError("");
@@ -86,6 +99,42 @@ export default function WalletPage(){
   }finally{setActive("");}
  }
 
+ useEffect(()=>{
+  let alive=true;
+  Promise.all([
+   fetch("/api/customer/refund-review-cases/sources",{cache:"no-store"}),
+   fetch("/api/customer/refund-review-cases",{cache:"no-store"})
+  ]).then(async([sourceResponse,casesResponse])=>{
+   if(sourceResponse.status===401||casesResponse.status===401){router.replace("/login?next=/wallet");return;}
+   const [sourceData,caseData]=await Promise.all([sourceResponse.json(),casesResponse.json()]);
+   if(!sourceResponse.ok||!casesResponse.ok)throw new Error(sourceData.message||caseData.message||"Refund claim जानकारी लोड नहीं हुई।");
+   if(alive){setRefundSources(sourceData);setRefundCases(caseData);}
+  }).catch(e=>{if(alive)setError(e instanceof Error?e.message:"Refund claim जानकारी लोड नहीं हुई।");});
+  return()=>{alive=false;};
+ },[router]);
+
+ async function submitExceptionalClaim(e:React.FormEvent<HTMLFormElement>){
+  e.preventDefault();setRefundBusy(true);setRefundMessage("");setError("");
+  try{
+   const payment=refundSources.capturedRecharges.find(x=>x.paymentId===refundPayment&&x.paymentAttemptId===refundAttempt);
+   const debit=refundSources.consultationDebits.find(x=>x.transactionId===refundDebit);
+   const amount=Number(refundAmount);
+   if(!payment||!debit)throw new Error("Recharge और consultation debit दोनों चुनें।");
+   if(!Number.isFinite(amount)||amount<=0||Math.round(amount*100)>debit.amountPaise)throw new Error("Claim amount consultation debit से अधिक नहीं हो सकती।");
+   const response=await fetch("/api/customer/refund-review-cases",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+    paymentId:payment.paymentId,paymentAttemptId:payment.paymentAttemptId,consultationTransactionId:debit.transactionId,
+    requestedAmountPaise:Math.round(amount*100),reason:refundReason,evidenceReference:refundEvidence,fundingLinkageEvidence:refundLinkage
+   })});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.message||"Exceptional claim submit नहीं हुआ।");
+   setRefundMessage("आपका exceptional claim जमा हो गया है। यह refund की गारंटी नहीं है; Super Admin case-by-case review करेगा।");
+   setRefundPayment("");setRefundAttempt("");setRefundDebit("");setRefundAmount("");setRefundReason("");setRefundEvidence("");setRefundLinkage("");
+   const refreshed=await fetch("/api/customer/refund-review-cases",{cache:"no-store"});
+   if(refreshed.ok)setRefundCases(await refreshed.json());
+  }catch(e){setError(e instanceof Error?e.message:"Claim submit नहीं हुआ।");}
+  finally{setRefundBusy(false);}
+ }
+
  return <main className="wallet-page">
   <Script src="https://sdk.cashfree.com/js/v3/cashfree.js" strategy="afterInteractive" onLoad={()=>setSdkReady(true)} onError={()=>setError("Secure payment SDK लोड नहीं हुई।")}/>
   <header className="wallet-header"><a href="/" className="wallet-brand"><span>ॐ</span><strong>कर्म फल ज्योतिष</strong></a><div><a href="/consultations">मेरे परामर्श</a><a href="/account">मेरा खाता</a><button onClick={()=>void load().catch(e=>setError(e.message))}>रिफ्रेश</button></div></header>
@@ -98,6 +147,34 @@ export default function WalletPage(){
    <div className="wallet-section-title"><div><p className="wallet-kicker">ADD INR BALANCE</p><h2>Recharge पैकेज</h2></div><span>सभी कीमतें INR में</span></div>
    {busy?<p>Wallet जानकारी लोड हो रही है…</p>:packages.length===0?<p className="wallet-empty">अभी कोई recharge package उपलब्ध नहीं है। Admin द्वारा INR packages activate होने के बाद यहाँ दिखेंगे।</p>:<div className="wallet-packages">{packages.map(item=><article className="wallet-package" key={item.id}><span className="wallet-coin">₹</span><h3>{item.display_name}</h3><strong>Recharge amount</strong><p>{item.description||"INR consultation wallet recharge"}</p><div className="wallet-price">{money(item.amountRupees)}</div><button disabled={!!active||!sdkReady} onClick={()=>void buy(item)}>{active===item.id?"तैयार हो रहा है…":!sdkReady?"Secure payment लोड हो रहा है…":"Recharge करें"}</button></article>)}</div>}
    <div className="wallet-notice">Recharge राशि Cashfree की server-side capture verification के बाद ही wallet में credit होगी। Payment pending या uncertain हो तो दोबारा payment न करें; पहले status जाँचें।</div>
+   <section className="wallet-refund-claims">
+    <div className="wallet-section-title"><div><p className="wallet-kicker">EXCEPTIONAL REVIEW</p><h2>परामर्श शुल्क पर विशेष दावा</h2></div></div>
+    <p>परामर्श एक non-tangible सेवा है। उपयोग हो चुके consultation charges सामान्य refund नहीं हैं। केवल असाधारण परिस्थिति में Super Admin आपके evidence के आधार पर claim स्वीकार, आंशिक स्वीकार या अस्वीकार कर सकता है। Claim जमा करने से refund की गारंटी नहीं मिलती।</p>
+    {refundMessage&&<p className="wallet-success" role="status">{refundMessage}</p>}
+    <form onSubmit={submitExceptionalClaim}>
+     <label>Original captured recharge
+      <select required value={refundPayment+"|"+refundAttempt} onChange={e=>{const [p,a]=e.target.value.split("|");setRefundPayment(p);setRefundAttempt(a);}}>
+       <option value="|">Recharge payment चुनें</option>
+       {refundSources.capturedRecharges.map(p=><option key={p.paymentAttemptId} value={p.paymentId+"|"+p.paymentAttemptId}>{p.provider.toUpperCase()} · {money(p.capturedAmountRupees)} · {p.providerPaymentId}</option>)}
+      </select>
+     </label>
+     <label>Consultation debit
+      <select required value={refundDebit} onChange={e=>{const value=e.target.value;setRefundDebit(value);const d=refundSources.consultationDebits.find(x=>x.transactionId===value);setRefundAmount(d?(d.amountPaise/100).toFixed(2):"");}}>
+       <option value="">Consultation debit चुनें</option>
+       {refundSources.consultationDebits.map(d=><option key={d.transactionId} value={d.transactionId}>{money(d.amountRupees)} · {d.reason} · {new Date(d.createdAt).toLocaleString("hi-IN")}</option>)}
+      </select>
+     </label>
+     <label>Claim amount (₹)<input type="number" min="0.01" step="0.01" max={refundSources.consultationDebits.find(x=>x.transactionId===refundDebit)?.amountRupees??undefined} required value={refundAmount} onChange={e=>setRefundAmount(e.target.value)} /></label>
+     <label>Claim का कारण<textarea minLength={10} maxLength={4000} required value={refundReason} onChange={e=>setRefundReason(e.target.value)} placeholder="कृपया consultation issue और परिस्थिति बताएं।" /></label>
+     <label>Evidence reference<input required minLength={3} maxLength={1000} value={refundEvidence} onChange={e=>setRefundEvidence(e.target.value)} placeholder="Support ticket / complaint reference" /></label>
+     <label>Recharge और consultation debit के बीच संबंध का विवरण<textarea required minLength={10} maxLength={2000} value={refundLinkage} onChange={e=>setRefundLinkage(e.target.value)} placeholder="इस recharge और consultation charge के संबंध में आपके पास क्या evidence है?" /></label>
+     <button type="submit" disabled={refundBusy||!refundSources.capturedRecharges.length||!refundSources.consultationDebits.length}>{refundBusy?"जमा हो रहा है…":"Super Admin Review के लिए जमा करें"}</button>
+    </form>
+    <div className="wallet-orders"><h3>आपके exceptional claims</h3>
+     {refundCases.length===0?<p className="wallet-empty">अभी कोई claim जमा नहीं हुआ है।</p>:refundCases.map(item=><article key={item.id}><div><strong>{money(item.requestedAmountRupees)} · {item.status.replaceAll("_"," ")}</strong><span>{new Date(item.created_at).toLocaleString("hi-IN")}</span>{item.review_reason&&<small>{item.review_reason}</small>}</div><div className="wallet-order-status"><span>{item.status==="approved"?"Approved":item.status==="partially_approved"?"Partially approved":item.status==="rejected"?"Rejected":item.status==="in_review"?"Under review":"Submitted"}</span></div></article>)}
+    </div>
+   </section>
+
    {lastOrderId&&<div className="wallet-orders"><article><div><strong>Recharge status check</strong><span>{lastOrderId}</span><small>Pending या uncertain payment को verify करने के लिए उपयोग करें।</small></div><div className="wallet-order-status"><button disabled={!!active} onClick={()=>void reconcile(lastOrderId)}>{active==="reconcile"?"जाँच हो रही है…":"भुगतान जाँचें"}</button></div></article></div>}
    <div className="wallet-section-title wallet-orders-title"><div><p className="wallet-kicker">RECHARGE HISTORY</p><h2>Recharge इतिहास</h2></div></div>
    {orders.length===0?<p className="wallet-empty">अभी कोई recharge order नहीं है।</p>:<div className="wallet-orders">{orders.map(o=><article key={o.id}><div><strong>{o.orderNumber}</strong><span>{money(o.amountRupees)} · {new Date(o.createdAt).toLocaleString("hi-IN")}</span><small>{o.status==="paid"?"Payment verified":o.status==="failed"?"Payment failed":o.status==="needs_reconciliation"?"Payment verification pending":"Payment pending"}</small></div><div className="wallet-order-status"><span data-status={o.status==="paid"?"paid":o.status==="failed"?"failed":"pending"}>{o.status==="paid"?"सफल":o.status==="failed"?"असफल":o.status==="needs_reconciliation"?"जाँच आवश्यक":"लंबित"}</span>{["pending","needs_reconciliation","refund_pending"].includes(o.status)&&<button disabled={!!active} onClick={()=>void reconcile(o.id)}>{active==="reconcile"&&lastOrderId===o.id?"जाँच हो रही है…":"भुगतान जाँचें"}</button>}</div></article>)}</div>}
