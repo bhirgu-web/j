@@ -1,69 +1,79 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { DatabaseService } from "../database/database.service";
-import { CoinWalletService } from "./coin-wallet.service";
+import { InrWalletService } from "./inr-wallet.service";
 import { ConsultationBillingWorker } from "./consultation-billing.worker";
 
-function fixture(input:{billingUnit?:string;lastBilledAt?:Date;balance?:string;stopRequired?:boolean}={}){
- const sql:string[]=[];
- const calls:unknown[]=[];
- let currentBalance=BigInt(input.balance??"9");
- const session={id:"session-1",booking_id:"booking-1",customer_id:"customer-1",last_billed_at:input.lastBilledAt??new Date(Date.now()-61_000),rate_snapshot:{billingUnit:input.billingUnit??"per_minute",coinsPerUnit:3},balance_coins:input.balance??"9"};
- const lockClient={async query(q:string){sql.push(q);if(q.includes("pg_try_advisory_lock"))return {rows:[{locked:true}],rowCount:1};if(q.includes("SELECT s.id"))return {rows:[session],rowCount:1};return {rows:[],rowCount:1};},release(){}};
- const db={
-  getPool:()=>({connect:async()=>lockClient}),
-  query:async(q:string,values:unknown[]=[])=>(sql.push(q),calls.push(values),q.includes("SELECT balance_coins")?{rows:[{balance_coins:currentBalance.toString()}],rowCount:1}:{rows:[],rowCount:1})
+const sessionId="11111111-1111-4111-8111-111111111111";
+const bookingId="22222222-2222-4222-8222-222222222222";
+const customerId="33333333-3333-4333-8333-333333333333";
+function fixture(options:{
+ debit?:{stopRequired:boolean;stopReason?:string|null;balanceAfterPaise:number;debitedPaise:number};
+ snapshot?:Record<string,unknown>;balance?:string;locked?:boolean;lastBilledAt?:Date;
+}={}){
+ const statements:{sql:string;values:unknown[]}[]=[];
+ const calls:Record<string,unknown>[]=[];
+ const session={
+  id:sessionId,booking_id:bookingId,customer_id:customerId,
+  last_billed_at:options.lastBilledAt??new Date(Date.now()-61_000),
+  inr_rate_snapshot:options.snapshot??{currency:"INR",pricingMethod:"per_minute",pricePaise:1000}
  };
- const wallet={spendForConsultation:async(arg:unknown)=>{calls.push(arg);const debit=arg as {amountCoins:number};if(!(input.stopRequired??false))currentBalance-=BigInt(debit.amountCoins);return {stopRequired:input.stopRequired??currentBalance===0n};}};
- return {worker:new ConsultationBillingWorker(db as unknown as DatabaseService,wallet as unknown as CoinWalletService),sql,calls};
+ const client={async query(sql:string,values:unknown[]=[]){
+  statements.push({sql,values});
+  if(sql.includes("pg_try_advisory_lock"))return {rows:[{locked:options.locked??true}],rowCount:1};
+  if(sql.includes("SELECT s.id,s.booking_id"))return {rows:[session],rowCount:1};
+  if(sql.includes("UPDATE consultation_coin_sessions"))return {rows:[{id:sessionId,booking_id:bookingId,customer_id:customerId}],rowCount:1};
+  return {rows:[],rowCount:1};
+ },release(){}};
+ const db={
+  getPool:()=>({connect:async()=>client}),
+  query:async(sql:string,values:unknown[]=[])=>(statements.push({sql,values}),sql.includes("SELECT balance_paise")?{rows:[{balance_paise:options.balance??"2500"}],rowCount:1}:{rows:[],rowCount:1})
+ };
+ const wallet={async debitConsultationMinute(input:Record<string,unknown>){calls.push(input);return options.debit??{stopRequired:false,stopReason:null,balanceAfterPaise:2500,debitedPaise:1000};}};
+ return {worker:new ConsultationBillingWorker(db as unknown as DatabaseService,wallet as unknown as InrWalletService),statements,calls};
 }
-test("charges one due per-minute unit and records one-minute warning when one unit remains",async()=>{
- const f=fixture({balance:"6"});
- const result=await f.worker.processDueSessions();
- assert.deepEqual(result,{locked:true,processed:1});
- const debit=f.calls.find(x=>typeof x==="object"&&x!==null&&"amountCoins" in x) as {amountCoins:number;idempotencyKey:string;billingPeriodEndAt:Date};
- assert.equal(debit.amountCoins,3);
- assert.match(debit.idempotencyKey,/session-1:minute:/);
- assert.ok(debit.billingPeriodEndAt instanceof Date);
- assert.ok(f.sql.some(x=>x.includes("'balance_warning'")));
+test("debits one elapsed INR minute using the immutable session price and idempotency key",async()=>{
+ const {worker,calls,statements}=fixture();
+ const result=await worker.processDueSessions();
+ assert.deepEqual(result,{locked:true,processed:1,stopped:0});
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].amountPaise,1000);
+ assert.match(String(calls[0].idempotencyKey),/^consultation:.*:minute:/);
+ assert.ok(statements.some(x=>x.sql.includes("pg_advisory_unlock")));
 });
-test("catches up every elapsed minute after a delayed worker cycle",async()=>{
- const f=fixture({balance:"30",lastBilledAt:new Date(Date.now()-181_000)});
- const result=await f.worker.processDueSessions();
- assert.deepEqual(result,{locked:true,processed:3});
- const debits=f.calls.filter(x=>typeof x==="object"&&x!==null&&"amountCoins" in x) as Array<{amountCoins:number;idempotencyKey:string}>;
- assert.equal(debits.length,3);
- assert.equal(new Set(debits.map(x=>x.idempotencyKey)).size,3);
- assert.equal(f.sql.some(x=>x.includes("'balance_warning'")),false);
+test("stops and marks booking complete when wallet cannot fund the next minute",async()=>{
+ const {worker,calls,statements}=fixture({debit:{stopRequired:true,stopReason:"balance_exhausted",balanceAfterPaise:0,debitedPaise:0}});
+ const result=await worker.processDueSessions();
+ assert.equal(result.stopped,1);
+ assert.equal(calls.length,1);
+ assert.ok(statements.some(x=>x.sql.includes("SET status='ended'")&&x.values.includes("balance_exhausted")));
+ assert.ok(statements.some(x=>x.sql.includes("'balance_exhausted'")));
+ assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status='completed'")));
 });
-test("catch-up stops immediately when the wallet is exhausted",async()=>{
- const f=fixture({balance:"6",lastBilledAt:new Date(Date.now()-181_000)});
- const result=await f.worker.processDueSessions();
- assert.deepEqual(result,{locked:true,processed:2});
- const debits=f.calls.filter(x=>typeof x==="object"&&x!==null&&"amountCoins" in x);
- assert.equal(debits.length,2);
- assert.equal(f.sql.some(x=>x.includes("'balance_warning'")),false);
+test("invalid or fixed-duration snapshot is stopped as technical failure without coin debit",async()=>{
+ const {worker,calls,statements}=fixture({snapshot:{currency:"INR",pricingMethod:"fixed_duration",pricePaise:49900,fixedDurationMinutes:30}});
+ const result=await worker.processDueSessions();
+ assert.equal(result.stopped,1);
+ assert.equal(calls.length,0);
+ assert.ok(statements.some(x=>x.sql.includes("SET status='ended'")&&x.values.includes("technical_failure")));
+ assert.ok(statements.some(x=>x.sql.includes("'billing_error'")));
 });
-test("enqueues warning when only one billing unit remains before next tick",async()=>{
- const f=fixture({lastBilledAt:new Date(),balance:"3"});
- const result=await f.worker.processDueSessions();
- assert.deepEqual(result,{locked:true,processed:0});
- assert.ok(f.sql.some(x=>x.includes("'balance_warning'")));
+test("does not process sessions when another worker owns the advisory lock",async()=>{
+ const {worker,calls}=fixture({locked:false});
+ const result=await worker.processDueSessions();
+ assert.deepEqual(result,{locked:false,processed:0,stopped:0});
+ assert.equal(calls.length,0);
 });
-test("warning is queued when the remaining balance funds no more than one minute",async()=>{
- const f=fixture({lastBilledAt:new Date(),balance:"4"});
- await f.worker.processDueSessions();
- assert.ok(f.sql.some(x=>x.includes("'balance_warning'")));
+test("emits one-minute warning when balance covers this minute but not two full minutes",async()=>{
+ const {worker,statements}=fixture({lastBilledAt:new Date(),balance:"1500"});
+ const result=await worker.processDueSessions();
+ assert.equal(result.processed,0);
+ assert.ok(statements.some(x=>x.sql.includes("'balance_warning'")));
 });
-test("unsupported billing units are blocked and flagged for reconciliation",async()=>{
- const f=fixture({billingUnit:"per_message"});
- await f.worker.processDueSessions();
- assert.ok(f.sql.some(x=>x.includes("reconciliation_required")));
- assert.ok(f.sql.some(x=>x.includes("'billing_error'")));
- assert.equal(f.calls.some(x=>typeof x==="object"&&x!==null&&"amountCoins" in x),false);
-});
-test("a stop-required debit does not enqueue a late balance warning",async()=>{
- const f=fixture({balance:"3",stopRequired:true});
- await f.worker.processDueSessions();
- assert.equal(f.sql.some(x=>x.includes("'balance_warning'")),false);
+test("catches up elapsed minutes with unique idempotency keys after a delayed worker cycle",async()=>{
+ const {worker,calls}=fixture({lastBilledAt:new Date(Date.now()-181_000)});
+ const result=await worker.processDueSessions();
+ assert.equal(result.processed,3);
+ assert.equal(calls.length,3);
+ assert.equal(new Set(calls.map(x=>x.idempotencyKey)).size,3);
 });
