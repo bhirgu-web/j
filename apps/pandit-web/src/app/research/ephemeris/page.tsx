@@ -2,7 +2,7 @@
 import { FormEvent, useEffect, useState } from "react";
 
 type Source = { code:string; name:string; versions:string[]; status:string; liveCalculation:boolean; liveObservation?:boolean; url:string };
-type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; placeLabel:string; frame:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
+type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; placeLabel:string; indianSourcePage:string|null; indianSourceTable:string|null; frame:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
 const sample = "[]";
 export default function EphemerisResearchPage(){
  const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]);
@@ -80,7 +80,7 @@ export default function EphemerisResearchPage(){
    {error&&<p role="alert" style={{color:"#b42318"}}>{error}</p>}{notice&&<p style={{color:"#247345"}}>{notice}</p>}
    <button disabled={busy} style={{...field,background:"#d7b77d",fontWeight:800,cursor:"pointer"}}>{busy?"Saving…":"Compare and save research"}</button>
   </form>
-  <section style={{marginTop:24}}><h2>My research comparisons</h2>{rows.map(r=><article key={r.id} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:10,padding:14,margin:"10px 0"}}><b>{r.epochJulianDate} JD · {r.frame} · {r.jplVersion} vs {r.indianVersion}</b><p>{Object.entries(r.differences??{}).map(([p,d])=><span key={p} style={{marginRight:16}}>{p}: {d.absoluteDifferenceDegrees.toFixed(6)}°</span>)}</p><small>{r.placeLabel} · {r.timeScale} · {r.coordinateOrigin} · {new Date(r.createdAt).toLocaleString()}</small></article>)}{!rows.length&&<p>अभी कोई comparison save नहीं हुआ।</p>}</section>
+  <section style={{marginTop:24}}><h2>My research comparisons</h2>{rows.map(r=><article key={r.id} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:10,padding:14,margin:"10px 0"}}><b>{r.epochJulianDate} JD · {r.frame} · {r.jplVersion} vs {r.indianVersion}</b><p>{Object.entries(r.differences??{}).map(([p,d])=><span key={p} style={{marginRight:16}}>{p}: {d.absoluteDifferenceDegrees.toFixed(6)}°</span>)}</p><small>{r.placeLabel} · {r.timeScale} · {r.coordinateOrigin} · IAE page {r.indianSourcePage}: {r.indianSourceTable} · {new Date(r.createdAt).toLocaleString()}</small></article>)}{!rows.length&&<p>अभी कोई comparison save नहीं हुआ।</p>}</section>
  </main>;
 }
 const field:React.CSSProperties={display:"block",width:"100%",padding:10,marginTop:5,border:"1px solid #d8cdbf",borderRadius:7,background:"#fff",font:"inherit"};
