@@ -3,14 +3,11 @@ import { FormEvent, useEffect, useState } from "react";
 
 type Source = { code:string; name:string; versions:string[]; status:string; liveCalculation:boolean; liveObservation?:boolean; url:string };
 type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; frame:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
-const sample = JSON.stringify([
-  { source:"NASA_JPL", version:"DE440", referenceUrl:"https://ssd.jpl.nasa.gov/horizons/", planets:{ sun:280.1, moon:10.2, mars:120.5 } },
-  { source:"IMD_IAE", version:"IAE-2026", referenceUrl:"https://mausam.imd.gov.in/", planets:{ sun:280.0, moon:10.4, mars:120.0 } }
-],null,2);
+const sample = "[]";
 export default function EphemerisResearchPage(){
  const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]);
  const [jd,setJd]=useState("2461041.5"),[timeScale,setTimeScale]=useState("UTC"),[origin,setOrigin]=useState("geocentric");
- const [frame,setFrame]=useState("tropical"),[longitudeType,setLongitudeType]=useState("geometric"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
+ const [frame,setFrame]=useState("tropical"),[longitudeType,setLongitudeType]=useState("apparent"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
  const [jplVersion,setJplVersion]=useState("JPL_HORIZONS_CURRENT"),[indianVersion,setIndianVersion]=useState("IAE-2026"),[observations,setObservations]=useState(sample),[notes,setNotes]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  async function load(){
@@ -20,11 +17,16 @@ export default function EphemerisResearchPage(){
   setSources(sd.sources??[]);setRows(rd??[]);
  }
  useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:"लोड नहीं हुआ"));},[]);
+ async function searchLocations(){
+  setError("");
+  try{const r=await fetch("/api/pandit/research/ephemeris/locations?q="+encodeURIComponent(locationQuery),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.message??"Place search failed");setLocations(d??[]);if(!d?.length)setNotice("इस नाम का कोई verified place catalog में नहीं मिला।");}
+  catch(e){setError(e instanceof Error?e.message:"Place search failed");}
+ }
  async function fetchJpl(){
   setError("");setNotice("");setJplBusy(true);
   try{
-   const params=new URLSearchParams({epochJulianDate:jd,timeScale,coordinateOrigin:origin});
-   if(origin==="topocentric")params.set("locationReferenceId",placeId);
+   if(!placeId)throw new Error("पहले verified birth place चुनें।");
+   const params=new URLSearchParams({epochJulianDate:jd,timeScale,coordinateOrigin:origin,locationReferenceId:placeId});
    const response=await fetch("/api/pandit/research/ephemeris/jpl-observation?"+params.toString(),{cache:"no-store"});
    const data=await response.json();if(!response.ok)throw new Error(data.message??"NASA/JPL data fetch nahi hua.");
    const current=JSON.parse(observations);
@@ -40,7 +42,7 @@ export default function EphemerisResearchPage(){
    const parsed=JSON.parse(observations);
    const response=await fetch("/api/pandit/research/ephemeris/compare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
     epochJulianDate:Number(jd),timeScale,coordinateOrigin:origin,frame,longitudeType,ayanamsha:frame==="sidereal"?ayanamsha:undefined,
-    locationReferenceId:origin==="topocentric"?placeId:undefined,jplVersion,indianVersion,observations:parsed,notes
+    locationReferenceId:placeId,jplVersion,indianVersion,observations:parsed,notes
    })});
    const data=await response.json();if(!response.ok)throw new Error(data.message??"Comparison save nahi hua.");
    setNotice("Research comparison save ho gaya. यह input observations की तुलना है, live planetary calculation नहीं।");await load();
@@ -58,17 +60,20 @@ export default function EphemerisResearchPage(){
    <h2 style={{margin:0}}>New comparison</h2>
    <label>Epoch Julian Date (JD)<input required type="number" step="0.0000001" value={jd} onChange={e=>setJd(e.target.value)} style={field}/></label>
    <label>Time scale<select value={timeScale} onChange={e=>setTimeScale(e.target.value)} style={field}><option>UTC</option><option>TT</option><option>TDB</option></select></label>
-   <label>Coordinate origin<select value={origin} onChange={e=>setOrigin(e.target.value)} style={field}><option value="geocentric">Geocentric</option><option value="topocentric">Topocentric (verified place required)</option></select></label>
-   {origin==="topocentric"&&<label>Verified birth-place reference UUID<input required value={placeId} onChange={e=>setPlaceId(e.target.value)} placeholder="UUID from verified place catalog" style={field}/></label>}
+   <label>Birth place / research location<input value={locationQuery} onChange={e=>setLocationQuery(e.target.value)} placeholder="Search verified city, town or village" style={field}/></label>
+   <button type="button" onClick={searchLocations} style={{...field,background:"#eee6d9"}}>Search verified places</button>
+   <label>Selected verified place<select required value={placeId} onChange={e=>setPlaceId(e.target.value)} style={field}><option value="">Select a verified place</option>{locations.map(x=><option key={x.id} value={x.id}>{x.displayLabel}</option>)}</select></label>
+   <label>Coordinate origin<select value={origin} onChange={e=>setOrigin(e.target.value)} style={field}><option value="geocentric">Geocentric (place retained for local chart context)</option><option value="topocentric">Topocentric (selected place coordinates)</option></select></label>
    <label>Longitude frame<select value={frame} onChange={e=>setFrame(e.target.value)} style={field}><option value="tropical">Tropical</option><option value="sidereal">Sidereal</option></select></label>
-   <label>Longitude type<select value={longitudeType} onChange={e=>setLongitudeType(e.target.value)} style={field}><option value="geometric">Geometric</option><option value="apparent">Apparent</option><option value="astrometric">Astrometric</option></select></label>
+   <label>Longitude type<select value={longitudeType} onChange={e=>setLongitudeType(e.target.value)} style={field}><option value="apparent">Apparent</option><option value="geometric">Geometric (manual sources only)</option><option value="astrometric">Astrometric (manual sources only)</option></select></label>
    {frame==="sidereal"&&<label>Ayanamsha<input required value={ayanamsha} onChange={e=>setAyanamsha(e.target.value)} style={field}/></label>}
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
     <label>NASA/JPL Ephemeris<select value={jplVersion} onChange={e=>setJplVersion(e.target.value)} style={field}><option>JPL_HORIZONS_CURRENT</option><option>DE440</option><option>DE441</option></select></label>
     <label>Indian Ephemeris edition<input value={indianVersion} onChange={e=>setIndianVersion(e.target.value)} required style={field}/></label>
    </div>
    <button type="button" disabled={jplBusy} onClick={fetchJpl} style={{...field,background:"#e9e1d4",fontWeight:800,cursor:"pointer"}}>{jplBusy?"Fetching from JPL…":"Fetch live NASA/JPL positions"}</button>
-   <label>दोनों स्रोतों के planet longitude observations (JSON)<textarea rows={11} value={observations} onChange={e=>setObservations(e.target.value)} style={{...field,fontFamily:"monospace",fontSize:12}}/></label>
+   <label>NASA/JPL + IMD/PAC source observations (JSON)<textarea rows={11} value={observations} onChange={e=>setObservations(e.target.value)} placeholder="Fetch JPL first, then add IMD/PAC observation with matching metadata" style={{...field,fontFamily:"monospace",fontSize:12}}/></label>
+   <small>Fake/demo longitude values are not prefilled. JPL observation metadata is added automatically; the Indian source record must include matching epochJulianDate, timeScale, coordinateOrigin, locationReferenceId, frame and longitudeType.</small>
    <label>Research notes<textarea rows={3} maxLength={4000} value={notes} onChange={e=>setNotes(e.target.value)} style={field}/></label>
    {error&&<p role="alert" style={{color:"#b42318"}}>{error}</p>}{notice&&<p style={{color:"#247345"}}>{notice}</p>}
    <button disabled={busy} style={{...field,background:"#d7b77d",fontWeight:800,cursor:"pointer"}}>{busy?"Saving…":"Compare and save research"}</button>
