@@ -4,10 +4,12 @@ import { AdminPermissionGuard } from "../auth/admin-permission.guard";
 import { WebsiteAdminController } from "./website-admin.controller";
 import { WebsiteAdminService } from "./website-admin.service";
 import { WebsitePublicController } from "./website-public.controller";
+import { CmsPublicController } from "./cms-public.controller";
+import { CmsPublicService } from "./cms-public.service";
 
 @Module({
   imports:[AuthModule],
-  controllers:[WebsiteAdminController,WebsitePublicController],
-  providers:[WebsiteAdminService,AdminPermissionGuard],
+  controllers:[WebsiteAdminController,WebsitePublicController,CmsPublicController],
+  providers:[WebsiteAdminService,CmsPublicService,AdminPermissionGuard],
 })
 export class WebsiteAdminModule {}
