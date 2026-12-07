@@ -1,0 +1,63 @@
+"use client";
+import { FormEvent, useEffect, useState } from "react";
+
+type Source = { code:string; name:string; versions:string[]; status:string; liveCalculation:boolean; url:string };
+type Comparison = { id:string; epochJulianDate:number; timeScale:string; coordinateOrigin:string; frame:string; jplVersion:string; indianVersion:string; differences:Record<string,{absoluteDifferenceDegrees:number;signedDifferenceDegrees:number}>; createdAt:string };
+const sample = JSON.stringify([
+  { source:"NASA_JPL", version:"DE440", planets:{ sun:280.1, moon:10.2, mars:120.5 } },
+  { source:"IMD_IAE", version:"IAE-2026", planets:{ sun:280.0, moon:10.4, mars:120.0 } }
+],null,2);
+export default function EphemerisResearchPage(){
+ const [sources,setSources]=useState<Source[]>([]),[rows,setRows]=useState<Comparison[]>([]);
+ const [jd,setJd]=useState("2461041.5"),[timeScale,setTimeScale]=useState("UTC"),[origin,setOrigin]=useState("geocentric");
+ const [frame,setFrame]=useState("tropical"),[ayanamsha,setAyanamsha]=useState("Lahiri"),[placeId,setPlaceId]=useState("");
+ const [jplVersion,setJplVersion]=useState("DE440"),[indianVersion,setIndianVersion]=useState("IAE-2026"),[observations,setObservations]=useState(sample),[notes,setNotes]=useState("");
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ async function load(){
+  const [s,r]=await Promise.all([fetch("/api/pandit/research/ephemeris/sources",{cache:"no-store"}),fetch("/api/pandit/research/ephemeris/comparisons",{cache:"no-store"})]);
+  if(s.status===401||r.status===401){window.location.href="/login";return;}
+  const sd=await s.json(),rd=await r.json();if(!s.ok||!r.ok)throw new Error(sd.message??rd.message??"Research data load nahi hua.");
+  setSources(sd.sources??[]);setRows(rd??[]);
+ }
+ useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:"लोड नहीं हुआ"));},[]);
+ async function submit(e:FormEvent){
+  e.preventDefault();setError("");setNotice("");setBusy(true);
+  try{
+   const parsed=JSON.parse(observations);
+   const response=await fetch("/api/pandit/research/ephemeris/compare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+    epochJulianDate:Number(jd),timeScale,coordinateOrigin:origin,frame,ayanamsha:frame==="sidereal"?ayanamsha:undefined,
+    locationReferenceId:origin==="topocentric"?placeId:undefined,jplVersion,indianVersion,observations:parsed,notes
+   })});
+   const data=await response.json();if(!response.ok)throw new Error(data.message??"Comparison save nahi hua.");
+   setNotice("Research comparison save ho gaya. यह input observations की तुलना है, live planetary calculation नहीं।");await load();
+  }catch(e){setError(e instanceof Error?e.message:"Invalid research data");}
+  finally{setBusy(false);}
+ }
+ return <main style={{maxWidth:1100,margin:"32px auto",padding:"0 18px",color:"#30243a"}}>
+  <a href="/" style={{color:"#8b642e"}}>← Pandit Dashboard</a><p style={{letterSpacing:2,fontSize:11,color:"#987345",fontWeight:800}}>ASTROLOGY RESEARCH LAB</p>
+  <h1>Ephemeris Comparison</h1><p>NASA/JPL और Indian Astronomical Ephemeris से प्राप्त observations का तुलनात्मक शोध।</p>
+  <section style={{background:"#fff4dc",padding:16,borderRadius:12,margin:"18px 0"}}><strong>महत्वपूर्ण:</strong> यह Research-only workspace है। अभी कोई live NASA/JPL या IMD calculation connector सक्रिय नहीं है। दोनों स्रोतों के सत्यापित ग्रह-देशांतर स्वयं उपलब्ध कराएँ; सिस्टम उनका angular difference निकालेगा।</section>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12,marginBottom:20}}>
+   {sources.map(s=><article key={s.code} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:12,padding:16}}><b>{s.name}</b><p>{s.code} · {s.status}</p><small>Live calculation: {s.liveCalculation?"Enabled":"Not connected"} · {s.versions.join(", ")}</small><p><a href={s.url} target="_blank" rel="noreferrer">Official/reference source ↗</a></p></article>)}
+  </div>
+  <form onSubmit={submit} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:14,padding:20,display:"grid",gap:12}}>
+   <h2 style={{margin:0}}>New comparison</h2>
+   <label>Epoch Julian Date (JD)<input required type="number" step="0.0000001" value={jd} onChange={e=>setJd(e.target.value)} style={field}/></label>
+   <label>Time scale<select value={timeScale} onChange={e=>setTimeScale(e.target.value)} style={field}><option>UTC</option><option>TT</option><option>TDB</option></select></label>
+   <label>Coordinate origin<select value={origin} onChange={e=>setOrigin(e.target.value)} style={field}><option value="geocentric">Geocentric</option><option value="topocentric">Topocentric (verified place required)</option></select></label>
+   {origin==="topocentric"&&<label>Verified birth-place reference UUID<input required value={placeId} onChange={e=>setPlaceId(e.target.value)} placeholder="UUID from verified place catalog" style={field}/></label>}
+   <label>Longitude frame<select value={frame} onChange={e=>setFrame(e.target.value)} style={field}><option value="tropical">Tropical</option><option value="sidereal">Sidereal</option></select></label>
+   {frame==="sidereal"&&<label>Ayanamsha<input required value={ayanamsha} onChange={e=>setAyanamsha(e.target.value)} style={field}/></label>}
+   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
+    <label>NASA/JPL Ephemeris<select value={jplVersion} onChange={e=>setJplVersion(e.target.value)} style={field}><option>DE440</option><option>DE441</option></select></label>
+    <label>Indian Ephemeris edition<input value={indianVersion} onChange={e=>setIndianVersion(e.target.value)} required style={field}/></label>
+   </div>
+   <label>दोनों स्रोतों के planet longitude observations (JSON)<textarea rows={11} value={observations} onChange={e=>setObservations(e.target.value)} style={{...field,fontFamily:"monospace",fontSize:12}}/></label>
+   <label>Research notes<textarea rows={3} maxLength={4000} value={notes} onChange={e=>setNotes(e.target.value)} style={field}/></label>
+   {error&&<p role="alert" style={{color:"#b42318"}}>{error}</p>}{notice&&<p style={{color:"#247345"}}>{notice}</p>}
+   <button disabled={busy} style={{...field,background:"#d7b77d",fontWeight:800,cursor:"pointer"}}>{busy?"Saving…":"Compare and save research"}</button>
+  </form>
+  <section style={{marginTop:24}}><h2>My research comparisons</h2>{rows.map(r=><article key={r.id} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:10,padding:14,margin:"10px 0"}}><b>{r.epochJulianDate} JD · {r.frame} · {r.jplVersion} vs {r.indianVersion}</b><p>{Object.entries(r.differences??{}).map(([p,d])=><span key={p} style={{marginRight:16}}>{p}: {d.absoluteDifferenceDegrees.toFixed(6)}°</span>)}</p><small>{r.timeScale} · {r.coordinateOrigin} · {new Date(r.createdAt).toLocaleString()}</small></article>)}{!rows.length&&<p>अभी कोई comparison save नहीं हुआ।</p>}</section>
+ </main>;
+}
+const field:React.CSSProperties={display:"block",width:"100%",padding:10,marginTop:5,border:"1px solid #d8cdbf",borderRadius:7,background:"#fff",font:"inherit"};
