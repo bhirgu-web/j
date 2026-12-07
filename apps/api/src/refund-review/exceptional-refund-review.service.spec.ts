@@ -66,3 +66,21 @@ test("decision cannot update a missing or already-final case",async()=>{
   const service=new ExceptionalRefundReviewService(db as never);
   await assert.rejects(()=>service.decide(actor,caseId,{status:"rejected",approvedAmountPaise:0,reviewReason:"Rejected after full review."}),NotFoundException);
 });
+
+test("Admin escalation only moves a submitted claim into the Super Admin review queue",async()=>{
+  let captured:{sql:string;values:unknown[]}|undefined;
+  const db={query:async(sql:string,values:unknown[])=>{captured={sql,values};return {rowCount:1,rows:[{id:caseId,status:"in_review"}]};}};
+  const service=new ExceptionalRefundReviewService(db as never);
+  const result=await service.escalate(actor,caseId);
+  assert.equal(result.status,"in_review");
+  assert.deepEqual(captured!.values,[caseId,actor]);
+  assert.match(captured!.sql,/status='submitted'/);
+});
+
+test("Admin queue query returns only submitted cases",async()=>{
+  let query="";
+  const db={query:async(sql:string)=>{query=sql;return {rowCount:0,rows:[]};}};
+  const service=new ExceptionalRefundReviewService(db as never);
+  await service.listAdminQueue();
+  assert.match(query,/WHERE c.status='submitted'/);
+});
