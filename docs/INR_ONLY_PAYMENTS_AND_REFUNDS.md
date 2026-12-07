@@ -2,12 +2,13 @@
 
 ## Approved business direction
 
-Karma Phal Jyotish will use **INR only**. The consultation Coins / prepaid wallet / coin packages / coin balance / coin billing model is rejected and must not be part of the customer product.
+Karma Phal Jyotish will use **INR only**. The Coins model is rejected. The approved model is an **INR Wallet**: customers recharge with INR through the platform payment gateway, then eligible consultation charges are deducted from that INR balance. There are no coins or coin-denominated balances.
 
-- Customers pay the listed price directly in INR for each paid service, product, puja, or consultation.
-- Basic Kundli and Short Kundli remain free at launch.
+- Customers recharge an INR Wallet using Admin-configured INR top-up packages; wallet credit occurs only after server-side provider verification.
+- Consultation charges are deducted from the INR Wallet by server-authoritative billing. Balance and ledger are INR-denominated; ledger amounts are integer paise.
+- Other paid services/products/pujas may use direct INR checkout or an explicitly configured wallet debit. Basic Kundli and Short Kundli remain free at launch.
 - Paid Kundli reports and other paid offerings use explicit INR prices configured by Admin.
-- No coin top-ups, coin wallet, coin conversion, coin expiry, coin spending, or coin-based consultation rates.
+- No coins, coin packages, coin conversion, coin expiry or coin-denominated consultation rates.
 - All customer-facing prices, orders, receipts, refunds, revenue, Pandit earnings and settlements are INR-denominated.
 - Payment gateway choice is internal. Customer does not choose the gateway.
 - Cashfree is primary; Razorpay is backup, subject to safe failover/reconciliation rules.
@@ -21,7 +22,9 @@ The owner has approved **both** consultation pricing methods. Admin can configur
 
 These are two separate pricing products. The customer must see the price, method and included/chargeable duration before confirming. Store an immutable price/method/duration snapshot with the booking and payment.
 
-**Not yet decided — do not assume:** whether per-minute is prepaid in time blocks or charged after each elapsed minute; rounding/grace rules; minimum charge; extension/top-up process; what happens when fixed-duration time ends; whether unused fixed time is refundable; early Pandit/customer disconnect treatment; no-show/cancellation; technical failure; partial-session refund; and whether a fixed session can be extended at the same or a new price. Keep these as explicit Admin policy settings / owner decisions. Do not reuse coin billing rates or enable paid consultation until the approved INR collection and session-enforcement flow is implemented and tested.
+**Approved collection mechanics:** for per-minute consultation, the customer first recharges the INR Wallet; the server deducts the configured INR-per-minute amount for each completed billable minute. For fixed-price/fixed-duration consultation, the configured fixed INR amount is deducted from the wallet before the consultation starts; the session ends when its fixed duration expires. Never allow a negative wallet balance. Block session start when the wallet cannot cover the required initial charge, and stop safely when it cannot cover the next full per-minute debit.
+
+**Not yet decided — do not assume:** recharge package denominations/minimum/maximum; minimum starting wallet balance; low-balance warning threshold/timing; minute rounding/grace/minimum charge; recharge during an active session; extension/top-up during an active session; early disconnect treatment; unused fixed-time refund; no-show/cancellation; technical failure; and partial-session refund. Do not enable paid consultation until the INR Wallet ledger, verified recharge flow, billing worker, session enforcement and refund paths are implemented and tested.
 
 ## Same-provider refund rule (approved)
 
@@ -64,13 +67,13 @@ Required controls:
 
 ## Existing coin implementation — migration requirement
 
-The current branch contains coin wallet, top-up checkout, coin packages/rates, coin-based booking snapshots, coin billing worker, balance alerts and zero-balance transport enforcement. These are legacy implementation, not approved product behavior. Do not deploy or enable them.
+The current branch contains a legacy coin wallet, INR recharge checkout that credits coins, coin packages/rates, coin-based booking snapshots, coin billing worker, balance alerts and zero-balance transport enforcement. Recharge/payment lineage components may inform the replacement, but coin credit/debit and coin pricing are not approved. Do not deploy or enable the legacy coin implementation.
 
 Do not delete or rewrite historical migrations. Before removal:
 1. Audit coin/wallet dependencies across API, customer/Pandit/Admin portals, DB migrations, workers, tests and docs.
-2. Design forward-only migrations preserving immutable financial/audit history.
-3. Replace coin-based booking/session billing with the two INR consultation methods, captured-payment verification, same-provider refunds and safe session enforcement.
-4. Remove wallet/top-up UI, coin package/rate UI, coin endpoints, workers and permissions only after replacements/tests are ready.
+2. Design forward-only migrations preserving immutable financial/audit history; introduce a rupee-denominated wallet ledger and recharge package records without rewriting historical coin entries.
+3. Replace coin-based booking/session billing with the INR Wallet, two INR consultation methods, verified recharge credit, atomic paise debits, captured-payment verification, same-provider refunds and safe session enforcement.
+4. Replace legacy coin wallet/top-up UI and APIs with INR Wallet/recharge UI and APIs; remove coin package/rate UI, coin endpoints, workers and permissions only after replacements/tests are ready.
 5. Update Pandit finance to approved INR revenue/earning calculations; keep amounts policy-pending until commission/tax/share rules are approved.
 6. Test provider lineage, refund limits, unknown-payment reconciliation, duplicate/out-of-order webhooks, session timing, disconnects, cancellations and settlement immutability.
 7. Run migrations/full CI; keep live checkout/refunds/session billing/failover disabled until sandbox E2E and explicit production approval.
