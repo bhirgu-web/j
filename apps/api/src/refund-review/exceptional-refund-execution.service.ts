@@ -114,8 +114,20 @@ export class ExceptionalRefundExecutionService {
       return {refundId:refund.id,status:"needs_reconciliation",provider:refund.provider,
         message:"Provider did not return a verified final outcome. Manual reconciliation is required."};
     }
+    const amountMatches=refund.provider==="cashfree"
+      ? payload.order_id===refund.original_provider_order_id
+        && payload.refund_currency==="INR"
+        && Math.round(Number(payload.refund_amount)*100)===amount
+        && String(payload.refund_id??"")===String(refund.provider_refund_id??"")
+      : payload.payment_id===refund.original_provider_payment_id
+        && payload.currency==="INR" && Number(payload.amount)===amount;
+    if(!amountMatches) {
+      await this.markReconciliation(refund.id,{reason:"provider_response_lineage_or_amount_mismatch",response:payload});
+      return {refundId:refund.id,status:"needs_reconciliation",provider:refund.provider,
+        message:"Provider response did not match the original payment, currency or exact approved amount."};
+    }
     const providerRefundId=refund.provider==="cashfree"
-      ? String(payload.cf_refund_id??payload.refund_id??refund.provider_refund_id??"")
+      ? String(payload.refund_id??refund.provider_refund_id??"")
       : String(payload.id??"");
     const providerStatus=String(refund.provider==="cashfree"?payload.refund_status??"":payload.status??"").toUpperCase();
     const status=providerStatus==="SUCCESS"||providerStatus==="PROCESSED"?"processed"
@@ -139,18 +151,40 @@ export class ExceptionalRefundExecutionService {
     if(!refund) throw new ConflictException("Refund execution record not found.");
     if(refund.status==="processed"||refund.status==="failed"||refund.status==="cancelled")
       return {refundId:refund.id,status:refund.status,final:true};
-    if(refund.provider==="cashfree"&&!refund.provider_refund_id)
-      throw new ConflictException("Cashfree refund reference is missing; manual provider reconciliation is required.");
-    if(refund.provider==="razorpay"&&!refund.provider_refund_id)
-      throw new ConflictException("Razorpay refund ID is not known yet; use the same idempotent request only after provider lookup.");
     const cfg=await this.credentials(refund.provider);
-    const url=refund.provider==="cashfree"
-      ? cfg.baseUrl+"/orders/"+encodeURIComponent(refund.original_provider_order_id)+"/refunds/"+encodeURIComponent(refund.provider_refund_id)
-      : cfg.baseUrl+"/payments/"+encodeURIComponent(refund.original_provider_payment_id)+"/refunds/"+encodeURIComponent(refund.provider_refund_id);
+    let url:string;
+    if(refund.provider==="cashfree") {
+      if(!refund.provider_refund_id) throw new ConflictException("Cashfree refund reference is missing; manual provider reconciliation is required.");
+      url=cfg.baseUrl+"/orders/"+encodeURIComponent(refund.original_provider_order_id)+"/refunds/"+encodeURIComponent(refund.provider_refund_id);
+    } else {
+      if(refund.provider_refund_id) {
+        url=cfg.baseUrl+"/payments/"+encodeURIComponent(refund.original_provider_payment_id)+"/refunds/"+encodeURIComponent(refund.provider_refund_id);
+      } else {
+        // Unknown Razorpay create response: inspect refunds for the original payment.
+        // Never submit a new request from the reconciliation endpoint.
+        url=cfg.baseUrl+"/payments/"+encodeURIComponent(refund.original_provider_payment_id)+"/refunds";
+      }
+    }
     let response:Response,payload:Record<string,unknown>;
     try { response=await fetch(url,{headers:cfg.headers,signal:AbortSignal.timeout(15000)});payload=await response.json() as Record<string,unknown>; }
     catch { throw new ServiceUnavailableException("Original provider refund status is unavailable; keep the refund reserved."); }
     if(!response.ok) throw new ServiceUnavailableException("Original provider refund status could not be verified.");
+    if(refund.provider==="razorpay"&&!refund.provider_refund_id) {
+      const items=Array.isArray(payload.items)?payload.items as Record<string,unknown>[]:[];
+      const match=items.find(item=>{
+        const notes=item.notes&&typeof item.notes==="object"?item.notes as Record<string,unknown>:{};
+        return notes.refund_reference===refund.id;
+      });
+      if(!match) throw new ServiceUnavailableException("No matching Razorpay refund is visible yet. The request remains reserved; do not create another refund.");
+      payload=match;
+    }
+    const amountMatches=refund.provider==="cashfree"
+      ? payload.order_id===refund.original_provider_order_id && payload.refund_currency==="INR"
+        && Math.round(Number(payload.refund_amount)*100)===Number(refund.amount_paise)
+        && String(payload.refund_id??"")===String(refund.provider_refund_id??"")
+      : payload.payment_id===refund.original_provider_payment_id && payload.currency==="INR"
+        && Number(payload.amount)===Number(refund.amount_paise);
+    if(!amountMatches) throw new ConflictException("Provider refund does not match the immutable payment lineage and exact INR amount.");
     const providerStatus=String(refund.provider==="cashfree"?payload.refund_status??"":payload.status??"").toUpperCase();
     const status=providerStatus==="SUCCESS"||providerStatus==="PROCESSED"?"processed"
       :providerStatus==="FAILED"?"failed":"pending";
