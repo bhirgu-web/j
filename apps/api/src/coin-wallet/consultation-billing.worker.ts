@@ -102,7 +102,7 @@ export class ConsultationBillingWorker implements OnModuleInit,OnModuleDestroy {
         const current=await this.db.query<{balance_paise:string}>(
           "SELECT balance_paise FROM inr_wallets WHERE customer_id=$1",[session.customer_id]);
         const balance=BigInt(current.rows[0]?.balance_paise??"0");
-        if(balance>=BigInt(amountPaise)&&balance<BigInt(amountPaise)*2n){
+        if(balance<BigInt(amountPaise)*2n){
           await this.db.query(
             `INSERT INTO consultation_session_events(session_id,booking_id,customer_id,event_type,event_key,payload)
              VALUES($1,$2,$3,'balance_warning',$4,$5::jsonb) ON CONFLICT(event_key) DO NOTHING`,
