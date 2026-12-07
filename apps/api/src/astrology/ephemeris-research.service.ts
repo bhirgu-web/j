@@ -388,6 +388,15 @@ export class EphemerisResearchService {
     if (typeof reviewNotes !== "string" || reviewNotes.trim().length < 20 || reviewNotes.trim().length > 2000) {
       throw new BadRequestException("Verification notes must be 20–2000 characters and explain the source check.");
     }
+    const pending = await this.database.query<{source_excerpt:string;source_excerpt_sha256:string}>(
+      "SELECT source_excerpt,source_excerpt_sha256 FROM ephemeris_indian_source_imports WHERE id=$1 AND status='pending_review'",
+      [id],
+    );
+    if (!pending.rows[0]) throw new BadRequestException("Only a pending IAE source import can be verified.");
+    const actualExcerptHash=createHash("sha256").update(pending.rows[0].source_excerpt,"utf8").digest("hex");
+    if (actualExcerptHash !== pending.rows[0].source_excerpt_sha256) {
+      throw new BadRequestException("The staged source excerpt digest does not match. Do not verify altered source evidence.");
+    }
     const updated = await this.database.query<{id:string;edition:string;source_page:number;source_table:string}>(
       `UPDATE ephemeris_indian_source_imports
           SET status='verified',verified_by_user_id=$2,verified_at=now(),review_notes=$3
