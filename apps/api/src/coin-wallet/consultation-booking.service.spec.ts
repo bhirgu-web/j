@@ -47,7 +47,7 @@ test("creates an INR per-minute booking with an immutable INR price snapshot",as
   assert.ok(insert.sql.includes("inr_rate_id"));
   assert.ok(insert.sql.includes("inr_rate_snapshot"));
   assert.equal(insert.values[8],rateId);
-  assert.equal(insert.values[10],JSON.stringify(result.rateSnapshot));
+  assert.equal(insert.values[9],JSON.stringify(result.rateSnapshot));
   assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
 test("creates a fixed-duration INR snapshot without debiting wallet at booking request",async()=>{
