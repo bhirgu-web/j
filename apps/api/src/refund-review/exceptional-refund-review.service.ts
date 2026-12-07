@@ -145,7 +145,7 @@ export class ExceptionalRefundReviewService {
         u.display_name AS customer_name,u.phone_e164 AS customer_phone,
         c.payment_id,c.payment_attempt_id,c.original_provider,c.original_provider_order_id,
         c.original_provider_payment_id,c.captured_amount_snapshot_paise,
-        c.consultation_transaction_id,c.submitted_by,c.reviewed_by
+        c.booking_id,c.consultation_transaction_id,c.submitted_by,c.reviewed_by
       FROM exceptional_consultation_refund_cases c
       JOIN users u ON u.id=c.customer_id
       ORDER BY CASE c.status WHEN 'submitted' THEN 0 WHEN 'in_review' THEN 1 ELSE 2 END,
