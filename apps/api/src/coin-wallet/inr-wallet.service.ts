@@ -209,8 +209,8 @@ export class InrWalletService {
           duplicate: true,
         };
       }
-      if (order.status !== "pending") {
-        throw new ConflictException("INR recharge order is not pending and cannot be credited.");
+      if (!["pending", "needs_reconciliation"].includes(order.status)) {
+        throw new ConflictException("INR recharge order is not payable or reconcilable.");
       }
 
       const paymentResult = await client.query<{
