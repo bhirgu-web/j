@@ -6,7 +6,7 @@ import { JyotishiAuthGuard } from "./jyotishi-auth.guard";
 function guardFor(user: Record<string, unknown>, authorization = "Bearer test-session") {
   const auth = { authenticate: async () => user };
   const guard = new JyotishiAuthGuard(auth as never);
-  const request = { headers: { authorization }, originalUrl: "/api/v1/pandit/auth/jyotishi/me" };
+  const request = { headers: { authorization }, originalUrl: "/api/v1/jyotishi/auth/me" };
   const context = { switchToHttp: () => ({ getRequest: () => request }) };
   return () => guard.canActivate(context as never);
 }
@@ -32,7 +32,7 @@ test("Jyotishi temporary password permits only profile and password-change route
   assert.equal(await guardFor({ id: "j1", session_audience: "jyotishi", roles: ["jyotishi"], must_change_password: true })(), true);
   const auth = { authenticate: async () => ({ id: "j1", session_audience: "jyotishi", roles: ["jyotishi"], must_change_password: true }) };
   const guard = new JyotishiAuthGuard(auth as never);
-  const request = { headers: { authorization: "Bearer test-session" }, originalUrl: "/api/v1/pandit/bookings" };
+  const request = { headers: { authorization: "Bearer test-session" }, originalUrl: "/api/v1/jyotishi/bookings" };
   const context = { switchToHttp: () => ({ getRequest: () => request }) };
   await assert.rejects(guard.canActivate(context as never), ForbiddenException);
 });
