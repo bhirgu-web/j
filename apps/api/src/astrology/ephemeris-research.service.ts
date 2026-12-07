@@ -125,11 +125,11 @@ export class EphemerisResearchService {
       const batch = JPL_BODIES.slice(index,index+2);
       const results = await Promise.all(batch.map(async (body) => {
         const params = new URLSearchParams({
-          format:"json", COMMAND:body.id, OBJ_DATA:"NO", MAKE_EPHEM:"YES", EPHEM_TYPE:"OBSERVER",
-          CENTER:center, TLIST:String(epochJulianDate), TLIST_TYPE:"JD", TIME_TYPE:input.timeScale==="UTC"?"UT":"TT",
-          QUANTITIES:"31", ANG_FORMAT:"DEG", CAL_FORMAT:"JD", CSV_FORMAT:"YES",
+          format:"json", COMMAND:"'"+body.id+"'", OBJ_DATA:"'NO'", MAKE_EPHEM:"'YES'", EPHEM_TYPE:"'OBSERVER'",
+          CENTER:"'"+center+"'", TLIST:"'"+String(epochJulianDate)+"'", TLIST_TYPE:"'JD'", TIME_TYPE:input.timeScale==="UTC"?"'UT'":"'TT'",
+          QUANTITIES:"'31'", ANG_FORMAT:"'DEG'", CAL_FORMAT:"'JD'", CSV_FORMAT:"'YES'",
         });
-        if (siteCoordinates) params.set("SITE_COORD",siteCoordinates);
+        if (siteCoordinates) params.set("SITE_COORD","'"+siteCoordinates+"'");
         const url = JPL_HORIZONS_URL+"?"+params.toString();
         let response: Response;
         try { response = await fetch(url,{method:"GET",headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000),cache:"no-store"}); }
