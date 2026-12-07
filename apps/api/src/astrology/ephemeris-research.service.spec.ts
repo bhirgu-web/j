@@ -66,3 +66,29 @@ test("rejects malformed JPL Horizons ephemeris output", () => {
   assert.throws(() => parseHorizonsLongitude("no ephemeris","Moon"),BadRequestException);
   assert.throws(() => parseHorizonsLongitude("$$SOE\n2461041.5,*,*,360,0\n$$EOE","Moon"),BadRequestException);
 });
+
+test("fetches ten live JPL Horizons apparent ecliptic longitudes for a verified place", async () => {
+  const originalFetch = globalThis.fetch;
+  const requestUrls: URL[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    requestUrls.push(new URL(String(input)));
+    return new Response(JSON.stringify({
+      result: "header\\n$$SOE\\n2461041.5,*,*,123.456000000,0.500000000\\n$$EOE\\nfooter",
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const service = new EphemerisResearchService(mockDatabase().database);
+    const result = await service.fetchJplObservation({
+      epochJulianDate: 2461041.5, timeScale: "TT", coordinateOrigin: "geocentric",
+      locationReferenceId: "00000000-0000-4000-8000-000000000001",
+    });
+    assert.equal(result.planetCount,10);
+    assert.equal(result.observation.planets.sun,123.456);
+    assert.equal(result.observation.longitudeType,"apparent");
+    assert.equal(requestUrls.length,10);
+    assert.equal(requestUrls[0].searchParams.get("TIME_TYPE"),"'TT'");
+    assert.equal(requestUrls[0].searchParams.get("CENTER"),"'geo'");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
