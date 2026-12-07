@@ -170,7 +170,8 @@ export class ExceptionalRefundExecutionService {
       }
     }
     let response:Response,payload:Record<string,unknown>;
-    try { response=await fetch(url,{headers:cfg.headers,signal:AbortSignal.timeout(15000)});payload=await response.json() as Record<string,unknown>; }
+    const requestHeaders:Record<string,string>={...cfg.headers};
+    try { response=await fetch(url,{headers:requestHeaders,signal:AbortSignal.timeout(15000)});payload=await response.json() as Record<string,unknown>; }
     catch { throw new ServiceUnavailableException("Original provider refund status is unavailable; keep the refund reserved."); }
     if(!response.ok) throw new ServiceUnavailableException("Original provider refund status could not be verified.");
     if(refund.provider==="razorpay"&&!refund.provider_refund_id) {
@@ -192,8 +193,10 @@ export class ExceptionalRefundExecutionService {
     const providerStatus=String(refund.provider==="cashfree"?payload.refund_status??"":payload.status??"").toUpperCase();
     const status=providerStatus==="SUCCESS"||providerStatus==="PROCESSED"?"processed"
       :providerStatus==="FAILED"?"failed":"pending";
-    await this.persistProviderResponse(refund.id,refund.provider_refund_id,status,payload);
-    return {refundId:refund.id,status,provider:refund.provider,final:status==="processed"||status==="failed"};
+    const resolvedProviderRefundId=refund.provider_refund_id??String(payload.id??payload.refund_id??"");
+    if(!resolvedProviderRefundId) throw new ConflictException("Provider refund identifier is missing from the verified status response.");
+    await this.persistProviderResponse(refund.id,resolvedProviderRefundId,status,payload);
+    return {refundId:refund.id,providerRefundId:resolvedProviderRefundId,status,provider:refund.provider,final:status==="processed"||status==="failed"};
   }
 
   private async markReconciliation(id:string,metadata:Record<string,unknown>) {
