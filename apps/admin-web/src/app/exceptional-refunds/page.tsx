@@ -3,7 +3,7 @@
 import { useEffect,useState } from "react";
 import { useRouter } from "next/navigation";
 
-type CaseRow={id:string;status:string;requested_amount_paise:number;reason:string;evidence_reference:string;funding_linkage_evidence:string;created_at:string;customer_name:string;customer_phone:string|null;payment_id:string;original_provider:string;original_provider_order_id:string;original_provider_payment_id:string;consultation_transaction_id:string};
+type CaseRow={id:string;status:string;requested_amount_paise:number;reason:string;evidence_reference:string;funding_linkage_evidence:string;created_at:string;customer_name:string;customer_phone:string|null;payment_id:string;original_provider:string;original_provider_order_id:string;original_provider_payment_id:string;consultation_transaction_id:string;booking_id:string};
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(paise)/100);
 
 export default function AdminExceptionalRefundsPage(){
@@ -54,7 +54,7 @@ export default function AdminExceptionalRefundsPage(){
      <p><b>Reason:</b> {row.reason}</p><p><b>Evidence:</b> {row.evidence_reference}</p>
      <p><b>Funding linkage:</b> {row.funding_linkage_evidence}</p>
      <p><b>Original gateway:</b> {row.original_provider} · {row.original_provider_order_id} · {row.original_provider_payment_id}</p>
-     <p><b>Payment / consultation ledger:</b> {row.payment_id} / {row.consultation_transaction_id}</p>
+     <p><b>Payment / consultation booking / ledger:</b> {row.payment_id} / {row.booking_id} / {row.consultation_transaction_id}</p>
      <small>Claim {row.id} · {new Date(row.created_at).toLocaleString("hi-IN")}</small>
      <div style={{marginTop:"16px"}}><button className="admin-table-action" disabled={busy===row.id} onClick={()=>void escalate(row)}>{busy===row.id?"Sending…":"Escalate to Super Admin"}</button></div>
     </article>)}
