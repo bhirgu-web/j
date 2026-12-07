@@ -9,7 +9,7 @@ type CaseRow = {
   created_at:string; reviewed_at:string|null; customer_name:string; customer_phone:string|null;
   payment_id:string; payment_attempt_id:string; original_provider:string; original_provider_order_id:string;
   original_provider_payment_id:string; captured_amount_snapshot_paise:number;
-  consultation_transaction_id:string; submitted_by:string; reviewed_by:string|null;
+  booking_id:string; consultation_transaction_id:string; submitted_by:string; reviewed_by:string|null;
 };
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(paise/100);
 
@@ -89,7 +89,7 @@ export default function ExceptionalRefundsPage(){
             <p><b>Evidence:</b> {row.evidence_reference}</p>
             <p><b>Recharge-to-consultation linkage:</b> {row.funding_linkage_evidence}</p>
             <p><b>Original provider order/payment:</b> {row.original_provider_order_id} / {row.original_provider_payment_id}</p>
-            <p><b>Payment / attempt / consultation ledger:</b> {row.payment_id} / {row.payment_attempt_id} / {row.consultation_transaction_id}</p>
+            <p><b>Payment / attempt / booking / consultation ledger:</b> {row.payment_id} / {row.payment_attempt_id} / {row.booking_id} / {row.consultation_transaction_id}</p>
             {row.review_reason&&<p><b>Decision reason:</b> {row.review_reason}</p>}
             {["submitted","in_review"].includes(row.status)&&<div style={{borderTop:"1px solid var(--admin-border,#ddd)",paddingTop:"14px",marginTop:"14px"}}>
               <label style={{display:"block",marginBottom:"8px"}}>Super Admin review reason<textarea value={reasons[row.id]??""} onChange={e=>setReasons(v=>({...v,[row.id]:e.target.value}))} rows={3} placeholder="Decision ka reason / review note..." /></label>
