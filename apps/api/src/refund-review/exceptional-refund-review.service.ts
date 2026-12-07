@@ -13,7 +13,7 @@ type Decision = { status?: unknown; approvedAmountPaise?: unknown; reviewReason?
 export class ExceptionalRefundReviewService {
   constructor(private readonly db: DatabaseService) {}
 
-  async submit(actorId: string, input: SubmitCase) {
+  async submit(actorId: string, input: SubmitCase, customerId?: string) {
     const paymentId = this.uuid(input.paymentId, "paymentId");
     const attemptId = this.uuid(input.paymentAttemptId, "paymentAttemptId");
     const transactionId = this.uuid(input.consultationTransactionId, "consultationTransactionId");
@@ -39,11 +39,52 @@ export class ExceptionalRefundReviewService {
         AND pa.status='captured' AND pa.provider_order_id IS NOT NULL AND pa.provider_payment_id IS NOT NULL
         AND t.direction='debit' AND t.reason IN ('consultation_minute','consultation_fixed')
         AND t.amount_paise >= $4
+        AND ($9::uuid IS NULL OR p.customer_id=$9)
       RETURNING id,status,requested_amount_paise,created_at`,
-      [paymentId,attemptId,transactionId,amount,reason,evidence,linkage,actorId],
+      [paymentId,attemptId,transactionId,amount,reason,evidence,linkage,actorId,customerId ?? null],
     );
     if (!result.rowCount) throw new BadRequestException("Recharge, captured provider attempt and consultation debit must belong to the same customer; requested amount must not exceed the referenced consultation debit.");
     return result.rows[0];
+  }
+
+  async listCustomerSources(customerId: string) {
+    const [payments, debits] = await Promise.all([
+      this.db.query(
+        `SELECT p.id AS payment_id,pa.id AS payment_attempt_id,pa.provider,
+          pa.provider_order_id,pa.provider_payment_id,p.captured_amount_paise,
+          p.captured_at,p.created_at
+         FROM payments p
+         JOIN payment_attempts pa ON pa.payment_id=p.id AND pa.status='captured'
+         WHERE p.customer_id=$1 AND p.purpose='wallet_topup'
+           AND p.status IN ('captured','refund_pending','partially_refunded','refunded')
+           AND p.captured_amount_paise IS NOT NULL
+         ORDER BY p.captured_at DESC NULLS LAST,p.created_at DESC LIMIT 50`,
+        [customerId],
+      ),
+      this.db.query(
+        `SELECT id,amount_paise,reason,booking_id,created_at
+         FROM inr_wallet_transactions
+         WHERE customer_id=$1 AND direction='debit'
+           AND reason IN ('consultation_minute','consultation_fixed')
+         ORDER BY created_at DESC,id DESC LIMIT 100`,
+        [customerId],
+      ),
+    ]);
+    return {
+      capturedRecharges: payments.rows.map((row) => ({
+        paymentId: row.payment_id, paymentAttemptId: row.payment_attempt_id,
+        provider: row.provider, providerOrderId: row.provider_order_id,
+        providerPaymentId: row.provider_payment_id,
+        capturedAmountPaise: Number(row.captured_amount_paise),
+        capturedAmountRupees: Number(row.captured_amount_paise) / 100,
+        capturedAt: row.captured_at ?? row.created_at,
+      })),
+      consultationDebits: debits.rows.map((row) => ({
+        transactionId: row.id, amountPaise: Number(row.amount_paise),
+        amountRupees: Number(row.amount_paise) / 100, reason: row.reason,
+        bookingId: row.booking_id, createdAt: row.created_at,
+      })),
+    };
   }
 
   async list() {
