@@ -6,10 +6,12 @@ import { WebsiteAdminService } from "./website-admin.service";
 import { WebsitePublicController } from "./website-public.controller";
 import { CmsPublicController } from "./cms-public.controller";
 import { CmsPublicService } from "./cms-public.service";
+import { CmsAdminController } from "./cms-admin.controller";
+import { CmsAdminService } from "./cms-admin.service";
 
 @Module({
   imports:[AuthModule],
-  controllers:[WebsiteAdminController,WebsitePublicController,CmsPublicController],
-  providers:[WebsiteAdminService,CmsPublicService,AdminPermissionGuard],
+  controllers:[WebsiteAdminController,WebsitePublicController,CmsPublicController,CmsAdminController],
+  providers:[WebsiteAdminService,CmsPublicService,CmsAdminService,AdminPermissionGuard],
 })
 export class WebsiteAdminModule {}
