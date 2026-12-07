@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx src/database/migrate.ts",
     "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
-    "test": "tsx --test src/auth/*.spec.ts src/pandits/*.spec.ts src/payments/*.spec.ts src/coin-wallet/*.spec.ts src/refund-review/*.spec.ts"
+    "test": "tsx --test src/auth/*.spec.ts src/astrology/*.spec.ts src/pandits/*.spec.ts src/payments/*.spec.ts src/coin-wallet/*.spec.ts src/refund-review/*.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
