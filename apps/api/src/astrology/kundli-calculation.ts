@@ -120,10 +120,12 @@ export function classifySiderealCoordinate(longitude: number): SiderealCoordinat
   const normalized = normalizeDegrees(longitude);
   const signIndex = Math.floor(normalized / 30);
   const degreesInSign = normalized - signIndex * 30;
-  const nakshatraSpan = 360 / 27;
-  const nakshatraIndex = Math.min(26, Math.floor(normalized / nakshatraSpan));
-  const positionInNakshatra = normalized - nakshatraIndex * nakshatraSpan;
-  const pada = Math.min(4, Math.floor(positionInNakshatra / (nakshatraSpan / 4)) + 1);
+  // Classify all 108 equal Pada segments in one scaled operation. Computing
+  // Nakshatra and Pada with separate floating-point divisions can misclassify
+  // mathematically exact boundaries by one segment due to rounding.
+  const padaSegmentIndex = Math.min(107, Math.floor(normalized * 108 / 360));
+  const nakshatraIndex = Math.floor(padaSegmentIndex / 4);
+  const pada = (padaSegmentIndex % 4) + 1;
   return {
     longitudeDegrees: normalized,
     sign: RASHIS[signIndex],
