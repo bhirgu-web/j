@@ -39,4 +39,4 @@ Never commit secrets, private customer birth details, identity documents, paymen
 
 ## Current status
 
-This is an initial runnable application scaffold. Database, authentication, booking, payment, finance, production hosting and domain are not yet configured or LIVE.
+This is an initial runnable application scaffold. The authentication branch now contains a customer email/password registration and login API, opaque database-backed sessions, logout/current-user endpoints, and an initial identity schema migration. Email verification delivery, password recovery, pandit registration/review APIs, administrator provisioning/MFA, booking, payment, finance, production hosting and domain are not yet configured or LIVE. Apply migrations only to a dedicated Karma Phal Jyotish database after configuring DATABASE_URL.
