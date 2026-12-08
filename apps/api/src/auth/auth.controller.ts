@@ -75,6 +75,7 @@ export class AuthController {
       body.password,
       request.ip ?? "unknown",
       request.headers["user-agent"],
+      typeof body.displayName === "string" ? body.displayName : undefined,
     );
     this.setSessionCookie(response, result.sessionToken);
     return {
