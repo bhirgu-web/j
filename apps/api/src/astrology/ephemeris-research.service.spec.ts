@@ -162,9 +162,10 @@ test("rejects a live JPL comparison payload that omits ecliptic latitude", async
   await assert.rejects(() => service.compare("researcher-id", {
     ...valid,
     jplVersion: "JPL_HORIZONS_CURRENT",
+    referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80",
     observations: [
-      { ...valid.observations[0], version: "JPL_HORIZONS_CURRENT" },
-      valid.observations[1],
+      { ...valid.observations[0], version: "JPL_HORIZONS_CURRENT", referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80" },
+      { ...valid.observations[1], referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80" },
     ],
   }), /must retain both ecliptic longitude and latitude/);
 });
@@ -176,7 +177,7 @@ test("blocks comparison against the database-verified IAE J2000.5 row even if cl
     longitudeType: "apparent",
     jplVersion: "JPL_HORIZONS_CURRENT",
     observations: [
-      { ...valid.observations[0], version: "JPL_HORIZONS_CURRENT", referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80", longitudeType: "apparent" },
+      { ...valid.observations[0], version: "JPL_HORIZONS_CURRENT", referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80", longitudeType: "apparent", eclipticCoordinates: { sun: { longitude: 280.1, latitude: 0.1 }, moon: { longitude: 10.2, latitude: 1.2 }, mars: { longitude: 120.5, latitude: -0.2 } } },
       { ...valid.observations[1], referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80", longitudeType: "apparent" },
     ],
   }), /verified IAE observation uses its J2000.5 reference epoch/);
