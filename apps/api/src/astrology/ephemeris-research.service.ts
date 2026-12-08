@@ -186,6 +186,9 @@ export class EphemerisResearchService {
     const jplVersion = String(input.jplVersion ?? "");
     const indianVersion = String(input.indianVersion ?? "");
     if (!["DE440","DE441","JPL_HORIZONS_CURRENT"].includes(jplVersion)) throw new BadRequestException("NASA/JPL version must be DE440, DE441 or JPL_HORIZONS_CURRENT.");
+    if (jplVersion === "JPL_HORIZONS_CURRENT" && !["UT","TT"].includes(String(input.timeScale))) {
+      throw new BadRequestException("Live JPL Horizons observer comparisons require an explicit UT or TT time scale.");
+    }
     if (jplVersion === "JPL_HORIZONS_CURRENT" && input.referenceEpoch !== "ECLIPTIC_OF_DATE_IAU76_80") {
       throw new BadRequestException("JPL Horizons quantity 31 is referenced to the IAU76/80 ecliptic of date. A J2000.5 comparison requires a separately validated frame transformation.");
     }
