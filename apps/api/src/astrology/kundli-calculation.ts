@@ -54,6 +54,13 @@ export interface SiderealCoordinate {
   pada: number;
 }
 
+type KundliPlanet = SiderealCoordinate & {
+  body: EphemerisBody | "rahu" | "ketu";
+  motion: "direct" | "retrograde" | "stationary" | "node";
+  dailyMotionDegrees?: number;
+  wholeSignHouse: number;
+};
+
 export interface KundliResearchPreview {
   releaseStatus: "research_only";
   engineVersion: string;
@@ -70,12 +77,7 @@ export interface KundliResearchPreview {
   };
   ayanamshaDegrees: number;
   ascendant: SiderealCoordinate & { wholeSignHouse: 1 };
-  planets: Array<SiderealCoordinate & {
-    body: EphemerisBody | "rahu" | "ketu";
-    motion: "direct" | "retrograde" | "stationary" | "node";
-    dailyMotionDegrees?: number;
-    wholeSignHouse: number;
-  }>;
+  planets: KundliPlanet[];
   tithi: {
     paksha: "Shukla" | "Krishna";
     number: number;
@@ -200,7 +202,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
   const ascendantSignIndex = Math.floor(ascendant.longitudeDegrees / 30);
 
   const bodies: EphemerisBody[] = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"];
-  const planets = bodies.map((body) => {
+  const planets: KundliPlanet[] = bodies.map((body) => {
     const tropical = calculateGeocentricTropicalLongitude(body, instant);
     const position = coordinate(tropical.longitudeDegrees - ayanamshaDegrees);
     const motion = body === "sun" || body === "moon"
