@@ -114,6 +114,7 @@ export class EphemerisResearchService {
     const center = input.coordinateOrigin === "topocentric" ? "coord" : "geo";
     const siteCoordinates = center === "coord" ? [Number(selected.longitude),Number(selected.latitude),elevation / 1000].join(",") : null;
     const planets: Record<string,number> = {};
+    const eclipticCoordinates: Record<string,{longitude:number;latitude:number}> = {};
     const providerApiVersions = new Set<string>();
     for (let index=0; index<JPL_BODIES.length; index+=2) {
       const batch = JPL_BODIES.slice(index,index+2);
@@ -140,6 +141,7 @@ export class EphemerisResearchService {
     const observation = {
       source:"NASA_JPL",version:"JPL_HORIZONS_CURRENT",referenceUrl:JPL_HORIZONS_URL,
       planets,
+      eclipticCoordinates,
       providerApiVersions:[...providerApiVersions],
     };
     return {
