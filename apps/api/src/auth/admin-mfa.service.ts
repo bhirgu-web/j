@@ -154,7 +154,7 @@ export class AdminMfaService {
     }
 
     const recoveryCodes = Array.from({ length: 10 }, () => createRecoveryCode());
-    await this.database.query(
+    const confirmed = await this.database.query<{ id: string }>(
       `WITH confirmed AS (
          UPDATE admin_mfa_credentials
          SET confirmed_at = now(), enrollment_expires_at = NULL, updated_at = now()
@@ -170,6 +170,7 @@ export class AdminMfaService {
        SELECT confirmed.id FROM confirmed WHERE EXISTS (SELECT 1 FROM inserted)`,
       [user.id, JSON.stringify(recoveryCodes.map((entry) => ({ code_hash: entry.codeHash })))],
     );
+    if (!confirmed.rows[0]) throw new ConflictException("MFA enrollment confirmation could not be completed.");
     await this.setSessionMfa(sessionToken, user.id, "totp");
     await this.clearFailures(user.id);
     await this.database.query(
