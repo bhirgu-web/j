@@ -267,3 +267,18 @@ test("rejects UTC-labelled epochs instead of silently treating UTC as UT1", asyn
     locationReferenceId:"00000000-0000-4000-8000-000000000001",
   }),BadRequestException);
 });
+
+
+test("live Horizons comparisons require UT or TT and reject UTC/TDB labels", async () => {
+  const service=new EphemerisResearchService(mockDatabase().database);
+  for (const timeScale of ["UTC","TDB"]) {
+    await assert.rejects(()=>service.compare("researcher-id",{
+      ...valid,jplVersion:"JPL_HORIZONS_CURRENT",timeScale,
+      referenceEpoch:"ECLIPTIC_OF_DATE_IAU76_80",
+      observations:[
+        {...valid.observations[0],version:"JPL_HORIZONS_CURRENT",timeScale,referenceEpoch:"ECLIPTIC_OF_DATE_IAU76_80"},
+        {...valid.observations[1],timeScale},
+      ],
+    }),BadRequestException);
+  }
+});
