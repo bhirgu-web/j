@@ -147,3 +147,31 @@ test("planetary positions stay within broad independent Moshier reference envelo
     }
   }
 });
+
+
+test("tropical ascendant agrees with independent Swiss Ephemeris house-angle fixtures", () => {
+  // Swiss Ephemeris 2.10.03 houses_ex(..., hsys='P'), UT, east-positive longitude.
+  // Compare only the Ascendant angle; house cusps are not used by this whole-sign prototype.
+  // The 0.01-degree envelope is a broad cross-engine sanity bound, not a precision claim.
+  const fixtures = [
+    { utc: "1990-05-20T09:05:00.000Z", latitude: 26.9124, longitude: 75.7873, expected: 179.823035160 },
+    { utc: "2000-01-01T12:00:00.000Z", latitude: 0, longitude: 0, expected: 11.373899605 },
+    { utc: "2024-04-08T18:00:00.000Z", latitude: -33.8688, longitude: 151.2093, expected: 350.460301820 },
+    { utc: "1985-06-15T00:00:00.000Z", latitude: 60, longitude: 10, expected: 13.902302248 },
+    { utc: "2010-09-23T03:30:00.000Z", latitude: -23.55, longitude: -46.6333, expected: 87.130951352 },
+  ];
+  const angularDifference = (actual: number, expected: number) =>
+    Math.abs(((actual - expected + 540) % 360) - 180);
+
+  for (const fixture of fixtures) {
+    const actual = calculateTropicalAscendant(
+      new Date(fixture.utc),
+      fixture.latitude,
+      fixture.longitude,
+    );
+    assert.ok(
+      angularDifference(actual, fixture.expected) <= 0.01,
+      `Ascendant mismatch at ${fixture.utc}, ${fixture.latitude}, ${fixture.longitude}: ${angularDifference(actual, fixture.expected)} degrees`,
+    );
+  }
+});
