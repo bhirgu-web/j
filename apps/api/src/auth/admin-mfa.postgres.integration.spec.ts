@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import { Pool } from "pg";
 import { DatabaseService } from "../database/database.service";
@@ -50,36 +52,11 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
         user_id uuid NOT NULL REFERENCES users(id),
         token_hash char(64) NOT NULL UNIQUE,
         expires_at timestamptz NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        last_seen_at timestamptz NOT NULL DEFAULT now(),
         revoked_at timestamptz,
-        mfa_verified_at timestamptz,
-        mfa_method text
-      );
-      CREATE TABLE admin_mfa_credentials (
-        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        user_id uuid NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-        secret_ciphertext bytea NOT NULL,
-        secret_iv bytea NOT NULL,
-        secret_auth_tag bytea NOT NULL,
-        encryption_key_version text NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(),
-        confirmed_at timestamptz,
-        disabled_at timestamptz,
-        updated_at timestamptz NOT NULL DEFAULT now(),
-        enrollment_expires_at timestamptz,
-        last_totp_counter bigint
-      );
-      CREATE TABLE admin_mfa_recovery_codes (
-        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        credential_id uuid NOT NULL REFERENCES admin_mfa_credentials(id) ON DELETE CASCADE,
-        code_hash char(64) NOT NULL UNIQUE,
-        created_at timestamptz NOT NULL DEFAULT now(),
-        used_at timestamptz
-      );
-      CREATE TABLE admin_mfa_attempt_limits (
-        user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-        window_started_at timestamptz NOT NULL DEFAULT now(),
-        attempts integer NOT NULL DEFAULT 0,
-        locked_until timestamptz
+        ip_hash char(64),
+        user_agent text
       );
       CREATE TABLE audit_logs (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -91,6 +68,10 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
         event_type text NOT NULL
       );
     `);
+    const migration004 = readFileSync(join(__dirname, "../../database/migrations/004_admin_mfa_foundation.sql"), "utf8");
+    const migration006 = readFileSync(join(__dirname, "../../database/migrations/006_admin_mfa_runtime.sql"), "utf8");
+    await pool.query(migration004);
+    await pool.query(migration006);
 
     const userId = "11111111-1111-4111-8111-111111111111";
     const user: PublicUser = {
@@ -169,6 +150,16 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
       () => service.verifyLogin(user, "not-six", "unused-session-token"),
       (error: unknown) => (error as { getStatus?: () => number }).getStatus?.() === 429,
     );
+
+    await pool.query(
+      "UPDATE admin_mfa_credentials SET disabled_at = now() WHERE user_id = $1",
+      [userId],
+    );
+    await service.beginEnrollment(user);
+    const remainingRecoveryCodes = await pool.query(
+      "SELECT count(*)::int AS count FROM admin_mfa_recovery_codes WHERE used_at IS NULL",
+    );
+    assert.equal(remainingRecoveryCodes.rows[0].count, 0);
 
     await pool.query("DELETE FROM admin_mfa_attempt_limits WHERE user_id = $1", [userId]);
     for (let attempt = 0; attempt < 5; attempt += 1) {
