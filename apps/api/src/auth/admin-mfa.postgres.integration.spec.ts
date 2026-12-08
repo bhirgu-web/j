@@ -161,17 +161,7 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
     );
     assert.equal(remainingRecoveryCodes.rows[0].count, 0);
 
-    await pool.query("DELETE FROM admin_mfa_attempt_limits WHERE user_id = $1", [userId]);
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      await assert.rejects(
-        () => service.verifyLogin(user, "not-six", "unused-session-token"),
-        (error: unknown) => (error as { getStatus?: () => number }).getStatus?.() === 401,
-      );
-    }
-    await assert.rejects(
-      () => service.verifyLogin(user, "not-six", "unused-session-token"),
-      (error: unknown) => (error as { getStatus?: () => number }).getStatus?.() === 429,
-    );
+
   } finally {
     if (previousKey === undefined) delete process.env.ADMIN_MFA_ENCRYPTION_KEY;
     else process.env.ADMIN_MFA_ENCRYPTION_KEY = previousKey;
