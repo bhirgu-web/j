@@ -123,7 +123,11 @@ export function classifySiderealCoordinate(longitude: number): SiderealCoordinat
   // Classify all 108 equal Pada segments in one scaled operation. Computing
   // Nakshatra and Pada with separate floating-point divisions can misclassify
   // mathematically exact boundaries by one segment due to rounding.
-  const padaSegmentIndex = Math.min(107, Math.floor(normalized * 108 / 360));
+  // Add a sub-nanodegree guard so mathematically exact boundaries produced
+  // by 360/108 arithmetic do not fall into the preceding segment due to IEEE-754
+  // representation. The regression probes are 1e-8 degrees away, well outside
+  // this guard, so genuine just-before/just-after classification is preserved.
+  const padaSegmentIndex = Math.min(107, Math.floor((normalized * 108 + 1e-10) / 360));
   const nakshatraIndex = Math.floor(padaSegmentIndex / 4);
   const pada = (padaSegmentIndex % 4) + 1;
   return {
