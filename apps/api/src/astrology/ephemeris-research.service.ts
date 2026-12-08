@@ -84,8 +84,8 @@ export class EphemerisResearchService {
     if (!Number.isFinite(epochJulianDate) || epochJulianDate < 1000000 || epochJulianDate > 3000000) {
       throw new BadRequestException("A valid Julian Date (JD) epoch is required.");
     }
-    if (!["UT","UTC","TT"].includes(String(input.timeScale))) {
-      throw new BadRequestException("JPL observer ephemerides support UTC/UT or TT input time scales; TDB is not supported by this observer-table request.");
+    if (!["UT","TT"].includes(String(input.timeScale))) {
+      throw new BadRequestException("JPL Horizons observer tables accept UT or TT input time scales. Supply UT or TT explicitly; UTC is not interchangeable with UT1 for precision ephemeris work.");
     }
     if (!["geocentric","topocentric"].includes(String(input.coordinateOrigin))) {
       throw new BadRequestException("Coordinate origin must be geocentric or topocentric.");
