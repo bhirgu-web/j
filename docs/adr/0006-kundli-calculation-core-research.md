@@ -51,3 +51,16 @@ Reference documentation:
 - Astronomy Engine API and ecliptic coordinates: https://github.com/cosinekitty/astronomy/blob/master/source/js/README.md
 
 The exact source version, calculation function, UTC instants, returned ephemeris flag, coordinate convention, and tolerances are preserved here so these fixtures can be reproduced. A later milestone must add an explicitly configured high-precision Swiss Ephemeris or JPL reference set and report per-body angular error distributions.
+
+
+## Independent Lagna / Ascendant reference fixtures
+
+The tropical Ascendant now has a five-case cross-engine regression set generated with Swiss Ephemeris 2.10.03 `houses_ex` using UT, east-positive geographic longitude, and the Placidus call convention. The fixtures span Jaipur (26.9124° N), the equator/Greenwich, Sydney (southern hemisphere), 60° N, and São Paulo (southern hemisphere and west longitude), across 1985–2024.
+
+Only the Ascendant angle is compared; Placidus house cusps are not used by this prototype, whose explicit house assignment remains whole-sign. The maximum allowed angular difference is 0.01° (36 arcseconds). This is a broad independent sanity envelope intended to detect sign/orientation, longitude-sign, date/time, and latitude handling regressions. It is not a sub-arcsecond accuracy claim and does not validate birth-time accuracy, UT1 corrections, polar-region behavior, or all latitudes.
+
+Astronomy Engine documents `SiderealTime` as Greenwich Apparent Sidereal Time (GAST), and its obliquity routine supplies true obliquity. Swiss Ephemeris is used here as an independent Ascendant reference. The exact UTC instants, coordinates, reference outputs, library version, and tolerance are preserved in the test fixtures. Further work should add additional dates and high-latitude boundary/error handling before any customer release.
+
+Reference documentation:
+- Astronomy Engine JavaScript API, `SiderealTime` (GAST): https://github.com/cosinekitty/astronomy/blob/master/source/js/README.md
+- Swiss Ephemeris programming interface and house calculation functions: https://www.astro.com/swisseph/swephprg.htm
