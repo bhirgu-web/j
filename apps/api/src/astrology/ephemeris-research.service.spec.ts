@@ -155,6 +155,20 @@ test("blocks live JPL comparison when caller labels ecliptic-of-date data as J20
   );
 });
 
+test("blocks comparison against the database-verified IAE J2000.5 row even if client relabels it", async () => {
+  const service = new EphemerisResearchService(mockDatabase().database);
+  await assert.rejects(() => service.compare("researcher-id", {
+    ...valid,
+    referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80",
+    longitudeType: "apparent",
+    jplVersion: "JPL_HORIZONS_CURRENT",
+    observations: [
+      { ...valid.observations[0], version: "JPL_HORIZONS_CURRENT", referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80", longitudeType: "apparent" },
+      { ...valid.observations[1], referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80", longitudeType: "apparent" },
+    ],
+  }), /verified IAE observation uses its J2000.5 reference epoch/);
+});
+
 const validIndianImport = {
   edition:"IAE-2027",
   referenceUrl:"https://mausam.imd.gov.in/responsive/indianAstronomicalEphemeris.php",
