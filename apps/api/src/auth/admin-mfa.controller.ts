@@ -5,14 +5,14 @@ import {
   Get,
   Post,
   Req,
+  ForbiddenException,
   UseGuards,
 } from "@nestjs/common";
 import type { Request } from "express";
 import { AuthGuard } from "./auth.guard";
 import { AdminMfaService } from "./admin-mfa.service";
-import { PublicUser } from "./auth.service";
+import type { PublicUser } from "./auth.service";
 import { isTrustedAuthOrigin } from "./auth-origin";
-import { ForbiddenException } from "@nestjs/common";
 
 type AuthenticatedRequest = Request & { user?: PublicUser };
 
