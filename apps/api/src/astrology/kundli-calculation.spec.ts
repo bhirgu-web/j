@@ -234,3 +234,5 @@ test("mean Rahu and Ketu are exactly opposite and assigned consistent houses", (
   assert.equal(rahu.motion, "node");
   assert.equal(ketu.motion, "node");
 });
+
+// Boundary fixtures intentionally include exact values and +/- epsilon probes.
