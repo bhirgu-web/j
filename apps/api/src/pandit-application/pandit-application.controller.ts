@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
   Req,
   UseGuards,
@@ -17,6 +18,12 @@ type AuthenticatedRequest = Request & { user?: PublicUser };
 @UseGuards(AuthGuard)
 export class PanditApplicationController {
   constructor(private readonly applications: PanditApplicationService) {}
+
+  @Get("me")
+  async getMine(@Req() request: AuthenticatedRequest) {
+    if (!request.user) throw new BadRequestException("Authenticated account is required.");
+    return { application: await this.applications.getMine(request.user.id) };
+  }
 
   @Post()
   async apply(
