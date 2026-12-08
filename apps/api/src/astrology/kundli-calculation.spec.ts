@@ -6,6 +6,7 @@ import {
   calculateLinearizedLahiriAyanamsha,
   classifySiderealCoordinate,
   calculateTropicalAscendant,
+  classifyTithi,
 } from "./kundli-calculation";
 
 const instant = "1990-05-20T09:05:00.000Z";
@@ -271,6 +272,54 @@ test("mean lunar node polynomial stays within a broad Swiss Ephemeris Moshier en
       errorArcseconds <= 20,
       `mean-node mismatch at ${fixture.utc}: ${errorArcseconds} arcseconds`,
     );
+  }
+});
+
+
+
+test("all 30 tithi boundaries classify exact, just-before and just-after elongations", () => {
+  const names = [
+    "Pratipada", "Dvitiya", "Tritiya", "Chaturthi", "Panchami",
+    "Shashthi", "Saptami", "Ashtami", "Navami", "Dashami",
+    "Ekadashi", "Dwadashi", "Trayodashi", "Chaturdashi", "Purnima",
+  ];
+  for (let index = 0; index < 30; index++) {
+    const boundary = index * 12;
+    const exact = classifyTithi(boundary);
+    assert.equal(exact.paksha, index < 15 ? "Shukla" : "Krishna");
+    assert.equal(exact.number, (index % 15) + 1);
+    assert.equal(exact.name, index === 14 ? "Purnima" : index === 29 ? "Amavasya" : names[index % 15]);
+
+    const after = classifyTithi(boundary + 1e-8);
+    assert.equal(after.paksha, index < 15 ? "Shukla" : "Krishna");
+    assert.equal(after.number, (index % 15) + 1);
+
+    if (index > 0) {
+      const before = classifyTithi(boundary - 1e-8);
+      assert.equal(before.paksha, (index - 1) < 15 ? "Shukla" : "Krishna");
+      assert.equal(before.number, ((index - 1) % 15) + 1);
+    }
+  }
+  assert.equal(classifyTithi(360).name, "Pratipada");
+  assert.equal(classifyTithi(-1e-8).name, "Amavasya");
+  assert.throws(() => classifyTithi(Number.NaN), /finite/);
+});
+
+test("tithi and paksha match independent Swiss Moshier Sun-Moon elongation fixtures", () => {
+  // Swiss Ephemeris 2.10.03 calc_ut(SE_SUN/SE_MOON, SEFLG_MOSEPH), apparent
+  // geocentric tropical longitudes recorded in the planetary fixture table above.
+  // Expected tithi is independently derived from the wrapped Moon minus Sun longitude.
+  const fixtures = [
+    { sun: 59.096070670, moon: 1.516777143, paksha: "Krishna", number: 11, name: "Ekadashi" },
+    { sun: 280.368919675, moon: 223.323775438, paksha: "Krishna", number: 11, name: "Ekadashi" },
+    { sun: 19.386208077, moon: 19.182674032, paksha: "Krishna", number: 15, name: "Amavasya" },
+  ] as const;
+  for (const fixture of fixtures) {
+    const elongation = ((fixture.moon - fixture.sun) % 360 + 360) % 360;
+    const result = classifyTithi(elongation);
+    assert.equal(result.paksha, fixture.paksha);
+    assert.equal(result.number, fixture.number);
+    assert.equal(result.name, fixture.name);
   }
 });
 
