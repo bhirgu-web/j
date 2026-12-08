@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -66,8 +67,9 @@ export class AuthController {
   ) {
     this.assertTrustedOrigin(request);
     if (typeof body.email !== "string" || typeof body.password !== "string") {
-      throw new UnauthorizedException("Email and password are required.");
+      throw new BadRequestException("Email and password are required.");
     }
+    await this.auth.logout(this.readSession(request));
     const result = await this.auth.registerCustomer(
       body.email,
       body.password,
@@ -90,8 +92,9 @@ export class AuthController {
   ) {
     this.assertTrustedOrigin(request);
     if (typeof body.email !== "string" || typeof body.password !== "string") {
-      throw new UnauthorizedException("Invalid email or password.");
+      throw new BadRequestException("Email and password are required.");
     }
+    await this.auth.logout(this.readSession(request));
     const result = await this.auth.login(
       body.email,
       body.password,
