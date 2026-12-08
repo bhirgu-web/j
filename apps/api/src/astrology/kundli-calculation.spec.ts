@@ -4,6 +4,7 @@ import { calculateGeocentricTropicalLongitude } from "./astronomy-engine.provide
 import {
   calculateKundliResearchPreview,
   calculateLinearizedLahiriAyanamsha,
+  classifySiderealCoordinate,
   calculateTropicalAscendant,
 } from "./kundli-calculation";
 
@@ -174,4 +175,62 @@ test("tropical ascendant agrees with independent Swiss Ephemeris house-angle fix
       `Ascendant mismatch at ${fixture.utc}, ${fixture.latitude}, ${fixture.longitude}: ${angularDifference(actual, fixture.expected)} degrees`,
     );
   }
+});
+
+
+test("all 12 Rashi boundaries advance into the next sign", () => {
+  const signs = [
+    "mesha", "vrishabha", "mithuna", "karka", "simha", "kanya",
+    "tula", "vrishchika", "dhanu", "makara", "kumbha", "meena",
+  ];
+  for (let index = 0; index < 12; index++) {
+    const boundary = index * 30;
+    assert.equal(classifySiderealCoordinate(boundary).sign.code, signs[index]);
+    assert.equal(classifySiderealCoordinate(boundary + 1e-8).sign.code, signs[index]);
+    if (index > 0) {
+      assert.equal(classifySiderealCoordinate(boundary - 1e-8).sign.code, signs[index - 1]);
+    }
+  }
+  assert.equal(classifySiderealCoordinate(360).sign.code, "mesha");
+  assert.equal(classifySiderealCoordinate(-1e-8).sign.code, "meena");
+});
+
+test("all 108 Nakshatra Pada segments have correct boundary classification", () => {
+  const segment = 360 / 108;
+  for (let index = 0; index < 108; index++) {
+    const boundary = index * segment;
+    const exact = classifySiderealCoordinate(boundary);
+    assert.equal(exact.nakshatraIndex, Math.floor(index / 4) + 1, `Nakshatra at pada boundary ${index}`);
+    assert.equal(exact.pada, (index % 4) + 1, `Pada at boundary ${index}`);
+
+    if (index > 0) {
+      const justBefore = classifySiderealCoordinate(boundary - 1e-8);
+      assert.equal(justBefore.nakshatraIndex, Math.floor((index - 1) / 4) + 1);
+      assert.equal(justBefore.pada, ((index - 1) % 4) + 1);
+    }
+
+    const justAfter = classifySiderealCoordinate(boundary + 1e-8);
+    assert.equal(justAfter.nakshatraIndex, Math.floor(index / 4) + 1);
+    assert.equal(justAfter.pada, (index % 4) + 1);
+  }
+  assert.equal(classifySiderealCoordinate(360).nakshatra, "Ashwini");
+  assert.equal(classifySiderealCoordinate(360).pada, 1);
+});
+
+test("sidereal coordinate classifier rejects non-finite values", () => {
+  assert.throws(() => classifySiderealCoordinate(Number.NaN), /finite/);
+  assert.throws(() => classifySiderealCoordinate(Number.POSITIVE_INFINITY), /finite/);
+});
+
+test("mean Rahu and Ketu are exactly opposite and assigned consistent houses", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  const rahu = result.planets.find((planet) => planet.body === "rahu");
+  const ketu = result.planets.find((planet) => planet.body === "ketu");
+  assert.ok(rahu);
+  assert.ok(ketu);
+  const oppositeDifference = Math.abs(((ketu.longitudeDegrees - rahu.longitudeDegrees + 540) % 360) - 180);
+  assert.ok(oppositeDifference < 1e-10);
+  assert.equal(ketu.wholeSignHouse, ((rahu.wholeSignHouse - 1 + 6) % 12) + 1);
+  assert.equal(rahu.motion, "node");
+  assert.equal(ketu.motion, "node");
 });
