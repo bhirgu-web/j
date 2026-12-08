@@ -15,7 +15,7 @@ const customer: PublicUser = {
   emailVerified: true,
   roles: ["customer"],
 };
-const admin: PublicUser = { ...customer, roles: ["admin"] };
+const admin: PublicUser = { ...customer, roles: ["admin"], adminMfaVerifiedAt: new Date().toISOString() };
 
 function context(request: Partial<Request>, handler = () => undefined): ExecutionContext {
   return {
@@ -78,9 +78,23 @@ test("RolesGuard rejects customer access to admin route", () => {
   assert.throws(() => new RolesGuard(reflector as unknown as Reflector).canActivate(context(request)), ForbiddenException);
 });
 
-test("RolesGuard permits an allowed role", () => {
+test("RolesGuard denies an administrator without recent MFA", () => {
+  const reflector = { getAllAndOverride: () => ["admin", "super_admin"] };
+  assert.throws(
+    () => new RolesGuard(reflector as unknown as Reflector).canActivate(context({ user: { ...admin, adminMfaVerifiedAt: null } })),
+    ForbiddenException,
+  );
+});
+
+test("RolesGuard permits an administrator with recent MFA", () => {
   const reflector = { getAllAndOverride: () => ["admin", "super_admin"] };
   assert.equal(new RolesGuard(reflector as unknown as Reflector).canActivate(context({ user: admin })), true);
+});
+
+test("RolesGuard permits reviewer-only access without administrator MFA", () => {
+  const reflector = { getAllAndOverride: () => ["reviewer", "admin", "super_admin"] };
+  const reviewer = { ...customer, roles: ["reviewer"] };
+  assert.equal(new RolesGuard(reflector as unknown as Reflector).canActivate(context({ user: reviewer })), true);
 });
 
 test("RolesGuard accepts any one role from the route policy", () => {
