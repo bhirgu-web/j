@@ -40,16 +40,29 @@ test("registers JPL and Indian Astronomical Ephemeris as research-only sources",
   assert.equal(result.sources[0].liveObservation, true);
 });
 
-test("compares matching source observations and persists reproducible provenance", async () => {
-  const mock = mockDatabase();
-  const service = new EphemerisResearchService(mock.database);
-  const result = await service.compare("researcher-id", valid);
-  assert.equal(result.calculationPerformed, false);
-  assert.equal(result.differences.sun.absoluteDifferenceDegrees, 0.1);
-  assert.equal(result.differences.moon.signedDifferenceDegrees, -0.2);
-  assert.ok(mock.calls.some((call) => call.sql.includes("ephemeris_research_comparisons")));
-  const insert = mock.calls.find((call) => call.sql.includes("INSERT INTO ephemeris_research_comparisons"));
-  assert.equal(insert?.values[16], "researcher-id");
+test("rejects DE440 and DE441 labels because no pinned kernel provider is configured", async () => {
+  const service = new EphemerisResearchService(mockDatabase().database);
+  for (const version of ["DE440", "DE441"]) {
+    await assert.rejects(() => service.compare("researcher-id", {
+      ...valid,
+      jplVersion: version,
+      observations: valid.observations.map((item) => ({ ...item, version: item.source === "NASA_JPL" ? version : item.version })),
+    }), /Only JPL_HORIZONS_CURRENT is configured/);
+  }
+});
+
+test("blocks comparison of live JPL ecliptic-of-date observations against IAE J2000.5 data", async () => {
+  const service = new EphemerisResearchService(mockDatabase().database);
+  await assert.rejects(() => service.compare("researcher-id", {
+    ...valid,
+    jplVersion: "JPL_HORIZONS_CURRENT",
+    referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80",
+    longitudeType: "apparent",
+    observations: [
+      { ...valid.observations[0], version: "JPL_HORIZONS_CURRENT", referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80", longitudeType: "apparent" },
+      valid.observations[1],
+    ],
+  }), /validated frame transformation/);
 });
 
 test("rejects an invalid Julian Date, mismatched planets and invalid longitude", async () => {
