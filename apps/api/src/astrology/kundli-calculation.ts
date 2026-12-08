@@ -6,7 +6,7 @@ import {
 import { calculateApparentMotion } from "./apparent-motion";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
-export const AYANAMSHA_ALGORITHM = "lahiri-linearized-j2000-v1";
+export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
 export const HOUSE_SYSTEM = "whole-sign";
 
 const RASHIS = [
@@ -91,12 +91,14 @@ function normalizeDegrees(value: number): number {
   return ((value % 360) + 360) % 360;
 }
 
-function julianDate(instant: Date): number {
-  return instant.getTime() / 86400000 + 2440587.5;
+function julianDateTerrestrialTime(instant: Date): number {
+  // Astronomy Engine converts the supplied UTC instant to its TT time scale.
+  // The mean Lahiri reference and precession model are evaluated in TT.
+  return Astronomy.MakeTime(instant).tt + 2451545.0;
 }
 
 /**
- * Preliminary linearized Chitrapaksha/Lahiri reference.
+ * Preliminary linearized mean Lahiri/Chitrapaksha reference in TT.
  * This is deliberately versioned and research-only; it must be replaced or
  * validated against authoritative dated fixtures before customer release.
  */
@@ -104,7 +106,7 @@ export function calculateLinearizedLahiriAyanamsha(instant: Date): number {
   if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) {
     throw new TypeError("A valid UTC instant is required for ayanamsha.");
   }
-  const yearsFromJ2000 = (julianDate(instant) - 2451545.0) / 365.25;
+  const yearsFromJ2000 = (julianDateTerrestrialTime(instant) - 2451545.0) / 365.25;
   const j2000ReferenceDegrees = 23 + 51 / 60 + 25.532 / 3600;
   const annualPrecessionDegrees = 50.290966 / 3600;
   return j2000ReferenceDegrees + yearsFromJ2000 * annualPrecessionDegrees;
@@ -129,7 +131,7 @@ function coordinate(longitude: number): SiderealCoordinate {
 }
 
 function calculateMeanNodeLongitude(instant: Date): number {
-  const t = (julianDate(instant) - 2451545.0) / 36525;
+  const t = (julianDateTerrestrialTime(instant) - 2451545.0) / 36525;
   return normalizeDegrees(
     125.04452 - 1934.136261 * t + 0.0020708 * t * t + (t * t * t) / 450000,
   );
