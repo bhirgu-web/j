@@ -76,28 +76,38 @@ function totpAtCounter(secret: Buffer, counter: number): string {
   return String(binary % (10 ** TOTP_DIGITS)).padStart(TOTP_DIGITS, "0");
 }
 
-export function verifyTotp(
+export function matchTotpCounter(
   base32Secret: string,
   submittedCode: string,
   nowMs = Date.now(),
   allowedWindow = 1,
-): boolean {
-  if (!/^\d{6}$/.test(submittedCode)) return false;
+): number | null {
+  if (!/^\\d{6}$/.test(submittedCode)) return null;
+  if (!Number.isFinite(nowMs) || nowMs < 0) return null;
   if (!Number.isInteger(allowedWindow) || allowedWindow < 0 || allowedWindow > 2) {
     throw new Error("TOTP allowed window must be an integer from 0 to 2.");
   }
   const secret = decodeBase32(base32Secret);
   const submitted = Buffer.from(submittedCode, "ascii");
   const currentCounter = Math.floor(nowMs / 1000 / TOTP_STEP_SECONDS);
-  let matched = 0;
+  let matchedCounter: number | null = null;
   // Evaluate every permitted counter; do not return early on a match.
   for (let offset = -allowedWindow; offset <= allowedWindow; offset += 1) {
     const counter = currentCounter + offset;
     if (counter < 0) continue;
     const candidate = Buffer.from(totpAtCounter(secret, counter), "ascii");
-    matched |= Number(timingSafeEqual(candidate, submitted));
+    if (timingSafeEqual(candidate, submitted)) matchedCounter = counter;
   }
-  return matched === 1;
+  return matchedCounter;
+}
+
+export function verifyTotp(
+  base32Secret: string,
+  submittedCode: string,
+  nowMs = Date.now(),
+  allowedWindow = 1,
+): boolean {
+  return matchTotpCounter(base32Secret, submittedCode, nowMs, allowedWindow) !== null;
 }
 
 export function encryptTotpSecret(
