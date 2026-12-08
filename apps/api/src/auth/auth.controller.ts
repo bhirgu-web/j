@@ -44,9 +44,17 @@ export class AuthController {
     );
   }
 
+  /**
+   * These endpoints create, rotate, or revoke cookie-backed sessions.
+   * Missing Origin is rejected (not silently trusted); production must
+   * explicitly configure WEB_ORIGIN as a comma-separated exact allowlist.
+   */
   private assertTrustedOrigin(request: Request) {
     const origin = request.headers.origin;
-    if (!origin) return;
+    if (typeof origin !== "string" || origin.length === 0 || origin === "null") {
+      throw new ForbiddenException("A trusted request origin is required.");
+    }
+
     const configured = (process.env.WEB_ORIGIN ?? "")
       .split(",")
       .map((value) => value.trim())
@@ -54,7 +62,9 @@ export class AuthController {
     const developmentOrigins = process.env.NODE_ENV === "production"
       ? []
       : ["http://localhost:3000", "http://127.0.0.1:3000"];
-    if (![...configured, ...developmentOrigins].includes(origin)) {
+    const allowedOrigins = [...configured, ...developmentOrigins];
+
+    if (!allowedOrigins.includes(origin)) {
       throw new ForbiddenException("Request origin is not allowed.");
     }
   }
