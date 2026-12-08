@@ -31,3 +31,20 @@ test("duplicate application returns a conflict", async () => {
     ConflictException,
   );
 });
+
+test("application status lookup is scoped to the authenticated user ID", async () => {
+  let sql = "";
+  let values: unknown[] = [];
+  const database = {
+    query: async (statement: string, parameters: unknown[]) => {
+      sql = statement;
+      values = parameters;
+      return { rows: [{ id: "profile-1", verification_status: "under_review" }] };
+    },
+  };
+  const service = new PanditApplicationService(database as never);
+  const result = await service.getMine("user-7");
+  assert.equal(result?.verification_status, "under_review");
+  assert.match(sql, /WHERE user_id = \$1/);
+  assert.deepEqual(values, ["user-7"]);
+});
