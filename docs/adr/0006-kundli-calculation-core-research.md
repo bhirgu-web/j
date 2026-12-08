@@ -5,7 +5,7 @@ Status: first integrated calculation prototype; research-only and not customer-e
 ## Included
 
 - Geocentric tropical Sun, Moon, Mercury, Venus, Mars, Jupiter and Saturn positions through the existing Astronomy Engine adapter.
-- A versioned, linearized Lahiri/Chitrapaksha reference offset anchored at J2000.
+- A versioned, linearized **mean** Lahiri/Chitrapaksha reference offset anchored at J2000 and evaluated in Terrestrial Time (TT). The implementation uses Astronomy Engine's UTC-to-TT conversion. It is not the true, nutation-inclusive Lahiri ayanamsha.
 - Sidereal Rashi, Nakshatra and Pada classification.
 - Mean Rahu/Ketu from a standard polynomial approximation for the ascending lunar node.
 - Tropical ascendant from Greenwich apparent sidereal time, selected longitude, geodetic latitude and true obliquity; converted to sidereal.
@@ -13,8 +13,17 @@ Status: first integrated calculation prototype; research-only and not customer-e
 
 ## Important limitations
 
-This milestone is a research preview, not a verified or customer-facing Kundli engine. The linearized ayanamsha is a preliminary approximation, not a complete implementation of an authoritative Lahiri ephemeris. Mean nodes are used. Whole-sign houses are the only implemented house model. Dasha, aspects, yogas, divisional charts, Panchang sunrise-dependent values, and tradition-specific interpretations are not included.
+This milestone is a research preview, not a verified or customer-facing Kundli engine. The linearized mean ayanamsha is a preliminary approximation, not the true, nutation-inclusive Lahiri value. Swiss Ephemeris documentation records a J2000 mean Lahiri anchor of 23°51′25.5324″ and IAE 2019 comparison values for 2019/2020; tests now check these dated values within 0.15 arcsecond. This validates only the linearized mean-ayanamsha layer, not the full Kundli. Mean nodes are used. Whole-sign houses are the only implemented house model. Dasha, aspects, yogas, divisional charts, Panchang sunrise-dependent values, and tradition-specific interpretations are not included.
 
 Before any customer release, add independently sourced dated golden fixtures for planetary longitudes, ayanamsha, Lagna, sign/nakshatra/pada boundaries, tithi and node positions. Compare against independent ephemerides and reviewed Jyotish references across dates, latitudes, longitudes and time zones. Record tolerances and source/version metadata. Do not silently change calculation settings.
 
 Birth-time and place verification remain prerequisites. The calculation must only receive a UTC instant and coordinates resolved from the server's verified birth-place record; never trust client-supplied verification status or coordinates.
+
+
+## Reference material and current validation scope
+
+- Swiss Ephemeris 2.10 documentation, sidereal modes and Lahiri/IAE discussion: https://www.astro.com/swisseph/swisseph.htm
+- Swiss Ephemeris programming interface, sidereal mode functions: https://www.astro.com/swisseph/swephprg.2.10.pdf
+- Astronomy Engine AstroTime documentation (UT and TT): https://github.com/cosinekitty/astronomy/blob/master/source/js/README.md
+
+The unit tests include three dated mean-Lahiri checks (J2000, 2019 and 2020). The 2019/2020 values are transcribed from the Swiss Ephemeris documentation's IAE 2019 comparison. These are not planetary-position, ascendant, node, tithi, or complete-chart golden fixtures. Those remain required before any customer-facing release.
