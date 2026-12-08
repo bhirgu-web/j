@@ -1,0 +1,268 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { createHash } from "node:crypto";
+import { DatabaseService } from "../database/database.service";
+import {
+  createRecoveryCode,
+  decryptTotpSecret,
+  encryptTotpSecret,
+  generateTotpSecret,
+  hashRecoveryCode,
+  verifyTotp,
+} from "./admin-mfa.crypto";
+import { PublicUser } from "./auth.service";
+
+const MFA_FRESHNESS_MINUTES = 10;
+const ENROLLMENT_TTL_MINUTES = 10;
+const MAX_ATTEMPTS = 5;
+const ATTEMPT_WINDOW_MINUTES = 15;
+
+type CredentialRow = {
+  id: string;
+  secret_ciphertext: Buffer;
+  secret_iv: Buffer;
+  secret_auth_tag: Buffer;
+  encryption_key_version: string;
+  confirmed_at: Date | null;
+  enrollment_expires_at: Date | null;
+};
+
+@Injectable()
+export class AdminMfaService {
+  constructor(private readonly database: DatabaseService) {}
+
+  private assertAdmin(user: PublicUser) {
+    if (!user.roles.some((role) => role === "admin" || role === "super_admin")) {
+      throw new ForbiddenException("Administrator role required.");
+    }
+  }
+
+  private encryptionConfig() {
+    const keyHex = process.env.ADMIN_MFA_ENCRYPTION_KEY;
+    const version = process.env.ADMIN_MFA_KEY_VERSION;
+    if (!keyHex || !/^[a-f0-9]{64}$/i.test(keyHex) || !version) {
+      throw new HttpException(
+        "Administrator MFA is not configured.",
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+    return { key: Buffer.from(keyHex, "hex"), version };
+  }
+
+  private associatedData(userId: string) {
+    return `karma-phal-jyotish:admin-mfa:v1:${userId}`;
+  }
+
+  private async assertNotRateLimited(userId: string) {
+    const result = await this.database.query<{ locked: boolean }>(
+      `SELECT COALESCE(locked_until > now(), false) AS locked
+       FROM admin_mfa_attempt_limits WHERE user_id = $1`,
+      [userId],
+    );
+    if (result.rows[0]?.locked) {
+      throw new HttpException("Too many MFA attempts. Try again later.", HttpStatus.TOO_MANY_REQUESTS);
+    }
+  }
+
+  private async recordFailure(userId: string) {
+    await this.database.query(
+      `INSERT INTO admin_mfa_attempt_limits (user_id, window_started_at, attempts, locked_until)
+       VALUES ($1, now(), 1, NULL)
+       ON CONFLICT (user_id) DO UPDATE SET
+         attempts = CASE
+           WHEN admin_mfa_attempt_limits.window_started_at < now() - interval '${ATTEMPT_WINDOW_MINUTES} minutes' THEN 1
+           ELSE admin_mfa_attempt_limits.attempts + 1
+         END,
+         window_started_at = CASE
+           WHEN admin_mfa_attempt_limits.window_started_at < now() - interval '${ATTEMPT_WINDOW_MINUTES} minutes' THEN now()
+           ELSE admin_mfa_attempt_limits.window_started_at
+         END,
+         locked_until = CASE
+           WHEN admin_mfa_attempt_limits.window_started_at < now() - interval '${ATTEMPT_WINDOW_MINUTES} minutes' THEN NULL
+           WHEN admin_mfa_attempt_limits.attempts + 1 >= ${MAX_ATTEMPTS} THEN now() + interval '${ATTEMPT_WINDOW_MINUTES} minutes'
+           ELSE admin_mfa_attempt_limits.locked_until
+         END`,
+      [userId],
+    );
+  }
+
+  private async clearFailures(userId: string) {
+    await this.database.query("DELETE FROM admin_mfa_attempt_limits WHERE user_id = $1", [userId]);
+  }
+
+  async beginEnrollment(user: PublicUser) {
+    this.assertAdmin(user);
+    const { key, version } = this.encryptionConfig();
+    const existing = await this.database.query<{ confirmed_at: Date | null }>(
+      "SELECT confirmed_at FROM admin_mfa_credentials WHERE user_id = $1 AND disabled_at IS NULL",
+      [user.id],
+    );
+    if (existing.rows[0]?.confirmed_at) {
+      throw new ConflictException("Administrator MFA is already enabled.");
+    }
+
+    const secret = generateTotpSecret();
+    const encrypted = encryptTotpSecret(secret, key, this.associatedData(user.id));
+    const result = await this.database.query(
+      `INSERT INTO admin_mfa_credentials
+         (user_id, secret_ciphertext, secret_iv, secret_auth_tag, encryption_key_version, enrollment_expires_at, confirmed_at, disabled_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, now() + interval '${ENROLLMENT_TTL_MINUTES} minutes', NULL, NULL, now())
+       ON CONFLICT (user_id) DO UPDATE SET
+         secret_ciphertext = EXCLUDED.secret_ciphertext,
+         secret_iv = EXCLUDED.secret_iv,
+         secret_auth_tag = EXCLUDED.secret_auth_tag,
+         encryption_key_version = EXCLUDED.encryption_key_version,
+         enrollment_expires_at = EXCLUDED.enrollment_expires_at,
+         confirmed_at = NULL,
+         disabled_at = NULL,
+         updated_at = now()
+       WHERE admin_mfa_credentials.confirmed_at IS NULL OR admin_mfa_credentials.disabled_at IS NOT NULL
+       RETURNING id`,
+      [user.id, encrypted.ciphertext, encrypted.iv, encrypted.authTag, version],
+    );
+    if (!result.rows[0]) throw new ConflictException("MFA enrollment cannot be restarted.");
+    const issuer = encodeURIComponent("Karma Phal Jyotish");
+    const account = encodeURIComponent(user.email);
+    const uri = `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
+    await this.database.query(
+      `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
+       VALUES ($1, $1, 'admin.mfa.enrollment_started', 'user', $1, 'admin.mfa.enrollment_started')`,
+      [user.id],
+    );
+    return { secret, otpauthUri: uri, expiresInSeconds: ENROLLMENT_TTL_MINUTES * 60 };
+  }
+
+  async confirmEnrollment(user: PublicUser, code: string, sessionToken: string) {
+    this.assertAdmin(user);
+    await this.assertNotRateLimited(user.id);
+    const credential = await this.getCredential(user.id);
+    if (!credential || credential.confirmed_at || !credential.enrollment_expires_at ||
+        credential.enrollment_expires_at.getTime() <= Date.now()) {
+      throw new BadRequestException("MFA enrollment is missing or expired. Start again.");
+    }
+    const secret = this.decrypt(credential, user.id);
+    if (!verifyTotp(secret, code, Date.now(), 1)) {
+      await this.recordFailure(user.id);
+      throw new UnauthorizedException("Invalid verification code.");
+    }
+
+    const recoveryCodes = Array.from({ length: 10 }, () => createRecoveryCode());
+    await this.database.query(
+      `WITH confirmed AS (
+         UPDATE admin_mfa_credentials
+         SET confirmed_at = now(), enrollment_expires_at = NULL, updated_at = now()
+         WHERE user_id = $1 AND confirmed_at IS NULL AND enrollment_expires_at > now()
+         RETURNING id
+       ), inserted AS (
+         INSERT INTO admin_mfa_recovery_codes (credential_id, code_hash)
+         SELECT confirmed.id, code.code_hash
+         FROM confirmed
+         CROSS JOIN jsonb_to_recordset($2::jsonb) AS code(code_hash text)
+         RETURNING credential_id
+       )
+       SELECT confirmed.id FROM confirmed WHERE EXISTS (SELECT 1 FROM inserted)`,
+      [user.id, JSON.stringify(recoveryCodes.map((entry) => ({ code_hash: entry.codeHash })))],
+    );
+    await this.setSessionMfa(sessionToken, user.id, "totp");
+    await this.clearFailures(user.id);
+    await this.database.query(
+      `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
+       VALUES ($1, $1, 'admin.mfa.enabled', 'user', $1, 'admin.mfa.enabled')`,
+      [user.id],
+    );
+    return { enabled: true, recoveryCodes: recoveryCodes.map((entry) => entry.code) };
+  }
+
+  async verifyLogin(user: PublicUser, code: string, sessionToken: string) {
+    this.assertAdmin(user);
+    await this.assertNotRateLimited(user.id);
+    const credential = await this.getCredential(user.id);
+    if (!credential?.confirmed_at) {
+      throw new ForbiddenException("Administrator MFA enrollment is required.");
+    }
+    const secret = this.decrypt(credential, user.id);
+    if (!verifyTotp(secret, code, Date.now(), 1)) {
+      await this.recordFailure(user.id);
+      throw new UnauthorizedException("Invalid verification code.");
+    }
+    await this.setSessionMfa(sessionToken, user.id, "totp");
+    await this.clearFailures(user.id);
+    await this.database.query(
+      `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
+       VALUES ($1, $1, 'admin.mfa.verified', 'user', $1, 'admin.mfa.verified')`,
+      [user.id],
+    );
+    return { verified: true, freshForSeconds: MFA_FRESHNESS_MINUTES * 60 };
+  }
+
+  async redeemRecoveryCode(user: PublicUser, code: string, sessionToken: string) {
+    this.assertAdmin(user);
+    await this.assertNotRateLimited(user.id);
+    const credential = await this.database.query<{ id: string }>(
+      "SELECT id FROM admin_mfa_credentials WHERE user_id = $1 AND confirmed_at IS NOT NULL AND disabled_at IS NULL",
+      [user.id],
+    );
+    if (!credential.rows[0]) throw new ForbiddenException("Administrator MFA is not enabled.");
+    const consumed = await this.database.query(
+      `UPDATE admin_mfa_recovery_codes
+       SET used_at = now()
+       WHERE credential_id = $1 AND code_hash = $2 AND used_at IS NULL
+       RETURNING id`,
+      [credential.rows[0].id, hashRecoveryCode(code)],
+    );
+    if (!consumed.rows[0]) {
+      await this.recordFailure(user.id);
+      throw new UnauthorizedException("Invalid recovery code.");
+    }
+    await this.setSessionMfa(sessionToken, user.id, "recovery_code");
+    await this.clearFailures(user.id);
+    await this.database.query(
+      `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
+       VALUES ($1, $1, 'admin.mfa.recovery_used', 'user', $1, 'admin.mfa.recovery_used')`,
+      [user.id],
+    );
+    return { verified: true, recoveryCodeConsumed: true, freshForSeconds: MFA_FRESHNESS_MINUTES * 60 };
+  }
+
+  private async getCredential(userId: string): Promise<CredentialRow | null> {
+    const result = await this.database.query<CredentialRow>(
+      `SELECT id, secret_ciphertext, secret_iv, secret_auth_tag, encryption_key_version,
+              confirmed_at, enrollment_expires_at
+       FROM admin_mfa_credentials
+       WHERE user_id = $1 AND disabled_at IS NULL`,
+      [userId],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  private decrypt(credential: CredentialRow, userId: string) {
+    const { key, version } = this.encryptionConfig();
+    if (credential.encryption_key_version !== version) {
+      throw new HttpException("MFA encryption key rotation is required.", HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    return decryptTotpSecret({
+      ciphertext: credential.secret_ciphertext,
+      iv: credential.secret_iv,
+      authTag: credential.secret_auth_tag,
+    }, key, this.associatedData(userId));
+  }
+
+  private async setSessionMfa(token: string, userId: string, method: "totp" | "recovery_code") {
+    if (!token || token.length > 128) throw new UnauthorizedException("Session required.");
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const result = await this.database.query(
+      `UPDATE sessions SET mfa_verified_at = now(), mfa_method = $3
+       WHERE token_hash = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()
+       RETURNING id`,
+      [tokenHash, userId, method],
+    );
+    if (!result.rows[0]) throw new UnauthorizedException("Session expired.");
+  }
+}
