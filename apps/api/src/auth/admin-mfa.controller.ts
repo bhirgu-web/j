@@ -11,6 +11,7 @@ import type { Request } from "express";
 import { AuthGuard } from "./auth.guard";
 import { AdminMfaService } from "./admin-mfa.service";
 import { PublicUser } from "./auth.service";
+import { isTrustedAuthOrigin } from "./auth-origin";
 import { ForbiddenException } from "@nestjs/common";
 
 type AuthenticatedRequest = Request & { user?: PublicUser };
@@ -34,10 +35,8 @@ export class AdminMfaController {
   constructor(private readonly mfa: AdminMfaService) {}
 
   private assertTrustedOrigin(request: Request) {
-    const origin = request.headers.origin;
     const configured = (process.env.WEB_ORIGIN ?? "").split(",").map((v) => v.trim()).filter(Boolean);
-    const dev = process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000", "http://127.0.0.1:3000"];
-    if (!origin || origin === "null" || ![...configured, ...dev].includes(origin)) {
+    if (!isTrustedAuthOrigin(request.headers.origin, configured, process.env.NODE_ENV)) {
       throw new ForbiddenException("Request origin is not allowed.");
     }
   }
