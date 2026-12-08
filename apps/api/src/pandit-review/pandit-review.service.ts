@@ -37,6 +37,8 @@ export class PanditReviewService {
          SET verification_status = 'verified',
              verified_at = now(),
              verified_by = $2,
+             reviewed_at = now(),
+             reviewed_by = $2,
              updated_at = now()
          WHERE id = $1
            AND user_id <> $2
@@ -69,7 +71,8 @@ export class PanditReviewService {
       `WITH target AS (
          UPDATE pandit_profiles
          SET verification_status = 'rejected',
-             verified_by = $2,
+             reviewed_at = now(),
+             reviewed_by = $2,
              updated_at = now()
          WHERE id = $1
            AND user_id <> $2
