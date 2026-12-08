@@ -389,11 +389,12 @@ export class EphemerisResearchService {
     if (typeof reviewNotes !== "string" || reviewNotes.trim().length < 20 || reviewNotes.trim().length > 2000) {
       throw new BadRequestException("Verification notes must be 20–2000 characters and explain the source check.");
     }
-    const pending = await this.database.query<{source_excerpt:string;source_excerpt_sha256:string}>(
-      "SELECT source_excerpt,source_excerpt_sha256 FROM ephemeris_indian_source_imports WHERE id=$1 AND status='pending_review'",
+    const pending = await this.database.query<{source_excerpt:string;source_excerpt_sha256:string;submitted_by_user_id:string}>(
+      "SELECT source_excerpt,source_excerpt_sha256,submitted_by_user_id FROM ephemeris_indian_source_imports WHERE id=$1 AND status='pending_review'",
       [id],
     );
     if (!pending.rows[0]) throw new BadRequestException("Only a pending IAE source import can be verified.");
+    if (pending.rows[0].submitted_by_user_id === actorId) throw new BadRequestException("A different Super Admin must independently verify this source import.");
     const actualExcerptHash=createHash("sha256").update(pending.rows[0].source_excerpt,"utf8").digest("hex");
     if (actualExcerptHash !== pending.rows[0].source_excerpt_sha256) {
       throw new BadRequestException("The staged source excerpt digest does not match. Do not verify altered source evidence.");
@@ -401,7 +402,7 @@ export class EphemerisResearchService {
     const updated = await this.database.query<{id:string;edition:string;source_page:number;source_table:string}>(
       `UPDATE ephemeris_indian_source_imports
           SET status='verified',verified_by_user_id=$2,verified_at=now(),review_notes=$3
-        WHERE id=$1 AND status='pending_review'
+        WHERE id=$1 AND status='pending_review' AND submitted_by_user_id <> $2
         RETURNING id,edition,source_page,source_table`,
       [id,actorId,reviewNotes.trim()],
     );
