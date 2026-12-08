@@ -13,43 +13,65 @@ The first privileged account must be provisioned out-of-band by an authorized da
 
 Never put a bootstrap secret in source control, a URL, a request body, or a client-side environment variable. Never create an unauthenticated bootstrap endpoint.
 
-## MFA storage contract
+## MFA storage and runtime
 
-Migration `004_admin_mfa_foundation.sql` adds:
-- Session MFA verification timestamp and method.
-- One encrypted TOTP secret per user, using authenticated encryption (AES-256-GCM is the intended implementation).
-- A key-version field to support controlled key rotation.
-- One-way SHA-256 recovery-code hashes with single-use timestamps.
+Migration `004_admin_mfa_foundation.sql` creates encrypted TOTP credential storage and one-way recovery-code hashes. Migration `006_admin_mfa_runtime.sql` adds enrollment expiry, atomic per-account attempt limits, and the last accepted TOTP counter.
 
-The encryption key must be supplied only through a managed server-side secret, be independent of the database, and never be logged. TOTP secrets must never be returned after enrollment confirmation. Recovery codes must be displayed only once, stored as hashes, and consumed atomically.
+Runtime behavior in PR #15:
+- RFC 6238 TOTP with a six-digit code and a narrow ±1 time-step window.
+- AES-256-GCM encrypted TOTP secrets, bound to the account UUID with authenticated associated data.
+- A ten-minute enrollment expiry; confirmation is required before MFA becomes enabled.
+- Ten high-entropy recovery codes, stored only as SHA-256 hashes and consumed once.
+- Previously issued recovery codes are invalidated when MFA is re-enrolled.
+- TOTP counters are consumed monotonically to prevent OTP replay.
+- MFA attempts are atomically counted in PostgreSQL; five attempts are allowed per 15-minute window and the next attempt is throttled.
+- Audit events for enrollment, enablement, verification, and recovery.
+- Admin and Super Admin routes protected by `RolesGuard` require MFA verification within the previous ten minutes.
+- Authentication and MFA mutation endpoints reject missing, opaque, or untrusted Origin headers. Production requires an exact configured `WEB_ORIGIN`.
 
-## Required runtime behavior before production
+## Runtime endpoints
 
-This migration is storage foundation only. It does **not** implement enrollment, TOTP verification, recovery-code redemption, MFA session issuance, admin route enforcement, or a secure bootstrap operator command. Do not grant privileged roles or expose admin features until a follow-up implementation has:
-- RFC 6238 TOTP with a narrow clock-skew window and constant-time code comparison.
-- Single-use enrollment challenges and explicit confirmation before enabling MFA.
-- Single-use recovery codes with atomic consumption and audit events.
-- Fresh MFA verification on login or step-up before privileged actions.
-- A guard that denies admin/super_admin requests unless the current session has recent MFA verification.
-- Session revocation after MFA reset/disable and role changes.
-- Rate limits and audit events for enrollment, failed verification, recovery, reset, and role assignment.
-- Integration tests proving customers and Pandits cannot access privileged routes and a password-only admin session is denied.
+All endpoints require an authenticated account with the `admin` or `super_admin` role:
+- `GET /api/v1/auth/admin/mfa/status`: reports enrollment and current-session assurance.
+- `POST /api/v1/auth/admin/mfa/enroll`: starts a ten-minute enrollment and returns a one-time TOTP secret plus an `otpauth://` URI.
+- `POST /api/v1/auth/admin/mfa/confirm`: accepts `{ "code": "123456" }`, confirms the authenticator, and returns ten recovery codes once.
+- `POST /api/v1/auth/admin/mfa/verify`: verifies TOTP after password login and marks that session MFA-verified.
+- `POST /api/v1/auth/admin/mfa/recovery`: consumes one recovery code and marks that session MFA-verified.
 
-## Operational boundary
+The TOTP secret and recovery codes must be displayed only to the authenticated administrator. Do not log them or persist them in browser storage.
 
-No database migration has been run by this change. No account or role has been provisioned. No deployment has occurred.
+## Server configuration
 
+- `ADMIN_MFA_ENCRYPTION_KEY`: 32 random bytes encoded as 64 hexadecimal characters, stored only in the server-side secret manager.
+- `ADMIN_MFA_KEY_VERSION`: non-secret key version label.
+- `WEB_ORIGIN`: exact comma-separated frontend origin allowlist; production fails closed when missing.
 
-## Runtime endpoints (PR #15)
+The encryption key must be independent of the database and never logged. A key-version mismatch intentionally fails closed. A documented key rotation and break-glass recovery procedure is still required before production.
 
-All endpoints require an authenticated account with the `admin` or `super_admin` role and a trusted browser Origin:
-- `POST /api/v1/auth/admin/mfa/enroll`: starts a 10-minute enrollment and returns a one-time TOTP secret plus an `otpauth://` URI. Show it only to the authenticated administrator and do not log or persist it in browser storage.
-- `POST /api/v1/auth/admin/mfa/confirm`: body `{ "code": "123456" }`; confirms the authenticator and returns ten recovery codes once.
-- `POST /api/v1/auth/admin/mfa/verify`: verifies a TOTP after password login and marks that session MFA-verified.
-- `POST /api/v1/auth/admin/mfa/recovery`: consumes one recovery code atomically and marks that session MFA-verified.
+## Authorization inventory
 
-Set `ADMIN_MFA_ENCRYPTION_KEY` to a randomly generated 32-byte key encoded as 64 hexadecimal characters, and `ADMIN_MFA_KEY_VERSION` to a non-secret version label. Keep the key in the server-side secret manager, independent from the database. A key-version mismatch intentionally fails closed and requires a controlled key rotation procedure.
+The current API controller inventory has:
+- `PanditReviewController`: uses `AuthGuard` then `RolesGuard`; reviewer can list/reject; admin or super_admin can approve. Admin and super_admin requests also require recent MFA.
+- `PanditApplicationController`: uses `AuthGuard`; customers can create and read only their own application.
+- `AdminMfaController`: uses `AuthGuard`; service methods independently verify the database-derived admin/super_admin role.
+- `AuthController`: login, registration, logout mutations enforce the shared trusted-Origin policy.
+- `HealthController`: public liveness/readiness endpoints only.
 
-Privileged `admin` and `super_admin` routes using `RolesGuard` require a session verified within the previous 10 minutes. Recovery-code use is accepted for session step-up but the user should regenerate recovery codes through a separately authenticated recovery-management flow before production.
+The Pandit review module imports AuthModule so the exported guards are available through Nest dependency injection.
 
-The API also exposes `GET /api/v1/auth/admin/mfa/status` to report enrollment and current-session assurance, and password login returns `adminMfaRequired` for privileged accounts. TOTP counters are stored and consumed monotonically to prevent reuse of an already accepted time-step code.\n\nThis runtime implementation still requires integration tests against a disposable PostgreSQL database, operational key rotation and recovery procedures, and a review of all privileged controllers to ensure they actually use `AuthGuard` followed by `RolesGuard`. Do not activate production privileged access until those gates pass.
+## Validation
+
+Unit tests cover RFC TOTP vectors, Base32 handling, encrypted-secret account binding, recovery-code hashing, Origin validation, and MFA freshness enforcement.
+
+A PostgreSQL integration test creates a unique temporary schema in the database named by `TEST_DATABASE_URL`, applies the actual migrations 004 and 006, then tests enrollment, TOTP replay prevention, one-use recovery codes, attempt throttling, and recovery-code invalidation on re-enrollment. The test drops only its own generated schema. Use a dedicated disposable test database; never point `TEST_DATABASE_URL` at production.
+
+## Remaining production gates
+
+- Run the complete CI suite and PostgreSQL integration test against a disposable database.
+- Review the actual deployment's `WEB_ORIGIN`, MFA encryption key, and key version configuration.
+- Implement an audited operator-only privileged account provisioning procedure; no admin account is created by this PR.
+- Define secure MFA reset/disable, lost-device recovery, key rotation, and session-revocation procedures.
+- Recheck the controller inventory whenever new privileged routes are added.
+- Complete independent security review before granting production admin/super_admin roles.
+
+No database migration has been run against a project database, no privileged account has been provisioned, and no production deployment has occurred.
