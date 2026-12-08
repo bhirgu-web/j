@@ -27,7 +27,8 @@ Runtime behavior in PR #15:
 - MFA attempts are atomically counted in PostgreSQL; five attempts are allowed per 15-minute window and the next attempt is throttled.
 - Audit events for enrollment, enablement, verification, and recovery.
 - Admin and Super Admin routes protected by `RolesGuard` require MFA verification within the previous ten minutes.
-- Authentication and MFA mutation endpoints reject missing, opaque, or untrusted Origin headers. Production requires an exact configured `WEB_ORIGIN`.
+- Authentication endpoints and every cookie-authenticated mutation protected by `AuthGuard` reject missing, opaque, or untrusted Origin headers. Production requires an exact configured `WEB_ORIGIN`.
+- MFA endpoint responses carry `Cache-Control: no-store, private` so authenticator secrets and recovery codes are not cached.
 
 ## Runtime endpoints
 
@@ -51,8 +52,8 @@ The encryption key must be independent of the database and never logged. A key-v
 ## Authorization inventory
 
 The current API controller inventory has:
-- `PanditReviewController`: uses `AuthGuard` then `RolesGuard`; reviewer can list/reject; admin or super_admin can approve. Admin and super_admin requests also require recent MFA.
-- `PanditApplicationController`: uses `AuthGuard`; customers can create and read only their own application.
+- `PanditReviewController`: uses `AuthGuard` then `RolesGuard`; reviewer can list/reject; admin or super_admin can approve. Admin and super_admin requests also require recent MFA. All POST actions inherit fail-closed Origin checks from `AuthGuard`.
+- `PanditApplicationController`: uses `AuthGuard`; customers can create and read only their own application. The POST application action inherits fail-closed Origin checks from `AuthGuard`.
 - `AdminMfaController`: uses `AuthGuard`; service methods independently verify the database-derived admin/super_admin role.
 - `AuthController`: login, registration, logout mutations enforce the shared trusted-Origin policy.
 - `HealthController`: public liveness/readiness endpoints only.
