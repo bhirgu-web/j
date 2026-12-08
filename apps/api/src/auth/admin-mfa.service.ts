@@ -87,6 +87,11 @@ export class AdminMfaService {
     }
   }
 
+  private sessionTokenHash(token: string) {
+    if (!token || token.length > 128) throw new UnauthorizedException("Session required.");
+    return createHash("sha256").update(token).digest("hex");
+  }
+
   private async clearFailures(userId: string) {
     await this.database.query("DELETE FROM admin_mfa_attempt_limits WHERE user_id = $1", [userId]);
   }
@@ -103,7 +108,7 @@ export class AdminMfaService {
     const verifiedAt = user.adminMfaVerifiedAt ? new Date(user.adminMfaVerifiedAt).getTime() : Number.NaN;
     return {
       enabled: Boolean(result.rows[0]?.enabled),
-      sessionVerified: Number.isFinite(verifiedAt) && verifiedAt > Date.now() - MFA_FRESHNESS_MINUTES * 60_000,
+      sessionVerified: Number.isFinite(verifiedAt) && verifiedAt > Date.now() - MFA_FRESHNESS_MINUTES * 60_000 && verifiedAt <= Date.now() + 30_000,
       freshForSeconds: MFA_FRESHNESS_MINUTES * 60,
     };
   }
@@ -131,6 +136,7 @@ export class AdminMfaService {
          secret_auth_tag = EXCLUDED.secret_auth_tag,
          encryption_key_version = EXCLUDED.encryption_key_version,
          enrollment_expires_at = EXCLUDED.enrollment_expires_at,
+         last_totp_counter = NULL,
          confirmed_at = NULL,
          disabled_at = NULL,
          updated_at = now()
@@ -169,12 +175,18 @@ export class AdminMfaService {
     }
 
     const recoveryCodes = Array.from({ length: 10 }, () => createRecoveryCode());
+    const tokenHash = this.sessionTokenHash(sessionToken);
     const confirmed = await this.database.query<{ id: string }>(
-      `WITH confirmed AS (
+      `WITH active_session AS (
+         SELECT id FROM sessions
+         WHERE token_hash = $4 AND user_id = $1 AND revoked_at IS NULL AND expires_at > now()
+         FOR UPDATE
+       ), confirmed AS (
          UPDATE admin_mfa_credentials
          SET confirmed_at = now(), enrollment_expires_at = NULL, last_totp_counter = $3, updated_at = now()
          WHERE user_id = $1 AND confirmed_at IS NULL AND enrollment_expires_at > now()
            AND (last_totp_counter IS NULL OR last_totp_counter < $3)
+           AND EXISTS (SELECT 1 FROM active_session)
          RETURNING id
        ), inserted AS (
          INSERT INTO admin_mfa_recovery_codes (credential_id, code_hash)
@@ -182,12 +194,17 @@ export class AdminMfaService {
          FROM confirmed
          CROSS JOIN jsonb_to_recordset($2::jsonb) AS code(code_hash text)
          RETURNING credential_id
+       ), verified AS (
+         UPDATE sessions SET mfa_verified_at = now(), mfa_method = 'totp'
+         WHERE id IN (SELECT id FROM active_session)
+           AND EXISTS (SELECT 1 FROM inserted)
+         RETURNING id
        )
-       SELECT confirmed.id FROM confirmed WHERE EXISTS (SELECT 1 FROM inserted)`,
-      [user.id, JSON.stringify(recoveryCodes.map((entry) => ({ code_hash: entry.codeHash }))), matchedCounter],
+       SELECT confirmed.id FROM confirmed
+       WHERE EXISTS (SELECT 1 FROM inserted) AND EXISTS (SELECT 1 FROM verified)`,
+      [user.id, JSON.stringify(recoveryCodes.map((entry) => ({ code_hash: entry.codeHash }))), matchedCounter, tokenHash],
     );
     if (!confirmed.rows[0]) throw new ConflictException("MFA enrollment confirmation could not be completed.");
-    await this.setSessionMfa(sessionToken, user.id, "totp");
     await this.clearFailures(user.id);
     await this.database.query(
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
@@ -209,14 +226,27 @@ export class AdminMfaService {
     if (matchedCounter === null) {
       throw new UnauthorizedException("Invalid verification code.");
     }
+    const tokenHash = this.sessionTokenHash(sessionToken);
     const consumed = await this.database.query(
-      `UPDATE admin_mfa_credentials SET last_totp_counter = $2, updated_at = now()
-       WHERE id = $1 AND (last_totp_counter IS NULL OR last_totp_counter < $2)
-       RETURNING id`,
-      [credential.id, matchedCounter],
+      `WITH active_session AS (
+         SELECT id FROM sessions
+         WHERE token_hash = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()
+         FOR UPDATE
+       ), consumed AS (
+         UPDATE admin_mfa_credentials SET last_totp_counter = $4, updated_at = now()
+         WHERE id = $3 AND (last_totp_counter IS NULL OR last_totp_counter < $4)
+           AND EXISTS (SELECT 1 FROM active_session)
+         RETURNING id
+       ), verified AS (
+         UPDATE sessions SET mfa_verified_at = now(), mfa_method = 'totp'
+         WHERE id IN (SELECT id FROM active_session)
+           AND EXISTS (SELECT 1 FROM consumed)
+         RETURNING id
+       )
+       SELECT id FROM verified`,
+      [tokenHash, user.id, credential.id, matchedCounter],
     );
-    if (!consumed.rows[0]) throw new UnauthorizedException("This verification code has already been used.");
-    await this.setSessionMfa(sessionToken, user.id, "totp");
+    if (!consumed.rows[0]) throw new UnauthorizedException("This verification code or session is no longer valid.");
     await this.clearFailures(user.id);
     await this.database.query(
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
@@ -234,17 +264,30 @@ export class AdminMfaService {
     );
     if (!credential.rows[0]) throw new ForbiddenException("Administrator MFA is not enabled.");
     await this.beginAttempt(user.id);
+    const tokenHash = this.sessionTokenHash(sessionToken);
     const consumed = await this.database.query(
-      `UPDATE admin_mfa_recovery_codes
-       SET used_at = now()
-       WHERE credential_id = $1 AND code_hash = $2 AND used_at IS NULL
-       RETURNING id`,
-      [credential.rows[0].id, hashRecoveryCode(code)],
+      `WITH active_session AS (
+         SELECT id FROM sessions
+         WHERE token_hash = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()
+         FOR UPDATE
+       ), consumed AS (
+         UPDATE admin_mfa_recovery_codes
+         SET used_at = now()
+         WHERE credential_id = $3 AND code_hash = $4 AND used_at IS NULL
+           AND EXISTS (SELECT 1 FROM active_session)
+         RETURNING id
+       ), verified AS (
+         UPDATE sessions SET mfa_verified_at = now(), mfa_method = 'recovery_code'
+         WHERE id IN (SELECT id FROM active_session)
+           AND EXISTS (SELECT 1 FROM consumed)
+         RETURNING id
+       )
+       SELECT id FROM verified`,
+      [tokenHash, user.id, credential.rows[0].id, hashRecoveryCode(code)],
     );
     if (!consumed.rows[0]) {
-      throw new UnauthorizedException("Invalid recovery code.");
+      throw new UnauthorizedException("Invalid recovery code or session.");
     }
-    await this.setSessionMfa(sessionToken, user.id, "recovery_code");
     await this.clearFailures(user.id);
     await this.database.query(
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
@@ -277,15 +320,4 @@ export class AdminMfaService {
     }, key, this.associatedData(userId));
   }
 
-  private async setSessionMfa(token: string, userId: string, method: "totp" | "recovery_code") {
-    if (!token || token.length > 128) throw new UnauthorizedException("Session required.");
-    const tokenHash = createHash("sha256").update(token).digest("hex");
-    const result = await this.database.query(
-      `UPDATE sessions SET mfa_verified_at = now(), mfa_method = $3
-       WHERE token_hash = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()
-       RETURNING id`,
-      [tokenHash, userId, method],
-    );
-    if (!result.rows[0]) throw new UnauthorizedException("Session expired.");
-  }
 }
