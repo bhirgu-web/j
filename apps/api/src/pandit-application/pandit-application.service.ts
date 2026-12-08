@@ -11,6 +11,26 @@ export type PanditApplicationInput = {
 export class PanditApplicationService {
   constructor(private readonly database: DatabaseService) {}
 
+  async getMine(userId: string) {
+    const result = await this.database.query<{
+      id: string;
+      public_name: string;
+      bio: string | null;
+      experience_years: number | null;
+      verification_status: string;
+      created_at: Date;
+      reviewed_at: Date | null;
+    }>(
+      `SELECT id, public_name, bio, experience_years, verification_status,
+              created_at, reviewed_at
+       FROM pandit_profiles
+       WHERE user_id = $1
+       LIMIT 1`,
+      [userId],
+    );
+    return result.rows[0] ?? null;
+  }
+
   async apply(userId: string, input: PanditApplicationInput) {
     try {
       const result = await this.database.query<{
