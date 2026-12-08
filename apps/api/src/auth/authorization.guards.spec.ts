@@ -57,6 +57,51 @@ test("AuthGuard rejects malformed encoded cookie", async () => {
   );
 });
 
+
+test("AuthGuard rejects cookie-authenticated mutations without a trusted Origin", async () => {
+  const previousOrigin = process.env.WEB_ORIGIN;
+  const previousEnv = process.env.NODE_ENV;
+  process.env.WEB_ORIGIN = "https://app.example";
+  process.env.NODE_ENV = "production";
+  let lookedUp = false;
+  const auth = { getUserBySession: async () => { lookedUp = true; return customer; } };
+  const guard = new AuthGuard(auth as never);
+  try {
+    await assert.rejects(
+      () => guard.canActivate(context({ method: "POST", headers: {} })),
+      ForbiddenException,
+    );
+    assert.equal(lookedUp, false);
+  } finally {
+    if (previousOrigin === undefined) delete process.env.WEB_ORIGIN;
+    else process.env.WEB_ORIGIN = previousOrigin;
+    if (previousEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnv;
+  }
+});
+
+test("AuthGuard permits mutations from the exact configured Origin", async () => {
+  const previousOrigin = process.env.WEB_ORIGIN;
+  const previousEnv = process.env.NODE_ENV;
+  process.env.WEB_ORIGIN = "https://app.example";
+  process.env.NODE_ENV = "production";
+  const auth = { getUserBySession: async () => customer };
+  const guard = new AuthGuard(auth as never);
+  try {
+    const request: Partial<Request> & { user?: PublicUser } = {
+      method: "POST",
+      headers: { origin: "https://app.example", cookie: "kpf_session=token" },
+    };
+    assert.equal(await guard.canActivate(context(request)), true);
+    assert.equal(request.user, customer);
+  } finally {
+    if (previousOrigin === undefined) delete process.env.WEB_ORIGIN;
+    else process.env.WEB_ORIGIN = previousOrigin;
+    if (previousEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnv;
+  }
+});
+
 test("RolesGuard leaves routes without role metadata unchanged", () => {
   const reflector = { getAllAndOverride: () => undefined };
   assert.equal(new RolesGuard(reflector as unknown as Reflector).canActivate(context({})), true);
