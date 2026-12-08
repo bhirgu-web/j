@@ -40,10 +40,12 @@ test("AuthGuard resolves encoded session cookie and attaches database user", asy
     },
   };
   const guard = new AuthGuard(auth as never);
-  const request = { headers: { cookie: "other=x; kpf_session=abc%2F123" } };
+  const request: Partial<Request> & { user?: PublicUser } = {
+    headers: { cookie: "other=x; kpf_session=abc%2F123" },
+  };
   assert.equal(await guard.canActivate(context(request)), true);
   assert.equal(received, "abc/123");
-  assert.equal((request as { user?: PublicUser }).user, customer);
+  assert.equal(request.user, customer);
 });
 
 test("AuthGuard rejects malformed encoded cookie", async () => {
