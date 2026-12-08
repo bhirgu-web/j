@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
   Req,
   UseGuards,
@@ -44,6 +45,11 @@ export class AdminMfaController {
   private user(request: AuthenticatedRequest): PublicUser {
     if (!request.user) throw new BadRequestException("Authenticated account required.");
     return request.user;
+  }
+
+  @Get("status")
+  async status(@Req() request: AuthenticatedRequest) {
+    return this.mfa.status(this.user(request));
   }
 
   @Post("enroll")
