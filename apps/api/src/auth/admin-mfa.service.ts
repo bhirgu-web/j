@@ -16,7 +16,6 @@ import {
   generateTotpSecret,
   hashRecoveryCode,
   matchTotpCounter,
-  verifyTotp,
 } from "./admin-mfa.crypto";
 import { PublicUser } from "./auth.service";
 
@@ -96,6 +95,23 @@ export class AdminMfaService {
 
   private async clearFailures(userId: string) {
     await this.database.query("DELETE FROM admin_mfa_attempt_limits WHERE user_id = $1", [userId]);
+  }
+
+  async status(user: PublicUser) {
+    this.assertAdmin(user);
+    const result = await this.database.query<{ enabled: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM admin_mfa_credentials
+         WHERE user_id = $1 AND confirmed_at IS NOT NULL AND disabled_at IS NULL
+       ) AS enabled`,
+      [user.id],
+    );
+    const verifiedAt = user.adminMfaVerifiedAt ? new Date(user.adminMfaVerifiedAt).getTime() : Number.NaN;
+    return {
+      enabled: Boolean(result.rows[0]?.enabled),
+      sessionVerified: Number.isFinite(verifiedAt) && verifiedAt > Date.now() - MFA_FRESHNESS_MINUTES * 60_000,
+      freshForSeconds: MFA_FRESHNESS_MINUTES * 60,
+    };
   }
 
   async beginEnrollment(user: PublicUser) {
