@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "feature/theme-cms-foundation"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core"]
   pull_request:
     branches: [main]
 
