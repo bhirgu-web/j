@@ -56,3 +56,21 @@ test("rejects invalid dates, coordinates, elevations and IANA timezones", () => 
     elevationMeters: 20000,
   }), /Elevation/);
 });
+
+test("rejects a nonexistent local midnight at a DST spring-forward transition", () => {
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2018-11-04",
+    timeZone: "America/Sao_Paulo",
+    latitude: -23.5505,
+    longitude: -46.6333,
+  }), /midnight does not exist/);
+});
+
+test("rejects an ambiguous local midnight at a DST fall-back transition", () => {
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2020-11-01",
+    timeZone: "America/Havana",
+    latitude: 23.1136,
+    longitude: -82.3666,
+  }), /midnight is ambiguous/);
+});
