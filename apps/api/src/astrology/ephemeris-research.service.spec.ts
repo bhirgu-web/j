@@ -161,6 +161,8 @@ test("rejects a live JPL comparison payload that omits ecliptic latitude", async
   const service = new EphemerisResearchService(mockDatabase().database);
   await assert.rejects(() => service.compare("researcher-id", {
     ...valid,
+    frame: "tropical",
+    longitudeType: "apparent",
     jplVersion: "JPL_HORIZONS_CURRENT",
     referenceEpoch: "ECLIPTIC_OF_DATE_IAU76_80",
     observations: [
