@@ -82,3 +82,68 @@ test("ephemeris adapter declares a consistent geocentric true-ecliptic-of-date f
     assert.equal(result.aberrationCorrected, body !== "moon");
   }
 });
+
+
+test("planetary positions stay within broad independent Moshier reference envelopes", () => {
+  // Swiss Ephemeris 2.10.03 calc_ut, default apparent geocentric ecliptic
+  // of date. Returned flag 4 confirms the built-in Moshier fallback was used.
+  // These are coarse cross-engine sanity envelopes, not precision claims.
+  const fixtures = [
+    {
+      utc: "1990-05-20T09:05:00.000Z",
+      values: {
+        sun: [59.096070670, 0.000140464],
+        moon: [1.516777143, 3.945800265],
+        mercury: [38.330633138, -3.259999410],
+        venus: [18.401368539, -1.923761587],
+        mars: [351.951929934, -1.779354850],
+        jupiter: [100.479007833, 0.149443499],
+        saturn: [295.148203680, 0.149432935],
+      },
+    },
+    {
+      utc: "2000-01-01T12:00:00.000Z",
+      values: {
+        sun: [280.368919675, 0.000232327],
+        moon: [223.323775438, 5.170815469],
+        mercury: [271.889275007, -0.994825182],
+        venus: [241.565798326, 2.066347991],
+        mars: [327.963313319, -1.067782948],
+        jupiter: [25.253030309, -1.262172836],
+        saturn: [40.395638956, -2.444822555],
+      },
+    },
+    {
+      utc: "2024-04-08T18:00:00.000Z",
+      values: {
+        sun: [19.386208077, -0.000055398],
+        moon: [19.182674032, 0.329250450],
+        mercury: [24.807093669, 2.836329529],
+        venus: [4.427215751, -1.496521054],
+        mars: [343.040171413, -1.244692705],
+        jupiter: [49.042597435, -0.801663877],
+        saturn: [344.453721129, -1.684410041],
+      },
+    },
+  ] as const;
+  const bodies = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"] as const;
+  const angularDifference = (actual: number, expected: number) =>
+    Math.abs(((actual - expected + 540) % 360) - 180);
+
+  for (const fixture of fixtures) {
+    for (const body of bodies) {
+      const [expectedLongitude, expectedLatitude] = fixture.values[body];
+      const actual = calculateGeocentricTropicalLongitude(body, new Date(fixture.utc));
+      const longitudeTolerance = body === "moon" ? 0.03 : 0.01;
+      const latitudeTolerance = body === "moon" ? 0.03 : 0.01;
+      assert.ok(
+        angularDifference(actual.longitudeDegrees, expectedLongitude) <= longitudeTolerance,
+        `${body} longitude mismatch at ${fixture.utc}: ${angularDifference(actual.longitudeDegrees, expectedLongitude)} degrees`,
+      );
+      assert.ok(
+        Math.abs(actual.latitudeDegrees - expectedLatitude) <= latitudeTolerance,
+        `${body} latitude mismatch at ${fixture.utc}: ${Math.abs(actual.latitudeDegrees - expectedLatitude)} degrees`,
+      );
+    }
+  }
+});
