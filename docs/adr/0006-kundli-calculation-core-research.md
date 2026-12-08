@@ -26,4 +26,15 @@ Birth-time and place verification remain prerequisites. The calculation must onl
 - Swiss Ephemeris programming interface, sidereal mode functions: https://www.astro.com/swisseph/swephprg.2.10.pdf
 - Astronomy Engine AstroTime documentation (UT and TT): https://github.com/cosinekitty/astronomy/blob/master/source/js/README.md
 
+
+## Planetary reference-comparison protocol
+
+The adapter labels its output as geocentric tropical longitude in the Astronomy Engine true ecliptic of date (ECT) frame. The Sun routine and planetary GeoVector path apply apparent-position corrections; the lunar EclipticGeoMoon routine is a separate lunar theory and does not expose the same aberration option. The provider reports this difference explicitly rather than pretending every body's correction pipeline is identical. A provider metadata regression test checks the declared frame, version and per-body aberration flag; this is a contract test, not an accuracy test.
+
+Do not copy raw JPL Horizons values into fixtures until the Horizons query is configured for the same observer center, apparent/true convention, time scale and ecliptic/equinox definition. Swiss Ephemeris documents that its default output is apparent geocentric ecliptic position relative to the true equinox of date, while Horizons uses a different precession/nutation convention for apparent positions; the documented small frame offset is not an engine error. For an apples-to-apples comparison, choose and record one explicit target convention first, then preserve the complete query parameters and source/version with every fixture.
+
+Reference notes:
+- Astronomy Engine documents GeoVector as geocentric, light-time corrected, with optional aberration; SunPosition as apparent true ecliptic-of-date; EclipticGeoMoon as a distinct geocentric lunar algorithm: https://github.com/cosinekitty/astronomy/blob/master/source/js/README.md
+- Swiss Ephemeris documents apparent vs true positions, reference ecliptic conventions, and its flags for TRUEPOS, NONUT, NOABERR and J2000: https://www.astro.com/swisseph/swephprg.htm
+
 The unit tests include three dated mean-Lahiri checks (J2000, 2019 and 2020). The 2019/2020 values are transcribed from the Swiss Ephemeris documentation's IAE 2019 comparison. These are not planetary-position, ascendant, node, tithi, or complete-chart golden fixtures. Those remain required before any customer-facing release.
