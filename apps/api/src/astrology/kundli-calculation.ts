@@ -1,0 +1,267 @@
+import * as Astronomy from "astronomy-engine";
+import {
+  calculateGeocentricTropicalLongitude,
+  EphemerisBody,
+} from "./astronomy-engine.provider";
+import { calculateApparentMotion } from "./apparent-motion";
+
+export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
+export const AYANAMSHA_ALGORITHM = "lahiri-linearized-j2000-v1";
+export const HOUSE_SYSTEM = "whole-sign";
+
+const RASHIS = [
+  { code: "mesha", nameHi: "मेष", nameEn: "Aries" },
+  { code: "vrishabha", nameHi: "वृषभ", nameEn: "Taurus" },
+  { code: "mithuna", nameHi: "मिथुन", nameEn: "Gemini" },
+  { code: "karka", nameHi: "कर्क", nameEn: "Cancer" },
+  { code: "simha", nameHi: "सिंह", nameEn: "Leo" },
+  { code: "kanya", nameHi: "कन्या", nameEn: "Virgo" },
+  { code: "tula", nameHi: "तुला", nameEn: "Libra" },
+  { code: "vrishchika", nameHi: "वृश्चिक", nameEn: "Scorpio" },
+  { code: "dhanu", nameHi: "धनु", nameEn: "Sagittarius" },
+  { code: "makara", nameHi: "मकर", nameEn: "Capricorn" },
+  { code: "kumbha", nameHi: "कुम्भ", nameEn: "Aquarius" },
+  { code: "meena", nameHi: "मीन", nameEn: "Pisces" },
+] as const;
+
+const NAKSHATRAS = [
+  "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra",
+  "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni",
+  "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha",
+  "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha",
+  "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada",
+  "Uttara Bhadrapada", "Revati",
+] as const;
+
+const TITHIS = [
+  "Pratipada", "Dvitiya", "Tritiya", "Chaturthi", "Panchami",
+  "Shashthi", "Saptami", "Ashtami", "Navami", "Dashami",
+  "Ekadashi", "Dwadashi", "Trayodashi", "Chaturdashi", "Purnima",
+] as const;
+
+export interface KundliResearchInput {
+  utcInstant: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface SiderealCoordinate {
+  longitudeDegrees: number;
+  sign: (typeof RASHIS)[number];
+  degreesInSign: number;
+  nakshatra: string;
+  nakshatraIndex: number;
+  pada: number;
+}
+
+export interface KundliResearchPreview {
+  releaseStatus: "research_only";
+  engineVersion: string;
+  provider: "astronomy-engine";
+  providerVersion: "2.1.19";
+  utcInstant: string;
+  coordinates: { latitude: number; longitude: number };
+  settings: {
+    zodiac: "sidereal";
+    ayanamsha: typeof AYANAMSHA_ALGORITHM;
+    houseSystem: typeof HOUSE_SYSTEM;
+    lunarNode: "mean";
+    positionOrigin: "geocentric";
+  };
+  ayanamshaDegrees: number;
+  ascendant: SiderealCoordinate & { wholeSignHouse: 1 };
+  planets: Array<SiderealCoordinate & {
+    body: EphemerisBody | "rahu" | "ketu";
+    motion: "direct" | "retrograde" | "stationary" | "node";
+    dailyMotionDegrees?: number;
+    wholeSignHouse: number;
+  }>;
+  tithi: {
+    paksha: "Shukla" | "Krishna";
+    number: number;
+    name: string;
+    elongationDegrees: number;
+  };
+  limitations: string[];
+}
+
+function normalizeDegrees(value: number): number {
+  return ((value % 360) + 360) % 360;
+}
+
+function julianDate(instant: Date): number {
+  return instant.getTime() / 86400000 + 2440587.5;
+}
+
+/**
+ * Preliminary linearized Chitrapaksha/Lahiri reference.
+ * This is deliberately versioned and research-only; it must be replaced or
+ * validated against authoritative dated fixtures before customer release.
+ */
+export function calculateLinearizedLahiriAyanamsha(instant: Date): number {
+  if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) {
+    throw new TypeError("A valid UTC instant is required for ayanamsha.");
+  }
+  const yearsFromJ2000 = (julianDate(instant) - 2451545.0) / 365.25;
+  const j2000ReferenceDegrees = 23 + 51 / 60 + 25.532 / 3600;
+  const annualPrecessionDegrees = 50.290966 / 3600;
+  return j2000ReferenceDegrees + yearsFromJ2000 * annualPrecessionDegrees;
+}
+
+function coordinate(longitude: number): SiderealCoordinate {
+  const normalized = normalizeDegrees(longitude);
+  const signIndex = Math.floor(normalized / 30);
+  const degreesInSign = normalized - signIndex * 30;
+  const nakshatraSpan = 360 / 27;
+  const nakshatraIndex = Math.min(26, Math.floor(normalized / nakshatraSpan));
+  const positionInNakshatra = normalized - nakshatraIndex * nakshatraSpan;
+  const pada = Math.min(4, Math.floor(positionInNakshatra / (nakshatraSpan / 4)) + 1);
+  return {
+    longitudeDegrees: normalized,
+    sign: RASHIS[signIndex],
+    degreesInSign,
+    nakshatra: NAKSHATRAS[nakshatraIndex],
+    nakshatraIndex: nakshatraIndex + 1,
+    pada,
+  };
+}
+
+function calculateMeanNodeLongitude(instant: Date): number {
+  const t = (julianDate(instant) - 2451545.0) / 36525;
+  return normalizeDegrees(
+    125.04452 - 1934.136261 * t + 0.0020708 * t * t + (t * t * t) / 450000,
+  );
+}
+
+/**
+ * Calculates the eastern intersection of the local horizon and true ecliptic.
+ * The result is tropical longitude and is converted to sidereal by the caller.
+ */
+export function calculateTropicalAscendant(
+  instant: Date,
+  latitude: number,
+  longitude: number,
+): number {
+  if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) {
+    throw new TypeError("A valid UTC instant is required for Lagna.");
+  }
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+    throw new TypeError("Latitude must be between -90 and 90 degrees.");
+  }
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    throw new TypeError("Longitude must be between -180 and 180 degrees.");
+  }
+
+  const gastHours = Astronomy.SiderealTime(instant);
+  const localSiderealAngle = (gastHours * 15 + longitude) * Math.PI / 180;
+  const latitudeRadians = latitude * Math.PI / 180;
+  const obliquityRadians = Astronomy.e_tilt(Astronomy.MakeTime(instant)).tobl * Math.PI / 180;
+
+  const cosLat = Math.cos(latitudeRadians);
+  const sinLat = Math.sin(latitudeRadians);
+  const cosTheta = Math.cos(localSiderealAngle);
+  const sinTheta = Math.sin(localSiderealAngle);
+  const sinEpsilon = Math.sin(obliquityRadians);
+  const cosEpsilon = Math.cos(obliquityRadians);
+
+  // Ecliptic-plane normal crossed with the local zenith gives the horizon
+  // intersection. This orientation selects the eastern (rising) intersection.
+  const x = -sinEpsilon * sinLat - cosEpsilon * cosLat * sinTheta;
+  const y = cosEpsilon * cosLat * cosTheta;
+  const z = sinEpsilon * cosLat * cosTheta;
+
+  const eclipticX = x;
+  const eclipticY = y * cosEpsilon + z * sinEpsilon;
+  return normalizeDegrees(Math.atan2(eclipticY, eclipticX) * 180 / Math.PI);
+}
+
+function wholeSignHouse(planetSignIndex: number, ascendantSignIndex: number): number {
+  return ((planetSignIndex - ascendantSignIndex + 12) % 12) + 1;
+}
+
+export function calculateKundliResearchPreview(input: KundliResearchInput): KundliResearchPreview {
+  if (!input || typeof input.utcInstant !== "string") {
+    throw new TypeError("A validated UTC birth instant is required.");
+  }
+  const instant = new Date(input.utcInstant);
+  if (!Number.isFinite(instant.getTime()) || instant.toISOString() !== input.utcInstant) {
+    throw new TypeError("UTC instant must be a valid ISO-8601 timestamp ending in Z.");
+  }
+  if (!Number.isFinite(input.latitude) || input.latitude < -90 || input.latitude > 90) {
+    throw new TypeError("Latitude must be between -90 and 90 degrees.");
+  }
+  if (!Number.isFinite(input.longitude) || input.longitude < -180 || input.longitude > 180) {
+    throw new TypeError("Longitude must be between -180 and 180 degrees.");
+  }
+
+  const ayanamshaDegrees = calculateLinearizedLahiriAyanamsha(instant);
+  const tropicalAscendant = calculateTropicalAscendant(instant, input.latitude, input.longitude);
+  const ascendant = coordinate(tropicalAscendant - ayanamshaDegrees);
+  const ascendantSignIndex = Math.floor(ascendant.longitudeDegrees / 30);
+
+  const bodies: EphemerisBody[] = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"];
+  const planets = bodies.map((body) => {
+    const tropical = calculateGeocentricTropicalLongitude(body, instant);
+    const position = coordinate(tropical.longitudeDegrees - ayanamshaDegrees);
+    const motion = body === "sun" || body === "moon"
+      ? { status: "direct" as const, dailyMotionDegrees: undefined }
+      : calculateApparentMotion(body, instant);
+    return {
+      ...position,
+      body,
+      motion: motion.status,
+      ...(motion.dailyMotionDegrees === undefined ? {} : { dailyMotionDegrees: motion.dailyMotionDegrees }),
+      wholeSignHouse: wholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
+    };
+  });
+
+  const rahuLongitude = normalizeDegrees(calculateMeanNodeLongitude(instant) - ayanamshaDegrees);
+  const ketuLongitude = normalizeDegrees(rahuLongitude + 180);
+  for (const [body, longitude] of [["rahu", rahuLongitude], ["ketu", ketuLongitude]] as const) {
+    const position = coordinate(longitude);
+    planets.push({
+      ...position,
+      body,
+      motion: "node",
+      wholeSignHouse: wholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
+    });
+  }
+
+  const sun = planets.find((planet) => planet.body === "sun");
+  const moon = planets.find((planet) => planet.body === "moon");
+  if (!sun || !moon) throw new Error("Sun and Moon positions are required for tithi.");
+  const elongationDegrees = normalizeDegrees(moon.longitudeDegrees - sun.longitudeDegrees);
+  const tithiIndex = Math.min(29, Math.floor(elongationDegrees / 12));
+  const paksha = tithiIndex < 15 ? "Shukla" : "Krishna";
+  const number = (tithiIndex % 15) + 1;
+  const name = number === 15 ? (paksha === "Shukla" ? "Purnima" : "Amavasya") : TITHIS[number - 1];
+
+  return {
+    releaseStatus: "research_only",
+    engineVersion: KUNDLI_ENGINE_VERSION,
+    provider: "astronomy-engine",
+    providerVersion: "2.1.19",
+    utcInstant: instant.toISOString(),
+    coordinates: { latitude: input.latitude, longitude: input.longitude },
+    settings: {
+      zodiac: "sidereal",
+      ayanamsha: AYANAMSHA_ALGORITHM,
+      houseSystem: HOUSE_SYSTEM,
+      lunarNode: "mean",
+      positionOrigin: "geocentric",
+    },
+    ayanamshaDegrees,
+    ascendant: { ...ascendant, wholeSignHouse: 1 },
+    planets,
+    tithi: { paksha, number, name, elongationDegrees },
+    limitations: [
+      "Research preview only; not enabled for customer-facing Kundli reports.",
+      "Linearized Lahiri/Chitrapaksha ayanamsha requires independent dated reference fixtures.",
+      "Mean lunar nodes are used; true-node output is not implemented.",
+      "Whole-sign houses are explicit; other bhava systems are not implemented.",
+      "Nakshatra, pada, Lagna and planetary boundaries require independent golden-fixture review.",
+      "Dasha, aspects, yogas, divisional charts and system-specific interpretations are not implemented.",
+      "Astronomical provider output requires cross-checking against independent ephemeris references.",
+    ],
+  };
+}
