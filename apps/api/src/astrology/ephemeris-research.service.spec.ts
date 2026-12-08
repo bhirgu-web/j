@@ -236,11 +236,25 @@ test("uses only a verified IAE import row as the Indian comparison observation",
 test("refuses to verify an IAE import if the stored source excerpt digest was altered", async () => {
   let updateCalled=false;
   const database={query:async(sql:string):Promise<{rows:any[]}>=>{
-    if(sql.includes("SELECT source_excerpt"))return {rows:[{source_excerpt:"tampered text",source_excerpt_sha256:"0".repeat(64)}]};
+    if(sql.includes("SELECT source_excerpt"))return {rows:[{source_excerpt:"tampered text",source_excerpt_sha256:"0".repeat(64),submitted_by_user_id:"submitter-id"}]};
     if(sql.includes("UPDATE ephemeris_indian_source_imports"))updateCalled=true;
     return {rows:[]};
   }} as never;
   const service=new EphemerisResearchService(database);
   await assert.rejects(()=>service.verifyIndianSourceImport("reviewer-id","00000000-0000-4000-8000-000000000001","Checked the official printed page and exact table heading against the publication."),BadRequestException);
+  assert.equal(updateCalled,false);
+});
+
+
+test("prevents the same Super Admin from submitting and verifying an IAE source import", async () => {
+  let updateCalled=false;
+  const excerpt="Verified source excerpt used by the research fixture for digest validation.";
+  const database={query:async(sql:string):Promise<{rows:any[]}>=>{
+    if(sql.includes("SELECT source_excerpt"))return {rows:[{source_excerpt:excerpt,source_excerpt_sha256:createHash("sha256").update(excerpt,"utf8").digest("hex"),submitted_by_user_id:"same-admin"}]};
+    if(sql.includes("UPDATE ephemeris_indian_source_imports"))updateCalled=true;
+    return {rows:[]};
+  }} as never;
+  const service=new EphemerisResearchService(database);
+  await assert.rejects(()=>service.verifyIndianSourceImport("same-admin","00000000-0000-4000-8000-000000000001","Checked the official printed page and exact table heading against the publication."),BadRequestException);
   assert.equal(updateCalled,false);
 });
