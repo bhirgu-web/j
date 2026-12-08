@@ -73,13 +73,13 @@ export class AuthService {
       ? user.roles.length===1&&user.roles[0]===audience
       : user.roles.some(role=>PORTAL_ROLES[audience].includes(role));
     if(!authorized)throw new ForbiddenException("This account is not authorized for this portal.");
+    const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
+    const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:audience});
+    await this.database.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
     await this.database.query("DELETE FROM auth_login_attempts WHERE identifier_hash=$1",[loginKey]);
     await this.database.query(
       "INSERT INTO auth_login_events (identifier_hash,audience,outcome) VALUES ($1,$2,'success')",
       [loginKey,audience]);
-    const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
-    const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:audience});
-    await this.database.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
     return {accessToken,expiresAt:expiresAt.toISOString(),mustChangePassword:user.must_change_password,user:{id:user.id,username:user.username,displayName:user.display_name,roles:user.roles}};
   }
   async authenticate(token:string) {
