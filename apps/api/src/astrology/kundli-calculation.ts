@@ -140,6 +140,27 @@ export function classifySiderealCoordinate(longitude: number): SiderealCoordinat
   };
 }
 
+
+/** Classifies a geocentric Moon-Sun elongation into one of 30 equal 12° tithis. */
+export function classifyTithi(elongation: number): {
+  paksha: "Shukla" | "Krishna";
+  number: number;
+  name: string;
+  elongationDegrees: number;
+} {
+  if (!Number.isFinite(elongation)) {
+    throw new TypeError("Moon-Sun elongation must be a finite number.");
+  }
+  const elongationDegrees = normalizeDegrees(elongation);
+  // Tiny floating-point guard preserves exact mathematical 12° boundaries;
+  // probes 1e-8° away remain outside this guard.
+  const tithiIndex = Math.min(29, Math.floor((elongationDegrees + 1e-12) / 12));
+  const paksha = tithiIndex < 15 ? "Shukla" : "Krishna";
+  const number = (tithiIndex % 15) + 1;
+  const name = number === 15 ? (paksha === "Shukla" ? "Purnima" : "Amavasya") : TITHIS[number - 1];
+  return { paksha, number, name, elongationDegrees };
+}
+
 function calculateMeanNodeLongitude(instant: Date): number {
   const t = (julianDateTerrestrialTime(instant) - 2451545.0) / 36525;
   return normalizeDegrees(
@@ -244,11 +265,8 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
   const sun = planets.find((planet) => planet.body === "sun");
   const moon = planets.find((planet) => planet.body === "moon");
   if (!sun || !moon) throw new Error("Sun and Moon positions are required for tithi.");
-  const elongationDegrees = normalizeDegrees(moon.longitudeDegrees - sun.longitudeDegrees);
-  const tithiIndex = Math.min(29, Math.floor(elongationDegrees / 12));
-  const paksha = tithiIndex < 15 ? "Shukla" : "Krishna";
-  const number = (tithiIndex % 15) + 1;
-  const name = number === 15 ? (paksha === "Shukla" ? "Purnima" : "Amavasya") : TITHIS[number - 1];
+  const tithi = classifyTithi(moon.longitudeDegrees - sun.longitudeDegrees);
+  const { elongationDegrees } = tithi;
 
   return {
     releaseStatus: "research_only",
@@ -267,7 +285,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     ayanamshaDegrees,
     ascendant: { ...ascendant, wholeSignHouse: 1 },
     planets,
-    tithi: { paksha, number, name, elongationDegrees },
+    tithi,
     limitations: [
       "Research preview only; not enabled for customer-facing Kundli reports.",
       "Linearized Lahiri/Chitrapaksha ayanamsha requires independent dated reference fixtures.",
