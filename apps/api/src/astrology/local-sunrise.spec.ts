@@ -1,0 +1,58 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { calculateLocalSunrise } from "./local-sunrise";
+
+test("calculates a local Jaipur sunrise and returns UTC plus local wall time", () => {
+  const result = calculateLocalSunrise({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  });
+  assert.ok(result);
+  assert.equal(result.localDate, "2024-04-08");
+  assert.equal(result.timeZone, "Asia/Kolkata");
+  assert.match(result.utcInstant, /^2024-04-08T00:/);
+  assert.match(result.localTime, /^06:/);
+  assert.equal(result.algorithm, "astronomy-engine-search-rise-set-v1");
+  assert.equal(result.convention, "apparent_sun_upper_limb_with_standard_refraction");
+});
+
+test("uses IANA timezone rules across a daylight-saving transition", () => {
+  const result = calculateLocalSunrise({
+    localDate: "2024-03-10",
+    timeZone: "America/New_York",
+    latitude: 40.7128,
+    longitude: -74.006,
+  });
+  assert.ok(result);
+  assert.equal(result.localDate, "2024-03-10");
+  assert.match(result.localTime, /^07:/);
+  assert.equal(new Date(result.utcInstant).toISOString(), result.utcInstant);
+});
+
+test("returns null when the Sun does not rise on the requested polar-day date", () => {
+  const result = calculateLocalSunrise({
+    localDate: "2024-06-21",
+    timeZone: "Europe/Oslo",
+    latitude: 69.6492,
+    longitude: 18.9553,
+  });
+  assert.equal(result, null);
+});
+
+test("rejects invalid dates, coordinates, elevations and IANA timezones", () => {
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-02-30", timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
+  }), /calendar date/);
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-04-08", timeZone: "Not/AZone", latitude: 26.9, longitude: 75.7,
+  }));
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-04-08", timeZone: "Asia/Kolkata", latitude: 91, longitude: 75.7,
+  }), /Latitude/);
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-04-08", timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
+    elevationMeters: 20000,
+  }), /Elevation/);
+});
