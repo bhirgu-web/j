@@ -100,10 +100,11 @@ export function calculateLocalSunrise(input: LocalSunriseInput): LocalSunriseRes
 
   const start = localMidnightUtc(input.localDate, input.timeZone);
   const observer = new Astronomy.Observer(input.latitude, input.longitude, elevationMeters);
+  // The JavaScript/TypeScript API uses +1 for rise and -1 for set.
   const sunrise = Astronomy.SearchRiseSet(
     Astronomy.Body.Sun,
     observer,
-    Astronomy.Direction.Rise,
+    1,
     start,
     1.1,
   );
