@@ -17,7 +17,7 @@ const RASHIS = [
   { code: "simha", nameHi: "सिंह", nameEn: "Leo" },
   { code: "kanya", nameHi: "कन्या", nameEn: "Virgo" },
   { code: "tula", nameHi: "तुला", nameEn: "Libra" },
-  { code: "vrishchika", nameHi: "वृश्चika", nameEn: "Scorpio" },
+  { code: "vrishchika", nameHi: "वृश्चिक", nameEn: "Scorpio" },
   { code: "dhanu", nameHi: "धनु", nameEn: "Sagittarius" },
   { code: "makara", nameHi: "मकर", nameEn: "Capricorn" },
   { code: "kumbha", nameHi: "कुम्भ", nameEn: "Aquarius" },
