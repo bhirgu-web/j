@@ -1,7 +1,6 @@
 -- Initial identity and authentication schema for Karma Phal Jyotish.
 -- This migration is scoped only to this application's dedicated PostgreSQL database.
-
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- PostgreSQL 13+ provides gen_random_uuid() without an extension.
 
 CREATE TABLE IF NOT EXISTS users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
