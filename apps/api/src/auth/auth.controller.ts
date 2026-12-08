@@ -2,8 +2,8 @@ import {
   BadRequestException,
   Body,
   Controller,
-  ForbiddenException,
   Get,
+  ForbiddenException,
   Post,
   Req,
   Res,
@@ -11,6 +11,7 @@ import {
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { AuthService } from "./auth.service";
+import { isTrustedAuthOrigin } from "./auth-origin";
 
 const COOKIE_NAME = "kpf_session";
 const COOKIE_MAX_AGE = 14 * 24 * 60 * 60 * 1000;
@@ -51,16 +52,11 @@ export class AuthController {
   }
 
   private assertTrustedOrigin(request: Request) {
-    const origin = request.headers.origin;
-    if (!origin) return;
     const configured = (process.env.WEB_ORIGIN ?? "")
       .split(",")
       .map((value) => value.trim())
       .filter(Boolean);
-    const developmentOrigins = process.env.NODE_ENV === "production"
-      ? []
-      : ["http://localhost:3000", "http://127.0.0.1:3000"];
-    if (![...configured, ...developmentOrigins].includes(origin)) {
+    if (!isTrustedAuthOrigin(request.headers.origin, configured, process.env.NODE_ENV)) {
       throw new ForbiddenException("Request origin is not allowed.");
     }
   }
