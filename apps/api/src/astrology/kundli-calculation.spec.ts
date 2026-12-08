@@ -8,9 +8,33 @@ import {
 
 const instant = "1990-05-20T09:05:00.000Z";
 
-test("linearized Lahiri reference is stable at its declared J2000 epoch", () => {
+function dms(degrees: number, minutes: number, seconds: number): number {
+  return degrees + minutes / 60 + seconds / 3600;
+}
+
+function angularErrorArcseconds(actualDegrees: number, expectedDegrees: number): number {
+  return Math.abs(actualDegrees - expectedDegrees) * 3600;
+}
+
+test("mean Lahiri reference agrees with published J2000 anchor within 0.1 arcsecond", () => {
+  // Swiss Ephemeris documentation: 1 Jan 2000, 12:00 TT, mean Lahiri = 23°51'25.5324".
   const value = calculateLinearizedLahiriAyanamsha(new Date("2000-01-01T12:00:00.000Z"));
-  assert.ok(Math.abs(value - (23 + 51 / 60 + 25.532 / 3600)) < 1e-10);
+  assert.ok(angularErrorArcseconds(value, dms(23, 51, 25.5324)) < 0.1);
+});
+
+test("mean Lahiri linear model tracks published 2019 and 2020 IAE comparison values", () => {
+  // Swiss Ephemeris Appendix E reproduces IAE 2019 mean ayanamsha values at 12:00 TT.
+  const references = [
+    { utc: "2019-01-01T12:00:00.000Z", expected: dms(24, 7, 21.1353) },
+    { utc: "2020-01-01T12:00:00.000Z", expected: dms(24, 8, 11.3962) },
+  ];
+  for (const reference of references) {
+    const actual = calculateLinearizedLahiriAyanamsha(new Date(reference.utc));
+    assert.ok(
+      angularErrorArcseconds(actual, reference.expected) < 0.15,
+      `mean Lahiri reference mismatch for ${reference.utc}: ${angularErrorArcseconds(actual, reference.expected)} arcseconds`,
+    );
+  }
 });
 
 test("tropical ascendant is finite and normalized for Jaipur", () => {
@@ -29,7 +53,7 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.ok(result.planets.every((planet) => planet.wholeSignHouse >= 1 && planet.wholeSignHouse <= 12));
   assert.ok(result.tithi.number >= 1 && result.tithi.number <= 15);
   assert.ok(["Shukla", "Krishna"].includes(result.tithi.paksha));
-  assert.equal(result.settings.ayanamsha, "lahiri-linearized-j2000-v1");
+  assert.equal(result.settings.ayanamsha, "lahiri-linearized-mean-j2000-tt-v2");
   assert.ok(result.limitations.length >= 5);
 });
 
