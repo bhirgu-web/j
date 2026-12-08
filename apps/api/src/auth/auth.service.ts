@@ -32,6 +32,7 @@ export type PublicUser = {
   status: string;
   emailVerified: boolean;
   roles: string[];
+  adminMfaVerifiedAt?: string | null;
 };
 
 @Injectable()
@@ -185,8 +186,8 @@ export class AuthService {
 
   async getUserBySession(token?: string): Promise<PublicUser | null> {
     if (!token || token.length > 128) return null;
-    const result = await this.database.query<{ id: string }>(
-      `SELECT users.id
+    const result = await this.database.query<{ id: string; mfa_verified_at: Date | null }>(
+      `SELECT users.id, sessions.mfa_verified_at
        FROM sessions JOIN users ON users.id = sessions.user_id
        WHERE sessions.token_hash = $1
          AND sessions.revoked_at IS NULL
@@ -200,7 +201,9 @@ export class AuthService {
       "UPDATE sessions SET last_seen_at = now() WHERE token_hash = $1",
       [this.sha256(token)],
     );
-    return this.getUserById(result.rows[0].id);
+    const user = await this.getUserById(result.rows[0].id);
+    user.adminMfaVerifiedAt = result.rows[0].mfa_verified_at?.toISOString() ?? null;
+    return user;
   }
 
   async logout(token?: string) {
