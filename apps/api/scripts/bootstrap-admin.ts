@@ -8,8 +8,11 @@ async function bootstrapAdmin() {
   if (!ADMIN_BOOTSTRAP_USERNAME || !ADMIN_BOOTSTRAP_PASSWORD) {
     throw new Error("Set ADMIN_BOOTSTRAP_USERNAME and ADMIN_BOOTSTRAP_PASSWORD in the private environment.");
   }
-  if (ADMIN_BOOTSTRAP_PASSWORD.length < 6 || ADMIN_BOOTSTRAP_PASSWORD.length > 256) {
-    throw new Error("Bootstrap password must be between 6 and 256 characters. It is temporary and must be changed immediately after first login.");
+  if (!/^[A-Za-z0-9._-]{3,40}$/.test(ADMIN_BOOTSTRAP_USERNAME)) {
+    throw new Error("Bootstrap username must be 3-40 characters and contain only letters, numbers, dots, underscores or hyphens.");
+  }
+  if (ADMIN_BOOTSTRAP_PASSWORD.length < 12 || ADMIN_BOOTSTRAP_PASSWORD.length > 256) {
+    throw new Error("Bootstrap password must be between 12 and 256 characters. It is temporary and must be changed immediately after first login.");
   }
 
   const pool = new Pool({ connectionString: DATABASE_URL, max: 1 });
