@@ -39,7 +39,11 @@ export function encodeBase32(input: Buffer): string {
 
 export function decodeBase32(input: string): Buffer {
   const normalized = input.replace(/=+$/, "").toUpperCase();
-  if (!normalized || !/^[A-Z2-7]+$/.test(normalized)) {
+  if (
+    !normalized ||
+    !/^[A-Z2-7]+$/.test(normalized) ||
+    [1, 3, 6].includes(normalized.length % 8)
+  ) {
     throw new Error("Invalid Base32 secret.");
   }
   let bits = 0;
@@ -88,7 +92,9 @@ export function verifyTotp(
   let matched = 0;
   // Evaluate every permitted counter; do not return early on a match.
   for (let offset = -allowedWindow; offset <= allowedWindow; offset += 1) {
-    const candidate = Buffer.from(totpAtCounter(secret, currentCounter + offset), "ascii");
+    const counter = currentCounter + offset;
+    if (counter < 0) continue;
+    const candidate = Buffer.from(totpAtCounter(secret, counter), "ascii");
     matched |= Number(timingSafeEqual(candidate, submitted));
   }
   return matched === 1;
