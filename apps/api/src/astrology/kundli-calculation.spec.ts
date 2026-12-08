@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
+import { calculateGeocentricTropicalLongitude } from "./astronomy-engine.provider";
 import {
   calculateKundliResearchPreview,
   calculateLinearizedLahiriAyanamsha,
@@ -61,4 +62,23 @@ test("research preview rejects invalid timestamps and coordinates", () => {
   assert.throws(() => calculateKundliResearchPreview({ utcInstant: "not-a-date", latitude: 0, longitude: 0 }), /ISO-8601/);
   assert.throws(() => calculateKundliResearchPreview({ utcInstant: instant, latitude: 91, longitude: 0 }), /Latitude/);
   assert.throws(() => calculateKundliResearchPreview({ utcInstant: instant, latitude: 0, longitude: 181 }), /Longitude/);
+});
+
+
+test("ephemeris adapter declares a consistent geocentric true-ecliptic-of-date frame", () => {
+  const bodies = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"] as const;
+  for (const body of bodies) {
+    const result = calculateGeocentricTropicalLongitude(body, new Date(instant));
+    assert.equal(result.body, body);
+    assert.equal(result.frame, "geocentric_true_ecliptic_of_date");
+    assert.equal(result.zodiac, "tropical");
+    assert.equal(result.provider, "astronomy-engine");
+    assert.equal(result.providerVersion, "2.1.19");
+    assert.ok(Number.isFinite(result.longitudeDegrees));
+    assert.ok(result.longitudeDegrees >= 0 && result.longitudeDegrees < 360);
+    assert.ok(Number.isFinite(result.latitudeDegrees));
+    // Astronomy Engine's lunar spherical routine does not expose the same
+    // optional aberration switch as GeoVector/SunPosition.
+    assert.equal(result.aberrationCorrected, body !== "moon");
+  }
 });
