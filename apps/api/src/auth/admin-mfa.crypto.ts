@@ -82,7 +82,7 @@ export function matchTotpCounter(
   nowMs = Date.now(),
   allowedWindow = 1,
 ): number | null {
-  if (!/^\\d{6}$/.test(submittedCode)) return null;
+  if (!/^\d{6}$/.test(submittedCode)) return null;
   if (!Number.isFinite(nowMs) || nowMs < 0) return null;
   if (!Number.isInteger(allowedWindow) || allowedWindow < 0 || allowedWindow > 2) {
     throw new Error("TOTP allowed window must be an integer from 0 to 2.");
