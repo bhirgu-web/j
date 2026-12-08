@@ -62,7 +62,7 @@ test("AES-256-GCM encrypts and authenticates TOTP secrets", () => {
   assert.notEqual(encrypted.ciphertext.toString(), "JBSWY3DPEHPK3PXP");
   assert.equal(decryptTotpSecret(encrypted, key, "admin-mfa:user-123"), "JBSWY3DPEHPK3PXP");
   assert.throws(() => decryptTotpSecret(encrypted, key, "admin-mfa:user-456"));
-  assert.throws(() => decryptTotpSecret(encrypted, Buffer.alloc(32, 8)));
+  assert.throws(() => decryptTotpSecret(encrypted, Buffer.alloc(32, 8), "admin-mfa:user-123"));
   assert.throws(() => encryptTotpSecret("secret", Buffer.alloc(16), "admin-mfa:user-123"));
   assert.throws(() => encryptTotpSecret("secret", key, ""));
 });
