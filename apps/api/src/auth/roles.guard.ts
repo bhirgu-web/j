@@ -6,6 +6,12 @@ import { REQUIRED_ROLES_KEY } from "./roles.decorator";
 
 type AuthenticatedRequest = Request & { user?: PublicUser };
 
+export function hasRecentAdminMfa(verifiedAt: string | null | undefined, nowMs = Date.now()): boolean {
+  if (!verifiedAt) return false;
+  const timestamp = new Date(verifiedAt).getTime();
+  return Number.isFinite(timestamp) && timestamp > nowMs - 10 * 60 * 1000 && timestamp <= nowMs + 30_000;
+}
+
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
@@ -30,11 +36,7 @@ export class RolesGuard implements CanActivate {
 
     const privileged = request.user.roles.some((role) => role === "admin" || role === "super_admin");
     if (privileged) {
-      const verifiedAt = request.user.adminMfaVerifiedAt
-        ? new Date(request.user.adminMfaVerifiedAt).getTime()
-        : Number.NaN;
-      const fresh = Number.isFinite(verifiedAt) && verifiedAt > Date.now() - 10 * 60 * 1000;
-      if (!fresh) throw new ForbiddenException("Recent administrator MFA verification is required.");
+      if (!hasRecentAdminMfa(request.user.adminMfaVerifiedAt)) throw new ForbiddenException("Recent administrator MFA verification is required.");
     }
     return true;
   }
