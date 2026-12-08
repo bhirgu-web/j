@@ -23,7 +23,13 @@ export class AuthController {
     const cookieHeader = request.headers.cookie ?? "";
     for (const part of cookieHeader.split(";")) {
       const [name, ...value] = part.trim().split("=");
-      if (name === COOKIE_NAME) return decodeURIComponent(value.join("="));
+      if (name === COOKIE_NAME) {
+        try {
+          return decodeURIComponent(value.join("="));
+        } catch {
+          return undefined;
+        }
+      }
     }
     return undefined;
   }
