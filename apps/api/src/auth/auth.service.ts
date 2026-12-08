@@ -1,15 +1,21 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
-  TooManyRequestsException,
 } from "@nestjs/common";
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
 import { DatabaseService } from "../database/database.service";
 
-const scrypt = promisify(scryptCallback);
+const scrypt = (password: string, salt: Buffer, keyLength: number, options: { N: number; r: number; p: number; maxmem: number }) =>
+  new Promise<Buffer>((resolve, reject) => {
+    scryptCallback(password, salt, keyLength, options, (error, derivedKey) => {
+      if (error) reject(error);
+      else resolve(derivedKey);
+    });
+  });
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14;
 const PASSWORD_COST = 32768;
 
@@ -129,7 +135,7 @@ export class AuthService {
       [rateKey],
     );
     if (Number(rate.rows[0]?.attempts ?? 0) > 10) {
-      throw new TooManyRequestsException("Too many sign-in attempts. Try again later.");
+      throw new HttpException("Too many sign-in attempts. Try again later.", HttpStatus.TOO_MANY_REQUESTS);
     }
 
     const result = await this.database.query<UserRecord>(
