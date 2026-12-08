@@ -72,7 +72,7 @@ export default function EphemerisResearchPage(){
    <label>Longitude type<select value={longitudeType} onChange={e=>setLongitudeType(e.target.value)} style={field}><option value="apparent">Apparent</option><option value="geometric">Geometric (manual sources only)</option><option value="astrometric">Astrometric (manual sources only)</option></select></label>
    {frame==="sidereal"&&<label>Ayanamsha<input required value={ayanamsha} onChange={e=>setAyanamsha(e.target.value)} style={field}/></label>}
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
-    <label>NASA/JPL Ephemeris<select value={jplVersion} onChange={e=>setJplVersion(e.target.value)} style={field}><option>JPL_HORIZONS_CURRENT</option><option>DE440</option><option>DE441</option></select></label>
+    <label>NASA/JPL Ephemeris<select value={jplVersion} onChange={e=>setJplVersion(e.target.value)} style={field}><option>JPL_HORIZONS_CURRENT</option></select></label>
     <label>Indian Ephemeris edition<input value={indianVersion} onChange={e=>setIndianVersion(e.target.value)} required style={field}/></label>
     <label>Verified IMD IAE source row<select value={indianImportId} onChange={e=>{const id=e.target.value;setIndianImportId(id);const row=indianImports.find(x=>x.id===id);if(row){setIndianVersion(row.edition);setJd(String(row.epochJulianDate));setTimeScale(row.timeScale);setFrame(row.frame);setReferenceEpoch(row.referenceEpoch);setLongitudeType(row.longitudeType);}}} style={field}><option value="">Select verified IAE import…</option>{indianImports.map(x=><option key={x.id} value={x.id}>{x.edition} · JD {x.epochJulianDate} · p.{x.sourcePage} · {x.sourceTable}</option>)}</select></label>
    </div>
