@@ -38,3 +38,16 @@ Reference notes:
 - Swiss Ephemeris documents apparent vs true positions, reference ecliptic conventions, and its flags for TRUEPOS, NONUT, NOABERR and J2000: https://www.astro.com/swisseph/swephprg.htm
 
 The unit tests include three dated mean-Lahiri checks (J2000, 2019 and 2020). The 2019/2020 values are transcribed from the Swiss Ephemeris documentation's IAE 2019 comparison. These are not planetary-position, ascendant, node, tithi, or complete-chart golden fixtures. Those remain required before any customer-facing release.
+
+
+## Initial independent planetary position fixtures
+
+A first broad cross-engine check now records geocentric apparent tropical longitude and latitude for Sun through Saturn at three UTC instants (1990-05-20, J2000, and 2024-04-08). Values were generated with Swiss Ephemeris 2.10.03 `calc_ut`; the returned flag was `4` (`SEFLG_MOSEPH`), confirming that the installed binding used the built-in Moshier fallback rather than Swiss ephemeris data files. The tests compare the Astronomy Engine adapter against these values with a 0.01° envelope for the classical planets and 0.03° for the Moon.
+
+These envelopes are deliberately coarse cross-engine sanity bounds (36 arcseconds and 108 arcseconds respectively). They can catch major date, center, coordinate, or algorithm regressions; they do not establish sub-arcsecond accuracy, validate the Moshier implementation itself, or replace high-precision Swiss/JPL ephemeris verification. Swiss Ephemeris documents that default calculations are apparent geocentric ecliptic positions relative to the true equinox of date, and that it falls back to Moshier when the Swiss ephemeris files are unavailable. Astronomy Engine documents its ecliptic-of-date coordinates and distinct lunar calculation method.
+
+Reference documentation:
+- Swiss Ephemeris planetary position flags and fallback behavior: https://www.astro.com/swisseph/swephprg.htm
+- Astronomy Engine API and ecliptic coordinates: https://github.com/cosinekitty/astronomy/blob/master/source/js/README.md
+
+The exact source version, calculation function, UTC instants, returned ephemeris flag, coordinate convention, and tolerances are preserved here so these fixtures can be reproduced. A later milestone must add an explicitly configured high-precision Swiss Ephemeris or JPL reference set and report per-body angular error distributions.
