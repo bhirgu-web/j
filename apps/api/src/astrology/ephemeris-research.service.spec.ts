@@ -258,3 +258,12 @@ test("prevents the same Super Admin from submitting and verifying an IAE source 
   await assert.rejects(()=>service.verifyIndianSourceImport("same-admin","00000000-0000-4000-8000-000000000001","Checked the official printed page and exact table heading against the publication."),BadRequestException);
   assert.equal(updateCalled,false);
 });
+
+
+test("rejects UTC-labelled epochs instead of silently treating UTC as UT1", async () => {
+  const service=new EphemerisResearchService(mockDatabase().database);
+  await assert.rejects(()=>service.fetchJplObservation({
+    epochJulianDate:2461041.5,timeScale:"UTC",coordinateOrigin:"geocentric",
+    locationReferenceId:"00000000-0000-4000-8000-000000000001",
+  }),BadRequestException);
+});
