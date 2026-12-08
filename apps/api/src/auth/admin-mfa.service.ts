@@ -139,6 +139,10 @@ export class AdminMfaService {
       [user.id, encrypted.ciphertext, encrypted.iv, encrypted.authTag, version],
     );
     if (!result.rows[0]) throw new ConflictException("MFA enrollment cannot be restarted.");
+    await this.database.query(
+      "UPDATE admin_mfa_recovery_codes SET used_at = COALESCE(used_at, now()) WHERE credential_id = $1 AND used_at IS NULL",
+      [result.rows[0].id],
+    );
     const issuer = encodeURIComponent("Karma Phal Jyotish");
     const account = encodeURIComponent(user.email);
     const uri = `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
