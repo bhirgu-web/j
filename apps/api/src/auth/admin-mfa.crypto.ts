@@ -103,10 +103,13 @@ export function verifyTotp(
 export function encryptTotpSecret(
   plaintextSecret: string,
   encryptionKey: Buffer,
+  associatedData: string,
 ): EncryptedTotpSecret {
   if (encryptionKey.length !== 32) throw new Error("MFA encryption key must be exactly 32 bytes.");
+  if (!associatedData) throw new Error("MFA secret associated data is required.");
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", encryptionKey, iv);
+  cipher.setAAD(Buffer.from(associatedData, "utf8"));
   const ciphertext = Buffer.concat([
     cipher.update(plaintextSecret, "utf8"),
     cipher.final(),
@@ -117,12 +120,15 @@ export function encryptTotpSecret(
 export function decryptTotpSecret(
   encrypted: EncryptedTotpSecret,
   encryptionKey: Buffer,
+  associatedData: string,
 ): string {
   if (encryptionKey.length !== 32) throw new Error("MFA encryption key must be exactly 32 bytes.");
+  if (!associatedData) throw new Error("MFA secret associated data is required.");
   if (encrypted.iv.length !== 12 || encrypted.authTag.length !== 16) {
     throw new Error("Invalid encrypted MFA secret parameters.");
   }
   const decipher = createDecipheriv("aes-256-gcm", encryptionKey, encrypted.iv);
+  decipher.setAAD(Buffer.from(associatedData, "utf8"));
   decipher.setAuthTag(encrypted.authTag);
   return Buffer.concat([
     decipher.update(encrypted.ciphertext),
