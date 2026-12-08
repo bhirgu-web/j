@@ -241,6 +241,23 @@ export class EphemerisResearchService {
     if (!jpl || !indian || jpl.version !== jplVersion || indian.version !== indianVersion) {
       throw new BadRequestException("Provide one matching NASA_JPL observation and one verified IMD_IAE observation with declared versions.");
     }
+    if (jplVersion === "JPL_HORIZONS_CURRENT") {
+      if (!jpl.eclipticCoordinates || typeof jpl.eclipticCoordinates !== "object" || Array.isArray(jpl.eclipticCoordinates)) {
+        throw new BadRequestException("Live JPL observations must retain both ecliptic longitude and latitude for every body.");
+      }
+      const coordinateBodies = Object.keys(jpl.eclipticCoordinates).sort();
+      const longitudeBodies = Object.keys(jpl.planets ?? {}).sort();
+      if (coordinateBodies.length !== longitudeBodies.length || coordinateBodies.some((body,index) => body !== longitudeBodies[index])) {
+        throw new BadRequestException("JPL ecliptic coordinate bodies must exactly match the submitted longitude body set.");
+      }
+      for (const [body,coordinates] of Object.entries(jpl.eclipticCoordinates)) {
+        if (!PLANETS.has(body) || !coordinates || !Number.isFinite(coordinates.longitude) || coordinates.longitude < 0 || coordinates.longitude >= 360 ||
+            !Number.isFinite(coordinates.latitude) || coordinates.latitude < -90 || coordinates.latitude > 90 ||
+            Math.abs(coordinates.longitude - Number(jpl.planets[body])) > 1e-8) {
+          throw new BadRequestException("JPL ecliptic coordinates are invalid or inconsistent for " + body + ".");
+        }
+      }
+    }
     if (jplVersion === "JPL_HORIZONS_CURRENT" && indian.referenceEpoch !== "ECLIPTIC_OF_DATE_IAU76_80") {
       throw new BadRequestException("The verified IAE observation uses its J2000.5 reference epoch, while live JPL Horizons quantity 31 uses the IAU76/80 ecliptic of date. Comparison is blocked until a validated frame transformation and matched reference fixtures are available.");
     }
