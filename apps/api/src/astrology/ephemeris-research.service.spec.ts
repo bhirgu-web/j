@@ -108,7 +108,8 @@ test("fetches ten live JPL Horizons apparent ecliptic longitudes for a verified 
       locationReferenceId: "00000000-0000-4000-8000-000000000001",
     });
     assert.equal(result.planetCount,10);
-    assert.equal(result.observation.planets.sun,123.456);\n    assert.deepEqual(result.observation.eclipticCoordinates.sun,{longitude:123.456,latitude:0.5});
+    assert.equal(result.observation.planets.sun,123.456);
+    assert.deepEqual(result.observation.eclipticCoordinates.sun,{longitude:123.456,latitude:0.5});
     assert.equal(result.observation.longitudeType,"apparent");
     assert.equal(requestUrls.length,10);
     assert.equal(requestUrls[0].searchParams.get("TIME_TYPE"),"'TT'");
