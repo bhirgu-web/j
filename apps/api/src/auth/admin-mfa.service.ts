@@ -15,6 +15,7 @@ import {
   encryptTotpSecret,
   generateTotpSecret,
   hashRecoveryCode,
+  matchTotpCounter,
   verifyTotp,
 } from "./admin-mfa.crypto";
 import { PublicUser } from "./auth.service";
@@ -148,7 +149,8 @@ export class AdminMfaService {
       throw new BadRequestException("MFA enrollment is missing or expired. Start again.");
     }
     const secret = this.decrypt(credential, user.id);
-    if (!verifyTotp(secret, code, Date.now(), 1)) {
+    const matchedCounter = matchTotpCounter(secret, code, Date.now(), 1);
+    if (matchedCounter === null) {
       await this.recordFailure(user.id);
       throw new UnauthorizedException("Invalid verification code.");
     }
@@ -157,8 +159,9 @@ export class AdminMfaService {
     const confirmed = await this.database.query<{ id: string }>(
       `WITH confirmed AS (
          UPDATE admin_mfa_credentials
-         SET confirmed_at = now(), enrollment_expires_at = NULL, updated_at = now()
+         SET confirmed_at = now(), enrollment_expires_at = NULL, last_totp_counter = $3, updated_at = now()
          WHERE user_id = $1 AND confirmed_at IS NULL AND enrollment_expires_at > now()
+           AND (last_totp_counter IS NULL OR last_totp_counter < $3)
          RETURNING id
        ), inserted AS (
          INSERT INTO admin_mfa_recovery_codes (credential_id, code_hash)
@@ -168,7 +171,7 @@ export class AdminMfaService {
          RETURNING credential_id
        )
        SELECT confirmed.id FROM confirmed WHERE EXISTS (SELECT 1 FROM inserted)`,
-      [user.id, JSON.stringify(recoveryCodes.map((entry) => ({ code_hash: entry.codeHash })))],
+      [user.id, JSON.stringify(recoveryCodes.map((entry) => ({ code_hash: entry.codeHash }))), matchedCounter],
     );
     if (!confirmed.rows[0]) throw new ConflictException("MFA enrollment confirmation could not be completed.");
     await this.setSessionMfa(sessionToken, user.id, "totp");
@@ -189,10 +192,18 @@ export class AdminMfaService {
       throw new ForbiddenException("Administrator MFA enrollment is required.");
     }
     const secret = this.decrypt(credential, user.id);
-    if (!verifyTotp(secret, code, Date.now(), 1)) {
+    const matchedCounter = matchTotpCounter(secret, code, Date.now(), 1);
+    if (matchedCounter === null) {
       await this.recordFailure(user.id);
       throw new UnauthorizedException("Invalid verification code.");
     }
+    const consumed = await this.database.query(
+      `UPDATE admin_mfa_credentials SET last_totp_counter = $2, updated_at = now()
+       WHERE id = $1 AND (last_totp_counter IS NULL OR last_totp_counter < $2)
+       RETURNING id`,
+      [credential.id, matchedCounter],
+    );
+    if (!consumed.rows[0]) throw new UnauthorizedException("This verification code has already been used.");
     await this.setSessionMfa(sessionToken, user.id, "totp");
     await this.clearFailures(user.id);
     await this.database.query(
