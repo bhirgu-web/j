@@ -8,6 +8,7 @@ import {
   encryptTotpSecret,
   generateTotpSecret,
   hashRecoveryCode,
+  matchTotpCounter,
   verifyTotp,
 } from "./admin-mfa.crypto";
 
@@ -34,6 +35,7 @@ test("generates a 160-bit Base32 TOTP secret", () => {
 test("verifies RFC 6238 SHA-1 six-digit test vector at 59 seconds", () => {
   const secret = encodeBase32(Buffer.from("12345678901234567890"));
   assert.equal(verifyTotp(secret, "287082", 59_000, 0), true);
+  assert.equal(matchTotpCounter(secret, "287082", 59_000, 0), 1);
   assert.equal(verifyTotp(secret, "287083", 59_000, 0), false);
 });
 
