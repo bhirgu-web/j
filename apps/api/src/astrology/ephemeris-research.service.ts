@@ -185,7 +185,7 @@ export class EphemerisResearchService {
     if (!Number.isFinite(resolvedElevation)) throw new BadRequestException("Research location has invalid elevation.");
     const jplVersion = String(input.jplVersion ?? "");
     const indianVersion = String(input.indianVersion ?? "");
-    if (!["DE440","DE441","JPL_HORIZONS_CURRENT"].includes(jplVersion)) throw new BadRequestException("NASA/JPL version must be DE440, DE441 or JPL_HORIZONS_CURRENT.");
+    if (jplVersion !== "JPL_HORIZONS_CURRENT") throw new BadRequestException("Only JPL_HORIZONS_CURRENT is configured as a live observation source. DE440/DE441 kernels are not installed or pinned in this service and cannot be selected as if they were active providers.");
     if (jplVersion === "JPL_HORIZONS_CURRENT" && !["UT","TT"].includes(String(input.timeScale))) {
       throw new BadRequestException("Live JPL Horizons observer comparisons require an explicit UT or TT time scale.");
     }
@@ -236,6 +236,9 @@ export class EphemerisResearchService {
     }
     if (!jpl || !indian || jpl.version !== jplVersion || indian.version !== indianVersion) {
       throw new BadRequestException("Provide one matching NASA_JPL observation and one verified IMD_IAE observation with declared versions.");
+    }
+    if (jplVersion === "JPL_HORIZONS_CURRENT" && indian.referenceEpoch !== "ECLIPTIC_OF_DATE_IAU76_80") {
+      throw new BadRequestException("The verified IAE observation uses its J2000.5 reference epoch, while live JPL Horizons quantity 31 uses the IAU76/80 ecliptic of date. Comparison is blocked until a validated frame transformation and matched reference fixtures are available.");
     }
     if (!Number.isInteger(indian.sourcePage) || Number(indian.sourcePage) < 1 || Number(indian.sourcePage) > 1000 ||
         typeof indian.sourceTable !== "string" || indian.sourceTable.trim().length < 5 || indian.sourceTable.trim().length > 200) {
