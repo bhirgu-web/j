@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -70,10 +71,10 @@ export class AuthService {
   async registerCustomer(emailInput: string, password: string, ip: string, userAgent?: string) {
     const email = emailInput.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-      throw new ConflictException("A valid email address is required.");
+      throw new BadRequestException("A valid email address is required.");
     }
     if (password.length < 12 || password.length > 128) {
-      throw new ConflictException("Password must be between 12 and 128 characters.");
+      throw new BadRequestException("Password must be between 12 and 128 characters.");
     }
 
     const passwordHash = await this.hashPassword(password);
