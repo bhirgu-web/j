@@ -17,7 +17,7 @@ const RASHIS = [
   { code: "simha", nameHi: "सिंह", nameEn: "Leo" },
   { code: "kanya", nameHi: "कन्या", nameEn: "Virgo" },
   { code: "tula", nameHi: "तुला", nameEn: "Libra" },
-  { code: "vrishchika", nameHi: "वृश्चिक", nameEn: "Scorpio" },
+  { code: "vrishchika", nameHi: "वृश्चika", nameEn: "Scorpio" },
   { code: "dhanu", nameHi: "धनु", nameEn: "Sagittarius" },
   { code: "makara", nameHi: "मकर", nameEn: "Capricorn" },
   { code: "kumbha", nameHi: "कुम्भ", nameEn: "Aquarius" },
@@ -112,7 +112,11 @@ export function calculateLinearizedLahiriAyanamsha(instant: Date): number {
   return j2000ReferenceDegrees + yearsFromJ2000 * annualPrecessionDegrees;
 }
 
-function coordinate(longitude: number): SiderealCoordinate {
+/** Classifies a normalized sidereal longitude into Rashi, Nakshatra and Pada. */
+export function classifySiderealCoordinate(longitude: number): SiderealCoordinate {
+  if (!Number.isFinite(longitude)) {
+    throw new TypeError("Sidereal longitude must be a finite number.");
+  }
   const normalized = normalizeDegrees(longitude);
   const signIndex = Math.floor(normalized / 30);
   const degreesInSign = normalized - signIndex * 30;
@@ -200,13 +204,13 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
 
   const ayanamshaDegrees = calculateLinearizedLahiriAyanamsha(instant);
   const tropicalAscendant = calculateTropicalAscendant(instant, input.latitude, input.longitude);
-  const ascendant = coordinate(tropicalAscendant - ayanamshaDegrees);
+  const ascendant = classifySiderealCoordinate(tropicalAscendant - ayanamshaDegrees);
   const ascendantSignIndex = Math.floor(ascendant.longitudeDegrees / 30);
 
   const bodies: EphemerisBody[] = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"];
   const planets: KundliPlanet[] = bodies.map((body) => {
     const tropical = calculateGeocentricTropicalLongitude(body, instant);
-    const position = coordinate(tropical.longitudeDegrees - ayanamshaDegrees);
+    const position = classifySiderealCoordinate(tropical.longitudeDegrees - ayanamshaDegrees);
     const motion = body === "sun" || body === "moon"
       ? { status: "direct" as const, dailyMotionDegrees: undefined }
       : calculateApparentMotion(body, instant);
@@ -222,7 +226,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
   const rahuLongitude = normalizeDegrees(calculateMeanNodeLongitude(instant) - ayanamshaDegrees);
   const ketuLongitude = normalizeDegrees(rahuLongitude + 180);
   for (const [body, longitude] of [["rahu", rahuLongitude], ["ketu", ketuLongitude]] as const) {
-    const position = coordinate(longitude);
+    const position = classifySiderealCoordinate(longitude);
     planets.push({
       ...position,
       body,
