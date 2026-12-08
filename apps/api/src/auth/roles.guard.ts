@@ -27,6 +27,15 @@ export class RolesGuard implements CanActivate {
 
     const allowed = requiredRoles.some((role) => request.user?.roles.includes(role));
     if (!allowed) throw new ForbiddenException("You do not have permission to access this resource.");
+
+    const privileged = request.user.roles.some((role) => role === "admin" || role === "super_admin");
+    if (privileged) {
+      const verifiedAt = request.user.adminMfaVerifiedAt
+        ? new Date(request.user.adminMfaVerifiedAt).getTime()
+        : Number.NaN;
+      const fresh = Number.isFinite(verifiedAt) && verifiedAt > Date.now() - 10 * 60 * 1000;
+      if (!fresh) throw new ForbiddenException("Recent administrator MFA verification is required.");
+    }
     return true;
   }
 }
