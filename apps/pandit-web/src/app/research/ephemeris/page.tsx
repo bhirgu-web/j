@@ -62,7 +62,7 @@ export default function EphemerisResearchPage(){
   <form onSubmit={submit} style={{background:"white",border:"1px solid #e7dfd4",borderRadius:14,padding:20,display:"grid",gap:12}}>
    <h2 style={{margin:0}}>New comparison</h2>
    <label>Epoch Julian Date (JD)<input required type="number" step="0.0000001" value={jd} onChange={e=>setJd(e.target.value)} style={field}/></label>
-   <label>Time scale<select value={timeScale} onChange={e=>setTimeScale(e.target.value)} style={field}><option>UT</option><option>TT</option><option>TDB</option></select></label>
+   <label>Time scale<select value={timeScale} onChange={e=>setTimeScale(e.target.value)} style={field}><option>UT</option><option>TT</option></select></label>
    <label>Birth place / research location<input value={locationQuery} onChange={e=>setLocationQuery(e.target.value)} placeholder="Search verified city, town or village" style={field}/></label>
    <button type="button" onClick={searchLocations} style={{...field,background:"#eee6d9"}}>Search verified places</button>
    <label>Selected verified place<select required value={placeId} onChange={e=>setPlaceId(e.target.value)} style={field}><option value="">Select a verified place</option>{locations.map(x=><option key={x.id} value={x.id}>{x.displayLabel}</option>)}</select></label>
