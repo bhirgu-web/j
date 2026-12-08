@@ -74,8 +74,10 @@ export class AuthService {
     return timingSafeEqual(actual, expected);
   }
 
-  async registerCustomer(emailInput: string, password: string, ip: string, userAgent?: string) {
+  async registerCustomer(emailInput: string, password: string, ip: string, userAgent?: string, displayNameInput?: string) {
     const email = emailInput.trim().toLowerCase();
+    const displayName = (displayNameInput?.trim() || email.split("@")[0]).slice(0, 120);
+    if (!displayName) throw new BadRequestException("A display name is required.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       throw new BadRequestException("A valid email address is required.");
     }
@@ -86,8 +88,8 @@ export class AuthService {
     const passwordHash = await this.hashPassword(password);
     const created = await this.database.query<{ id: string }>(
       `WITH inserted AS (
-         INSERT INTO users (email, password_hash)
-         VALUES ($1, $2)
+         INSERT INTO users (email, password_hash, display_name, status)
+         VALUES ($1, $2, $3, 'active')
          ON CONFLICT (email) DO NOTHING
          RETURNING id
        ), assigned AS (
@@ -98,7 +100,7 @@ export class AuthService {
          RETURNING user_id
        )
        SELECT inserted.id FROM inserted JOIN assigned ON assigned.user_id = inserted.id`,
-      [email, passwordHash],
+      [email, passwordHash, displayName],
     );
 
     if (!created.rows[0]) {
@@ -106,8 +108,8 @@ export class AuthService {
     }
 
     await this.database.query(
-      `INSERT INTO audit_logs (actor_user_id, target_user_id, event_type, metadata)
-       VALUES ($1, $1, 'customer.registered', jsonb_build_object('channel', 'email'))`,
+      `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
+       VALUES ($1, $1, 'customer.registered', 'user', $1, 'customer.registered', jsonb_build_object('channel', 'email'))`,
       [created.rows[0].id],
     );
 
@@ -149,8 +151,8 @@ export class AuthService {
 
     if (!account || !valid || account.status !== "active") {
       await this.database.query(
-        `INSERT INTO audit_logs (event_type, metadata)
-         VALUES ('auth.login_failed', jsonb_build_object('email_hash', $1))`,
+        `INSERT INTO audit_logs (action, entity_type, event_type, metadata)
+         VALUES ('auth.login_failed', 'user', 'auth.login_failed', jsonb_build_object('email_hash', $1))`,
         [this.sha256(email)],
       );
       throw new UnauthorizedException("Invalid email or password.");
@@ -159,8 +161,8 @@ export class AuthService {
     await this.database.query("DELETE FROM auth_rate_limits WHERE key_hash = $1", [rateKey]);
     const session = await this.createSession(account.id, ip, userAgent);
     await this.database.query(
-      `INSERT INTO audit_logs (actor_user_id, target_user_id, event_type)
-       VALUES ($1, $1, 'auth.login_succeeded')`,
+      `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
+       VALUES ($1, $1, 'auth.login_succeeded', 'user', $1, 'auth.login_succeeded')`,
       [account.id],
     );
     return {
@@ -209,8 +211,9 @@ export class AuthService {
       [tokenHash],
     );
     await this.database.query(
-      `INSERT INTO audit_logs (actor_user_id, event_type)
-       SELECT user_id, 'auth.logout' FROM sessions WHERE token_hash = $1`,
+      `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
+       SELECT user_id, user_id, 'auth.logout', 'user', user_id::text, 'auth.logout'
+       FROM sessions WHERE token_hash = $1`,
       [tokenHash],
     );
   }
