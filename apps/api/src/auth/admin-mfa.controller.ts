@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Post,
   Req,
   ForbiddenException,
@@ -46,17 +47,20 @@ export class AdminMfaController {
     return request.user;
   }
 
+  @Header("Cache-Control", "no-store, private")
   @Get("status")
   async status(@Req() request: AuthenticatedRequest) {
     return this.mfa.status(this.user(request));
   }
 
+  @Header("Cache-Control", "no-store, private")
   @Post("enroll")
   async enroll(@Req() request: AuthenticatedRequest) {
     this.assertTrustedOrigin(request);
     return this.mfa.beginEnrollment(this.user(request));
   }
 
+  @Header("Cache-Control", "no-store, private")
   @Post("confirm")
   async confirm(
     @Body() body: Record<string, unknown>,
@@ -67,6 +71,7 @@ export class AdminMfaController {
     return this.mfa.confirmEnrollment(this.user(request), body.code, sessionToken(request));
   }
 
+  @Header("Cache-Control", "no-store, private")
   @Post("verify")
   async verify(
     @Body() body: Record<string, unknown>,
@@ -77,6 +82,7 @@ export class AdminMfaController {
     return this.mfa.verifyLogin(this.user(request), body.code, sessionToken(request));
   }
 
+  @Header("Cache-Control", "no-store, private")
   @Post("recovery")
   async recovery(
     @Body() body: Record<string, unknown>,
