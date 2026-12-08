@@ -15,24 +15,28 @@ const JPL_BODIES = [
 ] as const;
 const JPL_HORIZONS_URL = "https://ssd.jpl.nasa.gov/api/horizons.api";
 
-export function parseHorizonsLongitude(responseText: string, bodyName: string): number {
+export function parseHorizonsEclipticCoordinates(responseText: string, bodyName: string): { longitude: number; latitude: number } {
   const start = responseText.indexOf("$$SOE");
   const end = responseText.indexOf("$$EOE", start + 5);
   if (start < 0 || end < 0) throw new BadRequestException("JPL Horizons returned no ephemeris row for " + bodyName + ".");
   const row = responseText.slice(start + 5, end).split(/\r?\n/).map((line) => line.trim()).find(Boolean);
   if (!row) throw new BadRequestException("JPL Horizons returned an empty ephemeris row for " + bodyName + ".");
   const values = row.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[Ee][-+]?\d+)?/g)?.map(Number) ?? [];
-  if (values.length < 3) throw new BadRequestException("JPL Horizons longitude could not be parsed for " + bodyName + ".");
+  if (values.length < 3) throw new BadRequestException("JPL Horizons ecliptic coordinates could not be parsed for " + bodyName + ".");
   const longitude = values[values.length - 2];
   const latitude = values[values.length - 1];
   if (!Number.isFinite(longitude) || longitude < 0 || longitude >= 360 || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
     throw new BadRequestException("JPL Horizons returned invalid ecliptic coordinates for " + bodyName + ".");
   }
-  return Number(longitude.toFixed(9));
+  return { longitude: Number(longitude.toFixed(9)), latitude: Number(latitude.toFixed(9)) };
+}
+
+export function parseHorizonsLongitude(responseText: string, bodyName: string): number {
+  return parseHorizonsEclipticCoordinates(responseText, bodyName).longitude;
 }
 
 type Observation = {
-  source: "NASA_JPL" | "IMD_IAE"; version: string; referenceUrl: string; planets: Record<string, number>;
+  source: "NASA_JPL" | "IMD_IAE"; version: string; referenceUrl: string; planets: Record<string, number>;\n  eclipticCoordinates?: Record<string, { longitude: number; latitude: number }>;
   epochJulianDate?: number; timeScale?: string; coordinateOrigin?: string; locationReferenceId?: string;
   frame?: string; referenceEpoch?: string; longitudeType?: string; sourcePage?: number; sourceTable?: string; providerApiVersions?: string[]; indianImportId?: string; sourceExcerptSha256?: string;
 };
@@ -128,9 +132,9 @@ export class EphemerisResearchService {
         if (payload.error || typeof payload.result !== "string" || payload.signature?.source !== "NASA/JPL Horizons API") {
           throw new BadRequestException(payload.error ?? `JPL Horizons returned an invalid or unverified API response for ${body.name}.`);
         }
-        return {name:body.name,longitude:parseHorizonsLongitude(payload.result,body.name),apiVersion:payload.signature?.version ?? "unknown"};
+        return {name:body.name,coordinates:parseHorizonsEclipticCoordinates(payload.result,body.name),apiVersion:payload.signature?.version ?? "unknown"};
       }));
-      for (const item of results) { planets[item.name]=item.longitude; providerApiVersions.add(item.apiVersion); }
+      for (const item of results) { planets[item.name]=item.coordinates.longitude; eclipticCoordinates[item.name]=item.coordinates; providerApiVersions.add(item.apiVersion); }
     }
     const observation = {
       source:"NASA_JPL",version:"JPL_HORIZONS_CURRENT",referenceUrl:JPL_HORIZONS_URL,
