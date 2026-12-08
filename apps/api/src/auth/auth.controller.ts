@@ -11,6 +11,7 @@ import {
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { AuthService } from "./auth.service";
+import { isTrustedAuthOrigin } from "./auth-origin";
 
 const COOKIE_NAME = "kpf_session";
 const COOKIE_MAX_AGE = 14 * 24 * 60 * 60 * 1000;
@@ -44,28 +45,13 @@ export class AuthController {
     );
   }
 
-  /**
-   * These endpoints create, rotate, or revoke cookie-backed sessions.
-   * Missing Origin is rejected (not silently trusted); production must
-   * explicitly configure WEB_ORIGIN as a comma-separated exact allowlist.
-   */
   private assertTrustedOrigin(request: Request) {
-    const origin = request.headers.origin;
-    if (typeof origin !== "string" || origin.length === 0 || origin === "null") {
+    if (!isTrustedAuthOrigin(
+      request.headers.origin,
+      process.env.WEB_ORIGIN,
+      process.env.NODE_ENV,
+    )) {
       throw new ForbiddenException("A trusted request origin is required.");
-    }
-
-    const configured = (process.env.WEB_ORIGIN ?? "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean);
-    const developmentOrigins = process.env.NODE_ENV === "production"
-      ? []
-      : ["http://localhost:3000", "http://127.0.0.1:3000"];
-    const allowedOrigins = [...configured, ...developmentOrigins];
-
-    if (!allowedOrigins.includes(origin)) {
-      throw new ForbiddenException("Request origin is not allowed.");
     }
   }
 
