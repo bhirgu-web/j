@@ -60,37 +60,31 @@ export class AdminMfaService {
     return `karma-phal-jyotish:admin-mfa:v1:${userId}`;
   }
 
-  private async assertNotRateLimited(userId: string) {
+  private async beginAttempt(userId: string) {
     const result = await this.database.query<{ locked: boolean }>(
-      `SELECT COALESCE(locked_until > now(), false) AS locked
-       FROM admin_mfa_attempt_limits WHERE user_id = $1`,
-      [userId],
-    );
-    if (result.rows[0]?.locked) {
-      throw new HttpException("Too many MFA attempts. Try again later.", HttpStatus.TOO_MANY_REQUESTS);
-    }
-  }
-
-  private async recordFailure(userId: string) {
-    await this.database.query(
       `INSERT INTO admin_mfa_attempt_limits (user_id, window_started_at, attempts, locked_until)
        VALUES ($1, now(), 1, NULL)
        ON CONFLICT (user_id) DO UPDATE SET
          attempts = CASE
-           WHEN admin_mfa_attempt_limits.window_started_at < now() - interval '${ATTEMPT_WINDOW_MINUTES} minutes' THEN 1
+           WHEN admin_mfa_attempt_limits.window_started_at < now() - ($2 * interval '1 minute') THEN 1
            ELSE admin_mfa_attempt_limits.attempts + 1
          END,
          window_started_at = CASE
-           WHEN admin_mfa_attempt_limits.window_started_at < now() - interval '${ATTEMPT_WINDOW_MINUTES} minutes' THEN now()
+           WHEN admin_mfa_attempt_limits.window_started_at < now() - ($2 * interval '1 minute') THEN now()
            ELSE admin_mfa_attempt_limits.window_started_at
          END,
          locked_until = CASE
-           WHEN admin_mfa_attempt_limits.window_started_at < now() - interval '${ATTEMPT_WINDOW_MINUTES} minutes' THEN NULL
-           WHEN admin_mfa_attempt_limits.attempts + 1 >= ${MAX_ATTEMPTS} THEN now() + interval '${ATTEMPT_WINDOW_MINUTES} minutes'
+           WHEN admin_mfa_attempt_limits.window_started_at < now() - ($2 * interval '1 minute') THEN NULL
+           WHEN admin_mfa_attempt_limits.locked_until > now() THEN admin_mfa_attempt_limits.locked_until
+           WHEN admin_mfa_attempt_limits.attempts + 1 > $3 THEN now() + ($2 * interval '1 minute')
            ELSE admin_mfa_attempt_limits.locked_until
-         END`,
-      [userId],
+         END
+       RETURNING COALESCE(locked_until > now(), false) AS locked`,
+      [userId, ATTEMPT_WINDOW_MINUTES, MAX_ATTEMPTS],
     );
+    if (result.rows[0]?.locked) {
+      throw new HttpException("Too many MFA attempts. Try again later.", HttpStatus.TOO_MANY_REQUESTS);
+    }
   }
 
   private async clearFailures(userId: string) {
@@ -158,16 +152,15 @@ export class AdminMfaService {
 
   async confirmEnrollment(user: PublicUser, code: string, sessionToken: string) {
     this.assertAdmin(user);
-    await this.assertNotRateLimited(user.id);
     const credential = await this.getCredential(user.id);
     if (!credential || credential.confirmed_at || !credential.enrollment_expires_at ||
         credential.enrollment_expires_at.getTime() <= Date.now()) {
       throw new BadRequestException("MFA enrollment is missing or expired. Start again.");
     }
+    await this.beginAttempt(user.id);
     const secret = this.decrypt(credential, user.id);
     const matchedCounter = matchTotpCounter(secret, code, Date.now(), 1);
     if (matchedCounter === null) {
-      await this.recordFailure(user.id);
       throw new UnauthorizedException("Invalid verification code.");
     }
 
@@ -202,15 +195,14 @@ export class AdminMfaService {
 
   async verifyLogin(user: PublicUser, code: string, sessionToken: string) {
     this.assertAdmin(user);
-    await this.assertNotRateLimited(user.id);
     const credential = await this.getCredential(user.id);
     if (!credential?.confirmed_at) {
       throw new ForbiddenException("Administrator MFA enrollment is required.");
     }
+    await this.beginAttempt(user.id);
     const secret = this.decrypt(credential, user.id);
     const matchedCounter = matchTotpCounter(secret, code, Date.now(), 1);
     if (matchedCounter === null) {
-      await this.recordFailure(user.id);
       throw new UnauthorizedException("Invalid verification code.");
     }
     const consumed = await this.database.query(
@@ -232,12 +224,12 @@ export class AdminMfaService {
 
   async redeemRecoveryCode(user: PublicUser, code: string, sessionToken: string) {
     this.assertAdmin(user);
-    await this.assertNotRateLimited(user.id);
     const credential = await this.database.query<{ id: string }>(
       "SELECT id FROM admin_mfa_credentials WHERE user_id = $1 AND confirmed_at IS NOT NULL AND disabled_at IS NULL",
       [user.id],
     );
     if (!credential.rows[0]) throw new ForbiddenException("Administrator MFA is not enabled.");
+    await this.beginAttempt(user.id);
     const consumed = await this.database.query(
       `UPDATE admin_mfa_recovery_codes
        SET used_at = now()
@@ -246,7 +238,6 @@ export class AdminMfaService {
       [credential.rows[0].id, hashRecoveryCode(code)],
     );
     if (!consumed.rows[0]) {
-      await this.recordFailure(user.id);
       throw new UnauthorizedException("Invalid recovery code.");
     }
     await this.setSessionMfa(sessionToken, user.id, "recovery_code");
