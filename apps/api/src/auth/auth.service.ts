@@ -90,7 +90,7 @@ export class AuthService {
       `WITH inserted AS (
          INSERT INTO users (email, password_hash, display_name, status)
          VALUES ($1, $2, $3, 'active')
-         ON CONFLICT (email) DO NOTHING
+         ON CONFLICT DO NOTHING
          RETURNING id
        ), assigned AS (
          INSERT INTO user_roles (user_id, role_id)
@@ -207,13 +207,15 @@ export class AuthService {
     if (!token || token.length > 128) return;
     const tokenHash = this.sha256(token);
     await this.database.query(
-      "UPDATE sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL",
-      [tokenHash],
-    );
-    await this.database.query(
-      `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
+      `WITH revoked AS (
+         UPDATE sessions
+         SET revoked_at = now()
+         WHERE token_hash = $1 AND revoked_at IS NULL
+         RETURNING user_id
+       )
+       INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
        SELECT user_id, user_id, 'auth.logout', 'user', user_id::text, 'auth.logout'
-       FROM sessions WHERE token_hash = $1`,
+       FROM revoked`,
       [tokenHash],
     );
   }
