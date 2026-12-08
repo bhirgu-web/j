@@ -82,3 +82,10 @@ The compact polynomial is not the Swiss Ephemeris mean-node algorithm. Swiss Eph
 Reference documentation:
 - Swiss Ephemeris lunar-node model and its stated comparison with ELP2000-85: https://www.astro.com/swisseph/swisseph.htm
 - Swiss Ephemeris 2.10 programming interface for `swe_calc_ut`, mean-node flags and time-scale handling: https://www.astro.com/swisseph/swephprg.htm
+
+
+## Tithi / Paksha classification validation
+
+Tithi classification is now a separately testable function over the wrapped geocentric Moon-minus-Sun longitude. It divides the 0°–360° elongation circle into 30 equal 12° segments, labels the first 15 Shukla and the next 15 Krishna, and names the 15th tithi as Purnima or Amavasya as appropriate. Regression tests cover all 30 exact boundaries and values 1e-8° before/after each boundary, wraparound, and non-finite input.
+
+Three broad independent classification fixtures derive elongation from the previously recorded Swiss Ephemeris 2.10.03 Moshier apparent geocentric Sun/Moon longitudes: 1990-05-20 and J2000 classify as Krishna Ekadashi; 2024-04-08 classifies as Krishna Amavasya. These test the tithi classifier against independent Sun/Moon coordinates, not a full Panchang tithi-at-local-sunrise result. No local sunrise, civil-date assignment, tithi start/end time, karana, yoga, or regional Panchang convention is implemented here. Those remain separate milestones and the engine remains research-only.
