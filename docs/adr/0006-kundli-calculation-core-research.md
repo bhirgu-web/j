@@ -64,3 +64,10 @@ Astronomy Engine documents `SiderealTime` as Greenwich Apparent Sidereal Time (G
 Reference documentation:
 - Astronomy Engine JavaScript API, `SiderealTime` (GAST): https://github.com/cosinekitty/astronomy/blob/master/source/js/README.md
 - Swiss Ephemeris programming interface and house calculation functions: https://www.astro.com/swisseph/swephprg.htm
+
+
+## Rashi / Nakshatra / Pada boundary regression coverage
+
+The sidereal coordinate classifier is now a named, directly testable calculation unit. Regression coverage checks all 12 Rashi starts and all 108 equal Pada segments (27 Nakshatras × 4 Padas), including exact boundary values and values immediately before/after each boundary, plus 0°/360° wraparound and rejection of non-finite inputs. A separate invariant test checks that the generated mean Rahu and Ketu are exactly 180° apart and occupy opposite whole-sign houses.
+
+These are deterministic classification and internal-consistency tests, not independent astronomical validation of the mean-node polynomial or a proof of Jyotish convention correctness. Independent dated Swiss Ephemeris/JPL mean-node fixtures and reviewed tradition-specific boundary references remain outstanding. The node output remains explicitly mean-node and research-only.
