@@ -228,8 +228,8 @@ test("mean Rahu and Ketu are exactly opposite and assigned consistent houses", (
   const ketu = result.planets.find((planet) => planet.body === "ketu");
   assert.ok(rahu);
   assert.ok(ketu);
-  const oppositeDifference = Math.abs(((ketu.longitudeDegrees - rahu.longitudeDegrees + 540) % 360) - 180);
-  assert.ok(oppositeDifference < 1e-10);
+  const directedDifference = ((ketu.longitudeDegrees - rahu.longitudeDegrees) % 360 + 360) % 360;
+  assert.ok(Math.abs(directedDifference - 180) < 1e-10);
   assert.equal(ketu.wholeSignHouse, ((rahu.wholeSignHouse - 1 + 6) % 12) + 1);
   assert.equal(rahu.motion, "node");
   assert.equal(ketu.motion, "node");
