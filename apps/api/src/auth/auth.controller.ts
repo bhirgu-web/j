@@ -112,6 +112,7 @@ export class AuthController {
     return {
       user: result.user,
       expiresAt: result.expiresAt,
+      adminMfaRequired: result.user.roles.some((role) => role === "admin" || role === "super_admin"),
       notice: result.user.emailVerified ? undefined : "Email is not verified.",
     };
   }
