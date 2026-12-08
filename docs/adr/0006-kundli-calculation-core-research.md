@@ -70,4 +70,15 @@ Reference documentation:
 
 The sidereal coordinate classifier is now a named, directly testable calculation unit. Regression coverage checks all 12 Rashi starts and all 108 equal Pada segments (27 Nakshatras × 4 Padas), including exact boundary values and values immediately before/after each boundary, plus 0°/360° wraparound and rejection of non-finite inputs. A separate invariant test checks that the generated mean Rahu and Ketu are exactly 180° apart and occupy opposite whole-sign houses.
 
-These are deterministic classification and internal-consistency tests, not independent astronomical validation of the mean-node polynomial or a proof of Jyotish convention correctness. Independent dated Swiss Ephemeris/JPL mean-node fixtures and reviewed tradition-specific boundary references remain outstanding. The node output remains explicitly mean-node and research-only.
+These are deterministic classification and internal-consistency tests, not proof of Jyotish convention correctness. The mean-node polynomial now also has a separate, coarse five-date comparison against Swiss Ephemeris Moshier references (see below); high-precision node validation and reviewed tradition-specific boundary references remain outstanding. The node output remains explicitly mean-node and research-only.
+
+
+## Independent mean lunar node comparison
+
+The mean-node polynomial now has five dated cross-model fixtures against Swiss Ephemeris 2.10.03 `calc_ut` with `SE_MEAN_NODE` and `SEFLG_MOSEPH` (returned flag 4). Dates cover 1985, 1990, J2000, 2019 and 2024. Swiss `calc_ut` receives UT and applies its own Delta-T conversion; the prototype evaluates its polynomial in TT. The tests compare the tropical mean ascending-node longitude after converting the preview's sidereal Rahu back with the same preview ayanamsha.
+
+The compact polynomial is not the Swiss Ephemeris mean-node algorithm. Swiss Ephemeris documents that its mean node is derived from an adjusted ELP2000-85/Moshier lunar routine, with a deviation from ELP2000-85 below 20 arcseconds over 3000 BCE–3000 CE. The fixtures therefore use a 20-arcsecond envelope as a broad cross-model sanity check, not as proof of sub-arcsecond accuracy or equivalence of the models. Ketu remains defined as exactly 180° from Rahu in this prototype. The comparison does not validate true/osculating nodes, sidereal ayanamsha, or all epochs.
+
+Reference documentation:
+- Swiss Ephemeris lunar-node model and its stated comparison with ELP2000-85: https://www.astro.com/swisseph/swisseph.htm
+- Swiss Ephemeris 2.10 programming interface for `swe_calc_ut`, mean-node flags and time-scale handling: https://www.astro.com/swisseph/swephprg.htm
