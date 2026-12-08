@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { BadRequestException } from "@nestjs/common";
-import { EphemerisResearchService, parseHorizonsLongitude } from "./ephemeris-research.service";
+import { EphemerisResearchService, parseHorizonsEclipticCoordinates, parseHorizonsLongitude } from "./ephemeris-research.service";
 
 function mockDatabase() {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
@@ -81,9 +81,10 @@ test("sidereal observations require explicit ayanamsha", async () => {
   await assert.rejects(() => service.compare("user", { ...valid, frame: "sidereal" }), BadRequestException);
 });
 
-test("parses JPL Horizons CSV observer ecliptic longitude", () => {
+test("parses and preserves both JPL Horizons observer ecliptic coordinates", () => {
   const raw = "header\n$$SOE\n2461041.500000000,*,*,280.125000000,0.125000000\n$$EOE\nfooter";
   assert.equal(parseHorizonsLongitude(raw,"Sun"),280.125);
+  assert.deepEqual(parseHorizonsEclipticCoordinates(raw,"Sun"),{longitude:280.125,latitude:0.125});
 });
 test("rejects malformed JPL Horizons ephemeris output", () => {
   assert.throws(() => parseHorizonsLongitude("no ephemeris","Moon"),BadRequestException);
@@ -107,7 +108,7 @@ test("fetches ten live JPL Horizons apparent ecliptic longitudes for a verified 
       locationReferenceId: "00000000-0000-4000-8000-000000000001",
     });
     assert.equal(result.planetCount,10);
-    assert.equal(result.observation.planets.sun,123.456);
+    assert.equal(result.observation.planets.sun,123.456);\n    assert.deepEqual(result.observation.eclipticCoordinates.sun,{longitude:123.456,latitude:0.5});
     assert.equal(result.observation.longitudeType,"apparent");
     assert.equal(requestUrls.length,10);
     assert.equal(requestUrls[0].searchParams.get("TIME_TYPE"),"'TT'");
