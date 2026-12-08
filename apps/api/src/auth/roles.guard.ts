@@ -17,7 +17,10 @@ export class RolesGuard implements CanActivate {
     );
 
     // Routes without role metadata are unaffected; attach this guard only to protected controllers/routes.
-    if (!requiredRoles?.length) return true;
+    if (requiredRoles === undefined) return true;
+    if (requiredRoles.length === 0) {
+      throw new ForbiddenException("Route role policy is misconfigured.");
+    }
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (!request.user) throw new UnauthorizedException("Authentication required.");
