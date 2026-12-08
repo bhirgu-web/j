@@ -56,11 +56,13 @@ test("rejects invalid Base32 and unsafe window values", () => {
 
 test("AES-256-GCM encrypts and authenticates TOTP secrets", () => {
   const key = Buffer.alloc(32, 7);
-  const encrypted = encryptTotpSecret("JBSWY3DPEHPK3PXP", key);
+  const encrypted = encryptTotpSecret("JBSWY3DPEHPK3PXP", key, "admin-mfa:user-123");
   assert.notEqual(encrypted.ciphertext.toString(), "JBSWY3DPEHPK3PXP");
-  assert.equal(decryptTotpSecret(encrypted, key), "JBSWY3DPEHPK3PXP");
+  assert.equal(decryptTotpSecret(encrypted, key, "admin-mfa:user-123"), "JBSWY3DPEHPK3PXP");
+  assert.throws(() => decryptTotpSecret(encrypted, key, "admin-mfa:user-456"));
   assert.throws(() => decryptTotpSecret(encrypted, Buffer.alloc(32, 8)));
-  assert.throws(() => encryptTotpSecret("secret", Buffer.alloc(16)));
+  assert.throws(() => encryptTotpSecret("secret", Buffer.alloc(16), "admin-mfa:user-123"));
+  assert.throws(() => encryptTotpSecret("secret", key, ""));
 });
 
 test("recovery codes are stored as hashes and are case insensitive", () => {
