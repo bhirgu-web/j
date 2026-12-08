@@ -47,7 +47,11 @@ test("accepts only codes in the configured adjacent time window", () => {
 
 test("rejects invalid Base32 and unsafe window values", () => {
   assert.throws(() => decodeBase32("INVALID0"));
+  assert.throws(() => decodeBase32("A"));
+  assert.throws(() => decodeBase32("MZXR"));
   assert.throws(() => verifyTotp("MY", "123456", 0, 3));
+  assert.equal(verifyTotp("MY", "123456", -1), false);
+  assert.equal(verifyTotp("MY", "123456", Number.NaN), false);
 });
 
 test("AES-256-GCM encrypts and authenticates TOTP secrets", () => {
