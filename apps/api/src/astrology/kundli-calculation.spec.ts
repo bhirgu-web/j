@@ -235,4 +235,43 @@ test("mean Rahu and Ketu are exactly opposite and assigned consistent houses", (
   assert.equal(ketu.motion, "node");
 });
 
+
+
+test("mean lunar node polynomial stays within a broad Swiss Ephemeris Moshier envelope", () => {
+  // Independent reference: Swiss Ephemeris 2.10.03 calc_ut(SE_MEAN_NODE, SEFLG_MOSEPH).
+  // calc_ut accepts UT and performs its own Delta-T conversion; the local model evaluates TT.
+  // The polynomial is a compact classical mean-node model, not Swiss Ephemeris's ELP/Moshier model.
+  // A 20-arcsecond envelope is a coarse cross-model check, not a precision claim.
+  const fixtures = [
+    { utc: "1985-06-15T00:00:00.000Z", expected: 46.410871875630 },
+    { utc: "1990-05-20T09:05:00.000Z", expected: 311.080776003717 },
+    { utc: "2000-01-01T12:00:00.000Z", expected: 125.040646056616 },
+    { utc: "2019-01-01T12:00:00.000Z", expected: 117.541260917264 },
+    { utc: "2024-04-08T18:00:00.000Z", expected: 15.647729883628 },
+  ];
+  const angularDifference = (actual: number, expected: number) =>
+    Math.abs(((actual - expected + 540) % 360) - 180);
+
+  for (const fixture of fixtures) {
+    const actual = calculateKundliResearchPreview({
+      utcInstant: fixture.utc,
+      latitude: 0,
+      longitude: 0,
+    }).planets.find((planet) => planet.body === "rahu");
+    assert.ok(actual);
+    // Convert the sidereal preview back to the model's tropical mean-node longitude.
+    const preview = calculateKundliResearchPreview({
+      utcInstant: fixture.utc,
+      latitude: 0,
+      longitude: 0,
+    });
+    const tropicalNode = (actual.longitudeDegrees + preview.ayanamshaDegrees) % 360;
+    const errorArcseconds = angularDifference(tropicalNode, fixture.expected) * 3600;
+    assert.ok(
+      errorArcseconds <= 20,
+      `mean-node mismatch at ${fixture.utc}: ${errorArcseconds} arcseconds`,
+    );
+  }
+});
+
 // Boundary fixtures intentionally include exact values and +/- epsilon probes.
