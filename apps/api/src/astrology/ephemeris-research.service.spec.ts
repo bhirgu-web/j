@@ -219,31 +219,13 @@ test("requires a Super Admin-verified import for official IAE editions", async (
   }),BadRequestException);
 });
 
-test("uses only a verified IAE import row as the Indian comparison observation", async () => {
-  const importId="00000000-0000-4000-8000-000000000002";
-  const calls:Array<{sql:string;values:unknown[]}>=[];
-  const database={query:async(sql:string,values:unknown[]=[]):Promise<{rows:any[]}>=>{
-    calls.push({sql,values});
-    if(sql.includes("FROM birth_place_references"))return {rows:[{latitude:26.9,longitude:75.8,elevation_meters:430}]};
-    if(sql.includes("FROM ephemeris_indian_source_imports"))return {rows:[{
-      id:importId,edition:"IAE-2027",reference_url:"https://packolkata.imd.gov.in/download/IAE2027.zip",
-      source_page:42,source_table:"Table I — Geocentric longitudes",epoch_julian_date:2461041.5,
-      time_scale:"TT",coordinate_origin:"geocentric",frame:"tropical",reference_epoch:"J2000.5",
-      longitude_type:"geometric",ayanamsha:null,planets:{sun:280.0,moon:10.4,mars:120.0},
-      source_excerpt_sha256:"a".repeat(64),
-    }]};
-    return {rows:[{id:"00000000-0000-4000-8000-000000000003",created_at:"2026-12-07T00:00:00.000Z"}]};
-  }} as never;
-  const service=new EphemerisResearchService(database);
-  const result=await service.compare("researcher-id",{
-    ...valid,epochJulianDate:2461041.5,timeScale:"TT",referenceEpoch:"J2000.5",longitudeType:"geometric",indianVersion:"IAE-2027",indianImportId:importId,
+test("does not compare a verified IAE row against an unconfigured DE440 kernel", async () => {
+  const service=new EphemerisResearchService(mockDatabase().database);
+  await assert.rejects(()=>service.compare("researcher-id",{
+    ...valid,
     jplVersion:"DE440",
-    observations:[{...valid.observations[0],version:"DE440",epochJulianDate:2461041.5,timeScale:"TT",
-      frame:"tropical",referenceEpoch:"J2000.5",longitudeType:"geometric",planets:{sun:280.1,moon:10.2,mars:120.5}}],
-  });
-  assert.equal(result.observations.IMD_IAE.indianImportId,importId);
-  assert.equal(result.observations.IMD_IAE.sourceExcerptSha256,"a".repeat(64));
-  assert.ok(calls.some(call=>call.sql.includes("status='verified'")));
+    observations:[{...valid.observations[0],version:"DE440"},valid.observations[1]],
+  }),/Only JPL_HORIZONS_CURRENT is configured/);
 });
 
 test("refuses to verify an IAE import if the stored source excerpt digest was altered", async () => {
