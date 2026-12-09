@@ -55,3 +55,50 @@ test("returns explicit unavailable Panchang values when sunrise does not occur",
   assert.equal(result.moonLongitudeDegrees, null);
   assert.equal(result.releaseStatus, "research_only");
 });
+
+
+test("keeps sunrise Panchang outputs internally consistent across timezones and hemispheres", () => {
+  const fixtures = [
+    {
+      localDate: "2024-03-10",
+      timeZone: "America/New_York",
+      latitude: 40.7128,
+      longitude: -74.006,
+    },
+    {
+      localDate: "2024-12-21",
+      timeZone: "Australia/Sydney",
+      latitude: -33.8688,
+      longitude: 151.2093,
+    },
+    {
+      localDate: "2025-06-21",
+      timeZone: "Asia/Kolkata",
+      latitude: 26.9124,
+      longitude: 75.7873,
+    },
+  ] as const;
+
+  for (const fixture of fixtures) {
+    const result = calculatePanchangAtLocalSunrise(fixture);
+    assert.ok(result.sunrise, fixture.localDate);
+    assert.equal(result.sunrise.localDate, fixture.localDate);
+    assert.equal(result.sunrise.timeZone, fixture.timeZone);
+    assert.ok(result.tithiAtSunrise, fixture.localDate);
+    assert.ok(result.tithiBoundaries, fixture.localDate);
+    assert.ok(result.karanaAtSunrise, fixture.localDate);
+    assert.ok(result.yogaAtSunrise, fixture.localDate);
+    assert.ok(result.nakshatraAtSunrise, fixture.localDate);
+
+    const sunriseMs = new Date(result.sunrise.utcInstant).getTime();
+    const startMs = new Date(result.tithiBoundaries.tithiStart.utcInstant).getTime();
+    const endMs = new Date(result.tithiBoundaries.tithiEnd.utcInstant).getTime();
+    assert.ok(startMs < sunriseMs, fixture.localDate);
+    assert.ok(sunriseMs < endMs, fixture.localDate);
+    assert.ok(result.tithiBoundaries.durationMinutes > 0, fixture.localDate);
+    assert.ok(result.tithiBoundaries.durationMinutes < 48 * 60, fixture.localDate);
+    assert.ok(result.karanaAtSunrise.ordinal >= 1 && result.karanaAtSunrise.ordinal <= 60);
+    assert.ok(result.yogaAtSunrise.ordinal >= 1 && result.yogaAtSunrise.ordinal <= 27);
+    assert.ok(result.nakshatraAtSunrise.pada >= 1 && result.nakshatraAtSunrise.pada <= 4);
+  }
+});
