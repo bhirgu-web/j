@@ -86,11 +86,11 @@ test("dual-approval MFA recovery deletes credentials and revokes sessions atomic
     );
     await pool.query(
       `INSERT INTO user_roles (user_id, role_id)
-       SELECT $1, id FROM roles WHERE code = 'super_admin'
+       SELECT $1::uuid, id FROM roles WHERE code = 'super_admin'
        UNION ALL
-       SELECT $2, id FROM roles WHERE code = 'super_admin'
+       SELECT $2::uuid, id FROM roles WHERE code = 'super_admin'
        UNION ALL
-       SELECT $3, id FROM roles WHERE code = 'admin'`,
+       SELECT $3::uuid, id FROM roles WHERE code = 'admin'`,
       [ids.requester, ids.approver, ids.target],
     );
 
