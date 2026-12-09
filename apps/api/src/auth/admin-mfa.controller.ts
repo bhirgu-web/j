@@ -28,6 +28,13 @@ function sessionToken(request: Request): string {
     }
   }
   return "";
+  @Header("Cache-Control", "no-store, private")
+  @Post("rotate-keys")
+  async rotateKeys(@Req() request: AuthenticatedRequest) {
+    this.assertTrustedOrigin(request);
+    return this.mfa.rotateEncryptionKeys(this.user(request));
+  }
+
 }
 
 @Controller("auth/admin/mfa")
