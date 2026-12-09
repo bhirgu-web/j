@@ -86,7 +86,7 @@ export class AdminMfaRecoveryService {
       await client.query(
         `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
          VALUES ($1, $2, 'admin.mfa.recovery_requested', 'admin_mfa_recovery_request', $3,
-                 'admin.mfa.recovery_requested', jsonb_build_object('reason', $4))`,
+                 'admin.mfa.recovery_requested', jsonb_build_object('reason', $4::text))`,
         [user.id, targetUserId, created.rows[0].id, reason.trim()],
       );
       return { requestId: created.rows[0].id, status: "pending", expiresAt: created.rows[0].expires_at };
@@ -193,7 +193,7 @@ export class AdminMfaRecoveryService {
       await client.query(
         `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
          VALUES ($1, $2, $3, 'admin_mfa_recovery_request', $4, $3,
-                 jsonb_build_object('decision', $5, 'reason', $6, 'requester_id', $7))`,
+                 jsonb_build_object('decision', $5::text, 'reason', $6::text, 'requester_id', $7::text))`,
         [user.id, request.target_user_id, auditAction, requestId,
           decision, reason?.trim() ?? null, request.requested_by],
       );
