@@ -58,6 +58,7 @@ export function calculateVimshottariSookshmaPreview(
   releaseStatus: typeof VIMSHOTTARI_SOOKSHMA_RELEASE_STATUS;
   algorithm: typeof VIMSHOTTARI_SOOKSHMA_ALGORITHM;
   mahadashaLord: VimshottariLord;
+  yearLengthDays: number;
   periods: VimshottariSookshmaPeriod[];
   limitations: string[];
 } {
