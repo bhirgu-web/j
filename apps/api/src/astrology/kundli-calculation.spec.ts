@@ -458,6 +458,11 @@ test("integrates independently checked Ascendant and planetary references into w
       tropicalAscendant: 179.823035160,
       sun: 59.096070670,
       moon: 1.516777143,
+      mercury: 38.330633138,
+      venus: 18.401368539,
+      mars: 351.951929934,
+      jupiter: 100.479007833,
+      saturn: 295.148203680,
     },
     {
       utcInstant: "2000-01-01T12:00:00.000Z",
@@ -466,6 +471,11 @@ test("integrates independently checked Ascendant and planetary references into w
       tropicalAscendant: 11.373899605,
       sun: 280.368919675,
       moon: 223.323775438,
+      mercury: 271.889275007,
+      venus: 241.565798326,
+      mars: 327.963313319,
+      jupiter: 25.253030309,
+      saturn: 40.395638956,
     },
     {
       utcInstant: "2024-04-08T18:00:00.000Z",
@@ -474,6 +484,11 @@ test("integrates independently checked Ascendant and planetary references into w
       tropicalAscendant: 350.460301820,
       sun: 19.386208077,
       moon: 19.182674032,
+      mercury: 24.807093669,
+      venus: 4.427215751,
+      mars: 343.040171413,
+      jupiter: 49.042597435,
+      saturn: 344.453721129,
     },
   ] as const;
 
@@ -493,30 +508,23 @@ test("integrates independently checked Ascendant and planetary references into w
     );
     assert.ok(ascendantError <= 0.01, `sidereal Lagna mismatch at ${fixture.utcInstant}`);
 
-    const sun = result.planets.find((planet) => planet.body === "sun");
-    const moon = result.planets.find((planet) => planet.body === "moon");
-    assert.ok(sun);
-    assert.ok(moon);
     const angularError = (actual: number, expected: number) =>
       Math.abs(((actual - expected + 540) % 360) - 180);
-    assert.ok(
-      angularError(sun.longitudeDegrees, fixture.sun - result.ayanamshaDegrees) <= 0.01,
-      `Sun longitude mismatch at ${fixture.utcInstant}`,
-    );
-    assert.ok(
-      angularError(moon.longitudeDegrees, fixture.moon - result.ayanamshaDegrees) <= 0.03,
-      `Moon longitude mismatch at ${fixture.utcInstant}`,
-    );
-    assert.equal(
-      sun.wholeSignHouse,
-      expectedHouse(fixture.sun, fixture.tropicalAscendant, result.ayanamshaDegrees),
-      `Sun Bhava mismatch at ${fixture.utcInstant}`,
-    );
-    assert.equal(
-      moon.wholeSignHouse,
-      expectedHouse(fixture.moon, fixture.tropicalAscendant, result.ayanamshaDegrees),
-      `Moon Bhava mismatch at ${fixture.utcInstant}`,
-    );
+    for (const body of ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"] as const) {
+      const planet = result.planets.find((item) => item.body === body);
+      assert.ok(planet, `${body} missing at ${fixture.utcInstant}`);
+      const expectedTropical = fixture[body];
+      const tolerance = body === "moon" ? 0.03 : 0.01;
+      assert.ok(
+        angularError(planet.longitudeDegrees, expectedTropical - result.ayanamshaDegrees) <= tolerance,
+        `${body} longitude mismatch at ${fixture.utcInstant}`,
+      );
+      assert.equal(
+        planet.wholeSignHouse,
+        expectedHouse(expectedTropical, fixture.tropicalAscendant, result.ayanamshaDegrees),
+        `${body} Bhava mismatch at ${fixture.utcInstant}`,
+      );
+    }
     assert.equal(result.ascendant.wholeSignHouse, 1);
     assert.equal(result.releaseStatus, "research_only");
   }
