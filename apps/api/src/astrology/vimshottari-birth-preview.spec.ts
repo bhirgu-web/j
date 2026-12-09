@@ -94,13 +94,16 @@ test("clips nested Dasha periods to birth when the starting Mahadasha is already
 
 
 
-test("keeps birth-clipped nested periods aligned to their theoretical parents across Nakshatra progress", () => {
+test("keeps birth-clipped nested periods aligned across Nakshatra progress and year conventions", () => {
   const nakshatraSpan = 360 / 27;
-  for (const progress of [0, 0.01, 0.1, 0.25, 0.5, 0.9]) {
-    const result = calculateVimshottariBirthPreview({
-      birthUtc,
-      siderealMoonLongitudeDegrees: nakshatraSpan * progress,
-    });
+  for (const yearLengthDays of [360, 365.25, 365.2425, 365.25636] as const) {
+    for (const progress of [0, 0.01, 0.1, 0.25, 0.5, 0.9]) {
+      const result = calculateVimshottariBirthPreview({
+        birthUtc,
+        siderealMoonLongitudeDegrees: nakshatraSpan * progress,
+        yearLengthDays,
+      });
+      assert.equal(result.yearLengthDays, yearLengthDays);
     assert.equal(result.startingMahadasha.startUtc, birthUtc);
     assert.equal(result.antardashaPeriods[0].startUtc, birthUtc);
     assert.equal(result.pratyantardashaPeriods[0].startUtc, birthUtc);
@@ -140,6 +143,7 @@ test("keeps birth-clipped nested periods aligned to their theoretical parents ac
         pd.theoreticalEndUtc >= sd.theoreticalEndUtc
       );
       assert.ok(parent, "each Sookshma period must remain within its Pratyantardasha");
+      }
     }
   }
 });
