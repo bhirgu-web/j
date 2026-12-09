@@ -45,3 +45,27 @@ test("apparent motion reports direct Mercury motion outside the retrograde inter
   assert.equal(result.status, "direct");
   assert.ok(result.dailyMotionDegrees > 0);
 });
+
+
+test("apparent motion changes direction on both sides of independently referenced station epochs", () => {
+  // Swiss Ephemeris 2.10.03 Moshier speed sign was used to locate the
+  // station epochs. Samples are two days either side, avoiding an assertion
+  // about the exact station instant or the helper's stationary threshold.
+  const fixtures = [
+    { body: "mercury", utc: "2024-03-30T22:14:35.000Z", status: "direct" },
+    { body: "mercury", utc: "2024-04-03T22:14:35.000Z", status: "retrograde" },
+    { body: "mercury", utc: "2024-04-23T12:54:12.000Z", status: "retrograde" },
+    { body: "mercury", utc: "2024-04-27T12:54:12.000Z", status: "direct" },
+    { body: "mars", utc: "2024-12-04T23:33:13.000Z", status: "direct" },
+    { body: "mars", utc: "2024-12-08T23:33:13.000Z", status: "retrograde" },
+    { body: "jupiter", utc: "2024-10-07T07:05:12.000Z", status: "direct" },
+    { body: "jupiter", utc: "2024-10-11T07:05:12.000Z", status: "retrograde" },
+    { body: "saturn", utc: "2024-06-27T19:06:24.000Z", status: "direct" },
+    { body: "saturn", utc: "2024-07-01T19:06:24.000Z", status: "retrograde" },
+  ] as const;
+
+  for (const fixture of fixtures) {
+    const result = calculateApparentMotion(fixture.body, new Date(fixture.utc));
+    assert.equal(result.status, fixture.status, `${fixture.body} station-side status at ${fixture.utc}`);
+  }
+});
