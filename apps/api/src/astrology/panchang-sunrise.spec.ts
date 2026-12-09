@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculatePanchangAtLocalSunrise } from "./panchang-sunrise";
 
-test("calculates Jaipur tithi, paksha and transition instants at local sunrise", () => {
+test("calculates Jaipur tithi, boundaries, karana and yoga at local sunrise", () => {
   const result = calculatePanchangAtLocalSunrise({
     localDate: "2024-04-08",
     timeZone: "Asia/Kolkata",
@@ -27,10 +27,14 @@ test("calculates Jaipur tithi, paksha and transition instants at local sunrise",
   assert.ok(result.tithiBoundaries);
   assert.ok(new Date(result.tithiBoundaries.tithiStart.utcInstant) < new Date(result.sunrise.utcInstant));
   assert.ok(new Date(result.tithiBoundaries.tithiEnd.utcInstant) > new Date(result.sunrise.utcInstant));
-  assert.ok(result.limitations.some((item) => item.includes("numerically bracketed")));
+  assert.ok(result.karanaAtSunrise);
+  assert.ok(result.karanaAtSunrise.ordinal >= 1 && result.karanaAtSunrise.ordinal <= 60);
+  assert.ok(result.yogaAtSunrise);
+  assert.ok(result.yogaAtSunrise.ordinal >= 1 && result.yogaAtSunrise.ordinal <= 27);
+  assert.ok(result.limitations.some((item) => item.includes("preliminary linearized Lahiri")));
 });
 
-test("returns explicit unavailable tithi and boundaries when sunrise does not occur", () => {
+test("returns explicit unavailable Panchang values when sunrise does not occur", () => {
   const result = calculatePanchangAtLocalSunrise({
     localDate: "2024-06-21",
     timeZone: "Europe/Oslo",
@@ -41,6 +45,8 @@ test("returns explicit unavailable tithi and boundaries when sunrise does not oc
   assert.equal(result.sunrise, null);
   assert.equal(result.tithiAtSunrise, null);
   assert.equal(result.tithiBoundaries, null);
+  assert.equal(result.karanaAtSunrise, null);
+  assert.equal(result.yogaAtSunrise, null);
   assert.equal(result.sunLongitudeDegrees, null);
   assert.equal(result.moonLongitudeDegrees, null);
   assert.equal(result.releaseStatus, "research_only");
