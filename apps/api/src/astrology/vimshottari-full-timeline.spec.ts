@@ -148,3 +148,35 @@ test("keeps every full nested period consistent under the 360-day year conventio
     }
   }
 });
+
+
+test("preserves complete nested duration partitions for every supported year convention", () => {
+  for (const yearLengthDays of [360, 365.25, 365.2425, 365.25636] as const) {
+    const result = calculateVimshottariFullTimeline({
+      birthUtc,
+      siderealMoonLongitudeDegrees: 0,
+      yearLengthDays,
+    });
+    assert.equal(result.yearLengthDays, yearLengthDays);
+
+    for (const item of result.periods) {
+      const mdStart = Date.parse(item.mahadasha.theoreticalStartUtc);
+      const mdEnd = Date.parse(item.mahadasha.theoreticalEndUtc);
+      const mdDays = (mdEnd - mdStart) / DAY_MS;
+      assert.ok(Math.abs(mdDays - item.mahadasha.fullYears * yearLengthDays) < 0.00002);
+
+      for (const nested of [
+        item.antardashaPeriods,
+        item.pratyantardashaPeriods,
+        item.sookshmaPeriods,
+      ]) {
+        assert.ok(nested.every((period) => period.yearLengthDays === yearLengthDays));
+        nested.forEach(assertTimestampDurationMatches);
+        const nestedDays = nested.reduce((sum, period) => sum + period.fullDurationDays, 0);
+        assert.ok(Math.abs(nestedDays - mdDays) < 0.00002);
+        assert.equal(nested[0].theoreticalStartUtc, item.mahadasha.theoreticalStartUtc);
+        assert.equal(nested[nested.length - 1].theoreticalEndUtc, item.mahadasha.theoreticalEndUtc);
+      }
+    }
+  }
+});
