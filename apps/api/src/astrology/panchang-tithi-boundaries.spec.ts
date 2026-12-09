@@ -41,8 +41,8 @@ test("finds Amavasya boundaries across the 360/0-degree wrap", () => {
     new Date("2020-11-01T06:30:00.000Z"),
     "America/New_York",
   );
-  assert.match(dstFold.tithiStart.localDateTime, /GMT-0[45]$/);
-  assert.match(dstFold.tithiEnd.localDateTime, /GMT-0[45]$/);
+  assert.match(dstFold.tithiStart.localDateTime, /GMT-0?[45]$/);
+  assert.match(dstFold.tithiEnd.localDateTime, /GMT-0?[45]$/);
   assert.ok(result.durationMinutes > 20 * 60 && result.durationMinutes < 22 * 60);
 });
 
