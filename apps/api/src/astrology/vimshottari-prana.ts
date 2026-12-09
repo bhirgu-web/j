@@ -127,7 +127,7 @@ export function calculateVimshottariPranaPreview(
       "Research-only Prana subdivision; not exposed through customer APIs or UI.",
       "Uses proportional 120-year Vimshottari lord fractions within the supplied Sookshma interval.",
       "Requires a complete theoretical Sookshma interval; clipped output is applied only after boundaries are generated.",
-      "Traditional Prana Dasha conventions and boundary rules require independent Jyotish validation.",
+      "The proportional duration rule is cross-checked against BPHS Chapter 63, verse 1; year-length, timestamp rounding and lineage-specific conventions still require expert validation.",
     ],
   };
 }
