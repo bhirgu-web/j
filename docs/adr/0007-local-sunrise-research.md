@@ -1,6 +1,6 @@
 # Local sunrise calculation — research milestone
 
-Status: implemented on the Kundli research branch; CI #2128 passed. Independent reference review and broader edge-case validation remain pending. Not customer-enabled.
+Status: implemented on the Kundli research branch as a research-only sunrise primitive. Later commits add preliminary sunrise Panchang classifiers and tithi boundaries. Independent reference review and broader edge-case validation remain pending. Not customer-enabled.
 
 ## Contract
 
@@ -16,6 +16,8 @@ The calculation delegates apparent upper-limb visibility and standard atmospheri
 - The local-midnight resolver verifies that its resolved instant formats as 00:00 on the requested local date. Nonexistent-midnight dates are rejected. Ambiguous-midnight detection has not yet been independently verified and remains an explicit edge-case follow-up; do not assume it is rejected.
 - Tests cover Jaipur, a New York DST transition, a Tromsø polar-day case, and invalid inputs. These currently verify broad expected time windows, not a measured accuracy tolerance.
 
-## Not yet included
+## Subsequent research implementation and remaining work
 
-This milestone does not assign tithi at sunrise, calculate tithi start/end times, karana, yoga, or a full Panchang. Regional Panchang conventions can differ. Before customer release, compare exact sunrise instants with independently sourced, location/date-specific reference tables across latitudes, elevations, DST transitions, and polar edge cases; record the reference source, convention, and tolerance. Add explicit nonexistent- and ambiguous-midnight tests. The complete Kundli engine remains research-only.
+Later commits add a separate sunrise Panchang preview that calculates tithi and karana from geocentric Moon-Sun elongation at local sunrise, Nitya Yoga from the sum of preliminary sidereal Sun/Moon longitudes, and Nakshatra at sunrise. A separate numerical bisection helper estimates the adjacent tithi start/end instants. These are research primitives only; they do not constitute a complete regional Panchang or establish traditional civil-date assignment conventions.
+
+Before customer release, compare exact sunrise and tithi-transition instants with independently sourced, location/date-specific reference tables across latitudes, elevations, DST transitions, and polar edge cases; add independently reviewed karana/yoga/nakshatra fixtures; record the reference source, convention, and tolerance. Add explicit nonexistent- and ambiguous-midnight tests. The complete Kundli/Panchang engine remains research-only.
