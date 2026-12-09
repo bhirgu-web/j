@@ -612,3 +612,47 @@ test("integrates independent mean-node and Ascendant references into Rahu/Ketu w
     );
   }
 });
+
+
+test("birth input requires canonical UTC instants and rejects ambiguous local or offset timestamps", () => {
+  const invalidInstants = [
+    "1990-05-20T09:05:00",          // local time with no UTC designator
+    "1990-05-20T14:35:00+05:30",    // offset timestamp; caller must normalize to UTC
+    "2024-02-30T12:00:00.000Z",     // calendar rollover
+    "2024-01-01T12:00:60.000Z",     // unsupported leap-second notation
+    "2024-01-01",                   // date without birth time
+    "",
+  ];
+  for (const utcInstant of invalidInstants) {
+    assert.throws(
+      () => calculateKundliResearchPreview({ utcInstant, latitude: 0, longitude: 0 }),
+      /valid UTC birth instant|ISO-8601/,
+      `expected strict UTC validation for ${JSON.stringify(utcInstant)}`,
+    );
+  }
+});
+
+test("birth coordinates accept documented geographic extremes and reject non-finite values", () => {
+  const geographicEdges = [
+    { latitude: -90, longitude: -180 },
+    { latitude: -90, longitude: 180 },
+    { latitude: 90, longitude: -180 },
+    { latitude: 90, longitude: 180 },
+    { latitude: 0, longitude: 0 },
+  ];
+  for (const coordinates of geographicEdges) {
+    const result = calculateKundliResearchPreview({ utcInstant: instant, ...coordinates });
+    assert.equal(result.coordinates.latitude, coordinates.latitude);
+    assert.equal(result.coordinates.longitude, coordinates.longitude);
+    assert.ok(Number.isFinite(result.ascendant.longitudeDegrees));
+  }
+
+  assert.throws(
+    () => calculateKundliResearchPreview({ utcInstant: instant, latitude: Number.NaN, longitude: 0 }),
+    /Latitude/,
+  );
+  assert.throws(
+    () => calculateKundliResearchPreview({ utcInstant: instant, latitude: 0, longitude: Number.POSITIVE_INFINITY }),
+    /Longitude/,
+  );
+});
