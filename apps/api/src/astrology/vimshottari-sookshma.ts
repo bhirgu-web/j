@@ -2,6 +2,7 @@
  * Research-only Vimshottari Sookshma Dasha timeline.
  * Generates four nested levels from a complete theoretical Mahadasha.
  */
+import { resolveVimshottariYearLengthDays } from "./vimshottari-conventions";
 import {
   calculateVimshottariPratyantardashaPreview,
   type VimshottariPratyantardashaInput,
@@ -60,6 +61,7 @@ export function calculateVimshottariSookshmaPreview(
   limitations: string[];
 } {
   if (!input) throw new TypeError("A Mahadasha definition is required.");
+  const yearLengthDays = resolveVimshottariYearLengthDays(input.yearLengthDays);
   const mdStart = parseUtc(input.mahadashaStartUtc, "Mahadasha start");
   const mdEnd = parseUtc(input.mahadashaEndUtc, "Mahadasha end");
   if (mdEnd <= mdStart) throw new RangeError("Mahadasha end must be after its start.");
@@ -71,6 +73,7 @@ export function calculateVimshottariSookshmaPreview(
     mahadashaLord: input.mahadashaLord,
     mahadashaStartUtc: input.mahadashaStartUtc,
     mahadashaEndUtc: input.mahadashaEndUtc,
+    yearLengthDays,
   }).periods;
   const periods: VimshottariSookshmaPeriod[] = [];
 
@@ -112,10 +115,11 @@ export function calculateVimshottariSookshmaPreview(
     algorithm: VIMSHOTTARI_SOOKSHMA_ALGORITHM,
     mahadashaLord: input.mahadashaLord,
     periods,
+    yearLengthDays,
     limitations: [
       "Research-only nested Dasha date arithmetic; not enabled for customer-facing predictions.",
       "Requires a complete theoretical Mahadasha interval, not a birth-clipped balance.",
-      "Uses proportional 120-year Vimshottari fractions and 365.25-day year convention.",
+      `Uses proportional 120-year Vimshottari fractions and ${yearLengthDays}-day year convention.`,
       "No Prana Dasha, interpretation, remedial rules or regional calendar adjustments are implemented.",
       "Dates require independent validation against trusted traditional Jyotish references.",
     ],
