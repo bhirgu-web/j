@@ -12,6 +12,7 @@ import { calculateVimshottariFullTimeline } from "./vimshottari-full-timeline";
 const birthUtc = "2000-01-01T12:00:00.000Z";
 const start = "2000-01-01T00:00:00.000Z";
 const atDays = (days: number) => new Date(Date.parse(start) + days * 86400000).toISOString();
+const birthAtDays = (days: number) => new Date(Date.parse(birthUtc) + days * 86400000).toISOString();
 
 test("defaults to 365.25 days and validates explicit year-length options", () => {
   assert.equal(resolveVimshottariYearLengthDays(), 365.25);
@@ -28,7 +29,7 @@ test("360-day convention is consistent from Mahadasha through Prana", () => {
     birthUtc, siderealMoonLongitudeDegrees: 0, yearLengthDays: 360,
   });
   assert.equal(md.yearLengthDays, 360);
-  assert.equal(md.periods[0].theoreticalEndUtc, atDays(7 * 360));
+  assert.equal(md.periods[0].theoreticalEndUtc, birthAtDays(7 * 360));
 
   const interval = {
     mahadashaLord: "Ketu" as const,
@@ -57,14 +58,14 @@ test("birth preview and complete timeline preserve the selected convention", () 
     birthUtc, siderealMoonLongitudeDegrees: 0, yearLengthDays: 360,
   });
   assert.equal(birth.yearLengthDays, 360);
-  assert.equal(birth.startingMahadasha.theoreticalEndUtc, atDays(7 * 360));
+  assert.equal(birth.startingMahadasha.theoreticalEndUtc, birthAtDays(7 * 360));
   assert.ok(birth.sookshmaPeriods.every((period) => period.yearLengthDays === 360));
 
   const full = calculateVimshottariFullTimeline({
     birthUtc, siderealMoonLongitudeDegrees: 0, yearLengthDays: 360,
   });
   assert.equal(full.yearLengthDays, 360);
-  assert.equal(full.periods[0].mahadasha.theoreticalEndUtc, atDays(7 * 360));
+  assert.equal(full.periods[0].mahadasha.theoreticalEndUtc, birthAtDays(7 * 360));
   assert.ok(full.periods.every((period) =>
     period.sookshmaPeriods.every((sookshma) => sookshma.yearLengthDays === 360)
   ));
@@ -75,5 +76,5 @@ test("legacy default keeps existing 365.25-day behavior", () => {
     birthUtc, siderealMoonLongitudeDegrees: 0,
   });
   assert.equal(result.yearLengthDays, 365.25);
-  assert.equal(result.periods[0].theoreticalEndUtc, atDays(7 * 365.25));
+  assert.equal(result.periods[0].theoreticalEndUtc, birthAtDays(7 * 365.25));
 });
