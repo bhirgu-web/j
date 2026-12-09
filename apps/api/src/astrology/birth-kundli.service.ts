@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable, TooManyRequestsException } from "@nestjs/common";
+import { DatabaseService } from "../database/database.service";
 import { BirthLocationService } from "./birth-location.service";
 import { validateBirthDetails } from "./birth-details";
 import { calculateKundliResearchPreview } from "./kundli-calculation";
@@ -17,15 +18,26 @@ type PersistedVerifiedPlace = ResolvedBirthLocationInput & {
  */
 @Injectable()
 export class BirthKundliService {
-  constructor(private readonly locations: BirthLocationService) {}
+  constructor(private readonly locations: BirthLocationService, private readonly database: DatabaseService) {}
 
-  async calculate(input: { birthPlaceId?: unknown; localDate?: unknown; localTime?: unknown }) {
+  async calculate(userId: string, input: { birthPlaceId?: unknown; localDate?: unknown; localTime?: unknown }) {
     if (typeof input.birthPlaceId !== "string" || !input.birthPlaceId.trim()) {
       throw new BadRequestException("Select a verified birth location.");
     }
     if (typeof input.localDate !== "string" || typeof input.localTime !== "string") {
       throw new BadRequestException("Birth date and local time are required.");
     }
+
+    const limit = await this.database.query<{ request_count: number }>(
+      "INSERT INTO kundli_preview_rate_limits (user_id, window_started_at, request_count) VALUES ($1, now(), 1) " +
+      "ON CONFLICT (user_id) DO UPDATE SET " +
+      "window_started_at = CASE WHEN kundli_preview_rate_limits.window_started_at <= now() - interval '15 minutes' THEN now() ELSE kundli_preview_rate_limits.window_started_at END, " +
+      "request_count = CASE WHEN kundli_preview_rate_limits.window_started_at <= now() - interval '15 minutes' THEN 1 ELSE kundli_preview_rate_limits.request_count + 1 END " +
+      "WHERE kundli_preview_rate_limits.window_started_at <= now() - interval '15 minutes' OR kundli_preview_rate_limits.request_count < 20 " +
+      "RETURNING request_count",
+      [userId],
+    );
+    if (!limit.rows[0]) throw new TooManyRequestsException("Kundli preview limit reached. Please try again after 15 minutes.");
 
     const persistedPlace = await this.locations.getVerifiedById(input.birthPlaceId) as unknown as PersistedVerifiedPlace;
     const birth = validateBirthDetails({
