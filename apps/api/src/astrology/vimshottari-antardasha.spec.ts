@@ -1,0 +1,76 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { calculateVimshottariAntardashaPreview } from "./vimshottari-antardasha";
+
+const start = "2000-01-01T00:00:00.000Z";
+const days = (value: number) => new Date(Date.parse(start) + value * 86400000).toISOString();
+
+test("Ketu Mahadasha Antardashas follow the nine-lord sequence", () => {
+  const result = calculateVimshottariAntardashaPreview({
+    mahadashaLord: "Ketu",
+    mahadashaStartUtc: start,
+    mahadashaEndUtc: days(7 * 365.25),
+  });
+  assert.equal(result.releaseStatus, "research_only");
+  assert.deepEqual(
+    result.periods.map((period) => period.antardashaLord),
+    ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"],
+  );
+  assert.equal(result.periods.length, 9);
+});
+
+test("Antardasha durations use the proportional Vimshottari 120-year fraction", () => {
+  const result = calculateVimshottariAntardashaPreview({
+    mahadashaLord: "Venus",
+    mahadashaStartUtc: start,
+    mahadashaEndUtc: days(20 * 365.25),
+  });
+  const first = result.periods[0];
+  assert.equal(first.antardashaLord, "Venus");
+  assert.ok(Math.abs(first.fullDurationDays - (20 * 20 / 120 * 365.25)) < 1e-9);
+  const total = result.periods.reduce((sum, period) => sum + period.fullDurationDays, 0);
+  assert.ok(Math.abs(total - 20 * 365.25) < 1e-8);
+  for (let index = 1; index < result.periods.length; index++) {
+    assert.equal(result.periods[index].startUtc, result.periods[index - 1].endUtc);
+  }
+  assert.equal(result.periods.at(-1)?.endUtc, days(20 * 365.25));
+});
+
+test("clips Antardashas to a birth window without changing their theoretical order", () => {
+  const mdEnd = days(7 * 365.25);
+  const clipStart = days(100);
+  const clipEnd = days(500);
+  const result = calculateVimshottariAntardashaPreview({
+    mahadashaLord: "Ketu",
+    mahadashaStartUtc: start,
+    mahadashaEndUtc: mdEnd,
+    clipStartUtc: clipStart,
+    clipEndUtc: clipEnd,
+  });
+  assert.equal(result.periods[0].startUtc, clipStart);
+  assert.equal(result.periods.at(-1)?.endUtc, clipEnd);
+  assert.ok(result.periods.every((period) =>
+    Date.parse(period.startUtc) >= Date.parse(clipStart) &&
+    Date.parse(period.endUtc) <= Date.parse(clipEnd)
+  ));
+  const visibleDays = result.periods.reduce((sum, period) => sum + period.visibleDurationDays, 0);
+  assert.ok(Math.abs(visibleDays - 400) < 1e-8);
+});
+
+test("rejects invalid Mahadasha duration, dates and lords", () => {
+  assert.throws(() => calculateVimshottariAntardashaPreview({
+    mahadashaLord: "Ketu",
+    mahadashaStartUtc: start,
+    mahadashaEndUtc: days(100),
+  }), /365.25-day/);
+  assert.throws(() => calculateVimshottariAntardashaPreview({
+    mahadashaLord: "Ketu",
+    mahadashaStartUtc: "invalid",
+    mahadashaEndUtc: days(7 * 365.25),
+  }), /ISO-8601/);
+  assert.throws(() => calculateVimshottariAntardashaPreview({
+    mahadashaLord: "unknown" as "Ketu",
+    mahadashaStartUtc: start,
+    mahadashaEndUtc: days(7 * 365.25),
+  }), /Unknown/);
+});
