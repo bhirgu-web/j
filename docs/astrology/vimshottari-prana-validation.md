@@ -61,6 +61,13 @@ clipping after generating the full nine-period sequence.
 - Exact timestamp rounding, civil-calendar representation, regional practice,
   and any lineage-specific variants require review by qualified Jyotish
   practitioners against a named Sanskrit edition and worked examples.
+- A separate BPHS calculation passage in R. Santhanam's English translation
+  explicitly discusses Savanamana as 360 days per year for that calculation
+  context (Vol. I, around printed page 56). This does not establish that the
+  same 360-day convention must be used for Vimshottari Dasha; it does show why
+  the platform must name and expose its chosen Dasha-year convention rather
+  than treating 365.25 days as universally prescribed.
+  Reference: https://www.horasad.com/download/ebooks/BRIHAT_PARASHARA_HORA_SHASTRA_1.pdf#page=55
 - This validates the duration rule and sequence pattern, not predictive
   interpretations or the astronomical accuracy of the Moon/ayanamsha inputs.
 
