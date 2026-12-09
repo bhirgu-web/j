@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { calculateGeocentricTropicalLongitude } from "./astronomy-engine.provider";
 import {
   calculateKundliResearchPreview,
+  calculateWholeSignHouse,
   calculateLinearizedLahiriAyanamsha,
   classifySiderealCoordinate,
   calculateTropicalAscendant,
@@ -38,6 +39,24 @@ test("mean Lahiri linear model tracks published 2019 and 2020 IAE comparison val
       angularErrorArcseconds(actual, reference.expected) < 0.15,
       `mean Lahiri reference mismatch for ${reference.utc}: ${angularErrorArcseconds(actual, reference.expected)} arcseconds`,
     );
+  }
+});
+
+
+test("whole-sign Bhava calculation covers all 144 sign pairs and validates indices", () => {
+  for (let ascendantSign = 0; ascendantSign < 12; ascendantSign++) {
+    for (let planetSign = 0; planetSign < 12; planetSign++) {
+      const expected = ((planetSign - ascendantSign + 12) % 12) + 1;
+      assert.equal(calculateWholeSignHouse(planetSign, ascendantSign), expected);
+    }
+    assert.equal(calculateWholeSignHouse(ascendantSign, ascendantSign), 1);
+    assert.equal(calculateWholeSignHouse((ascendantSign + 11) % 12, ascendantSign), 12);
+    assert.equal(calculateWholeSignHouse((ascendantSign + 1) % 12, ascendantSign), 2);
+  }
+
+  for (const invalid of [-1, 12, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => calculateWholeSignHouse(invalid, 0), /Planet sign index/);
+    assert.throws(() => calculateWholeSignHouse(0, invalid), /Ascendant sign index/);
   }
 });
 
