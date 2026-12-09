@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import { BirthLocationService } from "./birth-location.service";
 import { validateBirthDetails } from "./birth-details";
 import { calculateKundliResearchPreview } from "./kundli-calculation";
@@ -14,10 +14,10 @@ export class BirthKundliService {
 
   async calculate(input: { birthPlaceId?: unknown; localDate?: unknown; localTime?: unknown }) {
     if (typeof input.birthPlaceId !== "string" || !input.birthPlaceId.trim()) {
-      throw new TypeError("Select a verified birth location.");
+      throw new BadRequestException("Select a verified birth location.");
     }
     if (typeof input.localDate !== "string" || typeof input.localTime !== "string") {
-      throw new TypeError("Birth date and local time are required.");
+      throw new BadRequestException("Birth date and local time are required.");
     }
 
     const persistedPlace = await this.locations.getVerifiedById(input.birthPlaceId);
