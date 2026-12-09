@@ -41,7 +41,9 @@ test("360-day convention is consistent from Mahadasha through Prana", () => {
   const pd = calculateVimshottariPratyantardashaPreview(interval);
   const sd = calculateVimshottariSookshmaPreview(interval);
   assert.equal(ad.yearLengthDays, 360);
+  assert.ok(ad.periods.every((period) => period.yearLengthDays === 360));
   assert.equal(pd.yearLengthDays, 360);
+  assert.ok(pd.periods.every((period) => period.yearLengthDays === 360));
   assert.equal(sd.yearLengthDays, 360);
   assert.equal(sd.periods.length, 729);
   assert.ok(Math.abs(ad.periods.reduce((sum, item) => sum + item.fullDurationDays, 0) - 2520) < 1e-8);
