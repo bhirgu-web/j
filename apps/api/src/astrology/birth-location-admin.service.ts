@@ -29,7 +29,7 @@ export class BirthLocationAdminService {
               country_code AS "countryCode", latitude, longitude, elevation_meters AS "elevationMeters",
               time_zone AS "timeZone", source_provider AS "sourceProvider", source_place_id AS "sourcePlaceId",
               administrative_hierarchy AS "administrativeHierarchy", source_evidence_url AS "sourceEvidenceUrl",
-              created_at AS "createdAt"
+              submitted_by_user_id AS "submittedByUserId", created_at AS "createdAt"
          FROM birth_place_references
         WHERE verification_status IN ('pending','needs_review')
         ORDER BY created_at ASC
@@ -51,13 +51,13 @@ export class BirthLocationAdminService {
         `INSERT INTO birth_place_references
           (locality_name, locality_type, subdistrict_name, district_name, state_province_name,
            country_name, country_code, administrative_hierarchy, latitude, longitude, elevation_meters,
-           time_zone, source_provider, source_place_id, source_evidence_url, verification_status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,'pending')
+           time_zone, source_provider, source_place_id, source_evidence_url, submitted_by_user_id, verification_status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,'pending')
          RETURNING id`,
         [place.localityName, place.localityType, place.subdistrictName, place.districtName,
          place.stateProvinceName, place.countryName, place.countryCode,
          JSON.stringify(place.administrativeHierarchy), place.latitude, place.longitude,
-         place.elevationMeters, place.timeZone, place.sourceProvider, place.sourcePlaceId, sourceEvidenceUrl],
+         place.elevationMeters, place.timeZone, place.sourceProvider, place.sourcePlaceId, sourceEvidenceUrl, actorId],
       );
       const id = inserted.rows[0].id as string;
       await client.query(
@@ -90,10 +90,11 @@ export class BirthLocationAdminService {
             SET verification_status = 'verified', verified_by_user_id = $2,
                 verified_at = now(), verification_notes = $3, updated_at = now()
           WHERE id = $1 AND verification_status IN ('pending','needs_review')
+            AND submitted_by_user_id IS DISTINCT FROM $2
           RETURNING id, locality_name, subdistrict_name, district_name, state_province_name, country_name`,
         [id, actorId, notes],
       );
-      if (!updated.rowCount) throw new NotFoundException("Pending birth location was not found or has already been reviewed.");
+      if (!updated.rowCount) throw new NotFoundException("Pending location not found, already reviewed, or cannot be verified by its submitter.");
       await client.query(
         "INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'location.birth_reference_verified','birth_place_reference',$2,$3)",
         [actorId, id, JSON.stringify({ verificationNotes: notes })],
