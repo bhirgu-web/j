@@ -13,6 +13,8 @@ This is an out-of-band, one-time operator command. It is not an HTTP endpoint an
 ## Required environment
 
 - `DATABASE_URL`: dedicated project database connection string.
+- `KPF_EXPECTED_DATABASE_NAME`: exact PostgreSQL database name expected for this project.
+- `KPF_EXPECTED_DATABASE_HOST`: exact hostname from the database connection URL.
 - `KPF_CONFIRM_SUPER_ADMIN_BOOTSTRAP=CREATE_FIRST_SUPER_ADMIN`: explicit operator confirmation.
 - `KPF_BOOTSTRAP_ADMIN_EMAIL`: new administrator email address.
 - `KPF_BOOTSTRAP_ADMIN_DISPLAY_NAME`: display name, maximum 120 characters.
@@ -26,7 +28,7 @@ From the repository root:
 pnpm --filter @karma-phal/api bootstrap:super-admin
 ```
 
-The command obtains a PostgreSQL advisory transaction lock, checks that the required migrations and role records exist, refuses to modify an existing account, creates a new active account, assigns both `admin` and `super_admin`, and writes an audit event in the same transaction.
+The command obtains a PostgreSQL advisory transaction lock, checks that the required migrations and role records exist, refuses to run if any Super Admin already exists, refuses to modify an existing account, verifies the connected database name and host, creates a new active account, assigns both `admin` and `super_admin`, and writes an audit event in the same transaction.
 
 It prints only the newly created user UUID. It never prints the password or password hash.
 
@@ -43,6 +45,8 @@ It prints only the newly created user UUID. It never prints the password or pass
 
 - The command refuses to run without the exact confirmation value.
 - It refuses to reuse or elevate an existing email account.
+- It refuses to run if a Super Admin is already assigned.
+- It verifies both the expected database hostname and the connected database name before creating anything.
 - It does not expose a public bootstrap API.
 - It does not mark the email as verified.
 - It does not bypass MFA; privileged API routes remain protected by the MFA freshness guard.
