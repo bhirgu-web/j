@@ -2,6 +2,7 @@
  * Research-only Vimshottari Pratyantardasha timeline.
  * Builds on the full Mahadasha -> Antardasha sequence and clips only at output.
  */
+import { resolveVimshottariYearLengthDays } from "./vimshottari-conventions";
 import {
   calculateVimshottariAntardashaPreview,
   type VimshottariLord,
@@ -38,6 +39,7 @@ export interface VimshottariPratyantardashaInput {
   mahadashaEndUtc: string;
   clipStartUtc?: string;
   clipEndUtc?: string;
+  yearLengthDays?: number;
 }
 
 export interface VimshottariPratyantardashaPeriod {
@@ -61,6 +63,7 @@ export function calculateVimshottariPratyantardashaPreview(
   limitations: string[];
 } {
   if (!input) throw new TypeError("A Mahadasha definition is required.");
+  const yearLengthDays = resolveVimshottariYearLengthDays(input.yearLengthDays);
   const mdStart = parseUtc(input.mahadashaStartUtc, "Mahadasha start");
   const mdEnd = parseUtc(input.mahadashaEndUtc, "Mahadasha end");
   if (mdEnd <= mdStart) throw new RangeError("Mahadasha end must be after its start.");
@@ -72,6 +75,7 @@ export function calculateVimshottariPratyantardashaPreview(
     mahadashaLord: input.mahadashaLord,
     mahadashaStartUtc: input.mahadashaStartUtc,
     mahadashaEndUtc: input.mahadashaEndUtc,
+    yearLengthDays,
   }).periods;
   const periods: VimshottariPratyantardashaPeriod[] = [];
 
@@ -110,10 +114,11 @@ export function calculateVimshottariPratyantardashaPreview(
     algorithm: VIMSHOTTARI_PRATYANTARDASHA_ALGORITHM,
     mahadashaLord: input.mahadashaLord,
     periods,
+    yearLengthDays,
     limitations: [
       "Research-only date arithmetic; no customer-facing prediction is enabled.",
       "Requires a full theoretical Mahadasha interval; birth-clipped balance input is not supported.",
-      "Uses 365.25-day years and proportional 120-year Vimshottari fractions.",
+      `Uses ${yearLengthDays}-day years and proportional 120-year Vimshottari fractions.`,
       "Sub-periods are calculated hierarchically from the Antardasha's actual interval.",
       "No Sookshma/Prana periods, interpretation, or remedial rules are implemented.",
       "Calendar conventions and dates require independent validation against trusted Jyotish references.",
