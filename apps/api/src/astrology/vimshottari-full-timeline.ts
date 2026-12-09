@@ -1,0 +1,83 @@
+/**
+ * Research-only complete Vimshottari timeline with nested periods.
+ *
+ * Generates the nine full theoretical Mahadasha intervals and their complete
+ * Antardasha, Pratyantardasha and Sookshma timelines. No prediction or customer
+ * API is exposed by this module.
+ */
+import { calculateVimshottariMahadashaPreview } from "./vimshottari-dasha";
+import { calculateVimshottariAntardashaPreview } from "./vimshottari-antardasha";
+import { calculateVimshottariPratyantardashaPreview } from "./vimshottari-pratyantardasha";
+import { calculateVimshottariSookshmaPreview } from "./vimshottari-sookshma";
+
+export const VIMSHOTTARI_FULL_TIMELINE_ALGORITHM =
+  "vimshottari-full-nested-timeline-v1";
+export const VIMSHOTTARI_FULL_TIMELINE_RELEASE_STATUS = "research_only" as const;
+
+export interface VimshottariFullTimelineInput {
+  birthUtc: string;
+  siderealMoonLongitudeDegrees: number;
+}
+
+export interface VimshottariFullTimelinePeriod {
+  mahadasha: ReturnType<typeof calculateVimshottariMahadashaPreview>["periods"][number];
+  antardashaPeriods: ReturnType<typeof calculateVimshottariAntardashaPreview>["periods"];
+  pratyantardashaPeriods: ReturnType<typeof calculateVimshottariPratyantardashaPreview>["periods"];
+  sookshmaPeriods: ReturnType<typeof calculateVimshottariSookshmaPreview>["periods"];
+}
+
+export interface VimshottariFullTimeline {
+  releaseStatus: typeof VIMSHOTTARI_FULL_TIMELINE_RELEASE_STATUS;
+  algorithm: typeof VIMSHOTTARI_FULL_TIMELINE_ALGORITHM;
+  birthUtc: string;
+  startingLord: string;
+  periods: VimshottariFullTimelinePeriod[];
+  totals: {
+    mahadasha: number;
+    antardasha: number;
+    pratyantardasha: number;
+    sookshma: number;
+  };
+  limitations: string[];
+}
+
+/** Builds all nine full Mahadashas and every nested period in each one. */
+export function calculateVimshottariFullTimeline(
+  input: VimshottariFullTimelineInput,
+): VimshottariFullTimeline {
+  const mahadasha = calculateVimshottariMahadashaPreview(input);
+  const periods = mahadasha.periods.map((md) => {
+    const interval = {
+      mahadashaLord: md.lord,
+      mahadashaStartUtc: md.theoreticalStartUtc,
+      mahadashaEndUtc: md.theoreticalEndUtc,
+    };
+    return {
+      mahadasha: md,
+      antardashaPeriods: calculateVimshottariAntardashaPreview(interval).periods,
+      pratyantardashaPeriods: calculateVimshottariPratyantardashaPreview(interval).periods,
+      sookshmaPeriods: calculateVimshottariSookshmaPreview(interval).periods,
+    };
+  });
+
+  return {
+    releaseStatus: VIMSHOTTARI_FULL_TIMELINE_RELEASE_STATUS,
+    algorithm: VIMSHOTTARI_FULL_TIMELINE_ALGORITHM,
+    birthUtc: mahadasha.birthUtc,
+    startingLord: mahadasha.startingLord,
+    periods,
+    totals: {
+      mahadasha: periods.length,
+      antardasha: periods.reduce((sum, item) => sum + item.antardashaPeriods.length, 0),
+      pratyantardasha: periods.reduce((sum, item) => sum + item.pratyantardashaPeriods.length, 0),
+      sookshma: periods.reduce((sum, item) => sum + item.sookshmaPeriods.length, 0),
+    },
+    limitations: [
+      "Research-only full Vimshottari timeline; not exposed through customer APIs or UI.",
+      "The first Mahadasha includes its full theoretical interval, including the portion before birth; use the birth preview for birth-clipped output.",
+      "Uses 365.25-day years and proportional 120-year Vimshottari fractions.",
+      "Ayanamsha, Moon longitude, calendar conventions and nested boundary rules require independent Jyotish validation.",
+      "No Prana Dasha, interpretive predictions, yogas, aspects or remedial recommendations are included.",
+    ],
+  };
+}
