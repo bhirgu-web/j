@@ -15,7 +15,7 @@ test("customer Kundli preview is a POST endpoint protected by customer authentic
 test("preview forwards only place reference and local birth date/time, not client identity or trust fields", async () => {
   let received: unknown;
   const controller = new CustomerKundliController({
-    calculate: async (input: unknown) => { received = input; return { kundli: { releaseStatus: "research_only" } }; },
+    calculate: async (userId: string, input: unknown) => { received = { userId, input }; return { kundli: { releaseStatus: "research_only" } }; },
   } as never);
   const result = await controller.preview(
     { customerUser: { id: "authenticated-user-id" } },
@@ -31,9 +31,8 @@ test("preview forwards only place reference and local birth date/time, not clien
     } as never,
   );
   assert.deepEqual(received, {
-    birthPlaceId: "verified-place-id",
-    localDate: "1990-05-20",
-    localTime: "14:35",
+    userId: "authenticated-user-id",
+    input: { birthPlaceId: "verified-place-id", localDate: "1990-05-20", localTime: "14:35" },
   });
   assert.equal((result as { kundli: { releaseStatus: string } }).kundli.releaseStatus, "research_only");
 });
