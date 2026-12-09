@@ -210,7 +210,14 @@ export function calculateTropicalAscendant(
   return normalizeDegrees(Math.atan2(eclipticY, eclipticX) * 180 / Math.PI);
 }
 
-function wholeSignHouse(planetSignIndex: number, ascendantSignIndex: number): number {
+/** Returns the whole-sign Bhava number for zero-based sidereal sign indices. */
+export function calculateWholeSignHouse(planetSignIndex: number, ascendantSignIndex: number): number {
+  if (!Number.isInteger(planetSignIndex) || planetSignIndex < 0 || planetSignIndex > 11) {
+    throw new RangeError("Planet sign index must be an integer from 0 to 11.");
+  }
+  if (!Number.isInteger(ascendantSignIndex) || ascendantSignIndex < 0 || ascendantSignIndex > 11) {
+    throw new RangeError("Ascendant sign index must be an integer from 0 to 11.");
+  }
   return ((planetSignIndex - ascendantSignIndex + 12) % 12) + 1;
 }
 
@@ -246,7 +253,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       body,
       motion: motion.status,
       ...(motion.dailyMotionDegrees === undefined ? {} : { dailyMotionDegrees: motion.dailyMotionDegrees }),
-      wholeSignHouse: wholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
+      wholeSignHouse: calculateWholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
     };
   });
 
@@ -258,7 +265,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       ...position,
       body,
       motion: "node",
-      wholeSignHouse: wholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
+      wholeSignHouse: calculateWholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
     });
   }
 
