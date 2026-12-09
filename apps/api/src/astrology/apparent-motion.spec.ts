@@ -16,3 +16,32 @@ test("formats degrees, minutes and seconds with carry handling",()=>{
   assert.deepEqual(toDegreesMinutesSeconds(-0.5),{sign:"-",degrees:0,minutes:30,seconds:0});
   assert.throws(()=>toDegreesMinutesSeconds(Number.NaN),TypeError);
 });
+
+
+test("apparent direct/retrograde classification agrees with independent Swiss Moshier motion fixtures", () => {
+  // Swiss Ephemeris 2.10.03 calc_ut(SEFLG_MOSEPH), central +/- 0.5 day
+  // longitude difference. The broad 0.05 deg/day envelope allows cross-engine
+  // differences while detecting a reversed sign or major speed regression.
+  const fixtures = [
+    { body: "mercury", utc: "2024-04-10T00:00:00.000Z", expected: -0.6985753152, status: "retrograde" },
+    { body: "venus", utc: "2023-08-01T00:00:00.000Z", expected: -0.3515206248, status: "retrograde" },
+    { body: "mars", utc: "2024-12-10T00:00:00.000Z", expected: -0.0408510157, status: "retrograde" },
+    { body: "jupiter", utc: "2024-10-15T00:00:00.000Z", expected: -0.0191593787, status: "retrograde" },
+    { body: "saturn", utc: "2024-07-01T00:00:00.000Z", expected: -0.0019944559, status: "retrograde" },
+  ] as const;
+
+  for (const fixture of fixtures) {
+    const result = calculateApparentMotion(fixture.body, new Date(fixture.utc));
+    assert.equal(result.status, fixture.status, `${fixture.body} motion status at ${fixture.utc}`);
+    assert.ok(
+      Math.abs(result.dailyMotionDegrees - fixture.expected) <= 0.05,
+      `${fixture.body} daily motion mismatch at ${fixture.utc}: ${result.dailyMotionDegrees} vs ${fixture.expected}`,
+    );
+  }
+});
+
+test("apparent motion reports direct Mercury motion outside the retrograde interval", () => {
+  const result = calculateApparentMotion("mercury", new Date("2024-03-01T00:00:00.000Z"));
+  assert.equal(result.status, "direct");
+  assert.ok(result.dailyMotionDegrees > 0);
+});
