@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Inject, Post, Req, UseGuards } from "@nestjs/common";
 import { CustomerAuthGuard } from "../auth/customer-auth.guard";
 import { BirthKundliService } from "./birth-kundli.service";
 import { CustomerKundliPreviewDto, CustomerKundliPreviewValidationPipe } from "./customer-kundli-preview.dto";
@@ -6,7 +6,7 @@ import { CustomerKundliPreviewDto, CustomerKundliPreviewValidationPipe } from ".
 @Controller("kundli")
 @UseGuards(CustomerAuthGuard)
 export class CustomerKundliController {
-  constructor(private readonly kundli: BirthKundliService) {}
+  constructor(@Inject(BirthKundliService) private readonly kundli: BirthKundliService) {}
 
   @Post("preview")
   preview(
