@@ -5,6 +5,7 @@
  */
 export const VIMSHOTTARI_ANTARDASHA_ALGORITHM = "vimshottari-antardasha-proportional-120y-v1";
 export const VIMSHOTTARI_ANTARDASHA_RELEASE_STATUS = "research_only" as const;
+import { DEFAULT_VIMSHOTTARI_YEAR_LENGTH_DAYS, resolveVimshottariYearLengthDays } from "./vimshottari-conventions";
 const DAY_MS = 86400000;
 const DASHA_YEARS = [
   { lord: "Ketu", years: 7 },
@@ -26,6 +27,7 @@ export interface VimshottariAntardashaInput {
   mahadashaEndUtc: string;
   clipStartUtc?: string;
   clipEndUtc?: string;
+  yearLengthDays?: number;
 }
 
 export interface VimshottariAntardashaPeriod {
@@ -66,18 +68,19 @@ export function calculateVimshottariAntardashaPreview(
   const clipEnd = input.clipEndUtc ? parseUtc(input.clipEndUtc, "Clip end") : mdEnd;
   if (clipEnd <= clipStart) throw new RangeError("Clip end must be after clip start.");
 
+  const yearLengthDays = resolveVimshottariYearLengthDays(input.yearLengthDays);
   const md = DASHA_YEARS[mdIndex];
-  const expectedDays = md.years * 365.25;
+  const expectedDays = md.years * yearLengthDays;
   const actualDays = (mdEnd - mdStart) / DAY_MS;
   if (Math.abs(actualDays - expectedDays) > 0.00002) {
-    throw new RangeError("Mahadasha interval must match its declared 365.25-day year convention.");
+    throw new RangeError("Mahadasha interval must match its selected yearLengthDays convention.");
   }
 
   const periods: VimshottariAntardashaPeriod[] = [];
   let cursor = mdStart;
   for (let offset = 0; offset < DASHA_YEARS.length; offset++) {
     const subLord = DASHA_YEARS[(mdIndex + offset) % DASHA_YEARS.length];
-    const fullDurationDays = md.years * subLord.years / 120 * 365.25;
+    const fullDurationDays = md.years * subLord.years / 120 * yearLengthDays;
     const next = offset === DASHA_YEARS.length - 1 ? mdEnd : cursor + fullDurationDays * DAY_MS;
     const visibleStart = Math.max(cursor, clipStart);
     const visibleEnd = Math.min(next, clipEnd);
@@ -99,10 +102,11 @@ export function calculateVimshottariAntardashaPreview(
     algorithm: VIMSHOTTARI_ANTARDASHA_ALGORITHM,
     mahadashaLord: md.lord,
     periods,
+    yearLengthDays,
     limitations: [
       "Research-only Antardasha date arithmetic; no customer-facing prediction is enabled.",
       "Requires the full theoretical Mahadasha start and end; a birth-clipped balance is insufficient.",
-      "Uses 365.25 days per year and proportional 120-year Vimshottari fractions.",
+      `Uses ${yearLengthDays} days per year and proportional 120-year Vimshottari fractions.`,
       "No Pratyantardasha or lower sub-periods, interpretation, or remedial rules are implemented.",
       "Traditional calendar and regional conventions require independent validation.",
     ],
