@@ -12,7 +12,7 @@ export interface ApparentMotion {
 
 const STATION_THRESHOLD=0.0001;
 
-function signedAngularDifference(after:number,before:number):number {
+export function classifyApparentMotion(dailyMotionDegrees:number):ApparentMotionStatus {\n  if(!Number.isFinite(dailyMotionDegrees))throw new TypeError("Daily motion must be finite.");\n  return Math.abs(dailyMotionDegrees)<=STATION_THRESHOLD\n    ?"stationary":dailyMotionDegrees<0?"retrograde":"direct";\n}\n\nfunction signedAngularDifference(after:number,before:number):number {
   return ((after-before+540)%360)-180;
 }
 
