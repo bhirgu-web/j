@@ -139,8 +139,12 @@ export function calculateVimshottariPranaForSookshma(
     antardashaLord: VimshottariLord;
     pratyantardashaLord: VimshottariLord;
     sookshmaLord: VimshottariLord;
+    /** Visible interval; retained for context, never used as Prana's parent span. */
     startUtc: string;
     endUtc: string;
+    /** Complete un-clipped Sookshma interval from the timeline generator. */
+    theoreticalStartUtc: string;
+    theoreticalEndUtc: string;
   },
   clipping?: { clipStartUtc?: string; clipEndUtc?: string },
 ) {
@@ -150,8 +154,8 @@ export function calculateVimshottariPranaForSookshma(
     antardashaLord: period.antardashaLord,
     pratyantardashaLord: period.pratyantardashaLord,
     sookshmaLord: period.sookshmaLord,
-    sookshmaStartUtc: period.startUtc,
-    sookshmaEndUtc: period.endUtc,
+    sookshmaStartUtc: period.theoreticalStartUtc,
+    sookshmaEndUtc: period.theoreticalEndUtc,
     ...clipping,
   });
 }
