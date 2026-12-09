@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculateVimshottariSookshmaPreview } from "./vimshottari-sookshma";
+import { calculateVimshottariPranaForSookshma, calculateVimshottariPranaPreview } from "./vimshottari-prana";
 
 const start = "2000-01-01T00:00:00.000Z";
 const days = (value: number) => new Date(Date.parse(start) + value * 86400000).toISOString();
@@ -77,4 +78,34 @@ test("rejects invalid Mahadasha and clipping timestamps", () => {
     clipStartUtc: days(5),
     clipEndUtc: days(5),
   }), /Clip end/);
+});
+
+test("birth-clipped Sookshma retains its full parent span for Prana subdivision", () => {
+  const clipStart = days(100);
+  const clipEnd = days(500);
+  const result = calculateVimshottariSookshmaPreview({
+    mahadashaLord: "Ketu",
+    mahadashaStartUtc: start,
+    mahadashaEndUtc: days(7 * 365.25),
+    clipStartUtc: clipStart,
+    clipEndUtc: clipEnd,
+  });
+  const visible = result.periods[0];
+  assert.equal(visible.startUtc, clipStart);
+  assert.ok(Date.parse(visible.theoreticalStartUtc) < Date.parse(visible.startUtc));
+  const viaAdapter = calculateVimshottariPranaForSookshma(visible, {
+    clipStartUtc: visible.startUtc,
+    clipEndUtc: visible.endUtc,
+  });
+  const direct = calculateVimshottariPranaPreview({
+    mahadashaLord: visible.mahadashaLord,
+    antardashaLord: visible.antardashaLord,
+    pratyantardashaLord: visible.pratyantardashaLord,
+    sookshmaLord: visible.sookshmaLord,
+    sookshmaStartUtc: visible.theoreticalStartUtc,
+    sookshmaEndUtc: visible.theoreticalEndUtc,
+    clipStartUtc: visible.startUtc,
+    clipEndUtc: visible.endUtc,
+  });
+  assert.deepEqual(viaAdapter.periods, direct.periods);
 });
