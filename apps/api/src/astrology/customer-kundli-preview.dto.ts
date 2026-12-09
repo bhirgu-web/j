@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, PipeTransform } from "@nestjs/common";
 
-export class CustomerKundliPreviewDto {
+export interface CustomerKundliPreviewDto {
   birthPlaceId!: string;
   localDate!: string;
   localTime!: string;
