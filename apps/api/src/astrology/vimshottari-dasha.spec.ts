@@ -166,3 +166,66 @@ test("keeps birth balance and the next Mahadasha boundary consistent for every y
     assert.equal(result.periods[1].lord, "Saturn");
   }
 });
+
+
+test("calculates Pada quarter progress and birth balance across all 108 Nakshatra Padas", () => {
+  const padaSpan = nakshatraSpan / 4;
+  const yearLengthDays = 365.25;
+  const lords = [
+    { lord: "Ketu", years: 7 }, { lord: "Venus", years: 20 },
+    { lord: "Sun", years: 6 }, { lord: "Moon", years: 10 },
+    { lord: "Mars", years: 7 }, { lord: "Rahu", years: 18 },
+    { lord: "Jupiter", years: 16 }, { lord: "Saturn", years: 19 },
+    { lord: "Mercury", years: 17 },
+  ] as const;
+
+  for (let nakshatra = 0; nakshatra < 27; nakshatra++) {
+    for (let pada = 0; pada < 4; pada++) {
+      const longitude = nakshatra * nakshatraSpan + pada * padaSpan;
+      const result = calculateVimshottariMahadashaPreview({
+        birthUtc,
+        siderealMoonLongitudeDegrees: longitude,
+        yearLengthDays,
+      });
+      const expectedLord = lords[nakshatra % 9];
+      const expectedProgress = pada / 4;
+      const expectedBalance = expectedLord.years * yearLengthDays * (1 - expectedProgress);
+
+      assert.equal(result.nakshatraIndex, nakshatra + 1);
+      assert.equal(result.startingLord, expectedLord.lord);
+      assert.ok(Math.abs(result.nakshatraProgress - expectedProgress) < 1e-12);
+      assert.ok(Math.abs(result.balanceAtBirthDays - expectedBalance) < 1e-7);
+      assert.ok(Math.abs(result.periods[0].durationDays - expectedBalance) < 1e-7);
+      assert.equal(result.periods[0].startUtc, birthUtc);
+    }
+  }
+});
+
+test("keeps Pada transition probes on the correct side of each quarter boundary", () => {
+  const epsilon = 1e-8;
+  for (let nakshatra = 0; nakshatra < 27; nakshatra++) {
+    for (let padaBoundary = 1; padaBoundary < 4; padaBoundary++) {
+      const boundary = nakshatra * nakshatraSpan + padaBoundary * (nakshatraSpan / 4);
+      const before = calculateVimshottariMahadashaPreview({
+        birthUtc,
+        siderealMoonLongitudeDegrees: boundary - epsilon,
+      });
+      const exact = calculateVimshottariMahadashaPreview({
+        birthUtc,
+        siderealMoonLongitudeDegrees: boundary,
+      });
+      const after = calculateVimshottariMahadashaPreview({
+        birthUtc,
+        siderealMoonLongitudeDegrees: boundary + epsilon,
+      });
+      assert.equal(before.nakshatraIndex, nakshatra + 1);
+      assert.equal(exact.nakshatraIndex, nakshatra + 1);
+      assert.equal(after.nakshatraIndex, nakshatra + 1);
+      assert.ok(before.nakshatraProgress < padaBoundary / 4);
+      assert.ok(Math.abs(exact.nakshatraProgress - padaBoundary / 4) < 1e-12);
+      assert.ok(after.nakshatraProgress > padaBoundary / 4);
+      assert.equal(before.startingLord, exact.startingLord);
+      assert.equal(after.startingLord, exact.startingLord);
+    }
+  }
+});
