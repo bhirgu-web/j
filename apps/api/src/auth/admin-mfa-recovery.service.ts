@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
-import { PublicUser } from "./auth.service";
+import type { PublicUser } from "./auth.service";
 import { hasRecentAdminMfa } from "./roles.guard";
 
 type RecoveryRequestRow = {
@@ -123,8 +123,8 @@ export class AdminMfaRecoveryService {
       );
       const request = locked.rows[0];
       if (!request) throw new NotFoundException("Recovery request not found.");
-      if (request.requested_by === user.id) {
-        throw new ForbiddenException("The requesting Super Admin cannot approve or reject the same request.");
+      if (request.requested_by === user.id || request.target_user_id === user.id) {
+        throw new ForbiddenException("The requester and target administrator cannot approve or reject this recovery.");
       }
       if (request.status !== "pending") throw new ConflictException("Recovery request has already been decided.");
       if (request.expires_at.getTime() <= Date.now()) {
