@@ -57,28 +57,29 @@ test("real HTTP preview route enforces customer auth and strict body validation"
 
   const calls: Array<{ userId: string; input: unknown }> = [];
   class HttpTestModule {}
+  const { AuthService } = await import("../auth/auth.service");
+  const authServiceMock = {
+    async authenticate(token: string) {
+      if (token !== "test-customer-token") {
+        throw new UnauthorizedException("Invalid session.");
+      }
+      return {
+        id: "authenticated-http-user",
+        session_audience: "customer",
+        roles: ["customer"],
+      };
+    },
+  };
+
   Module({
     controllers: [CustomerKundliController],
     providers: [
+      { provide: AuthService, useValue: authServiceMock },
       {
-        provide: (await import("../auth/auth.service")).AuthService,
-        useValue: {
-          async authenticate(token: string) {
-            if (token !== "test-customer-token") {
-              throw new UnauthorizedException("Invalid session.");
-            }
-            return {
-              id: "authenticated-http-user",
-              session_audience: "customer",
-              roles: ["customer"],
-            };
-          },
-        },
-      },
-      {
+        // Construct the real guard with its mock dependency explicitly. This HTTP
+        // integration test must not rely on emitted constructor type metadata.
         provide: CustomerAuthGuard,
-        useFactory: (auth: import("../auth/auth.service").AuthService) => new CustomerAuthGuard(auth),
-        inject: [(await import("../auth/auth.service")).AuthService],
+        useValue: new CustomerAuthGuard(authServiceMock as never),
       },
       {
         provide: BirthKundliService,
