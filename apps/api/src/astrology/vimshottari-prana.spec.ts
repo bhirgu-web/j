@@ -48,3 +48,22 @@ test("rejects invalid Sookshma boundaries and lords", () => {
     sookshmaLord: "Invalid" as never,
   }));
 });
+
+test("adapts a generated Sookshma record without callers remapping its fields", async () => {
+  const { calculateVimshottariPranaForSookshma } = await import("./vimshottari-prana");
+  const result = calculateVimshottariPranaForSookshma({
+    mahadashaLord: "Ketu",
+    antardashaLord: "Venus",
+    pratyantardashaLord: "Sun",
+    sookshmaLord: "Moon",
+    startUtc: input.sookshmaStartUtc,
+    endUtc: input.sookshmaEndUtc,
+  });
+  assert.equal(result.periods.length, 9);
+  assert.ok(result.periods.every((period) =>
+    period.mahadashaLord === "Ketu" &&
+    period.antardashaLord === "Venus" &&
+    period.pratyantardashaLord === "Sun" &&
+    period.sookshmaLord === "Moon"
+  ));
+});
