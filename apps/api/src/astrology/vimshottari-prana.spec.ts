@@ -90,3 +90,25 @@ test("uses theoretical Sookshma boundaries when the visible interval is birth-cl
   assert.equal(result.periods[0].startUtc, "2024-01-04T00:00:00.000Z");
   assert.equal(result.periods[0].pranaLord, "Mars");
 });
+
+test("defaults adapter output to the Sookshma record's visible interval", () => {
+  const period = {
+    mahadashaLord: "Ketu" as const,
+    antardashaLord: "Venus" as const,
+    pratyantardashaLord: "Sun" as const,
+    sookshmaLord: "Moon" as const,
+    startUtc: "2024-01-04T00:00:00.000Z",
+    endUtc: "2024-01-06T20:00:00.000Z",
+    theoreticalStartUtc: input.sookshmaStartUtc,
+    theoreticalEndUtc: input.sookshmaEndUtc,
+  };
+  const result = calculateVimshottariPranaForSookshma(period);
+  const expected = calculateVimshottariPranaPreview({
+    ...input,
+    clipStartUtc: period.startUtc,
+    clipEndUtc: period.endUtc,
+  });
+  assert.deepEqual(result.periods, expected.periods);
+  assert.equal(result.periods[0].startUtc, period.startUtc);
+  assert.equal(result.periods[result.periods.length - 1].endUtc, period.endUtc);
+});
