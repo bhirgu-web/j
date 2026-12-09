@@ -169,9 +169,16 @@ test("dual-approval MFA recovery deletes credentials and revokes sessions atomic
     assert.equal(sessions.rows[0].mfa_method, null);
 
     const audit = await pool.query(
-      "SELECT count(*)::int AS count FROM audit_logs WHERE action IN ('admin.mfa.recovery_requested', 'admin.mfa.recovery_approved')",
+      "SELECT action, actor_user_id, target_user_id FROM audit_logs WHERE action IN ('admin.mfa.recovery_requested', 'admin.mfa.recovery_approved') ORDER BY action",
     );
-    assert.equal(audit.rows[0].count, 2);
+    assert.equal(audit.rows.length, 2);
+    assert.deepEqual(
+      audit.rows.map((row) => [row.action, row.actor_user_id, row.target_user_id]),
+      [
+        ["admin.mfa.recovery_approved", ids.approver, ids.target],
+        ["admin.mfa.recovery_requested", ids.requester, ids.target],
+      ],
+    );
   } finally {
     await pool.end();
     await adminPool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
