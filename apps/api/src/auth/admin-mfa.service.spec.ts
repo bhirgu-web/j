@@ -80,7 +80,8 @@ test("MFA key rotation fails closed before writing when an old key is missing", 
       () => service.rotateEncryptionKeys(superAdmin),
       (error: unknown) => error instanceof HttpException && error.getStatus() === 503,
     );
-    assert.equal(writes, 0);\n    assert.ok(statements.some((sql) => sql.includes("FOR UPDATE")));
+    assert.equal(writes, 0);
+    assert.ok(statements.some((sql) => sql.includes("FOR UPDATE")));
   } finally {
     restoreEnv("ADMIN_MFA_ENCRYPTION_KEY", previousKey);
     restoreEnv("ADMIN_MFA_ENCRYPTION_KEYS", previousKeyring);
