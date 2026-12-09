@@ -79,6 +79,8 @@ test("uses theoretical Sookshma boundaries when the visible interval is birth-cl
     endUtc: input.sookshmaEndUtc,
     theoreticalStartUtc: input.sookshmaStartUtc,
     theoreticalEndUtc: input.sookshmaEndUtc,
+  }, {
+    clipStartUtc: "2024-01-04T00:00:00.000Z",
   });
   const expected = calculateVimshottariPranaPreview({
     ...input,
