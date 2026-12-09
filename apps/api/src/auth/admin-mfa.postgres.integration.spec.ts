@@ -37,7 +37,10 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
   });
   const previousKey = process.env.ADMIN_MFA_ENCRYPTION_KEY;
   const previousVersion = process.env.ADMIN_MFA_KEY_VERSION;
-  process.env.ADMIN_MFA_ENCRYPTION_KEY = randomBytes(32).toString("hex");
+  const previousKeyring = process.env.ADMIN_MFA_ENCRYPTION_KEYS;
+  const keyV1 = randomBytes(32).toString("hex");
+  process.env.ADMIN_MFA_ENCRYPTION_KEYS = "";
+  process.env.ADMIN_MFA_ENCRYPTION_KEY = keyV1;
   process.env.ADMIN_MFA_KEY_VERSION = "integration-test-v1";
 
   try {
@@ -79,7 +82,7 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
       email: "admin@example.test",
       status: "active",
       emailVerified: true,
-      roles: ["admin"],
+      roles: ["admin", "super_admin"],
     };
     await pool.query("INSERT INTO users (id, email, status) VALUES ($1, $2, 'active')", [userId, user.email]);
 
@@ -114,6 +117,23 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
     );
     assert.ok(credential.rows[0].confirmed_at);
     assert.ok(Number(credential.rows[0].last_totp_counter) >= 0);
+
+    const keyV2 = randomBytes(32).toString("hex");
+    process.env.ADMIN_MFA_ENCRYPTION_KEYS = JSON.stringify({
+      "integration-test-v1": keyV1,
+      "integration-test-v2": keyV2,
+    });
+    process.env.ADMIN_MFA_KEY_VERSION = "integration-test-v2";
+    const rotation = await service.rotateEncryptionKeys({
+      ...user,
+      adminMfaVerifiedAt: new Date().toISOString(),
+    });
+    assert.equal(rotation.rotatedCredentials, 1);
+    const rotatedCredential = await pool.query(
+      "SELECT encryption_key_version FROM admin_mfa_credentials WHERE user_id = $1",
+      [userId],
+    );
+    assert.equal(rotatedCredential.rows[0].encryption_key_version, "integration-test-v2");
 
     const replaySession = await makeSession();
     await assert.rejects(
@@ -167,6 +187,8 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
     else process.env.ADMIN_MFA_ENCRYPTION_KEY = previousKey;
     if (previousVersion === undefined) delete process.env.ADMIN_MFA_KEY_VERSION;
     else process.env.ADMIN_MFA_KEY_VERSION = previousVersion;
+    if (previousKeyring === undefined) delete process.env.ADMIN_MFA_ENCRYPTION_KEYS;
+    else process.env.ADMIN_MFA_ENCRYPTION_KEYS = previousKeyring;
     await pool.end();
     await adminPool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     await adminPool.end();
