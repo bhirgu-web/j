@@ -59,6 +59,10 @@ test("rejects invalid dates, coordinates, elevations and IANA timezones", () => 
     localDate: "2024-04-08", timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
     heightAboveGroundMeters: -1,
   }), /Height above ground/);
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-04-08", timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
+    elevationMeters: 0, heightAboveGroundMeters: 1500,
+  }), /local ground below -500 metres/);
 });
 
 
@@ -85,6 +89,7 @@ test("accounts for observer elevation when calculating sunrise", () => {
     timeZone: "Asia/Kolkata",
     latitude: 26.9124,
     longitude: 75.7873,
+    elevationMeters: 1500,
     heightAboveGroundMeters: 1500,
   });
   assert.ok(seaLevel);
