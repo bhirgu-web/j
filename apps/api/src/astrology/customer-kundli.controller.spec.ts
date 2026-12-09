@@ -49,3 +49,81 @@ test("preview forwards only place reference and local birth date/time, not clien
   });
   assert.equal((result as { kundli: { releaseStatus: string } }).kundli.releaseStatus, "research_only");
 });
+
+test("real HTTP preview route enforces customer auth and strict body validation", async () => {
+  const { Module, UnauthorizedException } = await import("@nestjs/common");
+  const { NestFactory } = await import("@nestjs/core");
+  const { BirthKundliService } = await import("./birth-kundli.service");
+
+  const calls: Array<{ userId: string; input: unknown }> = [];
+  class HttpTestModule {}
+  Module({
+    controllers: [CustomerKundliController],
+    providers: [
+      {
+        provide: CustomerAuthGuard,
+        useValue: {
+          canActivate(context: { switchToHttp(): { getRequest(): { headers: { authorization?: string }; customerUser?: { id: string } } } }) {
+            const request = context.switchToHttp().getRequest();
+            if (request.headers.authorization !== "Bearer test-customer-token") {
+              throw new UnauthorizedException("Customer session required.");
+            }
+            request.customerUser = { id: "authenticated-http-user" };
+            return true;
+          },
+        },
+      },
+      {
+        provide: BirthKundliService,
+        useValue: {
+          async calculate(userId: string, input: unknown) {
+            calls.push({ userId, input });
+            return { releaseStatus: "research_only" };
+          },
+        },
+      },
+    ],
+  })(HttpTestModule);
+
+  const app = await NestFactory.create(HttpTestModule, { logger: false });
+  app.setGlobalPrefix("api/v1");
+  await app.listen(0, "127.0.0.1");
+  try {
+    const address = app.getHttpServer().address();
+    assert.ok(address && typeof address === "object");
+    const endpoint = `http://127.0.0.1:${address.port}/api/v1/kundli/preview`;
+    const validBody = {
+      birthPlaceId: "00000000-0000-4000-8000-000000000001",
+      localDate: "1990-05-20",
+      localTime: "14:35",
+    };
+
+    const unauthenticated = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(validBody),
+    });
+    assert.equal(unauthenticated.status, 401);
+
+    const invalidBody = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-customer-token" },
+      body: JSON.stringify({ ...validBody, userId: "attacker-user", latitude: 0, timeZone: "Etc/UTC" }),
+    });
+    assert.equal(invalidBody.status, 400);
+    assert.equal(calls.length, 0);
+
+    const accepted = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-customer-token" },
+      body: JSON.stringify(validBody),
+    });
+    assert.equal(accepted.status, 201);
+    assert.deepEqual(calls, [{
+      userId: "authenticated-http-user",
+      input: validBody,
+    }]);
+  } finally {
+    await app.close();
+  }
+});
