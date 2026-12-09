@@ -47,6 +47,7 @@ export interface VimshottariPranaPeriod {
   endUtc: string;
   fullDurationDays: number;
   visibleDurationDays: number;
+  yearLengthDays: number;
 }
 
 function parseUtc(value: string, field: string): number {
@@ -117,6 +118,7 @@ export function calculateVimshottariPranaPreview(
         endUtc: new Date(visibleEnd).toISOString(),
         fullDurationDays,
         visibleDurationDays: (visibleEnd - visibleStart) / DAY_MS,
+        yearLengthDays,
       });
     }
     cursor = next;
