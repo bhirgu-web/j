@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
-import { Pool, PoolClient, QueryResult, QueryResultRow } from "pg";
+import { Pool, type PoolClient, QueryResult, QueryResultRow } from "pg";
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
