@@ -27,7 +27,7 @@ test("rejects pending or missing location verification", () => {
 });
 
 test("rejects a bare place name and incomplete hierarchy", () => {
-  assert.throws(() => validateBirthDetails({ localDate: "1990-05-20", localTime: "14:35", resolvedLocation: { localityName: "Jaipur" }, locationVerificationStatus: "verified" }), /Tehsil\/sub-district/);
+  assert.throws(() => validateBirthDetails({ localDate: "1990-05-20", localTime: "14:35", resolvedLocation: { localityName: "Jaipur" }, locationVerificationStatus: "verified" }), /Indian birth locations require exactly one tehsil/);
   assert.throws(() => validateBirthDetails({ localDate: "1990-05-20", localTime: "14:35", locationVerificationStatus: "verified" }), /full administrative hierarchy/);
 });
 
