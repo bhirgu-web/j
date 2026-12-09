@@ -35,6 +35,8 @@ export interface VimshottariAntardashaPeriod {
   antardashaLord: VimshottariLord;
   startUtc: string;
   endUtc: string;
+  theoreticalStartUtc: string;
+  theoreticalEndUtc: string;
   fullDurationDays: number;
   visibleDurationDays: number;
   yearLengthDays: number;
@@ -92,6 +94,8 @@ export function calculateVimshottariAntardashaPreview(
         antardashaLord: subLord.lord,
         startUtc: new Date(visibleStart).toISOString(),
         endUtc: new Date(visibleEnd).toISOString(),
+        theoreticalStartUtc: new Date(cursor).toISOString(),
+        theoreticalEndUtc: new Date(next).toISOString(),
         fullDurationDays,
         visibleDurationDays: (visibleEnd - visibleStart) / DAY_MS,
         yearLengthDays,
