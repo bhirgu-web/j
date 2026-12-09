@@ -15,6 +15,7 @@ import { RolesGuard } from "../auth/roles.guard";
 import { Roles } from "../auth/roles.decorator";
 import type { PublicUser } from "../auth/auth.service";
 import { PanditReviewService } from "./pandit-review.service";
+import { isTrustedAuthOrigin } from "../auth/auth-origin";
 
 type AuthenticatedRequest = Request & { user?: PublicUser };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -24,6 +25,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 @Roles("reviewer", "admin", "super_admin")
 export class PanditReviewController {
   constructor(private readonly reviews: PanditReviewService) {}
+
+  private assertTrustedOrigin(request: Request) {
+    const configured = (process.env.WEB_ORIGIN ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+    if (!isTrustedAuthOrigin(request.headers.origin, configured, process.env.NODE_ENV)) {
+      throw new BadRequestException("Request origin is not allowed.");
+    }
+  }
 
   private reviewerId(request: AuthenticatedRequest): string {
     if (!request.user) throw new NotFoundException("Authenticated reviewer not found.");
@@ -47,6 +55,7 @@ export class PanditReviewController {
     @Param("profileId") profileId: string,
     @Req() request: AuthenticatedRequest,
   ) {
+    this.assertTrustedOrigin(request);
     this.validateProfileId(profileId);
     return this.reviews.approve(profileId, this.reviewerId(request));
   }
@@ -57,6 +66,7 @@ export class PanditReviewController {
     @Body() body: Record<string, unknown>,
     @Req() request: AuthenticatedRequest,
   ) {
+    this.assertTrustedOrigin(request);
     this.validateProfileId(profileId);
     if (typeof body.reason !== "string") {
       throw new BadRequestException("A rejection reason is required.");
