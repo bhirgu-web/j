@@ -11,7 +11,7 @@ export class CustomerKundliController {
   @Post("preview")
   preview(
     @Req() request: { customerUser: { id: string } },
-    @Body(CustomerKundliPreviewValidationPipe) body: CustomerKundliPreviewDto,
+    @Body(new CustomerKundliPreviewValidationPipe()) body: CustomerKundliPreviewDto,
   ) {
     // The authenticated customer identity comes only from CustomerAuthGuard.
     // This research preview is deliberately not persisted as a customer record.
