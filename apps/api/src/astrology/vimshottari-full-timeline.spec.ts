@@ -180,3 +180,61 @@ test("preserves complete nested duration partitions for every supported year con
     }
   }
 });
+
+
+const VIMSHOTTARI_LORDS = [
+  "Ketu", "Venus", "Sun", "Moon", "Mars",
+  "Rahu", "Jupiter", "Saturn", "Mercury",
+] as const;
+
+function expectedLordCycle(startLord: string): string[] {
+  const start = VIMSHOTTARI_LORDS.indexOf(startLord as (typeof VIMSHOTTARI_LORDS)[number]);
+  assert.notEqual(start, -1, `Unknown Vimshottari lord: ${startLord}`);
+  return Array.from(
+    { length: VIMSHOTTARI_LORDS.length },
+    (_, offset) => VIMSHOTTARI_LORDS[(start + offset) % VIMSHOTTARI_LORDS.length],
+  );
+}
+
+test("preserves the cyclic Vimshottari lord order at every nested level", () => {
+  const result = calculateVimshottariFullTimeline({
+    birthUtc,
+    siderealMoonLongitudeDegrees: 0,
+  });
+
+  assert.deepEqual(
+    result.periods.map((item) => item.mahadasha.lord),
+    expectedLordCycle(result.startingLord),
+  );
+
+  for (const item of result.periods) {
+    const mdLord = item.mahadasha.lord;
+    const expectedAntardasha = expectedLordCycle(mdLord);
+    assert.deepEqual(
+      item.antardashaPeriods.map((period) => period.antardashaLord),
+      expectedAntardasha,
+    );
+
+    for (const adLord of expectedAntardasha) {
+      const pratyantardashas = item.pratyantardashaPeriods.filter(
+        (period) => period.antardashaLord === adLord,
+      );
+      assert.deepEqual(
+        pratyantardashas.map((period) => period.pratyantardashaLord),
+        expectedLordCycle(adLord),
+      );
+
+      for (const pdLord of expectedLordCycle(adLord)) {
+        const sookshmas = item.sookshmaPeriods.filter(
+          (period) =>
+            period.antardashaLord === adLord &&
+            period.pratyantardashaLord === pdLord,
+        );
+        assert.deepEqual(
+          sookshmas.map((period) => period.sookshmaLord),
+          expectedLordCycle(pdLord),
+        );
+      }
+    }
+  }
+});
