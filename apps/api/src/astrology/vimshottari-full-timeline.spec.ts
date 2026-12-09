@@ -54,6 +54,26 @@ test("builds all nine complete Mahadashas and every nested Vimshottari level", (
         }
       }
     }
+
+    for (const child of item.pratyantardashaPeriods) {
+      const parent = item.antardashaPeriods.find(
+        (period) => period.antardashaLord === child.antardashaLord,
+      );
+      assert.ok(parent, "Every Pratyantardasha must map to an Antardasha.");
+      assert.ok(Date.parse(child.theoreticalStartUtc) >= Date.parse(parent.theoreticalStartUtc));
+      assert.ok(Date.parse(child.theoreticalEndUtc) <= Date.parse(parent.theoreticalEndUtc));
+    }
+
+    for (const child of item.sookshmaPeriods) {
+      const parent = item.pratyantardashaPeriods.find(
+        (period) =>
+          period.antardashaLord === child.antardashaLord &&
+          period.pratyantardashaLord === child.pratyantardashaLord,
+      );
+      assert.ok(parent, "Every Sookshma period must map to a Pratyantardasha.");
+      assert.ok(Date.parse(child.theoreticalStartUtc) >= Date.parse(parent.theoreticalStartUtc));
+      assert.ok(Date.parse(child.theoreticalEndUtc) <= Date.parse(parent.theoreticalEndUtc));
+    }
   }
 
   for (let index = 1; index < result.periods.length; index++) {
