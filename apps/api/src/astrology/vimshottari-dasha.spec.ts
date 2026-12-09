@@ -75,6 +75,35 @@ test("Mahadasha periods are contiguous and use the declared 365.25-day year", ()
   assert.ok(result.limitations.some((item) => item.includes("Antardasha")));
 });
 
+
+test("exposes full theoretical boundaries while clipping the first period at birth", () => {
+  const result = calculateVimshottariMahadashaPreview({
+    birthUtc,
+    siderealMoonLongitudeDegrees: nakshatraSpan / 2,
+  });
+  const first = result.periods[0];
+  const theoreticalDays =
+    (new Date(first.theoreticalEndUtc).getTime() -
+      new Date(first.theoreticalStartUtc).getTime()) / 86400000;
+
+  assert.equal(first.startUtc, birthUtc);
+  assert.equal(first.theoreticalEndUtc, first.endUtc);
+  assert.ok(new Date(first.theoreticalStartUtc) < new Date(birthUtc));
+  assert.ok(Math.abs(theoreticalDays - first.fullYears * 365.25) < 1e-5);
+  assert.ok(Math.abs(first.elapsedBeforeBirthDays - 3.5 * 365.25) < 1e-5);
+  assert.ok(Math.abs(first.durationDays - result.balanceAtBirthDays) < 1e-5);
+
+  for (const period of result.periods.slice(1)) {
+    const fullDays =
+      (new Date(period.theoreticalEndUtc).getTime() -
+        new Date(period.theoreticalStartUtc).getTime()) / 86400000;
+    assert.equal(period.startUtc, period.theoreticalStartUtc);
+    assert.equal(period.endUtc, period.theoreticalEndUtc);
+    assert.equal(period.elapsedBeforeBirthDays, 0);
+    assert.ok(Math.abs(fullDays - period.fullYears * 365.25) < 1e-5);
+  }
+});
+
 test("rejects invalid birth timestamps and Moon longitudes", () => {
   assert.throws(() => calculateVimshottariMahadashaPreview({
     birthUtc: "not-a-date",
