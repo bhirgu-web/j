@@ -12,7 +12,13 @@ test("calculates a local Jaipur sunrise and returns UTC plus local wall time", (
   assert.ok(result);
   assert.equal(result.localDate, "2024-04-08");
   assert.equal(result.timeZone, "Asia/Kolkata");
-  assert.match(result.utcInstant, /^2024-04-08T00:/);
+  // Independent NOAA Meeus sunrise-equation reference for these coordinates:
+  // approximately 06:10 IST (00:40 UTC); allow 2 minutes for equation/model differences.
+  const expectedUtcMs = Date.parse("2024-04-08T00:40:00.000Z");
+  assert.ok(
+    Math.abs(Date.parse(result.utcInstant) - expectedUtcMs) <= 2 * 60_000,
+    `sunrise ${result.utcInstant} should be within 2 minutes of the NOAA reference`,
+  );
   assert.match(result.localTime, /^06:/);
   assert.equal(result.algorithm, "astronomy-engine-search-rise-set-v1");
   assert.equal(result.convention, "apparent_sun_upper_limb_with_standard_refraction");
