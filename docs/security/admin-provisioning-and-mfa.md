@@ -93,3 +93,16 @@ A PostgreSQL integration test creates a unique temporary schema in the database 
 - Complete independent security review before granting production admin/super_admin roles.
 
 No database migration has been run against a project database, no privileged account has been provisioned, and no production deployment has occurred.
+
+
+## Lost-device MFA recovery (dual approval)
+
+Administrator MFA reset is an exceptional, two-person operation. A Super Admin with fresh MFA (within ten minutes) creates a request for a different active administrator, with a 20–500 character reason. A second Super Admin with fresh MFA must approve or reject it; the requester cannot decide their own request. Requests expire after 30 minutes, and only one pending request is allowed per target account.
+
+Routes (all require an authenticated Super Admin session with fresh MFA and a trusted same-origin request for mutations):
+- `GET /api/v1/admin/mfa/recovery-requests/pending`
+- `POST /api/v1/admin/mfa/recovery-requests/:userId/request` with `{ "reason": "..." }`
+- `POST /api/v1/admin/mfa/recovery-requests/:requestId/approve`
+- `POST /api/v1/admin/mfa/recovery-requests/:requestId/reject` with `{ "reason": "..." }`
+
+Approval deletes the target's MFA credential (recovery-code hashes cascade with it), revokes every active target session and clears session MFA assurance. The administrator must sign in again and enroll a new authenticator. The approval, request and rejection actions are audited. The requester and approver are always distinct. Do not use database-side manual deletes as a recovery procedure.
