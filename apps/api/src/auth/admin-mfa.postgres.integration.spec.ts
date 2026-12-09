@@ -141,14 +141,14 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
     process.env.ADMIN_MFA_KEY_VERSION = "integration-test-v2";
     // Force the audit insert to fail after UPDATE; transaction must roll back both.
     await pool.query(`
-      CREATE FUNCTION reject_mfa_rotation_audit() RETURNS trigger AS $
+      CREATE FUNCTION reject_mfa_rotation_audit() RETURNS trigger AS $func$
       BEGIN
         IF NEW.event_type = 'admin.mfa.encryption_keys_rotated' THEN
           RAISE EXCEPTION 'simulated audit storage failure';
         END IF;
         RETURN NEW;
       END;
-      $ LANGUAGE plpgsql;
+      $func$ LANGUAGE plpgsql;
       CREATE TRIGGER reject_mfa_rotation_audit
       BEFORE INSERT ON audit_logs
       FOR EACH ROW EXECUTE FUNCTION reject_mfa_rotation_audit();
