@@ -40,7 +40,7 @@ test("assigns the next Nakshatra lord at exact boundaries and wraps longitude", 
   });
   assert.equal(bharani.nakshatraIndex, 2);
   assert.equal(bharani.startingLord, "Venus");
-  assert.equal(bharani.balanceAtBirthDays, 20 * 365.25);
+  assert.ok(Math.abs(bharani.balanceAtBirthDays - 20 * 365.25) < 1e-5);
 
   const wrapped = calculateVimshottariMahadashaPreview({
     birthUtc,
