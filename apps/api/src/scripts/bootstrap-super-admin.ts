@@ -34,6 +34,12 @@ async function bootstrap() {
   }
 
   const connectionString = requiredEnv("DATABASE_URL");
+  const expectedDatabaseName = requiredEnv("KPF_EXPECTED_DATABASE_NAME");
+  const expectedDatabaseHost = requiredEnv("KPF_EXPECTED_DATABASE_HOST").toLowerCase();
+  const connectionUrl = new URL(connectionString);
+  if (connectionUrl.hostname.toLowerCase() !== expectedDatabaseHost) {
+    throw new Error("DATABASE_URL host does not match KPF_EXPECTED_DATABASE_HOST.");
+  }
   const email = requiredEnv("KPF_BOOTSTRAP_ADMIN_EMAIL").toLowerCase();
   const displayName = requiredEnv("KPF_BOOTSTRAP_ADMIN_DISPLAY_NAME");
   const password = requiredEnv("KPF_BOOTSTRAP_ADMIN_PASSWORD");
@@ -50,6 +56,17 @@ async function bootstrap() {
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["karma-phal-jyotish:first-super-admin"]);
+    const databaseIdentity = await client.query<{ database_name: string }>("SELECT current_database() AS database_name");
+    if (databaseIdentity.rows[0]?.database_name !== expectedDatabaseName) {
+      throw new Error("Connected database name does not match KPF_EXPECTED_DATABASE_NAME.");
+    }
+
+    const existingSuperAdmin = await client.query(
+      "SELECT 1 FROM user_roles JOIN roles ON roles.id = user_roles.role_id WHERE roles.code = 'super_admin' LIMIT 1",
+    );
+    if (existingSuperAdmin.rowCount) {
+      throw new Error("A Super Admin already exists. First-admin bootstrap is permanently disabled for this database.");
+    }
 
     const migrationRows = await client.query<{ name: string }>(
       "SELECT name FROM schema_migrations WHERE name = ANY($1::text[])",
