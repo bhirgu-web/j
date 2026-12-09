@@ -37,6 +37,7 @@ export interface VimshottariAntardashaPeriod {
   endUtc: string;
   fullDurationDays: number;
   visibleDurationDays: number;
+  yearLengthDays: number;
 }
 
 function parseUtc(value: string, field: string): number {
@@ -93,6 +94,7 @@ export function calculateVimshottariAntardashaPreview(
         endUtc: new Date(visibleEnd).toISOString(),
         fullDurationDays,
         visibleDurationDays: (visibleEnd - visibleStart) / DAY_MS,
+        yearLengthDays,
       });
     }
     cursor = next;
