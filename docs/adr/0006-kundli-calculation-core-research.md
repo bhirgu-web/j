@@ -89,3 +89,12 @@ Reference documentation:
 Tithi classification is now a separately testable function over the wrapped geocentric Moon-minus-Sun longitude. It divides the 0°–360° elongation circle into 30 equal 12° segments, labels the first 15 Shukla and the next 15 Krishna, and names the 15th tithi as Purnima or Amavasya as appropriate. Regression tests cover all 30 exact boundaries and values 1e-8° before/after each boundary, wraparound, and non-finite input.
 
 Three broad independent classification fixtures derive elongation from the previously recorded Swiss Ephemeris 2.10.03 Moshier apparent geocentric Sun/Moon longitudes: 1990-05-20 and J2000 classify as Krishna Ekadashi; 2024-04-08 classifies as Krishna Amavasya. These test the tithi classifier against independent Sun/Moon coordinates, not a full Panchang tithi-at-local-sunrise result. No local sunrise, civil-date assignment, tithi start/end time, karana, yoga, or regional Panchang convention is implemented here. Those remain separate milestones and the engine remains research-only.
+
+
+## Apparent direct / retrograde motion validation
+
+The apparent-motion helper estimates geocentric longitude speed with a symmetric finite difference over a one-day interval (samples at UTC instant ±12 hours). A negative signed angular displacement is labelled retrograde, a positive displacement direct, and values within the configured 0.0001°/day threshold stationary. This is a kinematic classification only; it does not imply a Jyotish interpretation.
+
+Regression fixtures compare five retrograde cases against Swiss Ephemeris 2.10.03 `calc_ut` with `SEFLG_MOSEPH`, using central samples at ±0.5 day. The fixtures cover Mercury (2024-04-10), Venus (2023-08-01), Mars (2024-12-10), Jupiter (2024-10-15) and Saturn (2024-07-01). A broad 0.05°/day tolerance is used for cross-engine speed comparisons. A separate Mercury direct-motion case (2024-03-01) checks the positive direction.
+
+This is an initial independent sanity set, not a full station-time validation. The stationary threshold needs calibration against dense reference samples near each planet's stations; the finite-difference window can smooth the exact station instant. No retrograde/stationary interpretation should be exposed in customer reports until station-window fixtures and reviewed Jyotish conventions are added.
