@@ -14,8 +14,7 @@ export class CustomerKundliController {
   ) {
     // The authenticated customer identity comes only from CustomerAuthGuard.
     // This research preview is deliberately not persisted as a customer record.
-    void request.customerUser.id;
-    return this.kundli.calculate({
+    return this.kundli.calculate(request.customerUser.id, {
       birthPlaceId: body.birthPlaceId,
       localDate: body.localDate,
       localTime: body.localTime,
