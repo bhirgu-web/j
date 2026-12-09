@@ -400,8 +400,18 @@ export class AdminMfaService {
         [item.credential.id, item.encrypted.ciphertext, item.encrypted.iv, item.encrypted.authTag,
           activeVersion, item.credential.encryption_key_version],
       );
-      if (updated.rowCount === 1) rotated += 1;
-      else unchanged += 1;
+      if (updated.rowCount === 1) {
+        rotated += 1;
+      } else {
+        const current = await this.database.query<{ encryption_key_version: string }>(
+          "SELECT encryption_key_version FROM admin_mfa_credentials WHERE id = $1",
+          [item.credential.id],
+        );
+        if (!current.rows[0] || current.rows[0].encryption_key_version !== activeVersion) {
+          throw new ConflictException("An MFA credential changed during key rotation. Keep all keys and retry.");
+        }
+        unchanged += 1;
+      }
     }
     await this.database.query(
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
