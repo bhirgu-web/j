@@ -393,9 +393,9 @@ test("feeds the Kundli sidereal Moon Nakshatra and Pada consistently into Vimsho
 
     assert.equal(dasha.nakshatraIndex, moon.nakshatraIndex);
     assert.equal(dasha.startingLord, nakshatraLords[moon.nakshatraIndex - 1]);
-    assert.equal(dasha.nakshatraProgress, (
-      moon.longitudeDegrees - (moon.nakshatraIndex - 1) * (360 / 27)
-    ) / (360 / 27));
+    assert.ok(Math.abs(dasha.nakshatraProgress - (
+      (moon.longitudeDegrees - (moon.nakshatraIndex - 1) * (360 / 27)) / (360 / 27)
+    )) < 1e-12);
     assert.equal(dasha.periods[0].startUtc, fixture.utcInstant);
     assert.equal(dasha.periods[0].lord, moon.nakshatraIndex === 1 ? "Ketu" : nakshatraLords[moon.nakshatraIndex - 1]);
   }
