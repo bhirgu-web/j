@@ -30,8 +30,12 @@ export interface VimshottariSookshmaPeriod {
   antardashaLord: VimshottariLord;
   pratyantardashaLord: VimshottariLord;
   sookshmaLord: VimshottariLord;
+  /** Visible interval after optional clipping. */
   startUtc: string;
   endUtc: string;
+  /** Original complete interval, required for deeper Prana subdivision. */
+  theoreticalStartUtc: string;
+  theoreticalEndUtc: string;
   fullDurationDays: number;
   visibleDurationDays: number;
 }
@@ -93,6 +97,8 @@ export function calculateVimshottariSookshmaPreview(
           sookshmaLord: subLord.lord,
           startUtc: new Date(visibleStart).toISOString(),
           endUtc: new Date(visibleEnd).toISOString(),
+          theoreticalStartUtc: new Date(cursor).toISOString(),
+          theoreticalEndUtc: new Date(next).toISOString(),
           fullDurationDays,
           visibleDurationDays: (visibleEnd - visibleStart) / DAY_MS,
         });
