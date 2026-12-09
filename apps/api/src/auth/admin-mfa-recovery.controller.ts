@@ -60,6 +60,7 @@ export class AdminMfaRecoveryController {
   @Header("Cache-Control", "no-store, private")
   @Post(":requestId/approve")
   approve(@Param("requestId") requestId: string, @Req() request: AuthenticatedRequest) {
+    this.assertTrustedOrigin(request);
     if (!UUID_PATTERN.test(requestId)) throw new BadRequestException("A valid request ID is required.");
     return this.recovery.decide(this.user(request), requestId, "approve");
   }
@@ -71,6 +72,7 @@ export class AdminMfaRecoveryController {
     @Body() body: Record<string, unknown>,
     @Req() request: AuthenticatedRequest,
   ) {
+    this.assertTrustedOrigin(request);
     if (!UUID_PATTERN.test(requestId)) throw new BadRequestException("A valid request ID is required.");
     if (typeof body.reason !== "string") throw new BadRequestException("A rejection reason is required.");
     return this.recovery.decide(this.user(request), requestId, "reject", body.reason);
