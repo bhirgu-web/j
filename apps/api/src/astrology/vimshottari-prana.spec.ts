@@ -228,7 +228,7 @@ test("keeps every theoretical Prana interval inside its parent Sookshma for both
 });
 
 
-test("integrates on-demand Prana with representative Sookshma periods across all nine full Mahadashas and both year conventions", () => {
+test("integrates on-demand Prana with every Sookshma period across all nine full Mahadashas and both year conventions", () => {
   for (const yearLengthDays of [360, 365.25] as const) {
     const timeline = calculateVimshottariFullTimeline({
       birthUtc: "2000-01-01T12:00:00.000Z",
@@ -241,9 +241,8 @@ test("integrates on-demand Prana with representative Sookshma periods across all
 
     for (const md of timeline.periods) {
       assert.ok(md.sookshmaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
-      const indices = [0, Math.floor(md.sookshmaPeriods.length / 2), md.sookshmaPeriods.length - 1];
-      for (const index of indices) {
-        const sookshma = md.sookshmaPeriods[index];
+      // Exercise every Sookshma interval, not only sampled positions.
+      for (const sookshma of md.sookshmaPeriods) {
         const result = calculateVimshottariPranaForSookshma(sookshma);
         assert.equal(result.releaseStatus, "research_only");
         assert.equal(result.yearLengthDays, yearLengthDays);
