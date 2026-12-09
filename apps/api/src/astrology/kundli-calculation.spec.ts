@@ -324,3 +324,44 @@ test("tithi and paksha match independent Swiss Moshier Sun-Moon elongation fixtu
 });
 
 // Boundary fixtures intentionally include exact values and +/- epsilon probes.
+
+test("integrated Jaipur Kundli preview agrees with independent component reference fixtures", () => {
+  // Independent inputs: Swiss Ephemeris 2.10.03 Moshier apparent geocentric
+  // planetary longitudes and houses_ex Ascendant fixture above; mean Lahiri
+  // J2000 anchor/linear rate and Swiss Moshier mean-node fixture above.
+  // Expected sidereal positions are those references transformed by the
+  // declared Lahiri model. These are broad integration envelopes, not
+  // a claim that the research prototype is a production-grade Panchang.
+  const result = calculateKundliResearchPreview({
+    utcInstant: "1990-05-20T09:05:00.000Z",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  });
+  const expectedLongitudes: Record<string, number> = {
+    sun: 35.3733,
+    moon: 337.7941,
+    mercury: 14.6079,
+    venus: 354.6786,
+    mars: 328.2292,
+    jupiter: 76.7563,
+    saturn: 271.4255,
+    rahu: 287.3581,
+    ketu: 107.3581,
+  };
+  assert.ok(Math.abs(result.ascendant.longitudeDegrees - 156.1003) <= 0.02);
+  for (const [body, expected] of Object.entries(expectedLongitudes)) {
+    const planet = result.planets.find((item) => item.body === body);
+    assert.ok(planet, `missing ${body} in integrated preview`);
+    const error = Math.abs(((planet.longitudeDegrees - expected + 540) % 360) - 180);
+    assert.ok(error <= 0.02, `${body} sidereal longitude error: ${error} degrees`);
+  }
+  assert.equal(result.ascendant.sign.code, "kanya");
+  assert.equal(result.planets.find((item) => item.body === "sun")?.wholeSignHouse, 9);
+  assert.equal(result.planets.find((item) => item.body === "moon")?.wholeSignHouse, 7);
+  assert.equal(result.planets.find((item) => item.body === "rahu")?.wholeSignHouse, 5);
+  assert.equal(result.planets.find((item) => item.body === "ketu")?.wholeSignHouse, 11);
+  assert.equal(result.tithi.paksha, "Krishna");
+  assert.equal(result.tithi.number, 11);
+  assert.equal(result.tithi.name, "Ekadashi");
+  assert.equal(result.releaseStatus, "research_only");
+});
