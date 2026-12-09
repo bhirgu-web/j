@@ -497,6 +497,16 @@ test("integrates independently checked Ascendant and planetary references into w
     const moon = result.planets.find((planet) => planet.body === "moon");
     assert.ok(sun);
     assert.ok(moon);
+    const angularError = (actual: number, expected: number) =>
+      Math.abs(((actual - expected + 540) % 360) - 180);
+    assert.ok(
+      angularError(sun.longitudeDegrees, fixture.sun - result.ayanamshaDegrees) <= 0.01,
+      `Sun longitude mismatch at ${fixture.utcInstant}`,
+    );
+    assert.ok(
+      angularError(moon.longitudeDegrees, fixture.moon - result.ayanamshaDegrees) <= 0.03,
+      `Moon longitude mismatch at ${fixture.utcInstant}`,
+    );
     assert.equal(
       sun.wholeSignHouse,
       expectedHouse(fixture.sun, fixture.tropicalAscendant, result.ayanamshaDegrees),
