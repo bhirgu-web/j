@@ -76,6 +76,14 @@ test("normalizes repeated whitespace in every displayed location component", () 
 });
 
 
+test("rejects manual coordinates from the named-place verification workflow", () => {
+  assert.throws(() => validateResolvedBirthLocation({
+    ...jaipurVillage,
+    sourceProvider: "manual_verified",
+    sourcePlaceId: "manual:jaipur-pin",
+  }), /separate explicitly labelled workflow/);
+});
+
 test("supports international hierarchy without inventing a subdistrict", () => {
   const place = validateResolvedBirthLocation({
     localityName: "New York", localityType: "city",
