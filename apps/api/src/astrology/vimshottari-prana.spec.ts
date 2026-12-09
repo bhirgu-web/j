@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculateVimshottariPranaForSookshma, calculateVimshottariPranaPreview } from "./vimshottari-prana";
+import { calculateVimshottariBirthPreview } from "./vimshottari-birth-preview";
 
 const input = {
   mahadashaLord: "Ketu" as const,
@@ -111,4 +112,35 @@ test("defaults adapter output to the Sookshma record's visible interval", () => 
   assert.deepEqual(result.periods, expected.periods);
   assert.equal(result.periods[0].startUtc, period.startUtc);
   assert.equal(result.periods[result.periods.length - 1].endUtc, period.endUtc);
+});
+
+
+test("integrates Prana adapter with a birth-clipped Sookshma from the birth preview", () => {
+  const birthUtc = "2000-01-01T12:00:00.000Z";
+  const birthPreview = calculateVimshottariBirthPreview({
+    birthUtc,
+    siderealMoonLongitudeDegrees: (360 / 27) / 2,
+  });
+  const sookshma = birthPreview.sookshmaPeriods[0];
+  const result = calculateVimshottariPranaForSookshma(sookshma);
+
+  assert.equal(result.releaseStatus, "research_only");
+  assert.equal(result.yearLengthDays, birthPreview.yearLengthDays);
+  assert.equal(result.periods[0].startUtc, birthUtc);
+  assert.equal(result.periods[result.periods.length - 1].endUtc, sookshma.endUtc);
+  assert.ok(result.periods.every((period) => period.visibleDurationDays > 0));
+
+  const theoreticalSookshmaDays = (
+    Date.parse(sookshma.theoreticalEndUtc) -
+    Date.parse(sookshma.theoreticalStartUtc)
+  ) / 86_400_000;
+  const fullPranaDays = result.periods.reduce(
+    (sum, period) => sum + period.fullDurationDays,
+    0,
+  );
+  assert.ok(Math.abs(fullPranaDays - theoreticalSookshmaDays) < 0.00002);
+
+  for (let index = 1; index < result.periods.length; index++) {
+    assert.equal(result.periods[index].startUtc, result.periods[index - 1].endUtc);
+  }
 });
