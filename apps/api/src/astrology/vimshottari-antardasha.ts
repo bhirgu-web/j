@@ -55,6 +55,7 @@ export function calculateVimshottariAntardashaPreview(
   releaseStatus: typeof VIMSHOTTARI_ANTARDASHA_RELEASE_STATUS;
   algorithm: typeof VIMSHOTTARI_ANTARDASHA_ALGORITHM;
   mahadashaLord: VimshottariLord;
+  yearLengthDays: number;
   periods: VimshottariAntardashaPeriod[];
   limitations: string[];
 } {
