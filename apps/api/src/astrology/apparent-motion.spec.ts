@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { calculateApparentMotion,toDegreesMinutesSeconds } from "./apparent-motion";
+import { calculateApparentMotion,classifyApparentMotion,toDegreesMinutesSeconds } from "./apparent-motion";
 
 test("calculates finite apparent motion for planets and identifies valid direction labels",()=>{
   for(const body of ["mercury","venus","mars","jupiter","saturn"] as const) {
@@ -68,4 +68,16 @@ test("apparent motion changes direction on both sides of independently reference
     const result = calculateApparentMotion(fixture.body, new Date(fixture.utc));
     assert.equal(result.status, fixture.status, `${fixture.body} station-side status at ${fixture.utc}`);
   }
+});
+
+
+test("classifies direct, retrograde and stationary speeds at both threshold edges", () => {
+  const { classifyApparentMotion } = require("./apparent-motion") as typeof import("./apparent-motion");
+  assert.equal(classifyApparentMotion(0), "stationary");
+  assert.equal(classifyApparentMotion(0.0001), "stationary");
+  assert.equal(classifyApparentMotion(-0.0001), "stationary");
+  assert.equal(classifyApparentMotion(0.00010001), "direct");
+  assert.equal(classifyApparentMotion(-0.00010001), "retrograde");
+  assert.throws(() => classifyApparentMotion(Number.NaN), TypeError);
+  assert.throws(() => classifyApparentMotion(Number.POSITIVE_INFINITY), TypeError);
 });
