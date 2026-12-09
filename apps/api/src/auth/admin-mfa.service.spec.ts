@@ -48,8 +48,10 @@ test("MFA key rotation fails closed before writing when an old key is missing", 
   process.env.ADMIN_MFA_KEY_VERSION = "key-v2";
   delete process.env.ADMIN_MFA_ENCRYPTION_KEY;
   let writes = 0;
-  const database = {
+  const statements: string[] = [];
+  const client = {
     query: async (sql: string) => {
+      statements.push(sql);
       if (sql.includes("SELECT id, user_id")) {
         return {
           rows: [{
@@ -69,13 +71,16 @@ test("MFA key rotation fails closed before writing when an old key is missing", 
       return { rows: [], rowCount: 1 };
     },
   };
+  const database = {
+    withTransaction: async <T>(work: (transactionClient: typeof client) => Promise<T>) => work(client),
+  };
   try {
     const service = new AdminMfaService(database as unknown as DatabaseService);
     await assert.rejects(
       () => service.rotateEncryptionKeys(superAdmin),
       (error: unknown) => error instanceof HttpException && error.getStatus() === 503,
     );
-    assert.equal(writes, 0);
+    assert.equal(writes, 0);\n    assert.ok(statements.some((sql) => sql.includes("FOR UPDATE")));
   } finally {
     restoreEnv("ADMIN_MFA_ENCRYPTION_KEY", previousKey);
     restoreEnv("ADMIN_MFA_ENCRYPTION_KEYS", previousKeyring);
