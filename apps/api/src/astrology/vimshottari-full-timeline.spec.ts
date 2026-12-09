@@ -62,4 +62,19 @@ test("retains the full pre-birth interval of the starting Mahadasha", () => {
   assert.equal(first.startUtc, birthUtc);
   assert.equal(first.endUtc, first.theoreticalEndUtc);
   assert.ok(first.durationDays > 0);
+
+  const nestedLevels = [
+    result.periods[0].antardashaPeriods,
+    result.periods[0].pratyantardashaPeriods,
+    result.periods[0].sookshmaPeriods,
+  ];
+  for (const nested of nestedLevels) {
+    assert.equal(nested[0].startUtc, first.theoreticalStartUtc);
+    assert.equal(nested[nested.length - 1].endUtc, first.theoreticalEndUtc);
+    const fullDays = nested.reduce((sum, period) => sum + period.fullDurationDays, 0);
+    assert.ok(Math.abs(fullDays - first.durationDays) < 0.00002);
+    for (let index = 1; index < nested.length; index++) {
+      assert.equal(nested[index].startUtc, nested[index - 1].endUtc);
+    }
+  }
 });
