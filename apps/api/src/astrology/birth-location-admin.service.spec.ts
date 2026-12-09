@@ -45,6 +45,21 @@ test("submits complete sourced locations as pending, records submitter and write
   assert.ok(mock.calls.some((call) => call.sql.includes("location.birth_reference_submitted")));
 });
 
+test("maps invalid structured location input to HTTP bad request before database access", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  await assert.rejects(
+    () => service.submit("admin-user-id", {
+      ...place,
+      administrativeHierarchy: place.administrativeHierarchy.map((item) =>
+        item.level === "district" ? { ...item, name: "Ajmer" } : item),
+      sourceEvidenceUrl: "https://lgdirectory.gov.in/example",
+    }),
+    BadRequestException,
+  );
+  assert.equal(mock.calls.length, 0);
+});
+
 test("rejects non-HTTPS evidence before writing", async () => {
   const mock = mockDatabase();
   const service = new BirthLocationAdminService(mock.database);
