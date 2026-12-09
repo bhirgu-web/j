@@ -85,3 +85,41 @@ test("blocks the 21st preview request in a 15-minute customer window", async () 
   );
   assert.equal(locationLookup, false);
 });
+
+test("propagates the verified-location lookup rejection and never calculates from an unverified place", async () => {
+  let calculationReached = false;
+  const locations = {
+    getVerifiedById: async () => { throw new Error("Verified birth location was not found."); },
+  } as never;
+  const database = { query: async () => ({ rows: [{ request_count: 1 }] }) } as never;
+  const service = new BirthKundliService(locations, database);
+  await assert.rejects(
+    () => service.calculate("customer-123", {
+      birthPlaceId: verifiedPlace.id,
+      localDate: "1990-05-20",
+      localTime: "14:35",
+    }),
+    /Verified birth location was not found/,
+  );
+  assert.equal(calculationReached, false);
+});
+
+test("rejects ambiguous daylight-saving local birth time before Kundli calculation", async () => {
+  const newYorkPlace = {
+    ...verifiedPlace,
+    timeZone: "America/New_York",
+    latitude: 40.7128,
+    longitude: -74.006,
+  };
+  const locations = { getVerifiedById: async () => newYorkPlace } as never;
+  const database = { query: async () => ({ rows: [{ request_count: 1 }] }) } as never;
+  const service = new BirthKundliService(locations, database);
+  await assert.rejects(
+    () => service.calculate("customer-123", {
+      birthPlaceId: verifiedPlace.id,
+      localDate: "2024-11-03",
+      localTime: "01:30",
+    }),
+    /ambiguous|daylight|DST/i,
+  );
+});
