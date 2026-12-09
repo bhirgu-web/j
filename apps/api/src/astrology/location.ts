@@ -120,6 +120,12 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
       throw new TypeError(`Administrative hierarchy must contain exactly one ${level} entry matching "${expectedName}".`);
     }
   }
+  if (administrativeHierarchy[0]?.level !== "locality" || administrativeHierarchy.at(-1)?.level !== "country") {
+    throw new TypeError("Administrative hierarchy must be ordered from locality through parent areas to country.");
+  }
+  if (subdistrictName === null && input.subdistrictName !== undefined && input.subdistrictName !== null && String(input.subdistrictName).trim() !== "") {
+    throw new TypeError("Subdistrict name must match an explicit subdistrict hierarchy entry.");
+  }
   const countryEntry = administrativeHierarchy.find((item) => item.level === "country");
   if (countryEntry?.code !== undefined && countryEntry.code.toUpperCase() !== countryCode) {
     throw new TypeError("Administrative hierarchy country code must match the ISO country code.");
