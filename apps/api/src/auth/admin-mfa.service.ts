@@ -361,8 +361,13 @@ export class AdminMfaService {
        FROM admin_mfa_credentials
        ORDER BY user_id`,
     );
-    let rotated = 0;
+    const pending: Array<{
+      credential: CredentialRow & { user_id: string };
+      encrypted: ReturnType<typeof encryptTotpSecret>;
+    }> = [];
     let unchanged = 0;
+    // Validate and decrypt every old credential before writing any new ciphertext.
+    // A missing key or authentication failure therefore cannot leave a half-started rotation.
     for (const credential of result.rows) {
       if (credential.encryption_key_version === activeVersion) {
         unchanged += 1;
@@ -380,14 +385,20 @@ export class AdminMfaService {
         iv: credential.secret_iv,
         authTag: credential.secret_auth_tag,
       }, oldKey, this.associatedData(credential.user_id));
-      const encrypted = encryptTotpSecret(plaintext, activeKey, this.associatedData(credential.user_id));
+      pending.push({
+        credential,
+        encrypted: encryptTotpSecret(plaintext, activeKey, this.associatedData(credential.user_id)),
+      });
+    }
+    let rotated = 0;
+    for (const item of pending) {
       const updated = await this.database.query(
         `UPDATE admin_mfa_credentials
          SET secret_ciphertext = $2, secret_iv = $3, secret_auth_tag = $4,
              encryption_key_version = $5, updated_at = now()
          WHERE id = $1 AND encryption_key_version = $6`,
-        [credential.id, encrypted.ciphertext, encrypted.iv, encrypted.authTag,
-          activeVersion, credential.encryption_key_version],
+        [item.credential.id, item.encrypted.ciphertext, item.encrypted.iv, item.encrypted.authTag,
+          activeVersion, item.credential.encryption_key_version],
       );
       if (updated.rowCount === 1) rotated += 1;
       else unchanged += 1;
