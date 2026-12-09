@@ -6,6 +6,7 @@
  * records for a whole Mahadasha; callers can request a focused interval.
  */
 import type { VimshottariLord } from "./vimshottari-antardasha";
+import { resolveVimshottariYearLengthDays } from "./vimshottari-conventions";
 
 export const VIMSHOTTARI_PRANA_ALGORITHM =
   "vimshottari-prana-proportional-120y-v1";
@@ -33,6 +34,7 @@ export interface VimshottariPranaInput {
   sookshmaEndUtc: string;
   clipStartUtc?: string;
   clipEndUtc?: string;
+  yearLengthDays?: number;
 }
 
 export interface VimshottariPranaPeriod {
@@ -68,6 +70,7 @@ export function calculateVimshottariPranaPreview(
   limitations: string[];
 } {
   if (!input) throw new TypeError("A complete Sookshma interval is required.");
+  const yearLengthDays = resolveVimshottariYearLengthDays(input.yearLengthDays);
   const sStart = parseUtc(input.sookshmaStartUtc, "Sookshma start");
   const sEnd = parseUtc(input.sookshmaEndUtc, "Sookshma end");
   if (sEnd <= sStart) throw new RangeError("Sookshma end must be after its start.");
@@ -123,6 +126,7 @@ export function calculateVimshottariPranaPreview(
     releaseStatus: VIMSHOTTARI_PRANA_RELEASE_STATUS,
     algorithm: VIMSHOTTARI_PRANA_ALGORITHM,
     periods,
+    yearLengthDays,
     limitations: [
       "Research-only Prana subdivision; not exposed through customer APIs or UI.",
       "Uses proportional 120-year Vimshottari lord fractions within the supplied Sookshma interval.",
@@ -145,6 +149,7 @@ export function calculateVimshottariPranaForSookshma(
     /** Complete un-clipped Sookshma interval from the timeline generator. */
     theoreticalStartUtc: string;
     theoreticalEndUtc: string;
+    yearLengthDays?: number;
   },
   clipping?: { clipStartUtc?: string; clipEndUtc?: string },
 ) {
@@ -156,6 +161,7 @@ export function calculateVimshottariPranaForSookshma(
     sookshmaLord: period.sookshmaLord,
     sookshmaStartUtc: period.theoreticalStartUtc,
     sookshmaEndUtc: period.theoreticalEndUtc,
+    yearLengthDays: period.yearLengthDays,
     ...(clipping ?? {
       clipStartUtc: period.startUtc,
       clipEndUtc: period.endUtc,
