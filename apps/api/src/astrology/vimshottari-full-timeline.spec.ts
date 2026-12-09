@@ -47,7 +47,8 @@ test("builds all nine complete Mahadashas and every nested Vimshottari level", (
       assert.equal(nested[0].startUtc, mdStart);
       assert.equal(nested[nested.length - 1].endUtc, mdEnd);
       for (let index = 0; index < nested.length; index++) {
-        assert.ok(new Date(nested[index].endUtc) > new Date(nested[index].startUtc));\n        assertTimestampDurationMatches(nested[index]);
+        assert.ok(new Date(nested[index].endUtc) > new Date(nested[index].startUtc));
+        assertTimestampDurationMatches(nested[index]);
         if (index > 0) {
           assert.equal(nested[index].startUtc, nested[index - 1].endUtc);
         }
@@ -117,7 +118,8 @@ test("keeps every full nested period consistent under the 360-day year conventio
       item.pratyantardashaPeriods,
       item.sookshmaPeriods,
     ]) {
-      assert.ok(nested.every((period) => period.yearLengthDays === 360));\n      nested.forEach(assertTimestampDurationMatches);
+      assert.ok(nested.every((period) => period.yearLengthDays === 360));
+      nested.forEach(assertTimestampDurationMatches);
       const totalDays = nested.reduce((sum, period) => sum + period.fullDurationDays, 0);
       assert.ok(Math.abs(totalDays - mdDays) < 0.00002);
       assert.equal(nested[0].startUtc, item.mahadasha.theoreticalStartUtc);
