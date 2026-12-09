@@ -48,6 +48,8 @@ export interface VimshottariPratyantardashaPeriod {
   pratyantardashaLord: VimshottariLord;
   startUtc: string;
   endUtc: string;
+  theoreticalStartUtc: string;
+  theoreticalEndUtc: string;
   fullDurationDays: number;
   visibleDurationDays: number;
   yearLengthDays: number;
@@ -78,12 +80,14 @@ export function calculateVimshottariPratyantardashaPreview(
     mahadashaStartUtc: input.mahadashaStartUtc,
     mahadashaEndUtc: input.mahadashaEndUtc,
     yearLengthDays,
+    clipStartUtc: input.clipStartUtc,
+    clipEndUtc: input.clipEndUtc,
   }).periods;
   const periods: VimshottariPratyantardashaPeriod[] = [];
 
   for (const antardasha of antardashas) {
-    const adStart = parseUtc(antardasha.startUtc, "Antardasha start");
-    const adEnd = parseUtc(antardasha.endUtc, "Antardasha end");
+    const adStart = parseUtc(antardasha.theoreticalStartUtc, "Antardasha theoretical start");
+    const adEnd = parseUtc(antardasha.theoreticalEndUtc, "Antardasha theoretical end");
     const adDays = (adEnd - adStart) / DAY_MS;
     const lordIndex = LORDS.findIndex((item) => item.lord === antardasha.antardashaLord);
     let cursor = adStart;
@@ -103,6 +107,8 @@ export function calculateVimshottariPratyantardashaPreview(
           pratyantardashaLord: subLord.lord,
           startUtc: new Date(visibleStart).toISOString(),
           endUtc: new Date(visibleEnd).toISOString(),
+          theoreticalStartUtc: new Date(cursor).toISOString(),
+          theoreticalEndUtc: new Date(next).toISOString(),
           fullDurationDays,
           visibleDurationDays: (visibleEnd - visibleStart) / DAY_MS,
           yearLengthDays,
