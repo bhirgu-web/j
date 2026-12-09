@@ -43,11 +43,15 @@ function requiredText(value: unknown, field: string, max = 120): string {
   return value.trim().replace(/\s+/g, " ");
 }
 
+function normalizedName(value: string): string {
+  return value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("en");
+}
+
 /**
  * Validates a fully-resolved place, not a free-text city name.
- * For India, locality + tehsil/subdistrict + district + state are mandatory
- * to disambiguate same-named villages, towns and cities.
- * Other countries use the corresponding administrative hierarchy labels.
+ * Every canonical hierarchy component must agree with its structured field.
+ * Geographic coordinate/timezone truth still requires an independently checked
+ * authoritative gazetteer or boundary dataset; syntax alone cannot establish it.
  */
 export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput): ResolvedBirthLocation {
   const localityName = requiredText(input.localityName, "Village/town/city name");
@@ -82,19 +86,38 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
     throw new TypeError("A supported location source provider is required.");
   }
   const sourcePlaceId = requiredText(input.sourcePlaceId, "Source place ID", 300);
-  if (!Array.isArray(input.administrativeHierarchy) || input.administrativeHierarchy.length < 3 || input.administrativeHierarchy.length > 12) {
-    throw new TypeError("The selected location must include its administrative hierarchy.");
+  if (!Array.isArray(input.administrativeHierarchy) || input.administrativeHierarchy.length < 5 || input.administrativeHierarchy.length > 12) {
+    throw new TypeError("The selected location must include locality, subdistrict, district, state/province and country hierarchy levels.");
   }
   const administrativeHierarchy = input.administrativeHierarchy.map((entry, index) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new TypeError(`Invalid administrative hierarchy item ${index + 1}.`);
     const item = entry as Record<string, unknown>;
-    const level = requiredText(item.level, "Administrative level", 40).toLowerCase();
+    const level = requiredText(item.level, "Administrative level", 40).toLowerCase().replace(/[\s-]+/g, "_");
     const name = requiredText(item.name, "Administrative area name");
     if (item.code !== undefined && (typeof item.code !== "string" || item.code.length > 80)) {
       throw new TypeError("Administrative area code must be a short string.");
     }
     return { level, name, ...(typeof item.code === "string" ? { code: item.code } : {}) };
   });
+
+  const expectedLevels: Array<[string, string]> = [
+    ["locality", localityName],
+    ["subdistrict", subdistrictName],
+    ["district", districtName],
+    ["state", stateProvinceName],
+    ["country", countryName],
+  ];
+  for (const [level, expectedName] of expectedLevels) {
+    const matches = administrativeHierarchy.filter((item) => item.level === level);
+    if (matches.length !== 1 || normalizedName(matches[0].name) !== normalizedName(expectedName)) {
+      throw new TypeError(`Administrative hierarchy must contain exactly one ${level} entry matching "${expectedName}".`);
+    }
+  }
+  const countryEntry = administrativeHierarchy.find((item) => item.level === "country");
+  if (countryEntry?.code !== undefined && countryEntry.code.toUpperCase() !== countryCode) {
+    throw new TypeError("Administrative hierarchy country code must match the ISO country code.");
+  }
+
   const displayLabel = [localityName, subdistrictName, districtName, stateProvinceName, countryName].join(", ");
   return {
     localityName, localityType: input.localityType as BirthLocalityType,
