@@ -105,3 +105,8 @@ This is an initial independent sanity set, not a full station-time validation. T
 The motion tests now include ten samples at ±2 days around independently located 2024 station epochs: Mercury direct-to-retrograde and retrograde-to-direct transitions, Mars and Jupiter direct-to-retrograde transitions, and Saturn direct-to-retrograde. Station epochs were located from Swiss Ephemeris 2.10.03 Moshier geocentric longitude-speed sign changes. The test samples intentionally sit two days away from the root, so they validate the direction on each side without pretending to validate the exact station instant or the configured stationary threshold.
 
 This cross-engine test remains a direction sanity check. The finite-difference helper's exact station timing and stationary classification still require denser, sub-day fixtures around each station, including Venus retrograde epochs and slow-moving planets. The one-day symmetric finite difference can smooth the exact zero-speed instant.
+
+
+### Stationary-threshold contract
+
+The speed-to-status decision is now an exported pure function, separated from ephemeris sampling. Deterministic unit tests cover zero speed, both inclusive threshold edges (±0.0001°/day), values immediately outside the threshold on both sides, and rejection of non-finite input. This verifies the classifier contract independently of ephemeris noise. It does not claim that the current one-day finite-difference sampling can locate a real planet's exact station instant to that threshold; dense independent station-time fixtures remain a separate accuracy requirement.
