@@ -45,15 +45,31 @@ export class AdminMfaService {
   }
 
   private encryptionConfig() {
-    const keyHex = process.env.ADMIN_MFA_ENCRYPTION_KEY;
-    const version = process.env.ADMIN_MFA_KEY_VERSION;
-    if (!keyHex || !/^[a-f0-9]{64}$/i.test(keyHex) || !version) {
-      throw new HttpException(
-        "Administrator MFA is not configured.",
-        HttpStatus.SERVICE_UNAVAILABLE,
-      );
+    const version = process.env.ADMIN_MFA_KEY_VERSION?.trim();
+    const rawKeyring = process.env.ADMIN_MFA_ENCRYPTION_KEYS;
+    const keys: Record<string, Buffer> = {};
+    if (rawKeyring) {
+      try {
+        const parsed = JSON.parse(rawKeyring) as Record<string, unknown>;
+        for (const [keyVersion, keyHex] of Object.entries(parsed)) {
+          if (!keyVersion || typeof keyHex !== "string" || !/^[a-f0-9]{64}$/i.test(keyHex)) {
+            throw new Error("Invalid MFA keyring entry.");
+          }
+          keys[keyVersion] = Buffer.from(keyHex, "hex");
+        }
+      } catch {
+        throw new HttpException("Administrator MFA keyring is invalid.", HttpStatus.SERVICE_UNAVAILABLE);
+      }
+    } else {
+      const legacyKey = process.env.ADMIN_MFA_ENCRYPTION_KEY;
+      if (legacyKey && /^[a-f0-9]{64}$/i.test(legacyKey) && version) {
+        keys[version] = Buffer.from(legacyKey, "hex");
+      }
     }
-    return { key: Buffer.from(keyHex, "hex"), version };
+    if (!version || !keys[version]) {
+      throw new HttpException("Administrator MFA active encryption key is not configured.", HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    return { key: keys[version], version, keys };
   }
 
   private associatedData(userId: string) {
@@ -309,15 +325,82 @@ export class AdminMfaService {
   }
 
   private decrypt(credential: CredentialRow, userId: string) {
-    const { key, version } = this.encryptionConfig();
-    if (credential.encryption_key_version !== version) {
-      throw new HttpException("MFA encryption key rotation is required.", HttpStatus.SERVICE_UNAVAILABLE);
+    const { keys } = this.encryptionConfig();
+    const key = keys[credential.encryption_key_version];
+    if (!key) {
+      throw new HttpException(
+        "The encryption key for an existing MFA credential is unavailable.",
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
     }
     return decryptTotpSecret({
       ciphertext: credential.secret_ciphertext,
       iv: credential.secret_iv,
       authTag: credential.secret_auth_tag,
     }, key, this.associatedData(userId));
+  }
+
+  private assertFreshSuperAdmin(user: PublicUser) {
+    if (!user.roles.includes("super_admin")) {
+      throw new ForbiddenException("Super Admin role required for key rotation.");
+    }
+    const verifiedAt = user.adminMfaVerifiedAt ? new Date(user.adminMfaVerifiedAt).getTime() : Number.NaN;
+    if (!Number.isFinite(verifiedAt) ||
+        verifiedAt <= Date.now() - MFA_FRESHNESS_MINUTES * 60_000 ||
+        verifiedAt > Date.now() + 30_000) {
+      throw new ForbiddenException("Recent MFA verification is required for key rotation.");
+    }
+  }
+
+  async rotateEncryptionKeys(user: PublicUser) {
+    this.assertFreshSuperAdmin(user);
+    const { key: activeKey, version: activeVersion, keys } = this.encryptionConfig();
+    const result = await this.database.query<CredentialRow & { user_id: string }>(
+      `SELECT id, user_id, secret_ciphertext, secret_iv, secret_auth_tag,
+              encryption_key_version, confirmed_at, enrollment_expires_at
+       FROM admin_mfa_credentials
+       ORDER BY user_id`,
+    );
+    let rotated = 0;
+    let unchanged = 0;
+    for (const credential of result.rows) {
+      if (credential.encryption_key_version === activeVersion) {
+        unchanged += 1;
+        continue;
+      }
+      const oldKey = keys[credential.encryption_key_version];
+      if (!oldKey) {
+        throw new HttpException(
+          "Rotation stopped: an existing MFA encryption key is missing from the keyring.",
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
+      const plaintext = decryptTotpSecret({
+        ciphertext: credential.secret_ciphertext,
+        iv: credential.secret_iv,
+        authTag: credential.secret_auth_tag,
+      }, oldKey, this.associatedData(credential.user_id));
+      const encrypted = encryptTotpSecret(plaintext, activeKey, this.associatedData(credential.user_id));
+      const updated = await this.database.query(
+        `UPDATE admin_mfa_credentials
+         SET secret_ciphertext = $2, secret_iv = $3, secret_auth_tag = $4,
+             encryption_key_version = $5, updated_at = now()
+         WHERE id = $1 AND encryption_key_version = $6`,
+        [credential.id, encrypted.ciphertext, encrypted.iv, encrypted.authTag,
+          activeVersion, credential.encryption_key_version],
+      );
+      if (updated.rowCount === 1) rotated += 1;
+      else unchanged += 1;
+    }
+    await this.database.query(
+      `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
+       VALUES ($1, $1, 'admin.mfa.encryption_keys_rotated', 'admin_mfa_credentials', $1,
+               'admin.mfa.encryption_keys_rotated', jsonb_build_object(
+                 'active_key_version', $2, 'rotated_credentials', $3, 'unchanged_credentials', $4
+               ))`,
+      [user.id, activeVersion, rotated, unchanged],
+    );
+    return { rotatedCredentials: rotated, unchangedCredentials: unchanged, activeKeyVersion: activeVersion };
   }
 
 }
