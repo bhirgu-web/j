@@ -38,7 +38,7 @@ async function bootstrap() {
   const displayName = requiredEnv("KPF_BOOTSTRAP_ADMIN_DISPLAY_NAME");
   const password = requiredEnv("KPF_BOOTSTRAP_ADMIN_PASSWORD");
 
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     throw new Error("A valid administrator email address is required.");
   }
   if (displayName.length > 120) throw new Error("Display name must be at most 120 characters.");
@@ -101,8 +101,8 @@ async function bootstrap() {
     );
 
     await client.query("COMMIT");
-    process.stdout.write(`First Super Admin created: ${userId}\\n`);
-    process.stdout.write("Next: sign in, enroll an authenticator, confirm MFA, and store recovery codes offline.\\n");
+    process.stdout.write(`First Super Admin created: ${userId}\n`);
+    process.stdout.write("Next: sign in, enroll an authenticator, confirm MFA, and store recovery codes offline.\n");
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -114,6 +114,6 @@ async function bootstrap() {
 
 bootstrap().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : "Unknown bootstrap failure.";
-  process.stderr.write(`Super Admin bootstrap failed: ${message}\\n`);
+  process.stderr.write(`Super Admin bootstrap failed: ${message}\n`);
   process.exitCode = 1;
 });
