@@ -30,11 +30,18 @@ test("classifies all fixed karana positions and the movable cycle", () => {
 });
 
 test("covers every half-tithi boundary with half-open 6-degree segments", () => {
+  const names = [
+    "Kimstughna",
+    ...Array.from({ length: 8 }, () => ["Bava", "Balava", "Kaulava", "Taitila", "Garaja", "Vanija", "Vishti"]).flat(),
+    "Shakuni", "Chatushpada", "Naga",
+  ] as const;
   for (let ordinal = 1; ordinal <= 60; ordinal++) {
     const boundary = (ordinal - 1) * 6;
     const midpoint = boundary + 3;
     assert.equal(classifyKarana(midpoint).ordinal, ordinal, `midpoint for ordinal ${ordinal}`);
+    assert.equal(classifyKarana(midpoint).name, names[ordinal - 1], `name for ordinal ${ordinal}`);
     assert.equal(classifyKarana(boundary).ordinal, ordinal, `boundary for ordinal ${ordinal}`);
+    assert.equal(classifyKarana(boundary).name, names[ordinal - 1], `boundary name for ordinal ${ordinal}`);
     const justBefore = (boundary - 1e-7 + 360) % 360;
     assert.equal(
       classifyKarana(justBefore).ordinal,
@@ -55,12 +62,20 @@ test("classifies Nitya Yoga across exact 13-degree-20-minute boundaries", () => 
 });
 
 test("covers all 27 Nitya Yoga segments and their exact boundaries", () => {
+  const names = [
+    "Vishkambha", "Priti", "Ayushman", "Saubhagya", "Shobhana", "Atiganda",
+    "Sukarma", "Dhriti", "Shula", "Ganda", "Vriddhi", "Dhruva", "Vyaghata",
+    "Harshana", "Vajra", "Siddhi", "Vyatipata", "Variyana", "Parigha", "Shiva",
+    "Siddha", "Sadhya", "Shubha", "Shukla", "Brahma", "Indra", "Vaidhriti",
+  ] as const;
   const segment = 360 / 27;
   for (let ordinal = 1; ordinal <= 27; ordinal++) {
     const boundary = (ordinal - 1) * segment;
     const midpoint = boundary + segment / 2;
     assert.equal(yogaAtSiderealSum(midpoint).ordinal, ordinal, `midpoint for yoga ${ordinal}`);
+    assert.equal(yogaAtSiderealSum(midpoint).name, names[ordinal - 1], `name for yoga ${ordinal}`);
     assert.equal(yogaAtSiderealSum(boundary).ordinal, ordinal, `boundary for yoga ${ordinal}`);
+    assert.equal(yogaAtSiderealSum(boundary).name, names[ordinal - 1], `boundary name for yoga ${ordinal}`);
     const justBefore = (boundary - 1e-7 + 360) % 360;
     assert.equal(
       yogaAtSiderealSum(justBefore).ordinal,
