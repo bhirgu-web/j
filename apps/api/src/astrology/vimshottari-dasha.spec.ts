@@ -134,3 +134,35 @@ test("matches the published Punarvasu birth-balance arithmetic under a 360-day y
   assert.ok(Math.abs(result.balanceAtBirthDays - 4_060.8) < 1e-7);
   assert.ok(Math.abs(result.periods[0].elapsedBeforeBirthDays - 1_699.2) < 1e-7);
 });
+
+
+test("keeps birth balance and the next Mahadasha boundary consistent for every year convention", () => {
+  const moonLongitude = 60 + 23 + 56 / 60;
+  const progress = 236 / 800;
+  for (const yearLengthDays of [360, 365.25, 365.2425, 365.25636] as const) {
+    const result = calculateVimshottariMahadashaPreview({
+      birthUtc,
+      siderealMoonLongitudeDegrees: moonLongitude,
+      yearLengthDays,
+    });
+    const first = result.periods[0];
+    const fullJupiterDays = 16 * yearLengthDays;
+    const expectedElapsedDays = fullJupiterDays * progress;
+    const expectedBalanceDays = fullJupiterDays - expectedElapsedDays;
+
+    assert.equal(result.startingLord, "Jupiter");
+    assert.equal(result.yearLengthDays, yearLengthDays);
+    assert.ok(Math.abs(first.elapsedBeforeBirthDays - expectedElapsedDays) < 1e-7);
+    assert.ok(Math.abs(result.balanceAtBirthDays - expectedBalanceDays) < 1e-7);
+    assert.ok(Math.abs(first.durationDays - expectedBalanceDays) < 1e-7);
+    assert.equal(first.startUtc, birthUtc);
+    assert.equal(first.endUtc, first.theoreticalEndUtc);
+
+    const theoreticalDays =
+      (Date.parse(first.theoreticalEndUtc) - Date.parse(first.theoreticalStartUtc)) / 86_400_000;
+    assert.ok(Math.abs(theoreticalDays - fullJupiterDays) < 0.00002);
+    assert.equal(result.periods[1].theoreticalStartUtc, first.theoreticalEndUtc);
+    assert.equal(result.periods[1].startUtc, first.endUtc);
+    assert.equal(result.periods[1].lord, "Saturn");
+  }
+});
