@@ -443,3 +443,71 @@ test("Kundli Nakshatra and Vimshottari lord agree at every exact boundary and ep
     }
   }
 });
+
+
+test("integrates independently checked Ascendant and planetary references into whole-sign Bhava assignments", () => {
+  // Ascendant values are independent Swiss Ephemeris houses_ex(..., 'P') fixtures.
+  // Sun/Moon are independent Swiss Moshier geocentric tropical longitude fixtures.
+  // Whole-sign Bhava is derived from the resulting sidereal signs; this test
+  // checks that the independently sourced inputs flow through the integrated preview.
+  const fixtures = [
+    {
+      utcInstant: "1990-05-20T09:05:00.000Z",
+      latitude: 26.9124,
+      longitude: 75.7873,
+      tropicalAscendant: 179.823035160,
+      sun: 59.096070670,
+      moon: 1.516777143,
+    },
+    {
+      utcInstant: "2000-01-01T12:00:00.000Z",
+      latitude: 0,
+      longitude: 0,
+      tropicalAscendant: 11.373899605,
+      sun: 280.368919675,
+      moon: 223.323775438,
+    },
+    {
+      utcInstant: "2024-04-08T18:00:00.000Z",
+      latitude: -33.8688,
+      longitude: 151.2093,
+      tropicalAscendant: 350.460301820,
+      sun: 19.386208077,
+      moon: 19.182674032,
+    },
+  ] as const;
+
+  const signIndex = (longitude: number) => Math.floor((((longitude % 360) + 360) % 360) / 30);
+  const expectedHouse = (planetLongitude: number, ascendantLongitude: number, ayanamsha: number) =>
+    ((signIndex(planetLongitude - ayanamsha) - signIndex(ascendantLongitude - ayanamsha) + 12) % 12) + 1;
+
+  for (const fixture of fixtures) {
+    const result = calculateKundliResearchPreview({
+      utcInstant: fixture.utcInstant,
+      latitude: fixture.latitude,
+      longitude: fixture.longitude,
+    });
+    const ascendantError = Math.abs(
+      ((result.ascendant.longitudeDegrees -
+        ((fixture.tropicalAscendant - result.ayanamshaDegrees + 360) % 360) + 540) % 360) - 180,
+    );
+    assert.ok(ascendantError <= 0.01, `sidereal Lagna mismatch at ${fixture.utcInstant}`);
+
+    const sun = result.planets.find((planet) => planet.body === "sun");
+    const moon = result.planets.find((planet) => planet.body === "moon");
+    assert.ok(sun);
+    assert.ok(moon);
+    assert.equal(
+      sun.wholeSignHouse,
+      expectedHouse(fixture.sun, fixture.tropicalAscendant, result.ayanamshaDegrees),
+      `Sun Bhava mismatch at ${fixture.utcInstant}`,
+    );
+    assert.equal(
+      moon.wholeSignHouse,
+      expectedHouse(fixture.moon, fixture.tropicalAscendant, result.ayanamshaDegrees),
+      `Moon Bhava mismatch at ${fixture.utcInstant}`,
+    );
+    assert.equal(result.ascendant.wholeSignHouse, 1);
+    assert.equal(result.releaseStatus, "research_only");
+  }
+});
