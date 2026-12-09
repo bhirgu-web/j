@@ -51,7 +51,8 @@ export class AdminMfaRecoveryController {
     @Body() body: Record<string, unknown>,
     @Req() request: AuthenticatedRequest,
   ) {
-    this.assertTrustedOrigin(request);\n    if (!UUID_PATTERN.test(userId)) throw new BadRequestException("A valid target user ID is required.");
+    this.assertTrustedOrigin(request);
+    if (!UUID_PATTERN.test(userId)) throw new BadRequestException("A valid target user ID is required.");
     if (typeof body.reason !== "string") throw new BadRequestException("A recovery reason is required.");
     return this.recovery.request(this.user(request), userId, body.reason);
   }
