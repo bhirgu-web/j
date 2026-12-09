@@ -42,7 +42,13 @@ export class BirthLocationAdminService {
   }
 
   async submit(actorId: string, input: ResolvedBirthLocationInput & { sourceEvidenceUrl?: unknown }) {
-    const place = validateResolvedBirthLocation(input);
+    let place;
+    try {
+      place = validateResolvedBirthLocation(input);
+    } catch (error) {
+      if (error instanceof TypeError) throw new BadRequestException(error.message);
+      throw error;
+    }
     const sourceEvidenceUrl = validateEvidenceUrl(input.sourceEvidenceUrl);
     const client = await this.database.getPool().connect();
     try {
