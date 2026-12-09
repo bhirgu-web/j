@@ -7,9 +7,9 @@ ALTER TABLE birth_place_references
     OR (
       verification_checklist IS NOT NULL
       AND jsonb_typeof(verification_checklist) = 'object'
-      AND verification_checklist ->> 'sourceIdentity' = 'true'
-      AND verification_checklist ->> 'administrativeHierarchy' = 'true'
-      AND verification_checklist ->> 'coordinates' = 'true'
-      AND verification_checklist ->> 'timeZone' = 'true'
+      AND verification_checklist -> 'sourceIdentity' = 'true'::jsonb
+      AND verification_checklist -> 'administrativeHierarchy' = 'true'::jsonb
+      AND verification_checklist -> 'coordinates' = 'true'::jsonb
+      AND verification_checklist -> 'timeZone' = 'true'::jsonb
     )
   ) NOT VALID;
