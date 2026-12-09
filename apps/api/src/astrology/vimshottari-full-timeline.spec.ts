@@ -158,6 +158,22 @@ test("preserves complete nested duration partitions for every supported year con
       yearLengthDays,
     });
     assert.equal(result.yearLengthDays, yearLengthDays);
+    assert.equal(
+      result.periods.reduce((sum, item) => sum + item.mahadasha.fullYears, 0),
+      120,
+      "the nine Mahadashas must total the canonical 120-year sequence",
+    );
+    const totalMahadashaDays = result.periods.reduce(
+      (sum, item) => sum + (
+        Date.parse(item.mahadasha.theoreticalEndUtc) -
+        Date.parse(item.mahadasha.theoreticalStartUtc)
+      ) / DAY_MS,
+      0,
+    );
+    assert.ok(
+      Math.abs(totalMahadashaDays - 120 * yearLengthDays) < 0.00002,
+      "the nine theoretical Mahadasha intervals must partition 120 selected years",
+    );
 
     for (const item of result.periods) {
       const mdStart = Date.parse(item.mahadasha.theoreticalStartUtc);
