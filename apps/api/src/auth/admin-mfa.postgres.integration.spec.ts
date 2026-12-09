@@ -68,7 +68,8 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
         action text NOT NULL,
         entity_type text NOT NULL,
         entity_id text,
-        event_type text NOT NULL
+        event_type text NOT NULL,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb
       );
     `);
     const migration004 = readFileSync(join(__dirname, "../../database/migrations/004_admin_mfa_foundation.sql"), "utf8");
