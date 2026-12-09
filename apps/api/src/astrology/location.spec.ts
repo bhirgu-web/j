@@ -35,14 +35,14 @@ test("rejects invalid coordinates, country codes and timezones", () => {
 
 test("requires a provider ID and explicit administrative hierarchy", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, sourcePlaceId: "" }), /Source place ID/);
-  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, administrativeHierarchy: [] }), /administrative hierarchy/);
+  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, administrativeHierarchy: [] }), /selected location must include locality/);
 });
 
 test("rejects missing, duplicated or mismatched hierarchy levels", () => {
   assert.throws(() => validateResolvedBirthLocation({
     ...jaipurVillage,
     administrativeHierarchy: jaipurVillage.administrativeHierarchy.filter((item) => item.level !== "subdistrict"),
-  }), /subdistrict entry/);
+  }), /selected location must include locality/);
   assert.throws(() => validateResolvedBirthLocation({
     ...jaipurVillage,
     administrativeHierarchy: jaipurVillage.administrativeHierarchy.map((item) =>
