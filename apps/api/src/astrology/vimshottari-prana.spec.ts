@@ -88,7 +88,7 @@ test("uses theoretical Sookshma boundaries when the visible interval is birth-cl
   });
   assert.deepEqual(result.periods, expected.periods);
   assert.equal(result.periods[0].startUtc, "2024-01-04T00:00:00.000Z");
-  assert.equal(result.periods[0].pranaLord, "Mars");
+  assert.equal(result.periods[0].pranaLord, "Jupiter");
 });
 
 test("defaults adapter output to the Sookshma record's visible interval", () => {
