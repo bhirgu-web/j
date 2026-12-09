@@ -30,6 +30,7 @@ test("loads persisted verified coordinates and timezone before calculating Kundl
     localTime: "14:35",
   });
   assert.deepEqual(calls, [verifiedPlace.id]);
+  assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.birth.utcInstant, "1990-05-20T09:05:00.000Z");
   assert.equal(result.birth.place.latitude, 26.9124);
   assert.equal(result.birth.place.longitude, 75.7873);
@@ -70,10 +71,11 @@ test("does not accept client-supplied coordinates or timezone as calculation aut
 
 test("blocks the 21st preview request in a 15-minute customer window", async () => {
   let locationLookup = false;
+  let quotaCheck = false;
   const locations = {
     getVerifiedById: async () => { locationLookup = true; return verifiedPlace; },
   } as never;
-  const database = { query: async () => ({ rows: [] }) } as never;
+  const database = { query: async () => { quotaCheck = true; return { rows: [] }; } } as never;
   const service = new BirthKundliService(locations, database);
   await assert.rejects(
     () => service.calculate("customer-123", {
@@ -83,15 +85,16 @@ test("blocks the 21st preview request in a 15-minute customer window", async () 
     }),
     /limit reached/,
   );
-  assert.equal(locationLookup, false);
+  assert.equal(locationLookup, true);
+  assert.equal(quotaCheck, true);
 });
 
-test("propagates the verified-location lookup rejection and never calculates from an unverified place", async () => {
-  let calculationReached = false;
+test("does not charge quota when the persisted birth location is not verified or cannot be found", async () => {
+  let quotaCheck = false;
   const locations = {
     getVerifiedById: async () => { throw new Error("Verified birth location was not found."); },
   } as never;
-  const database = { query: async () => ({ rows: [{ request_count: 1 }] }) } as never;
+  const database = { query: async () => { quotaCheck = true; return { rows: [{ request_count: 1 }] }; } } as never;
   const service = new BirthKundliService(locations, database);
   await assert.rejects(
     () => service.calculate("customer-123", {
@@ -101,18 +104,19 @@ test("propagates the verified-location lookup rejection and never calculates fro
     }),
     /Verified birth location was not found/,
   );
-  assert.equal(calculationReached, false);
+  assert.equal(quotaCheck, false);
 });
 
-test("rejects ambiguous daylight-saving local birth time before Kundli calculation", async () => {
+test("rejects ambiguous daylight-saving local birth time before charging quota", async () => {
   const newYorkPlace = {
     ...verifiedPlace,
     timeZone: "America/New_York",
     latitude: 40.7128,
     longitude: -74.006,
   };
+  let quotaCheck = false;
   const locations = { getVerifiedById: async () => newYorkPlace } as never;
-  const database = { query: async () => ({ rows: [{ request_count: 1 }] }) } as never;
+  const database = { query: async () => { quotaCheck = true; return { rows: [{ request_count: 1 }] }; } } as never;
   const service = new BirthKundliService(locations, database);
   await assert.rejects(
     () => service.calculate("customer-123", {
@@ -122,4 +126,5 @@ test("rejects ambiguous daylight-saving local birth time before Kundli calculati
     }),
     /ambiguous|daylight|DST/i,
   );
+  assert.equal(quotaCheck, false);
 });
