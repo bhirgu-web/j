@@ -37,7 +37,7 @@ export class BirthLocationAdminService {
     );
     return result.rows.map((row) => ({
       ...row,
-      displayLabel: [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].join(", "),
+      displayLabel: Array.isArray(row.administrativeHierarchy) ? row.administrativeHierarchy.map((item: { name: string }) => item.name).join(", ") : [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].filter(Boolean).join(", "),
     }));
   }
 
@@ -97,7 +97,7 @@ export class BirthLocationAdminService {
                 verified_at = now(), verification_notes = $3, updated_at = now()
           WHERE id = $1 AND verification_status IN ('pending','needs_review')
             AND submitted_by_user_id IS DISTINCT FROM $2
-          RETURNING id, locality_name, subdistrict_name, district_name, state_province_name, country_name`,
+          RETURNING id, locality_name, subdistrict_name, district_name, state_province_name, country_name, administrative_hierarchy`,
         [id, actorId, notes],
       );
       if (!updated.rowCount) throw new NotFoundException("Pending location not found, already reviewed, or cannot be verified by its submitter.");
@@ -110,7 +110,7 @@ export class BirthLocationAdminService {
       return {
         id: row.id,
         verificationStatus: "verified",
-        displayLabel: [row.locality_name, row.subdistrict_name, row.district_name, row.state_province_name, row.country_name].join(", "),
+        displayLabel: Array.isArray(row.administrative_hierarchy) ? row.administrative_hierarchy.map((item: { name: string }) => item.name).join(", ") : [row.locality_name, row.subdistrict_name, row.district_name, row.state_province_name, row.country_name].filter(Boolean).join(", "),
       };
     } catch (error) {
       await client.query("ROLLBACK");
