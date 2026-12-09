@@ -42,7 +42,7 @@ test("rejects missing, duplicated or mismatched hierarchy levels", () => {
   assert.throws(() => validateResolvedBirthLocation({
     ...jaipurVillage,
     administrativeHierarchy: jaipurVillage.administrativeHierarchy.filter((item) => item.level !== "subdistrict"),
-  }), /selected location must include locality/);
+  }), /Indian birth locations require exactly one tehsil/);
   assert.throws(() => validateResolvedBirthLocation({
     ...jaipurVillage,
     administrativeHierarchy: jaipurVillage.administrativeHierarchy.map((item) =>
