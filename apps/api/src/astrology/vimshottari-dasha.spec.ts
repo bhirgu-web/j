@@ -201,6 +201,35 @@ test("calculates Pada quarter progress and birth balance across all 108 Nakshatr
   }
 });
 
+
+test("assigns the correct starting lord at all 27 exact Nakshatra boundaries for every year convention", () => {
+  const lords = [
+    "Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury",
+  ] as const;
+  const epsilon = 1e-8;
+  for (const yearLengthDays of [360, 365.25, 365.2425, 365.25636] as const) {
+    for (let boundaryIndex = 0; boundaryIndex < 27; boundaryIndex++) {
+      const boundary = boundaryIndex * nakshatraSpan;
+      const exact = calculateVimshottariMahadashaPreview({
+        birthUtc,
+        siderealMoonLongitudeDegrees: boundary,
+        yearLengthDays,
+      });
+      const before = calculateVimshottariMahadashaPreview({
+        birthUtc,
+        siderealMoonLongitudeDegrees: boundary - epsilon,
+        yearLengthDays,
+      });
+      assert.equal(exact.nakshatraIndex, boundaryIndex + 1);
+      assert.equal(exact.startingLord, lords[boundaryIndex % 9]);
+      assert.equal(before.nakshatraIndex, boundaryIndex === 0 ? 27 : boundaryIndex);
+      assert.equal(before.startingLord, lords[(boundaryIndex + 26) % 9]);
+      assert.equal(exact.yearLengthDays, yearLengthDays);
+      assert.ok(Number.isFinite(exact.balanceAtBirthDays));
+    }
+  }
+});
+
 test("keeps Pada transition probes on the correct side of each quarter boundary", () => {
   const epsilon = 1e-8;
   for (let nakshatra = 0; nakshatra < 27; nakshatra++) {
