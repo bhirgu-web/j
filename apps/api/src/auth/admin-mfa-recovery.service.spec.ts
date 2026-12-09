@@ -77,11 +77,11 @@ test("MFA recovery target cannot approve their own reset", async () => {
 });
 
 test("MFA recovery approval atomically deletes the credential and revokes sessions", async () => {
-  const statements: string[] = [];
+  const statements: Array<{ sql: string; values?: unknown[] }> = [];
   const database = {
     withTransaction: async <T>(work: (client: any) => Promise<T>) => work({
-      query: async (sql: string) => {
-        statements.push(sql);
+      query: async (sql: string, values?: unknown[]) => {
+        statements.push({ sql, values });
         if (sql.includes("SELECT id, target_user_id")) {
           return { rows: [{ id: "33333333-3333-4333-8333-333333333333", target_user_id: "44444444-4444-4444-8444-444444444444",
             requested_by: first.id, request_reason: "Administrator device lost during travel.", status: "pending",
@@ -98,7 +98,7 @@ test("MFA recovery approval atomically deletes the credential and revokes sessio
   const result = await service.decide(second, "33333333-3333-4333-8333-333333333333", "approve");
   assert.equal(result.mfaCredentialReset, true);
   assert.equal(result.sessionsRevoked, true);
-  assert.ok(statements.some((sql) => sql.includes("DELETE FROM admin_mfa_credentials")));
-  assert.ok(statements.some((sql) => sql.includes("UPDATE sessions SET revoked_at")));
-  assert.ok(statements.some((sql) => sql.includes("admin.mfa.recovery_approved")));
+  assert.ok(statements.some(({ sql }) => sql.includes("DELETE FROM admin_mfa_credentials")));
+  assert.ok(statements.some(({ sql }) => sql.includes("UPDATE sessions SET revoked_at")));
+  assert.ok(statements.some(({ values }) => values?.includes("admin.mfa.recovery_approved")));
 });
