@@ -62,6 +62,8 @@ test("retains the full pre-birth interval of the starting Mahadasha", () => {
   assert.equal(first.startUtc, birthUtc);
   assert.equal(first.endUtc, first.theoreticalEndUtc);
   assert.ok(first.durationDays > 0);
+  const theoreticalMahadashaDays = (Date.parse(first.theoreticalEndUtc) -
+    Date.parse(first.theoreticalStartUtc)) / 86_400_000;
 
   const nestedLevels = [
     result.periods[0].antardashaPeriods,
