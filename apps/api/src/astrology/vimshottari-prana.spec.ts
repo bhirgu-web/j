@@ -1,0 +1,50 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { calculateVimshottariPranaPreview } from "./vimshottari-prana";
+
+const input = {
+  mahadashaLord: "Ketu" as const,
+  antardashaLord: "Venus" as const,
+  pratyantardashaLord: "Sun" as const,
+  sookshmaLord: "Moon" as const,
+  sookshmaStartUtc: "2024-01-01T00:00:00.000Z",
+  sookshmaEndUtc: "2024-01-11T00:00:00.000Z",
+};
+
+test("splits one complete Sookshma interval into nine ordered Prana periods", () => {
+  const result = calculateVimshottariPranaPreview(input);
+  assert.equal(result.releaseStatus, "research_only");
+  assert.deepEqual(result.periods.map((period) => period.pranaLord), [
+    "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury", "Ketu", "Venus", "Sun",
+  ]);
+  assert.equal(result.periods.length, 9);
+  assert.equal(result.periods[0].startUtc, input.sookshmaStartUtc);
+  assert.equal(result.periods[8].endUtc, input.sookshmaEndUtc);
+  const sum = result.periods.reduce((total, period) => total + period.fullDurationDays, 0);
+  assert.ok(Math.abs(sum - 10) < 1e-8);
+  for (let index = 1; index < result.periods.length; index++) {
+    assert.equal(result.periods[index].startUtc, result.periods[index - 1].endUtc);
+  }
+});
+
+test("clips visible Prana periods without changing the theoretical sequence", () => {
+  const result = calculateVimshottariPranaPreview({
+    ...input,
+    clipStartUtc: "2024-01-02T00:00:00.000Z",
+    clipEndUtc: "2024-01-09T00:00:00.000Z",
+  });
+  assert.equal(result.periods[0].startUtc, "2024-01-02T00:00:00.000Z");
+  assert.equal(result.periods[result.periods.length - 1].endUtc, "2024-01-09T00:00:00.000Z");
+  assert.ok(result.periods.every((period) => period.visibleDurationDays > 0));
+});
+
+test("rejects invalid Sookshma boundaries and lords", () => {
+  assert.throws(() => calculateVimshottariPranaPreview({
+    ...input,
+    sookshmaEndUtc: input.sookshmaStartUtc,
+  }));
+  assert.throws(() => calculateVimshottariPranaPreview({
+    ...input,
+    sookshmaLord: "Invalid" as never,
+  }));
+});
