@@ -161,11 +161,6 @@ test("propagates every supported year-length convention through all birth-previe
     assert.ok(result.pratyantardashaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
     assert.ok(result.sookshmaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
 
-    const theoreticalMahadashaDays = (
-      Date.parse(result.startingMahadasha.theoreticalEndUtc) -
-      Date.parse(result.startingMahadasha.theoreticalStartUtc)
-    ) / 86_400_000;
-
     for (const periods of [
       result.antardashaPeriods,
       result.pratyantardashaPeriods,
