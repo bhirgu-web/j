@@ -58,8 +58,9 @@ export function formatVimshottariInstant(
       hourCycle: "h23",
     });
     labelFormatter = new Intl.DateTimeFormat(locale, {
-      timeZone: zone, dateStyle: "medium", timeStyle: "medium",
-      timeZoneName: "short",
+      timeZone: zone, year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hourCycle: "h23", timeZoneName: "short",
     });
   } catch {
     throw new TypeError("A valid IANA timezone and display locale are required.");
