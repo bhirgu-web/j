@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, TooManyRequestsException } from "@nestjs/common";
+import { BadRequestException, HttpException, HttpStatus, Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 import { BirthLocationService } from "./birth-location.service";
 import { validateBirthDetails } from "./birth-details";
@@ -37,7 +37,7 @@ export class BirthKundliService {
       "RETURNING request_count",
       [userId],
     );
-    if (!limit.rows[0]) throw new TooManyRequestsException("Kundli preview limit reached. Please try again after 15 minutes.");
+    if (!limit.rows[0]) throw new HttpException("Kundli preview limit reached. Please try again after 15 minutes.", HttpStatus.TOO_MANY_REQUESTS);
 
     const persistedPlace = await this.locations.getVerifiedById(input.birthPlaceId) as unknown as PersistedVerifiedPlace;
     const birth = validateBirthDetails({
