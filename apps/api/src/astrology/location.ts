@@ -21,7 +21,7 @@ export interface ResolvedBirthLocationInput {
 export interface ResolvedBirthLocation {
   localityName: string;
   localityType: BirthLocalityType;
-  subdistrictName: string;
+  subdistrictName: string | null;
   districtName: string;
   stateProvinceName: string;
   countryName: string;
@@ -55,7 +55,6 @@ function normalizedName(value: string): string {
  */
 export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput): ResolvedBirthLocation {
   const localityName = requiredText(input.localityName, "Village/town/city name");
-  const subdistrictName = requiredText(input.subdistrictName, "Tehsil/sub-district name");
   const districtName = requiredText(input.districtName, "District name");
   const stateProvinceName = requiredText(input.stateProvinceName, "State/province name");
   const countryName = requiredText(input.countryName, "Country name");
@@ -86,8 +85,8 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
     throw new TypeError("A supported location source provider is required.");
   }
   const sourcePlaceId = requiredText(input.sourcePlaceId, "Source place ID", 300);
-  if (!Array.isArray(input.administrativeHierarchy) || input.administrativeHierarchy.length < 5 || input.administrativeHierarchy.length > 12) {
-    throw new TypeError("The selected location must include locality, subdistrict, district, state/province and country hierarchy levels.");
+  if (!Array.isArray(input.administrativeHierarchy) || input.administrativeHierarchy.length < 4 || input.administrativeHierarchy.length > 12) {
+    throw new TypeError("The selected location must include locality, district, state/province and country hierarchy levels.");
   }
   const administrativeHierarchy = input.administrativeHierarchy.map((entry, index) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new TypeError(`Invalid administrative hierarchy item ${index + 1}.`);
@@ -100,9 +99,17 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
     return { level, name, ...(typeof item.code === "string" ? { code: item.code } : {}) };
   });
 
+  const subdistrictEntry = administrativeHierarchy.filter((item) => item.level === "subdistrict");
+  if (countryCode === "IN" && (subdistrictEntry.length !== 1 || !input.subdistrictName)) {
+    throw new TypeError("Indian birth locations require exactly one tehsil/sub-district entry.");
+  }
+  if (countryCode !== "IN" && subdistrictEntry.length > 1) {
+    throw new TypeError("Administrative hierarchy cannot contain duplicate subdistrict entries.");
+  }
+  const subdistrictName = subdistrictEntry.length === 1 ? requiredText(input.subdistrictName ?? subdistrictEntry[0].name, "Subdistrict name") : null;
   const expectedLevels: Array<[string, string]> = [
     ["locality", localityName],
-    ["subdistrict", subdistrictName],
+    ...(subdistrictName ? [["subdistrict", subdistrictName] as [string, string]] : []),
     ["district", districtName],
     ["state", stateProvinceName],
     ["country", countryName],
@@ -118,7 +125,7 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
     throw new TypeError("Administrative hierarchy country code must match the ISO country code.");
   }
 
-  const displayLabel = [localityName, subdistrictName, districtName, stateProvinceName, countryName].join(", ");
+  const displayLabel = administrativeHierarchy.map((item) => item.name).join(", ");
   return {
     localityName, localityType: input.localityType as BirthLocalityType,
     subdistrictName, districtName, stateProvinceName, countryName, countryCode,
