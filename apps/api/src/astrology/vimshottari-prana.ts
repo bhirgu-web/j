@@ -43,8 +43,12 @@ export interface VimshottariPranaPeriod {
   pratyantardashaLord: VimshottariLord;
   sookshmaLord: VimshottariLord;
   pranaLord: VimshottariLord;
+  /** Visible interval after optional clipping. */
   startUtc: string;
   endUtc: string;
+  /** Complete interval before clipping, for parent-child boundary audits. */
+  theoreticalStartUtc: string;
+  theoreticalEndUtc: string;
   fullDurationDays: number;
   visibleDurationDays: number;
   yearLengthDays: number;
@@ -117,6 +121,8 @@ export function calculateVimshottariPranaPreview(
         pranaLord: prana.lord,
         startUtc: new Date(visibleStart).toISOString(),
         endUtc: new Date(visibleEnd).toISOString(),
+        theoreticalStartUtc: new Date(cursor).toISOString(),
+        theoreticalEndUtc: new Date(next).toISOString(),
         fullDurationDays,
         visibleDurationDays: (visibleEnd - visibleStart) / DAY_MS,
         yearLengthDays,
