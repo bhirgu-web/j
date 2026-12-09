@@ -74,3 +74,29 @@ test("rejects invalid Mahadasha duration, dates and lords", () => {
     mahadashaEndUtc: days(7 * 365.25),
   }), /Unknown/);
 });
+
+test("matches the published Jupiter Mahadasha Jupiter and Saturn Antardasha arithmetic", () => {
+  // Published worked formula: (16 × sub-lord years) / 120.
+  // Use the article's 360-day arithmetic convention for the test fixture.
+  const yearLengthDays = 360;
+  const mdDays = 16 * yearLengthDays;
+  const mdEnd = new Date(Date.parse(start) + mdDays * 86400000).toISOString();
+  const result = calculateVimshottariAntardashaPreview({
+    mahadashaLord: "Jupiter",
+    mahadashaStartUtc: start,
+    mahadashaEndUtc: mdEnd,
+    yearLengthDays,
+  });
+
+  assert.deepEqual(
+    result.periods.slice(0, 3).map((period) => period.antardashaLord),
+    ["Jupiter", "Saturn", "Mercury"],
+  );
+  assert.equal(result.yearLengthDays, yearLengthDays);
+  assert.ok(Math.abs(result.periods[0].fullDurationDays - (16 * 16 / 120 * 360)) < 1e-8);
+  assert.ok(Math.abs(result.periods[1].fullDurationDays - (16 * 19 / 120 * 360)) < 1e-8);
+  assert.ok(Math.abs(result.periods[2].fullDurationDays - (16 * 17 / 120 * 360)) < 1e-8);
+  const total = result.periods.reduce((sum, period) => sum + period.fullDurationDays, 0);
+  assert.ok(Math.abs(total - mdDays) < 1e-7);
+  assert.equal(result.periods.at(-1)?.theoreticalEndUtc, mdEnd);
+});
