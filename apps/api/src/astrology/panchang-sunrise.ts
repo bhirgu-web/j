@@ -2,8 +2,14 @@ import { calculateGeocentricTropicalLongitude } from "./astronomy-engine.provide
 import { calculateLocalSunrise, LocalSunriseInput, LocalSunriseResult } from "./local-sunrise";
 import { classifyTithi } from "./kundli-calculation";
 import { calculateTithiBoundaries, TithiBoundaryResult } from "./panchang-tithi-boundaries";
+import {
+  classifyKarana,
+  classifyNityaYoga,
+  KaranaClassification,
+  YogaClassification,
+} from "./panchang-classifiers";
 
-export const PANCHANG_SUNRISE_ALGORITHM = "geocentric-sun-moon-elongation-at-local-sunrise-v2";
+export const PANCHANG_SUNRISE_ALGORITHM = "geocentric-sun-moon-elongation-at-local-sunrise-v3";
 
 export interface PanchangSunrisePreview {
   releaseStatus: "research_only";
@@ -15,15 +21,18 @@ export interface PanchangSunrisePreview {
   moonLongitudeDegrees: number | null;
   tithiAtSunrise: ReturnType<typeof classifyTithi> | null;
   tithiBoundaries: TithiBoundaryResult | null;
+  karanaAtSunrise: KaranaClassification | null;
+  yogaAtSunrise: YogaClassification | null;
   limitations: string[];
 }
 
 /**
  * Research-only sunrise Panchang primitive.
  *
- * Tithi is evaluated from geocentric tropical Moon-Sun elongation at the
- * locally calculated sunrise instant. A common zodiac/ayanamsha rotation
- * cancels from the longitude difference, so no ayanamsha is applied here.
+ * Tithi and Karana use geocentric tropical Moon-Sun elongation. Nitya Yoga
+ * uses the sum of geocentric sidereal Sun and Moon longitudes with the
+ * versioned preliminary Lahiri ayanamsha. Traditional sunrise and regional
+ * conventions still require independent validation.
  */
 export function calculatePanchangAtLocalSunrise(
   input: LocalSunriseInput,
@@ -40,6 +49,8 @@ export function calculatePanchangAtLocalSunrise(
       moonLongitudeDegrees: null,
       tithiAtSunrise: null,
       tithiBoundaries: null,
+      karanaAtSunrise: null,
+      yogaAtSunrise: null,
       limitations: [
         "No local sunrise occurs on the requested civil date at this location.",
         "Research preview only; not enabled for customer-facing Panchang.",
@@ -50,8 +61,11 @@ export function calculatePanchangAtLocalSunrise(
   const instant = new Date(sunrise.utcInstant);
   const sun = calculateGeocentricTropicalLongitude("sun", instant);
   const moon = calculateGeocentricTropicalLongitude("moon", instant);
-  const tithiAtSunrise = classifyTithi(moon.longitudeDegrees - sun.longitudeDegrees);
+  const elongation = moon.longitudeDegrees - sun.longitudeDegrees;
+  const tithiAtSunrise = classifyTithi(elongation);
   const tithiBoundaries = calculateTithiBoundaries(instant, input.timeZone);
+  const karanaAtSunrise = classifyKarana(elongation);
+  const yogaAtSunrise = classifyNityaYoga(sun.longitudeDegrees, moon.longitudeDegrees, instant);
 
   return {
     releaseStatus: "research_only",
@@ -63,10 +77,13 @@ export function calculatePanchangAtLocalSunrise(
     moonLongitudeDegrees: moon.longitudeDegrees,
     tithiAtSunrise,
     tithiBoundaries,
+    karanaAtSunrise,
+    yogaAtSunrise,
     limitations: [
-      "Tithi uses geocentric apparent ecliptic longitudes at calculated local sunrise.",
+      "Tithi and Karana use geocentric apparent ecliptic Moon-Sun elongation at calculated local sunrise.",
       "Tithi transition instants are numerically bracketed and bisected in UTC; independent ephemeris fixtures are required for accuracy qualification.",
-      "Karana, yoga, nakshatra-at-sunrise and regional Panchang conventions are not implemented.",
+      "Nitya Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent traditional Panchang fixture validation.",
+      "Nakshatra-at-sunrise, regional Panchang conventions and tradition-specific sunrise rules are not implemented.",
       "Research preview only; not enabled for customer-facing Panchang.",
     ],
   };
