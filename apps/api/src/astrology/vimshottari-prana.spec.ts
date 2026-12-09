@@ -21,6 +21,8 @@ test("splits one complete Sookshma interval into nine ordered Prana periods", ()
   assert.equal(result.periods.length, 9);
   assert.equal(result.periods[0].startUtc, input.sookshmaStartUtc);
   assert.equal(result.periods[8].endUtc, input.sookshmaEndUtc);
+  assert.equal(result.periods[0].theoreticalStartUtc, input.sookshmaStartUtc);
+  assert.equal(result.periods[8].theoreticalEndUtc, input.sookshmaEndUtc);
   const sum = result.periods.reduce((total, period) => total + period.fullDurationDays, 0);
   assert.ok(Math.abs(sum - 10) < 1e-8);
   for (let index = 1; index < result.periods.length; index++) {
@@ -37,6 +39,13 @@ test("clips visible Prana periods without changing the theoretical sequence", ()
   assert.equal(result.periods[0].startUtc, "2024-01-02T00:00:00.000Z");
   assert.equal(result.periods[result.periods.length - 1].endUtc, "2024-01-09T00:00:00.000Z");
   assert.ok(result.periods.every((period) => period.visibleDurationDays > 0));
+  assert.ok(result.periods.every((period) =>
+    Date.parse(period.startUtc) >= Date.parse(period.theoreticalStartUtc) &&
+    Date.parse(period.endUtc) <= Date.parse(period.theoreticalEndUtc)
+  ));
+  assert.ok(result.periods.every((period) =>
+    Date.parse(period.theoreticalEndUtc) > Date.parse(period.theoreticalStartUtc)
+  ));
 });
 
 test("rejects invalid Sookshma boundaries and lords", () => {
@@ -89,6 +98,7 @@ test("uses theoretical Sookshma boundaries when the visible interval is birth-cl
   });
   assert.deepEqual(result.periods, expected.periods);
   assert.equal(result.periods[0].startUtc, "2024-01-04T00:00:00.000Z");
+  assert.equal(result.periods[0].theoreticalStartUtc, "2024-01-03T00:00:00.000Z");
   assert.equal(result.periods[0].pranaLord, "Jupiter");
 });
 
@@ -127,6 +137,7 @@ test("integrates Prana adapter with a birth-clipped Sookshma from the birth prev
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.yearLengthDays, birthPreview.yearLengthDays);
   assert.equal(result.periods[0].startUtc, birthUtc);
+  assert.equal(result.periods[0].theoreticalStartUtc, sookshma.theoreticalStartUtc);
   assert.equal(result.periods[result.periods.length - 1].endUtc, sookshma.endUtc);
   assert.ok(result.periods.every((period) => period.visibleDurationDays > 0));
 
@@ -144,7 +155,9 @@ test("integrates Prana adapter with a birth-clipped Sookshma from the birth prev
   );
   assert.equal(fullTimeline.periods.length, 9);
   assert.equal(fullTimeline.periods[0].startUtc, sookshma.theoreticalStartUtc);
+  assert.equal(fullTimeline.periods[0].theoreticalStartUtc, sookshma.theoreticalStartUtc);
   assert.equal(fullTimeline.periods[fullTimeline.periods.length - 1].endUtc, sookshma.theoreticalEndUtc);
+  assert.equal(fullTimeline.periods[fullTimeline.periods.length - 1].theoreticalEndUtc, sookshma.theoreticalEndUtc);
   assert.ok(Math.abs(fullPranaDays - theoreticalSookshmaDays) < 0.00002);
 
   for (let index = 1; index < fullTimeline.periods.length; index++) {
