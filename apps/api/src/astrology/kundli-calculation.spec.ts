@@ -365,3 +365,54 @@ test("integrated Jaipur Kundli preview agrees with independent component referen
   assert.equal(result.tithi.name, "Ekadashi");
   assert.equal(result.releaseStatus, "research_only");
 });
+
+
+test("feeds the Kundli sidereal Moon Nakshatra and Pada consistently into Vimshottari birth Dasha", async () => {
+  const { calculateVimshottariMahadashaPreview } = await import("./vimshottari-dasha");
+  const nakshatraLords = [
+    "Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury",
+    "Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury",
+    "Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury",
+  ] as const;
+
+  const birthFixtures = [
+    { utcInstant: "1990-05-20T09:05:00.000Z", latitude: 26.9124, longitude: 75.7873 },
+    { utcInstant: "2000-01-01T12:00:00.000Z", latitude: 0, longitude: 0 },
+    { utcInstant: "2024-04-08T18:00:00.000Z", latitude: -33.8688, longitude: 151.2093 },
+  ];
+
+  for (const fixture of birthFixtures) {
+    const kundli = calculateKundliResearchPreview(fixture);
+    const moon = kundli.planets.find((planet) => planet.body === "moon");
+    assert.ok(moon, "Kundli preview must contain the geocentric sidereal Moon");
+
+    const dasha = calculateVimshottariMahadashaPreview({
+      birthUtc: fixture.utcInstant,
+      siderealMoonLongitudeDegrees: moon.longitudeDegrees,
+    });
+
+    assert.equal(dasha.nakshatraIndex, moon.nakshatraIndex);
+    assert.equal(dasha.startingLord, nakshatraLords[moon.nakshatraIndex - 1]);
+    assert.equal(dasha.nakshatraProgress, (
+      moon.longitudeDegrees - (moon.nakshatraIndex - 1) * (360 / 27)
+    ) / (360 / 27));
+    assert.equal(dasha.periods[0].startUtc, fixture.utcInstant);
+    assert.equal(dasha.periods[0].lord, moon.nakshatraIndex === 1 ? "Ketu" : nakshatraLords[moon.nakshatraIndex - 1]);
+  }
+});
+
+test("all 27 Nakshatra midpoints map to the expected Vimshottari starting lord", async () => {
+  const { calculateVimshottariMahadashaPreview } = await import("./vimshottari-dasha");
+  const lords = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"] as const;
+  const span = 360 / 27;
+  for (let index = 0; index < 27; index++) {
+    const midpoint = (index + 0.5) * span;
+    const coordinate = classifySiderealCoordinate(midpoint);
+    const dasha = calculateVimshottariMahadashaPreview({
+      birthUtc: instant,
+      siderealMoonLongitudeDegrees: coordinate.longitudeDegrees,
+    });
+    assert.equal(dasha.nakshatraIndex, coordinate.nakshatraIndex);
+    assert.equal(dasha.startingLord, lords[index % 9]);
+  }
+});
