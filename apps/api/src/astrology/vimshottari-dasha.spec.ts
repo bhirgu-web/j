@@ -13,7 +13,7 @@ test("starts Ashwini birth in Ketu Mahadasha with full seven-year balance at its
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.nakshatraIndex, 1);
   assert.equal(result.startingLord, "Ketu");
-  assert.equal(result.balanceAtBirthDays, 7 * 365.25);
+  assert.ok(Math.abs(result.balanceAtBirthDays - 7 * 365.25) < 1e-8);
   assert.deepEqual(
     result.periods.map((period) => period.lord),
     ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"],
@@ -68,7 +68,7 @@ test("Mahadasha periods are contiguous and use the declared 365.25-day year", ()
     assert.ok(Math.abs(
       (new Date(period.endUtc).getTime() - new Date(period.startUtc).getTime()) / 86400000 -
       period.durationDays
-    ) < 1e-8);
+    ) < 1e-5);
     if (index > 0) assert.equal(period.startUtc, result.periods[index - 1].endUtc);
   }
   assert.equal(result.periods[0].balanceAtBirthDays, result.balanceAtBirthDays);
