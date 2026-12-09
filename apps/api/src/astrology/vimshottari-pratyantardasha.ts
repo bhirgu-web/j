@@ -50,6 +50,7 @@ export interface VimshottariPratyantardashaPeriod {
   endUtc: string;
   fullDurationDays: number;
   visibleDurationDays: number;
+  yearLengthDays: number;
 }
 
 /** Generates nested Pratyantardasha periods for one complete Mahadasha. */
@@ -104,6 +105,7 @@ export function calculateVimshottariPratyantardashaPreview(
           endUtc: new Date(visibleEnd).toISOString(),
           fullDurationDays,
           visibleDurationDays: (visibleEnd - visibleStart) / DAY_MS,
+          yearLengthDays,
         });
       }
       cursor = next;
