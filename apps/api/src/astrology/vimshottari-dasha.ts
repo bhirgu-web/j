@@ -2,11 +2,11 @@
  * Research-only Vimshottari Mahadasha timeline primitive.
  *
  * Uses the standard 120-year nine-lord sequence and the Moon's sidereal
- * longitude within its birth Nakshatra. Calendar duration is modeled as
- * 365.25 days per dasha year; regional/traditional year conventions and
- * antardasha interpretation require separate validation.
+ * longitude within its birth Nakshatra. Calendar duration uses an explicit
+ * supported year-length convention (365.25-day default or 360-day alternative);
+ * regional/traditional year conventions and interpretation require validation.
  */
-export const VIMSHOTTARI_DASHA_ALGORITHM = "vimshottari-mahadasha-120y-365.25d-v2";
+export const VIMSHOTTARI_DASHA_ALGORITHM = "vimshottari-mahadasha-120y-configurable-year-v3";
 export const VIMSHOTTARI_DASHA_RELEASE_STATUS = "research_only" as const;
 const NAKSHATRA_SPAN_DEGREES = 360 / 27;
 const DAY_MS = 24 * 60 * 60 * 1000;
