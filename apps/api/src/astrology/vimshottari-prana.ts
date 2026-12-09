@@ -131,3 +131,27 @@ export function calculateVimshottariPranaPreview(
     ],
   };
 }
+
+/** Convenience adapter for a Sookshma record produced by the timeline engine. */
+export function calculateVimshottariPranaForSookshma(
+  period: {
+    mahadashaLord: VimshottariLord;
+    antardashaLord: VimshottariLord;
+    pratyantardashaLord: VimshottariLord;
+    sookshmaLord: VimshottariLord;
+    startUtc: string;
+    endUtc: string;
+  },
+  clipping?: { clipStartUtc?: string; clipEndUtc?: string },
+) {
+  if (!period) throw new TypeError("A Sookshma period from the timeline is required.");
+  return calculateVimshottariPranaPreview({
+    mahadashaLord: period.mahadashaLord,
+    antardashaLord: period.antardashaLord,
+    pratyantardashaLord: period.pratyantardashaLord,
+    sookshmaLord: period.sookshmaLord,
+    sookshmaStartUtc: period.startUtc,
+    sookshmaEndUtc: period.endUtc,
+    ...clipping,
+  });
+}
