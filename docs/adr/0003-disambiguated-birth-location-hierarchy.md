@@ -39,4 +39,7 @@ For India, locality, tehsil/sub-district, district and state are mandatory. For 
 - A production geocoder/provider integration, result ranking, authoritative Indian administrative boundary dataset, source-ingestion and verification workflow, and full user-facing search UI remain separate follow-up work.
 - Public catalog endpoints expose only verified geographic reference data, not personal birth details. Add edge/API rate limiting before broad public traffic.
 - No production migration or deployment is implied by adding this migration to source control.
+- Independent verification records explicit reviewer attestations for source identity, administrative hierarchy, coordinates and IANA timezone, alongside review notes. These attestations are human review evidence, not an automated point-in-polygon or timezone-boundary computation.
+- Until authoritative country boundary/gazetteer data and a timezone polygon dataset are integrated and tested, coordinate-to-locality and coordinate-to-timezone consistency must not be described as machine-verified. Keep the catalog restricted to independently reviewed records and keep Kundli calculations marked research-only.
+
 - Location identity must be selected and validated before resolving the local birth time to UTC and before any Kundli calculation.
