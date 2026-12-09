@@ -1,0 +1,66 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { BirthKundliService } from "./birth-kundli.service";
+
+const verifiedPlace = {
+  id: "00000000-0000-4000-8000-000000000001",
+  localityName: "Jaipur", localityType: "city", subdistrictName: "Sanganer",
+  districtName: "Jaipur", stateProvinceName: "Rajasthan", countryName: "India",
+  countryCode: "IN", latitude: 26.9124, longitude: 75.7873, elevationMeters: 430,
+  timeZone: "Asia/Kolkata", sourceProvider: "government_registry", sourcePlaceId: "lgd:jaipur:123",
+  verificationStatus: "verified", verifiedAt: "2026-12-01T00:00:00.000Z",
+  displayLabel: "Jaipur, Sanganer, Jaipur, Rajasthan, India",
+  administrativeHierarchy: [
+    { level: "locality", name: "Jaipur" }, { level: "subdistrict", name: "Sanganer" },
+    { level: "district", name: "Jaipur" }, { level: "state", name: "Rajasthan" },
+    { level: "country", name: "India", code: "IN" }
+  ],
+};
+
+test("loads persisted verified coordinates and timezone before calculating Kundli", async () => {
+  const calls: string[] = [];
+  const locations = {
+    getVerifiedById: async (id: string) => { calls.push(id); return verifiedPlace; },
+  } as never;
+  const service = new BirthKundliService(locations);
+  const result = await service.calculate({
+    birthPlaceId: verifiedPlace.id,
+    localDate: "1990-05-20",
+    localTime: "14:35",
+  });
+  assert.deepEqual(calls, [verifiedPlace.id]);
+  assert.equal(result.birth.utcInstant, "1990-05-20T09:05:00.000Z");
+  assert.equal(result.birth.place.latitude, 26.9124);
+  assert.equal(result.birth.place.longitude, 75.7873);
+  assert.equal(result.kundli.releaseStatus, "research_only");
+  assert.equal(result.kundli.utcInstant, result.birth.utcInstant);
+});
+
+test("rejects a missing place ID before any location lookup", async () => {
+  let called = false;
+  const locations = {
+    getVerifiedById: async () => { called = true; return verifiedPlace; },
+  } as never;
+  const service = new BirthKundliService(locations);
+  await assert.rejects(() => service.calculate({ localDate: "1990-05-20", localTime: "14:35" }), /verified birth location/);
+  assert.equal(called, false);
+});
+
+test("does not accept client-supplied coordinates or timezone as calculation authority", async () => {
+  const locations = {
+    getVerifiedById: async () => verifiedPlace,
+  } as never;
+  const service = new BirthKundliService(locations);
+  const result = await service.calculate({
+    birthPlaceId: verifiedPlace.id,
+    localDate: "1990-05-20",
+    localTime: "14:35",
+    latitude: 0,
+    longitude: 0,
+    timeZone: "Etc/UTC",
+    locationVerificationStatus: "verified",
+  } as never);
+  assert.equal(result.birth.place.latitude, 26.9124);
+  assert.equal(result.birth.place.longitude, 75.7873);
+  assert.equal(result.birth.timeZone, "Asia/Kolkata");
+});
