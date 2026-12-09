@@ -98,3 +98,10 @@ The apparent-motion helper estimates geocentric longitude speed with a symmetric
 Regression fixtures compare five retrograde cases against Swiss Ephemeris 2.10.03 `calc_ut` with `SEFLG_MOSEPH`, using central samples at ±0.5 day. The fixtures cover Mercury (2024-04-10), Venus (2023-08-01), Mars (2024-12-10), Jupiter (2024-10-15) and Saturn (2024-07-01). A broad 0.05°/day tolerance is used for cross-engine speed comparisons. A separate Mercury direct-motion case (2024-03-01) checks the positive direction.
 
 This is an initial independent sanity set, not a full station-time validation. The stationary threshold needs calibration against dense reference samples near each planet's stations; the finite-difference window can smooth the exact station instant. No retrograde/stationary interpretation should be exposed in customer reports until station-window fixtures and reviewed Jyotish conventions are added.
+
+
+### Station-epoch transition fixtures
+
+The motion tests now include ten samples at ±2 days around independently located 2024 station epochs: Mercury direct-to-retrograde and retrograde-to-direct transitions, Mars and Jupiter direct-to-retrograde transitions, and Saturn direct-to-retrograde. Station epochs were located from Swiss Ephemeris 2.10.03 Moshier geocentric longitude-speed sign changes. The test samples intentionally sit two days away from the root, so they validate the direction on each side without pretending to validate the exact station instant or the configured stationary threshold.
+
+This cross-engine test remains a direction sanity check. The finite-difference helper's exact station timing and stationary classification still require denser, sub-day fixtures around each station, including Venus retrograde epochs and slow-moving planets. The one-day symmetric finite difference can smooth the exact zero-speed instant.
