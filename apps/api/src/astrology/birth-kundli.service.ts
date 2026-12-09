@@ -28,6 +28,15 @@ export class BirthKundliService {
       throw new BadRequestException("Birth date and local time are required.");
     }
 
+    // Resolve and validate before charging the customer's preview quota.
+    const persistedPlace = await this.locations.getVerifiedById(input.birthPlaceId) as unknown as PersistedVerifiedPlace;
+    const birth = validateBirthDetails({
+      localDate: input.localDate,
+      localTime: input.localTime,
+      resolvedLocation: persistedPlace,
+      locationVerificationStatus: persistedPlace.verificationStatus,
+    });
+
     const limit = await this.database.query<{ request_count: number }>(
       "INSERT INTO kundli_preview_rate_limits (user_id, window_started_at, request_count) VALUES ($1, now(), 1) " +
       "ON CONFLICT (user_id) DO UPDATE SET " +
@@ -39,15 +48,8 @@ export class BirthKundliService {
     );
     if (!limit.rows[0]) throw new HttpException("Kundli preview limit reached. Please try again after 15 minutes.", HttpStatus.TOO_MANY_REQUESTS);
 
-    const persistedPlace = await this.locations.getVerifiedById(input.birthPlaceId) as unknown as PersistedVerifiedPlace;
-    const birth = validateBirthDetails({
-      localDate: input.localDate,
-      localTime: input.localTime,
-      resolvedLocation: persistedPlace,
-      locationVerificationStatus: persistedPlace.verificationStatus,
-    });
-
     return {
+      releaseStatus: "research_only" as const,
       birth: {
         localDate: birth.localDate,
         localTime: birth.localTime,
