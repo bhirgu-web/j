@@ -106,6 +106,9 @@ export function calculateLocalSunrise(input: LocalSunriseInput): LocalSunriseRes
   if (!Number.isFinite(heightAboveGroundMeters) || heightAboveGroundMeters < 0 || heightAboveGroundMeters > 10000) {
     throw new TypeError("Height above ground must be between 0 and 10000 metres.");
   }
+  if (elevationMeters - heightAboveGroundMeters < -500) {
+    throw new TypeError("Observer height above ground cannot place the local ground below -500 metres mean sea level.");
+  }
 
   const start = localMidnightUtc(input.localDate, input.timeZone);
   const observer = new Astronomy.Observer(input.latitude, input.longitude, elevationMeters);
