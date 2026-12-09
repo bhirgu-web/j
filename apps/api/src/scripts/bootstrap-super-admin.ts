@@ -1,0 +1,119 @@
+import { randomBytes, scryptSync } from "node:crypto";
+import { Pool } from "pg";
+
+const REQUIRED_MIGRATIONS = [
+  "001_identity_authentication.sql",
+  "002_super_admin_role.sql",
+  "004_admin_mfa_foundation.sql",
+  "006_admin_mfa_runtime.sql",
+];
+
+function requiredEnv(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`${name} is required.`);
+  return value;
+}
+
+function passwordHash(password: string): string {
+  if (password.length < 16 || password.length > 128) {
+    throw new Error("Bootstrap password must be 16–128 characters.");
+  }
+  const salt = randomBytes(16);
+  const derived = scryptSync(password, salt, 64, {
+    N: 32768,
+    r: 8,
+    p: 1,
+    maxmem: 64 * 1024 * 1024,
+  });
+  return `scrypt$32768$8$1$${salt.toString("hex")}$${derived.toString("hex")}`;
+}
+
+async function bootstrap() {
+  if (requiredEnv("KPF_CONFIRM_SUPER_ADMIN_BOOTSTRAP") !== "CREATE_FIRST_SUPER_ADMIN") {
+    throw new Error("Explicit bootstrap confirmation is missing.");
+  }
+
+  const connectionString = requiredEnv("DATABASE_URL");
+  const email = requiredEnv("KPF_BOOTSTRAP_ADMIN_EMAIL").toLowerCase();
+  const displayName = requiredEnv("KPF_BOOTSTRAP_ADMIN_DISPLAY_NAME");
+  const password = requiredEnv("KPF_BOOTSTRAP_ADMIN_PASSWORD");
+
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+    throw new Error("A valid administrator email address is required.");
+  }
+  if (displayName.length > 120) throw new Error("Display name must be at most 120 characters.");
+
+  const hash = passwordHash(password);
+  const pool = new Pool({ connectionString, max: 1 });
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["karma-phal-jyotish:first-super-admin"]);
+
+    const migrationRows = await client.query<{ name: string }>(
+      "SELECT name FROM schema_migrations WHERE name = ANY($1::text[])",
+      [REQUIRED_MIGRATIONS],
+    );
+    const applied = new Set(migrationRows.rows.map((row) => row.name));
+    const missing = REQUIRED_MIGRATIONS.filter((name) => !applied.has(name));
+    if (missing.length) {
+      throw new Error(`Required migrations are not applied: ${missing.join(", ")}`);
+    }
+
+    const existing = await client.query("SELECT id FROM users WHERE lower(email) = $1 LIMIT 1", [email]);
+    if (existing.rowCount) {
+      throw new Error("An account with this email already exists. Bootstrap will not modify existing accounts.");
+    }
+
+    const roles = await client.query<{ code: string }>(
+      "SELECT code FROM roles WHERE code IN ('admin', 'super_admin')",
+    );
+    const roleCodes = new Set(roles.rows.map((row) => row.code));
+    if (!roleCodes.has("admin") || !roleCodes.has("super_admin")) {
+      throw new Error("Required admin roles are missing. No account was created.");
+    }
+
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO users (email, password_hash, display_name, status)
+       VALUES ($1, $2, $3, 'active')
+       RETURNING id`,
+      [email, hash, displayName],
+    );
+    const userId = inserted.rows[0]?.id;
+    if (!userId) throw new Error("Administrator account creation failed.");
+
+    await client.query(
+      `INSERT INTO user_roles (user_id, role_id, assigned_by)
+       SELECT $1, roles.id, $1
+       FROM roles
+       WHERE roles.code IN ('admin', 'super_admin')`,
+      [userId],
+    );
+
+    await client.query(
+      `INSERT INTO audit_logs
+         (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
+       VALUES ($1, $1, 'security.super_admin.bootstrapped', 'user', $1,
+               'security.super_admin.bootstrapped',
+               jsonb_build_object('channel', 'out_of_band_cli', 'mfa_required', true))`,
+      [userId],
+    );
+
+    await client.query("COMMIT");
+    process.stdout.write(`First Super Admin created: ${userId}\\n`);
+    process.stdout.write("Next: sign in, enroll an authenticator, confirm MFA, and store recovery codes offline.\\n");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+bootstrap().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : "Unknown bootstrap failure.";
+  process.stderr.write(`Super Admin bootstrap failed: ${message}\\n`);
+  process.exitCode = 1;
+});
