@@ -10,7 +10,7 @@ export const VIMSHOTTARI_DASHA_ALGORITHM = "vimshottari-mahadasha-120y-365.25d-v
 export const VIMSHOTTARI_DASHA_RELEASE_STATUS = "research_only" as const;
 const NAKSHATRA_SPAN_DEGREES = 360 / 27;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const YEAR_DAYS = 365.25;
+import { DEFAULT_VIMSHOTTARI_YEAR_LENGTH_DAYS, resolveVimshottariYearLengthDays } from "./vimshottari-conventions";
 
 const DASHA_LORDS = [
   { lord: "Ketu", years: 7 },
@@ -49,6 +49,7 @@ export interface VimshottariMahadashaPreview {
   startingLord: VimshottariMahadashaPeriod["lord"];
   balanceAtBirthDays: number;
   periods: VimshottariMahadashaPeriod[];
+  yearLengthDays: number;
   limitations: string[];
 }
 
@@ -56,6 +57,7 @@ export interface VimshottariMahadashaPreview {
 export function calculateVimshottariMahadashaPreview(input: {
   birthUtc: string;
   siderealMoonLongitudeDegrees: number;
+  yearLengthDays?: number;
 }): VimshottariMahadashaPreview {
   if (!input || typeof input.birthUtc !== "string") {
     throw new TypeError("A birth instant in ISO-8601 UTC format is required.");
@@ -68,13 +70,14 @@ export function calculateVimshottariMahadashaPreview(input: {
     throw new TypeError("Sidereal Moon longitude must be finite.");
   }
 
+  const yearLengthDays = resolveVimshottariYearLengthDays(input.yearLengthDays);
   const longitude = ((input.siderealMoonLongitudeDegrees % 360) + 360) % 360;
   const nakshatraIndex = Math.min(26, Math.floor((longitude + 1e-12) / NAKSHATRA_SPAN_DEGREES));
   const positionInNakshatra = longitude - nakshatraIndex * NAKSHATRA_SPAN_DEGREES;
   const nakshatraProgress = positionInNakshatra / NAKSHATRA_SPAN_DEGREES;
   const startingLordIndex = nakshatraIndex % DASHA_LORDS.length;
   const startingLord = DASHA_LORDS[startingLordIndex];
-  const firstFullDurationDays = startingLord.years * YEAR_DAYS;
+  const firstFullDurationDays = startingLord.years * yearLengthDays;
   const elapsedBeforeBirthDays = firstFullDurationDays * nakshatraProgress;
   const balanceAtBirthDays = firstFullDurationDays - elapsedBeforeBirthDays;
 
@@ -83,7 +86,7 @@ export function calculateVimshottariMahadashaPreview(input: {
   const periods: VimshottariMahadashaPeriod[] = [];
   for (let offset = 0; offset < DASHA_LORDS.length; offset++) {
     const item = DASHA_LORDS[(startingLordIndex + offset) % DASHA_LORDS.length];
-    const fullDurationDays = item.years * YEAR_DAYS;
+    const fullDurationDays = item.years * yearLengthDays;
     const theoreticalStart = theoreticalCursor;
     const theoreticalEnd = theoreticalStart + fullDurationDays * DAY_MS;
     const visibleStart = offset === 0 ? birth.getTime() : visibleCursor;
@@ -115,9 +118,10 @@ export function calculateVimshottariMahadashaPreview(input: {
     startingLord: startingLord.lord,
     balanceAtBirthDays,
     periods,
+    yearLengthDays,
     limitations: [
       "Research-only Mahadasha timeline; not enabled for customer-facing predictions.",
-      "Uses 365.25 days per Vimshottari year; traditional calendar-year and ayanamsa conventions may differ.",
+      `Uses ${yearLengthDays} days per Vimshottari year; this is an explicit software convention, not a claim that one year length is universally canonical.`,
       "Theoretical full-period boundaries are exposed to support nested Antardasha calculations; downstream integration still requires validation.",
       "Only the first nine Mahadasha periods are returned; no interpretive predictions or tradition-specific rules are applied.",
       "Input Moon longitude must come from a separately validated sidereal ephemeris and ayanamsa.",
