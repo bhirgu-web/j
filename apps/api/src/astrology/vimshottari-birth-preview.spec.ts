@@ -60,6 +60,23 @@ test("clips nested Dasha periods to birth when the starting Mahadasha is already
   assert.ok(
     new Date(result.antardashaPeriods[0].theoreticalStartUtc) < new Date(birthUtc),
   );
+
+  const fullStart = result.startingMahadasha.theoreticalStartUtc;
+  const fullEnd = result.startingMahadasha.theoreticalEndUtc;
+  for (const periods of [
+    result.antardashaPeriods,
+    result.pratyantardashaPeriods,
+    result.sookshmaPeriods,
+  ]) {
+    assert.equal(periods[0].theoreticalStartUtc, fullStart);
+    assert.equal(periods.at(-1)?.theoreticalEndUtc, fullEnd);
+    for (let index = 1; index < periods.length; index++) {
+      assert.equal(
+        periods[index].theoreticalStartUtc,
+        periods[index - 1].theoreticalEndUtc,
+      );
+    }
+  }
   for (const periods of [
     result.antardashaPeriods,
     result.pratyantardashaPeriods,
