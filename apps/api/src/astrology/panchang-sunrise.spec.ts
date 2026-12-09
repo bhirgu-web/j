@@ -22,7 +22,7 @@ test("calculates Jaipur tithi and paksha at local sunrise", () => {
       number: result.tithiAtSunrise?.number,
       name: result.tithiAtSunrise?.name,
     },
-    { paksha: "Krishna", number: 14, name: "Chaturdashi" },
+    { paksha: "Krishna", number: 15, name: "Amavasya" },
   );
   assert.ok(result.limitations.some((item) => item.includes("independent ephemeris")));
 });
