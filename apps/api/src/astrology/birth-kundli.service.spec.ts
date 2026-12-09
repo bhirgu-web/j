@@ -67,3 +67,21 @@ test("does not accept client-supplied coordinates or timezone as calculation aut
   assert.equal(result.birth.place.longitude, 75.7873);
   assert.equal(result.birth.timeZone, "Asia/Kolkata");
 });
+
+test("blocks the 21st preview request in a 15-minute customer window", async () => {
+  let locationLookup = false;
+  const locations = {
+    getVerifiedById: async () => { locationLookup = true; return verifiedPlace; },
+  } as never;
+  const database = { query: async () => ({ rows: [] }) } as never;
+  const service = new BirthKundliService(locations, database);
+  await assert.rejects(
+    () => service.calculate("customer-123", {
+      birthPlaceId: verifiedPlace.id,
+      localDate: "1990-05-20",
+      localTime: "14:35",
+    }),
+    /limit reached/,
+  );
+  assert.equal(locationLookup, false);
+});
