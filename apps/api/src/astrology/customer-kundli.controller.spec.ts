@@ -60,6 +60,7 @@ test("real HTTP preview route enforces customer auth and strict body validation"
   Module({
     controllers: [CustomerKundliController],
     providers: [
+      CustomerKundliPreviewValidationPipe,
       {
         provide: CustomerAuthGuard,
         useValue: {
