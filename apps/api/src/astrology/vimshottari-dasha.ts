@@ -6,7 +6,7 @@
  * 365.25 days per dasha year; regional/traditional year conventions and
  * antardasha interpretation require separate validation.
  */
-export const VIMSHOTTARI_DASHA_ALGORITHM = "vimshottari-mahadasha-120y-365.25d-v1";
+export const VIMSHOTTARI_DASHA_ALGORITHM = "vimshottari-mahadasha-120y-365.25d-v2";
 export const VIMSHOTTARI_DASHA_RELEASE_STATUS = "research_only" as const;
 const NAKSHATRA_SPAN_DEGREES = 360 / 27;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -28,9 +28,15 @@ export interface VimshottariMahadashaPeriod {
   lord: (typeof DASHA_LORDS)[number]["lord"];
   fullYears: number;
   balanceAtBirthDays: number | null;
+  /** Visible interval; the first period starts at birth. */
   startUtc: string;
   endUtc: string;
   durationDays: number;
+  /** Full, un-clipped Mahadasha interval for nested Dasha calculations. */
+  theoreticalStartUtc: string;
+  theoreticalEndUtc: string;
+  /** Portion of the first Mahadasha elapsed before birth; zero thereafter. */
+  elapsedBeforeBirthDays: number;
 }
 
 export interface VimshottariMahadashaPreview {
@@ -46,7 +52,7 @@ export interface VimshottariMahadashaPreview {
   limitations: string[];
 }
 
-/** Builds the first nine consecutive Mahadasha periods from birth. */
+/** Builds nine visible Mahadasha periods and retains full theoretical boundaries. */
 export function calculateVimshottariMahadashaPreview(input: {
   birthUtc: string;
   siderealMoonLongitudeDegrees: number;
@@ -68,23 +74,35 @@ export function calculateVimshottariMahadashaPreview(input: {
   const nakshatraProgress = positionInNakshatra / NAKSHATRA_SPAN_DEGREES;
   const startingLordIndex = nakshatraIndex % DASHA_LORDS.length;
   const startingLord = DASHA_LORDS[startingLordIndex];
-  const balanceAtBirthDays = startingLord.years * (1 - nakshatraProgress) * YEAR_DAYS;
+  const firstFullDurationDays = startingLord.years * YEAR_DAYS;
+  const elapsedBeforeBirthDays = firstFullDurationDays * nakshatraProgress;
+  const balanceAtBirthDays = firstFullDurationDays - elapsedBeforeBirthDays;
 
-  let cursor = birth.getTime();
+  let visibleCursor = birth.getTime();
+  let theoreticalCursor = birth.getTime() - elapsedBeforeBirthDays * DAY_MS;
   const periods: VimshottariMahadashaPeriod[] = [];
   for (let offset = 0; offset < DASHA_LORDS.length; offset++) {
     const item = DASHA_LORDS[(startingLordIndex + offset) % DASHA_LORDS.length];
-    const durationDays = offset === 0 ? balanceAtBirthDays : item.years * YEAR_DAYS;
-    const end = cursor + durationDays * DAY_MS / 1;
+    const fullDurationDays = item.years * YEAR_DAYS;
+    const theoreticalStart = theoreticalCursor;
+    const theoreticalEnd = theoreticalStart + fullDurationDays * DAY_MS;
+    const visibleStart = offset === 0 ? birth.getTime() : visibleCursor;
+    const visibleEnd = theoreticalEnd;
+    const durationDays = (visibleEnd - visibleStart) / DAY_MS;
+
     periods.push({
       lord: item.lord,
       fullYears: item.years,
       balanceAtBirthDays: offset === 0 ? balanceAtBirthDays : null,
-      startUtc: new Date(cursor).toISOString(),
-      endUtc: new Date(end).toISOString(),
+      startUtc: new Date(visibleStart).toISOString(),
+      endUtc: new Date(visibleEnd).toISOString(),
       durationDays,
+      theoreticalStartUtc: new Date(theoreticalStart).toISOString(),
+      theoreticalEndUtc: new Date(theoreticalEnd).toISOString(),
+      elapsedBeforeBirthDays: offset === 0 ? elapsedBeforeBirthDays : 0,
     });
-    cursor = end;
+    visibleCursor = theoreticalEnd;
+    theoreticalCursor = theoreticalEnd;
   }
 
   return {
@@ -100,9 +118,9 @@ export function calculateVimshottariMahadashaPreview(input: {
     limitations: [
       "Research-only Mahadasha timeline; not enabled for customer-facing predictions.",
       "Uses 365.25 days per Vimshottari year; traditional calendar-year and ayanamsa conventions may differ.",
-      "Only the first nine Mahadasha periods are returned; Antardasha and lower sub-periods are not implemented.",
+      "Theoretical full-period boundaries are exposed to support nested Antardasha calculations; downstream integration still requires validation.",
+      "Only the first nine Mahadasha periods are returned; no interpretive predictions or tradition-specific rules are applied.",
       "Input Moon longitude must come from a separately validated sidereal ephemeris and ayanamsa.",
-      "No interpretive predictions, remedial recommendations or tradition-specific rules are applied.",
     ],
   };
 }
