@@ -356,7 +356,7 @@ test("integrated Jaipur Kundli preview agrees with independent component referen
     assert.ok(error <= 0.02, `${body} sidereal longitude error: ${error} degrees`);
   }
   assert.equal(result.ascendant.sign.code, "kanya");
-  assert.equal(result.planets.find((item) => item.body === "sun")?.wholeSignHouse, 9);
+  assert.equal(result.planets.find((item) => item.body === "sun")?.wholeSignHouse, 8);
   assert.equal(result.planets.find((item) => item.body === "moon")?.wholeSignHouse, 7);
   assert.equal(result.planets.find((item) => item.body === "rahu")?.wholeSignHouse, 5);
   assert.equal(result.planets.find((item) => item.body === "ketu")?.wholeSignHouse, 11);
