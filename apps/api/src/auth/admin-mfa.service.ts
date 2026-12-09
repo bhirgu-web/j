@@ -357,7 +357,9 @@ export class AdminMfaService {
     const { key: activeKey, version: activeVersion, keys } = this.encryptionConfig();
 
     return this.database.withTransaction(async (client) => {
-      // Lock every credential so concurrent changes wait for this transaction.
+      // Prevent concurrent enrollment/insertion while taking the credential snapshot.
+      await client.query("LOCK TABLE admin_mfa_credentials IN SHARE ROW EXCLUSIVE MODE");
+      // Lock every existing credential so concurrent row changes wait for this transaction.
       const result = await client.query<CredentialRow & { user_id: string }>(
         `SELECT id, user_id, secret_ciphertext, secret_iv, secret_auth_tag,
                 encryption_key_version, confirmed_at, enrollment_expires_at
