@@ -55,27 +55,37 @@ function localMidnightUtc(localDate: string, timeZone: string): Date {
     throw new TypeError("localDate is not a valid calendar date.");
   }
 
-  // Validate timezone and iteratively solve UTC = local wall time - zone offset.
-  zonedParts(new Date(target), timeZone);
-  let candidate = target;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const parts = zonedParts(new Date(candidate), timeZone);
+  // Discover offsets around the target wall date, then resolve every UTC instant
+  // that maps back to local 00:00. This distinguishes unique, missing and repeated
+  // midnights instead of silently choosing one side of a DST fold.
+  const offsets = new Set<number>();
+  for (let delta = -36; delta <= 36; delta += 3) {
+    const sample = target + delta * 60 * 60 * 1000;
+    const parts = zonedParts(new Date(sample), timeZone);
     const representedAsUtc = Date.UTC(
       parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second,
     );
-    const next = target - (representedAsUtc - candidate);
-    if (next === candidate) break;
-    candidate = next;
+    offsets.add(representedAsUtc - sample);
   }
-  const resolved = new Date(candidate);
-  const parts = zonedParts(resolved, timeZone);
-  if (
-    parts.year !== year || parts.month !== month || parts.day !== day ||
-    parts.hour !== 0 || parts.minute !== 0 || parts.second !== 0
-  ) {
+
+  const candidates = new Set<number>();
+  for (const offset of offsets) {
+    const candidate = target - offset;
+    const parts = zonedParts(new Date(candidate), timeZone);
+    if (
+      parts.year === year && parts.month === month && parts.day === day &&
+      parts.hour === 0 && parts.minute === 0 && parts.second === 0
+    ) {
+      candidates.add(candidate);
+    }
+  }
+  if (candidates.size === 0) {
     throw new RangeError("Local midnight does not exist in the requested timezone/date.");
   }
-  return resolved;
+  if (candidates.size > 1) {
+    throw new RangeError("Local midnight is ambiguous in the requested timezone/date.");
+  }
+  return new Date([...candidates][0]);
 }
 
 function formatLocalTime(instant: Date, timeZone: string): string {
