@@ -1,0 +1,14 @@
+-- Prevent verified birth-place rows from bypassing the reviewer checklist.
+-- NOT VALID preserves legacy verified rows while enforcing the rule on new/updated rows.
+ALTER TABLE birth_place_references
+  ADD CONSTRAINT birth_place_verified_requires_geographic_checklist
+  CHECK (
+    verification_status <> 'verified'
+    OR (
+      jsonb_typeof(verification_checklist) = 'object'
+      AND verification_checklist ->> 'sourceIdentity' = 'true'
+      AND verification_checklist ->> 'administrativeHierarchy' = 'true'
+      AND verification_checklist ->> 'coordinates' = 'true'
+      AND verification_checklist ->> 'timeZone' = 'true'
+    )
+  ) NOT VALID;
