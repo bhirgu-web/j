@@ -7,7 +7,10 @@ export interface LocalSunriseInput {
   timeZone: string;
   latitude: number;
   longitude: number;
+  /** Observer elevation above mean sea level, in metres. */
   elevationMeters?: number;
+  /** Observer height above the local ground, used for horizon dip. */
+  heightAboveGroundMeters?: number;
 }
 
 export interface LocalSunriseResult {
@@ -97,6 +100,10 @@ export function calculateLocalSunrise(input: LocalSunriseInput): LocalSunriseRes
   if (!Number.isFinite(elevationMeters) || elevationMeters < -500 || elevationMeters > 10000) {
     throw new TypeError("Elevation must be between -500 and 10000 metres.");
   }
+  const heightAboveGroundMeters = input.heightAboveGroundMeters ?? 0;
+  if (!Number.isFinite(heightAboveGroundMeters) || heightAboveGroundMeters < 0 || heightAboveGroundMeters > 10000) {
+    throw new TypeError("Height above ground must be between 0 and 10000 metres.");
+  }
 
   const start = localMidnightUtc(input.localDate, input.timeZone);
   const observer = new Astronomy.Observer(input.latitude, input.longitude, elevationMeters);
@@ -107,6 +114,7 @@ export function calculateLocalSunrise(input: LocalSunriseInput): LocalSunriseRes
     1,
     start,
     1.1,
+    heightAboveGroundMeters,
   );
   if (!sunrise) return null;
 
