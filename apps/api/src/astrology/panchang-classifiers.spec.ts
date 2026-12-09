@@ -67,3 +67,76 @@ test("matches independent Swiss Ephemeris Moshier Panchang reference classificat
     "Indra",
   );
 });
+
+
+test("matches multiple independent Swiss Ephemeris Moshier/Lahiri Panchang fixtures", () => {
+  // Reference positions from Swiss Ephemeris 2.10.03 calc_ut with
+  // FLG_MOSEPH | FLG_SPEED (260), geocentric apparent tropical positions;
+  // sidereal Moon/yoga use get_ayanamsa_ut with SIDM_LAHIRI.
+  // The production candidate uses its own preliminary linear Lahiri model,
+  // so this intentionally checks broad discrete classifications only.
+  const fixtures = [
+    {
+      utc: "1990-05-20T09:05:00.000Z",
+      sun: 59.09607066972078,
+      moon: 1.516777143380308,
+      nakshatra: "Uttara Bhadrapada",
+      pada: 2,
+      karana: "Bava",
+      yoga: "Vishkambha",
+    },
+    {
+      utc: "2000-01-01T12:00:00.000Z",
+      sun: 280.36891967534336,
+      moon: 223.32377543840954,
+      nakshatra: "Swati",
+      pada: 4,
+      karana: "Bava",
+      yoga: "Dhriti",
+    },
+    {
+      utc: "2019-01-01T12:00:00.000Z",
+      sun: 280.7663312043794,
+      moon: 228.83902024079333,
+      nakshatra: "Vishakha",
+      pada: 2,
+      karana: "Balava",
+      yoga: "Dhriti",
+    },
+    {
+      utc: "2025-01-15T06:30:00.000Z",
+      sun: 295.35568777621177,
+      moon: 131.7067939458883,
+      nakshatra: "Ashlesha",
+      pada: 1,
+      karana: "Taitila",
+      yoga: "Priti",
+    },
+    {
+      utc: "2026-06-21T12:00:00.000Z",
+      sun: 90.14281965764918,
+      moon: 175.21723539972737,
+      nakshatra: "Uttara Phalguni",
+      pada: 2,
+      karana: "Vishti",
+      yoga: "Vyatipata",
+    },
+  ] as const;
+
+  for (const fixture of fixtures) {
+    const at = new Date(fixture.utc);
+    const ayan = calculateLinearizedLahiriAyanamsha(at);
+    const siderealMoon = (fixture.moon - ayan + 360) % 360;
+    const nakshatra = classifySiderealCoordinate(siderealMoon);
+    const elongation = (fixture.moon - fixture.sun + 360) % 360;
+
+    assert.equal(nakshatra.nakshatra, fixture.nakshatra, fixture.utc);
+    assert.equal(nakshatra.pada, fixture.pada, fixture.utc);
+    assert.equal(classifyKarana(elongation).name, fixture.karana, fixture.utc);
+    assert.equal(
+      classifyNityaYoga(fixture.sun, fixture.moon, at).name,
+      fixture.yoga,
+      fixture.utc,
+    );
+  }
+});
