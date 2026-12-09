@@ -8,6 +8,7 @@ import {
   calculateTropicalAscendant,
   classifyTithi,
 } from "./kundli-calculation";
+import { calculateVimshottariMahadashaPreview } from "./vimshottari-dasha";
 
 const instant = "1990-05-20T09:05:00.000Z";
 
@@ -367,8 +368,7 @@ test("integrated Jaipur Kundli preview agrees with independent component referen
 });
 
 
-test("feeds the Kundli sidereal Moon Nakshatra and Pada consistently into Vimshottari birth Dasha", async () => {
-  const { calculateVimshottariMahadashaPreview } = await import("./vimshottari-dasha");
+test("feeds the Kundli sidereal Moon Nakshatra and Pada consistently into Vimshottari birth Dasha", () => {
   const nakshatraLords = [
     "Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury",
     "Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury",
@@ -401,8 +401,7 @@ test("feeds the Kundli sidereal Moon Nakshatra and Pada consistently into Vimsho
   }
 });
 
-test("all 27 Nakshatra midpoints map to the expected Vimshottari starting lord", async () => {
-  const { calculateVimshottariMahadashaPreview } = await import("./vimshottari-dasha");
+test("all 27 Nakshatra midpoints map to the expected Vimshottari starting lord", () => {
   const lords = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"] as const;
   const span = 360 / 27;
   for (let index = 0; index < 27; index++) {
@@ -414,5 +413,33 @@ test("all 27 Nakshatra midpoints map to the expected Vimshottari starting lord",
     });
     assert.equal(dasha.nakshatraIndex, coordinate.nakshatraIndex);
     assert.equal(dasha.startingLord, lords[index % 9]);
+  }
+});
+
+
+test("Kundli Nakshatra and Vimshottari lord agree at every exact boundary and epsilon side", () => {
+  const lords = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"] as const;
+  const span = 360 / 27;
+  const epsilon = 1e-8;
+
+  for (let boundaryIndex = 0; boundaryIndex < 27; boundaryIndex++) {
+    const boundary = boundaryIndex * span;
+    const probes = [
+      { longitude: boundary - epsilon, expectedNakshatra: boundaryIndex === 0 ? 27 : boundaryIndex, expectedLord: lords[(boundaryIndex + 26) % 9] },
+      { longitude: boundary, expectedNakshatra: boundaryIndex + 1, expectedLord: lords[boundaryIndex % 9] },
+      { longitude: boundary + epsilon, expectedNakshatra: boundaryIndex + 1, expectedLord: lords[boundaryIndex % 9] },
+    ];
+
+    for (const probe of probes) {
+      const coordinate = classifySiderealCoordinate(probe.longitude);
+      const dasha = calculateVimshottariMahadashaPreview({
+        birthUtc: instant,
+        siderealMoonLongitudeDegrees: coordinate.longitudeDegrees,
+      });
+      assert.equal(coordinate.nakshatraIndex, probe.expectedNakshatra);
+      assert.equal(dasha.nakshatraIndex, probe.expectedNakshatra);
+      assert.equal(dasha.startingLord, probe.expectedLord);
+      assert.equal(dasha.periods[0].lord, probe.expectedLord);
+    }
   }
 });
