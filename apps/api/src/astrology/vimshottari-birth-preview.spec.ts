@@ -91,3 +91,85 @@ test("clips nested Dasha periods to birth when the starting Mahadasha is already
     );
   }
 });
+
+
+test("clips at an Antardasha transition without shifting the theoretical boundary", () => {
+  const nakshatraSpan = 360 / 27;
+  const firstAntardashaFraction = 7 / 120;
+  const epsilon = 1e-7;
+  const makePreview = (progress: number) =>
+    calculateVimshottariBirthPreview({
+      birthUtc,
+      siderealMoonLongitudeDegrees: nakshatraSpan * progress,
+    });
+
+  const before = makePreview(firstAntardashaFraction - epsilon);
+  const exact = makePreview(firstAntardashaFraction);
+  const after = makePreview(firstAntardashaFraction + epsilon);
+
+  assert.equal(before.antardashaPeriods[0].antardashaLord, "Ketu");
+  assert.equal(after.antardashaPeriods[0].antardashaLord, "Venus");
+  assert.equal(before.antardashaPeriods[0].startUtc, birthUtc);
+  assert.equal(after.antardashaPeriods[0].startUtc, birthUtc);
+
+  const boundary = exact.antardashaPeriods.find(
+    (period) => period.antardashaLord === "Venus",
+  );
+  assert.ok(boundary);
+  assert.ok(
+    Math.abs(new Date(boundary.theoreticalStartUtc).getTime() - new Date(birthUtc).getTime()) <= 2,
+  );
+  assert.equal(boundary.startUtc, birthUtc);
+  assert.equal(
+    exact.antardashaPeriods[0].theoreticalEndUtc,
+    boundary.theoreticalStartUtc,
+  );
+});
+
+test("clips at a Pratyantardasha transition while preserving its Antardasha parent", () => {
+  const nakshatraSpan = 360 / 27;
+  const firstAntardashaFraction = 7 / 120;
+  const firstPratyantardashaFraction = 7 / 120;
+  const transitionProgress =
+    firstAntardashaFraction +
+    firstAntardashaFraction * firstPratyantardashaFraction;
+  const epsilon = 1e-7;
+  const makePreview = (progress: number) =>
+    calculateVimshottariBirthPreview({
+      birthUtc,
+      siderealMoonLongitudeDegrees: nakshatraSpan * progress,
+    });
+
+  const before = makePreview(transitionProgress - epsilon);
+  const exact = makePreview(transitionProgress);
+  const after = makePreview(transitionProgress + epsilon);
+
+  assert.equal(before.antardashaPeriods[0].antardashaLord, "Ketu");
+  assert.equal(after.antardashaPeriods[0].antardashaLord, "Ketu");
+  assert.equal(before.pratyantardashaPeriods[0].pratyantardashaLord, "Ketu");
+  assert.equal(after.pratyantardashaPeriods[0].pratyantardashaLord, "Venus");
+  assert.equal(before.pratyantardashaPeriods[0].startUtc, birthUtc);
+  assert.equal(after.pratyantardashaPeriods[0].startUtc, birthUtc);
+
+  const boundary = exact.pratyantardashaPeriods.find(
+    (period) => period.pratyantardashaLord === "Venus",
+  );
+  assert.ok(boundary);
+  assert.ok(
+    Math.abs(new Date(boundary.theoreticalStartUtc).getTime() - new Date(birthUtc).getTime()) <= 2,
+  );
+  assert.equal(boundary.startUtc, birthUtc);
+  assert.equal(boundary.antardashaLord, "Ketu");
+  assert.equal(
+    exact.pratyantardashaPeriods[0].theoreticalEndUtc,
+    boundary.theoreticalStartUtc,
+  );
+  assert.ok(
+    new Date(boundary.theoreticalStartUtc) >=
+      new Date(exact.antardashaPeriods[0].theoreticalStartUtc),
+  );
+  assert.ok(
+    new Date(boundary.theoreticalEndUtc) <=
+      new Date(exact.antardashaPeriods[0].theoreticalEndUtc),
+  );
+});
