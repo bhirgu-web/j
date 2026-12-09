@@ -87,36 +87,37 @@ test("all Jupiter Antardashas partition into nine continuous Pratyantardashas un
       mahadashaEndUtc: mahadashaEnd,
       yearLengthDays,
     });
+    const nested = calculateVimshottariPratyantardashaPreview({
+      mahadashaLord: "Jupiter",
+      mahadashaStartUtc: start,
+      mahadashaEndUtc: mahadashaEnd,
+      yearLengthDays,
+    });
 
     assert.equal(antardashas.periods.length, 9);
-    const allPratyantardashas = antardashas.periods.flatMap((antardasha) => {
-      const nested = calculateVimshottariPratyantardashaPreview({
-        mahadashaLord: "Jupiter",
-        mahadashaStartUtc: antardasha.theoreticalStartUtc,
-        mahadashaEndUtc: antardasha.theoreticalEndUtc,
-        yearLengthDays,
-      });
-      assert.equal(nested.periods.length, 9);
-      assert.ok(nested.periods.every((period) =>
-        period.antardashaLord === antardasha.antardashaLord &&
+    assert.equal(nested.periods.length, 81);
+    for (const antardasha of antardashas.periods) {
+      const children = nested.periods.filter(
+        (period) => period.antardashaLord === antardasha.antardashaLord,
+      );
+      assert.equal(children.length, 9);
+      assert.ok(children.every((period) =>
         period.yearLengthDays === yearLengthDays &&
         Date.parse(period.theoreticalStartUtc) >= Date.parse(antardasha.theoreticalStartUtc) &&
         Date.parse(period.theoreticalEndUtc) <= Date.parse(antardasha.theoreticalEndUtc)
       ));
-      assert.equal(nested.periods[0].theoreticalStartUtc, antardasha.theoreticalStartUtc);
-      assert.equal(nested.periods.at(-1)?.theoreticalEndUtc, antardasha.theoreticalEndUtc);
-      for (let index = 1; index < nested.periods.length; index++) {
-        assert.equal(nested.periods[index].theoreticalStartUtc, nested.periods[index - 1].theoreticalEndUtc);
+      assert.equal(children[0].theoreticalStartUtc, antardasha.theoreticalStartUtc);
+      assert.equal(children.at(-1)?.theoreticalEndUtc, antardasha.theoreticalEndUtc);
+      for (let index = 1; index < children.length; index++) {
+        assert.equal(children[index].theoreticalStartUtc, children[index - 1].theoreticalEndUtc);
       }
-      const nestedDays = nested.periods.reduce((sum, period) => sum + period.fullDurationDays, 0);
-      assert.ok(Math.abs(nestedDays - antardasha.fullDurationDays) < 1e-7);
-      return nested.periods;
-    });
+      const childDays = children.reduce((sum, period) => sum + period.fullDurationDays, 0);
+      assert.ok(Math.abs(childDays - antardasha.fullDurationDays) < 1e-7);
+    }
 
-    assert.equal(allPratyantardashas.length, 81);
-    const totalDays = allPratyantardashas.reduce((sum, period) => sum + period.fullDurationDays, 0);
+    const totalDays = nested.periods.reduce((sum, period) => sum + period.fullDurationDays, 0);
     assert.ok(Math.abs(totalDays - 16 * yearLengthDays) < 1e-6);
-    assert.equal(allPratyantardashas[0].theoreticalStartUtc, start);
-    assert.equal(allPratyantardashas.at(-1)?.theoreticalEndUtc, mahadashaEnd);
+    assert.equal(nested.periods[0].theoreticalStartUtc, start);
+    assert.equal(nested.periods.at(-1)?.theoreticalEndUtc, mahadashaEnd);
   }
 });
