@@ -38,16 +38,33 @@ All endpoints require an authenticated account with the `admin` or `super_admin`
 - `POST /api/v1/auth/admin/mfa/confirm`: accepts `{ "code": "123456" }`, confirms the authenticator, and returns ten recovery codes once.
 - `POST /api/v1/auth/admin/mfa/verify`: verifies TOTP after password login and marks that session MFA-verified.
 - `POST /api/v1/auth/admin/mfa/recovery`: consumes one recovery code and marks that session MFA-verified.
+- `POST /api/v1/auth/admin/mfa/rotate-keys`: Super Admin only; requires recent MFA and re-encrypts all stored MFA credentials to the active key version.
 
 The TOTP secret and recovery codes must be displayed only to the authenticated administrator. Do not log them or persist them in browser storage.
 
 ## Server configuration
 
 - `ADMIN_MFA_ENCRYPTION_KEY`: 32 random bytes encoded as 64 hexadecimal characters, stored only in the server-side secret manager.
-- `ADMIN_MFA_KEY_VERSION`: non-secret key version label.
+- `ADMIN_MFA_KEY_VERSION`: non-secret active key version label.
+- `ADMIN_MFA_ENCRYPTION_KEYS`: optional JSON object mapping every retained key version to its 64-character hexadecimal AES-256 key. Example shape only: `{"key-v1":"<64-hex-secret>","key-v2":"<64-hex-secret>"}`. When this keyring is configured, the legacy single-key variable is ignored. Keep old keys available until all credentials encrypted with them have been re-encrypted and verified.
 - `WEB_ORIGIN`: exact comma-separated frontend origin allowlist; production fails closed when missing.
 
-The encryption key must be independent of the database and never logged. A key-version mismatch intentionally fails closed. A documented key rotation and break-glass recovery procedure is still required before production.
+The encryption key must be independent of the database and never logged. A credential whose key version is absent from the configured keyring fails closed.
+
+### MFA encryption-key rotation
+
+1. Generate a new independent 32-byte key in the secret manager and assign a new non-secret version label.
+2. Deploy `ADMIN_MFA_ENCRYPTION_KEYS` containing both the old and new keys, while keeping `ADMIN_MFA_KEY_VERSION` set to the old active version. Verify all API instances have loaded the keyring.
+3. Change `ADMIN_MFA_KEY_VERSION` to the new version and restart/redeploy the API. New enrollments now use the new key; existing credentials remain decryptable with the old key.
+4. Sign in as a `super_admin`, complete MFA verification, then call `POST /api/v1/auth/admin/mfa/rotate-keys`. This operation requires a Super Admin session with MFA verified within the last ten minutes. It re-encrypts credentials one at a time using optimistic version checks, so it can safely be retried after an interrupted run.
+5. Confirm the endpoint reports the expected rotated count and query the database to verify no credential still references the old key version. Retain the old key until this verification is complete.
+6. Remove the old key from the keyring only after the database confirms zero remaining references. Keep a separately protected, time-limited backup according to the organization's key-retention policy.
+
+If the rotation fails because a key is missing or ciphertext authentication fails, do not remove any key. Restore the required old key and investigate. The operation does not print secrets. Each completed run writes an audit event with the active version and credential counts.
+
+### Lost authenticator / emergency reset
+
+There is deliberately no public or self-service MFA reset endpoint. A lost-device reset must be performed as a separately authorized, out-of-band database operation after independent identity verification and approval by a second operator. Revoke all active sessions, invalidate every unused recovery code, disable the existing MFA credential, record the ticket and operator identities in the protected audit/operations record, then require a fresh login and new MFA enrollment before restoring privileged access. Never ask a user to send a TOTP secret or recovery code to support.
 
 ## Authorization inventory
 
@@ -71,7 +88,7 @@ A PostgreSQL integration test creates a unique temporary schema in the database 
 - Run the complete CI suite and PostgreSQL integration test against a disposable database.
 - Review the actual deployment's `WEB_ORIGIN`, MFA encryption key, and key version configuration.
 - Implement an audited operator-only privileged account provisioning procedure; no admin account is created by this PR.
-- Define secure MFA reset/disable, lost-device recovery, key rotation, and session-revocation procedures.
+- Implement and rehearse the documented dual-operator MFA reset and session-revocation runbook.
 - Recheck the controller inventory whenever new privileged routes are added.
 - Complete independent security review before granting production admin/super_admin roles.
 
