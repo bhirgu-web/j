@@ -67,6 +67,7 @@ export function calculateVimshottariPranaPreview(
 ): {
   releaseStatus: typeof VIMSHOTTARI_PRANA_RELEASE_STATUS;
   algorithm: typeof VIMSHOTTARI_PRANA_ALGORITHM;
+  yearLengthDays: number;
   periods: VimshottariPranaPeriod[];
   limitations: string[];
 } {
