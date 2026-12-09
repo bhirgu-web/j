@@ -84,6 +84,9 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
   if (typeof input.sourceProvider !== "string" || !providers.includes(input.sourceProvider as LocationSourceProvider)) {
     throw new TypeError("A supported location source provider is required.");
   }
+  if (input.sourceProvider === "manual_verified") {
+    throw new TypeError("Manual coordinates require a separate explicitly labelled workflow and cannot be submitted as a named, provider-resolved locality.");
+  }
   const sourcePlaceId = requiredText(input.sourcePlaceId, "Source place ID", 300);
   if (!Array.isArray(input.administrativeHierarchy) || input.administrativeHierarchy.length < 4 || input.administrativeHierarchy.length > 12) {
     throw new TypeError("The selected location must include locality, district, state/province and country hierarchy levels.");
