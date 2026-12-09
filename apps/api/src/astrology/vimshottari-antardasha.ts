@@ -5,7 +5,7 @@
  */
 export const VIMSHOTTARI_ANTARDASHA_ALGORITHM = "vimshottari-antardasha-proportional-120y-v1";
 export const VIMSHOTTARI_ANTARDASHA_RELEASE_STATUS = "research_only" as const;
-import { DEFAULT_VIMSHOTTARI_YEAR_LENGTH_DAYS, resolveVimshottariYearLengthDays } from "./vimshottari-conventions";
+import { resolveVimshottariYearLengthDays } from "./vimshottari-conventions";
 const DAY_MS = 86400000;
 const DASHA_YEARS = [
   { lord: "Ketu", years: 7 },
