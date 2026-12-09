@@ -85,7 +85,7 @@ test("real HTTP preview route enforces customer auth and strict body validation"
     ],
   })(HttpTestModule);
 
-  const app = await NestFactory.create(HttpTestModule, { logger: false });
+  const app = await NestFactory.create(HttpTestModule, { logger: ["error", "warn"] });
   app.setGlobalPrefix("api/v1");
   await app.listen(0, "127.0.0.1");
   try {
