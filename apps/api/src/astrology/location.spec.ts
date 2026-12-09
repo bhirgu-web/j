@@ -35,7 +35,7 @@ test("rejects invalid coordinates, country codes and timezones", () => {
 
 test("requires a provider ID and explicit administrative hierarchy", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, sourcePlaceId: "" }), /Source place ID/);
-  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, administrativeHierarchy: [] }), /Indian birth locations require exactly one tehsil/);
+  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, administrativeHierarchy: [] }), /selected location must include locality/);
 });
 
 test("rejects missing, duplicated or mismatched hierarchy levels", () => {
@@ -47,11 +47,11 @@ test("rejects missing, duplicated or mismatched hierarchy levels", () => {
     ...jaipurVillage,
     administrativeHierarchy: jaipurVillage.administrativeHierarchy.map((item) =>
       item.level === "district" ? { ...item, name: "Ajmer" } : item),
-  }), /district entry matching/);
+  }), /district\/equivalent entry matching/);
   assert.throws(() => validateResolvedBirthLocation({
     ...jaipurVillage,
     administrativeHierarchy: [...jaipurVillage.administrativeHierarchy, { level: "district", name: "Jaipur" }],
-  }), /exactly one district/);
+  }), /exactly one district\/equivalent/);
 });
 
 test("rejects a country hierarchy code that conflicts with ISO country code", () => {
