@@ -43,11 +43,12 @@ function formatLocalDateTime(instant: Date, timeZone: string): string {
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
+    timeZoneName: "shortOffset",
   }).formatToParts(instant);
   const values = Object.fromEntries(
     parts.filter((part) => part.type !== "literal").map((part) => [part.type, part.value]),
   );
-  return `${values.year}-${values.month}-${values.day} ${values.hour}:${values.minute}:${values.second}`;
+  return `${values.year}-${values.month}-${values.day} ${values.hour}:${values.minute}:${values.second} ${values.timeZoneName}`;
 }
 
 /**
