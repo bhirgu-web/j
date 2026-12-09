@@ -10,7 +10,7 @@ export const VIMSHOTTARI_DASHA_ALGORITHM = "vimshottari-mahadasha-120y-365.25d-v
 export const VIMSHOTTARI_DASHA_RELEASE_STATUS = "research_only" as const;
 const NAKSHATRA_SPAN_DEGREES = 360 / 27;
 const DAY_MS = 24 * 60 * 60 * 1000;
-import { DEFAULT_VIMSHOTTARI_YEAR_LENGTH_DAYS, resolveVimshottariYearLengthDays } from "./vimshottari-conventions";
+import { resolveVimshottariYearLengthDays } from "./vimshottari-conventions";
 
 const DASHA_LORDS = [
   { lord: "Ketu", years: 7 },
