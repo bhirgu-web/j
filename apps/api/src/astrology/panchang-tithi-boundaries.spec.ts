@@ -34,8 +34,8 @@ test("finds Amavasya boundaries across the 360/0-degree wrap", () => {
   assert.equal(result.tithiEnd.boundaryElongationDegrees, 0);
   assert.match(result.tithiStart.localDateTime, /^2024-04-08 03:2/);
   assert.match(result.tithiEnd.localDateTime, /^2024-04-08 23:5/);
-  assert.match(result.tithiStart.localDateTime, /GMT\\+5:30$/);
-  assert.match(result.tithiEnd.localDateTime, /GMT\\+5:30$/);
+  assert.match(result.tithiStart.localDateTime, /GMT\+5:30$/);
+  assert.match(result.tithiEnd.localDateTime, /GMT\+5:30$/);
 
   const dstFold = calculateTithiBoundaries(
     new Date("2020-11-01T06:30:00.000Z"),
