@@ -52,6 +52,22 @@ export class AdminMfaRecoveryService {
       if (!target.rows[0] || target.rows[0].status !== "active" || !target.rows[0].is_admin) {
         throw new NotFoundException("Active administrator account not found.");
       }
+      // Expire stale requests before inserting; only one live request is allowed per target.
+      const expired = await client.query<{ id: string }>(
+        `UPDATE admin_mfa_recovery_requests
+         SET status = 'expired', decided_by = $2, decided_at = now()
+         WHERE target_user_id = $1 AND status = 'pending' AND expires_at <= now()
+         RETURNING id`,
+        [targetUserId, user.id],
+      );
+      for (const item of expired.rows) {
+        await client.query(
+          `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
+           VALUES ($1, $2, 'admin.mfa.recovery_expired', 'admin_mfa_recovery_request', $3,
+                   'admin.mfa.recovery_expired')`,
+          [user.id, targetUserId, item.id],
+        );
+      }
       const credential = await client.query<{ id: string }>(
         `SELECT id FROM admin_mfa_credentials
          WHERE user_id = $1 AND confirmed_at IS NOT NULL AND disabled_at IS NULL
@@ -124,7 +140,8 @@ export class AdminMfaRecoveryService {
                    'admin.mfa.recovery_expired')`,
           [user.id, request.target_user_id, requestId],
         );
-        throw new ConflictException("Recovery request expired; submit a new request.");
+        return { requestId, status: "expired", targetUserId: request.target_user_id,
+          mfaCredentialReset: false, sessionsRevoked: false };
       }
 
       const target = await client.query<{ id: string; status: string; is_admin: boolean }>(
@@ -141,6 +158,7 @@ export class AdminMfaRecoveryService {
       }
 
       const nextStatus = decision === "approve" ? "approved" : "rejected";
+      const auditAction = decision === "approve" ? "admin.mfa.recovery_approved" : "admin.mfa.recovery_rejected";
       const updated = await client.query(
         `UPDATE admin_mfa_recovery_requests
          SET status = $2, decided_by = $3, decided_at = now(), decision_reason = $4
@@ -163,7 +181,7 @@ export class AdminMfaRecoveryService {
         `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
          VALUES ($1, $2, $3, 'admin_mfa_recovery_request', $4, $3,
                  jsonb_build_object('decision', $5, 'reason', $6, 'requester_id', $7))`,
-        [user.id, request.target_user_id, `admin.mfa.recovery_${decision}d`, requestId,
+        [user.id, request.target_user_id, auditAction, requestId,
           decision, reason?.trim() ?? null, request.requested_by],
       );
       return {
