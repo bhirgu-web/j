@@ -281,7 +281,7 @@ test("integrates on-demand Prana with every Sookshma period across all nine full
           Array.from({ length: 9 }, (_, offset) => vimshottariOrder[(startLordIndex + offset) % 9]),
         );
         assert.ok(result.periods.every((period) =>
-          period.mahadashaLord === md.mahadashaLord &&
+          period.mahadashaLord === md.mahadasha.lord &&
           period.antardashaLord === sookshma.antardashaLord &&
           period.pratyantardashaLord === sookshma.pratyantardashaLord &&
           period.sookshmaLord === sookshma.sookshmaLord
