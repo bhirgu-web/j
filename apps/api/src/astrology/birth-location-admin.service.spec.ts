@@ -72,6 +72,7 @@ test("verifies a pending record only when reviewer differs from submitter", asyn
   const service = new BirthLocationAdminService(mock.database);
   const result = await service.verify("super-admin-id", "00000000-0000-4000-8000-000000000001", {
     verificationNotes: "Cross-checked official administrative source and hierarchy.",
+    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true },
   });
   assert.equal(result.verificationStatus, "verified");
   assert.equal(result.displayLabel, "Jaipur, Sanganer, Jaipur, Rajasthan, India");
@@ -86,9 +87,20 @@ test("prevents a submitter from verifying their own candidate", async () => {
   await assert.rejects(
     () => service.verify("same-user", "00000000-0000-4000-8000-000000000001", {
       verificationNotes: "Cross-checked official administrative source and hierarchy.",
+    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true },
     }),
     NotFoundException,
   );
+});
+
+test("rejects verification when any geographic evidence check is missing", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  await assert.rejects(() => service.verify("super-admin-id", "00000000-0000-4000-8000-000000000001", {
+    verificationNotes: "Cross-checked official administrative source and hierarchy.",
+    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: false },
+  }), BadRequestException);
+  assert.equal(mock.calls.length, 0);
 });
 
 test("rejects weak verification notes", async () => {
