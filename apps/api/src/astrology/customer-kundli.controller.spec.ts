@@ -61,15 +61,17 @@ test("real HTTP preview route enforces customer auth and strict body validation"
     controllers: [CustomerKundliController],
     providers: [
       {
-        provide: CustomerAuthGuard,
+        provide: (await import("../auth/auth.service")).AuthService,
         useValue: {
-          canActivate(context: { switchToHttp(): { getRequest(): { headers: { authorization?: string }; customerUser?: { id: string } } } }) {
-            const request = context.switchToHttp().getRequest();
-            if (request.headers.authorization !== "Bearer test-customer-token") {
-              throw new UnauthorizedException("Customer session required.");
+          async authenticate(token: string) {
+            if (token !== "test-customer-token") {
+              throw new UnauthorizedException("Invalid session.");
             }
-            request.customerUser = { id: "authenticated-http-user" };
-            return true;
+            return {
+              id: "authenticated-http-user",
+              session_audience: "customer",
+              roles: ["customer"],
+            };
           },
         },
       },
