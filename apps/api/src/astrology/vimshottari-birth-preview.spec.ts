@@ -173,23 +173,21 @@ test("propagates every supported year-length convention through all birth-previe
     ]) {
       assert.equal(periods[0].startUtc, birthUtc);
       assert.equal(periods.at(-1)?.endUtc, result.startingMahadasha.theoreticalEndUtc);
-      assert.equal(
-        periods[0].theoreticalStartUtc,
-        result.startingMahadasha.theoreticalStartUtc,
+      assert.ok(
+        Date.parse(periods[0].theoreticalStartUtc) <= Date.parse(birthUtc),
+        "the first visible child may have started before birth",
       );
       assert.equal(
         periods.at(-1)?.theoreticalEndUtc,
         result.startingMahadasha.theoreticalEndUtc,
       );
-      const fullNestedDays = periods.reduce(
-        (sum, period) =>
-          sum + (Date.parse(period.theoreticalEndUtc) - Date.parse(period.theoreticalStartUtc)) / 86_400_000,
-        0,
-      );
-      assert.ok(
-        Math.abs(fullNestedDays - theoreticalMahadashaDays) < 1e-10,
-        "theoretical child boundaries must partition the complete Mahadasha",
-      );
+      for (let index = 1; index < periods.length; index++) {
+        assert.equal(
+          periods[index].theoreticalStartUtc,
+          periods[index - 1].theoreticalEndUtc,
+          "visible child theoretical intervals must remain contiguous",
+        );
+      }
       for (const period of periods) {
         const boundaryDurationDays = (
           Date.parse(period.theoreticalEndUtc) - Date.parse(period.theoreticalStartUtc)
