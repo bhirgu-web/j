@@ -122,3 +122,38 @@ test("supports mean Gregorian and mean sidereal year candidates across the compl
     assert.ok(prana.periods.every((period) => period.yearLengthDays === yearLengthDays));
   }
 });
+
+
+test("rejects unsupported near-match year lengths at every public Dasha entry point", () => {
+  const unsupported = 365.2422;
+  const mahadashaInterval = {
+    mahadashaLord: "Ketu" as const,
+    mahadashaStartUtc: start,
+    mahadashaEndUtc: atDays(7 * 365.25),
+    yearLengthDays: unsupported,
+  };
+
+  assert.throws(() => calculateVimshottariMahadashaPreview({
+    birthUtc, siderealMoonLongitudeDegrees: 0, yearLengthDays: unsupported,
+  }), RangeError);
+  assert.throws(() => calculateVimshottariBirthPreview({
+    birthUtc, siderealMoonLongitudeDegrees: 0, yearLengthDays: unsupported,
+  }), RangeError);
+  assert.throws(() => calculateVimshottariFullTimeline({
+    birthUtc, siderealMoonLongitudeDegrees: 0, yearLengthDays: unsupported,
+  }), RangeError);
+  assert.throws(() => calculateVimshottariAntardashaPreview(mahadashaInterval), RangeError);
+  assert.throws(() => calculateVimshottariPratyantardashaPreview(mahadashaInterval), RangeError);
+  assert.throws(() => calculateVimshottariSookshmaPreview(mahadashaInterval), RangeError);
+  assert.throws(() => calculateVimshottariPranaForSookshma({
+    mahadashaLord: "Ketu",
+    antardashaLord: "Ketu",
+    pratyantardashaLord: "Ketu",
+    sookshmaLord: "Ketu",
+    startUtc: start,
+    endUtc: atDays(1),
+    theoreticalStartUtc: start,
+    theoreticalEndUtc: atDays(1),
+    yearLengthDays: unsupported,
+  }), RangeError);
+});
