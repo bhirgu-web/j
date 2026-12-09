@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculateVimshottariPranaForSookshma, calculateVimshottariPranaPreview } from "./vimshottari-prana";
 import { calculateVimshottariBirthPreview } from "./vimshottari-birth-preview";
+import { calculateVimshottariFullTimeline } from "./vimshottari-full-timeline";
 
 const input = {
   mahadashaLord: "Ketu" as const,
@@ -222,6 +223,60 @@ test("keeps every theoretical Prana interval inside its parent Sookshma for both
         Date.parse(period.startUtc) >= Date.parse(period.theoreticalStartUtc) &&
         Date.parse(period.endUtc) <= Date.parse(period.theoreticalEndUtc)
       ));
+    }
+  }
+});
+
+
+test("integrates on-demand Prana with representative Sookshma periods across all nine full Mahadashas and both year conventions", () => {
+  for (const yearLengthDays of [360, 365.25] as const) {
+    const timeline = calculateVimshottariFullTimeline({
+      birthUtc: "2000-01-01T12:00:00.000Z",
+      siderealMoonLongitudeDegrees: 0,
+      yearLengthDays,
+    });
+
+    assert.equal(timeline.yearLengthDays, yearLengthDays);
+    assert.equal(timeline.periods.length, 9);
+
+    for (const md of timeline.periods) {
+      assert.ok(md.sookshmaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
+      const indices = [0, Math.floor(md.sookshmaPeriods.length / 2), md.sookshmaPeriods.length - 1];
+      for (const index of indices) {
+        const sookshma = md.sookshmaPeriods[index];
+        const result = calculateVimshottariPranaForSookshma(sookshma);
+        assert.equal(result.releaseStatus, "research_only");
+        assert.equal(result.yearLengthDays, yearLengthDays);
+        assert.equal(result.periods.length, 9);
+        assert.equal(result.periods[0].theoreticalStartUtc, sookshma.theoreticalStartUtc);
+        assert.equal(result.periods[result.periods.length - 1].theoreticalEndUtc, sookshma.theoreticalEndUtc);
+
+        const parentStart = Date.parse(sookshma.theoreticalStartUtc);
+        const parentEnd = Date.parse(sookshma.theoreticalEndUtc);
+        let totalDays = 0;
+        for (let childIndex = 0; childIndex < result.periods.length; childIndex++) {
+          const child = result.periods[childIndex];
+          const childStart = Date.parse(child.theoreticalStartUtc);
+          const childEnd = Date.parse(child.theoreticalEndUtc);
+          assert.ok(childStart >= parentStart);
+          assert.ok(childEnd <= parentEnd);
+          assert.ok(childEnd > childStart);
+          assert.equal(child.yearLengthDays, yearLengthDays);
+          totalDays += child.fullDurationDays;
+          if (childIndex > 0) {
+            assert.equal(childStart, Date.parse(result.periods[childIndex - 1].theoreticalEndUtc));
+          }
+        }
+        assert.ok(Math.abs(totalDays - (parentEnd - parentStart) / 86_400_000) < 0.00002);
+
+        const visible = calculateVimshottariPranaForSookshma(sookshma);
+        assert.ok(visible.periods.every((child) =>
+          Date.parse(child.startUtc) >= Date.parse(sookshma.startUtc) &&
+          Date.parse(child.endUtc) <= Date.parse(sookshma.endUtc) &&
+          Date.parse(child.startUtc) >= Date.parse(child.theoreticalStartUtc) &&
+          Date.parse(child.endUtc) <= Date.parse(child.theoreticalEndUtc)
+        ));
+      }
     }
   }
 });
