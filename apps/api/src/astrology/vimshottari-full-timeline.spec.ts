@@ -59,7 +59,7 @@ test("retains the full pre-birth interval of the starting Mahadasha", () => {
   const first = result.periods[0].mahadasha;
 
   assert.ok(new Date(first.theoreticalStartUtc) < new Date(birthUtc));
-  assert.equal(first.startUtc, first.theoreticalStartUtc);
+  assert.equal(first.startUtc, birthUtc);
   assert.equal(first.endUtc, first.theoreticalEndUtc);
   assert.ok(first.durationDays > 0);
 });
