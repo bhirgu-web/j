@@ -30,7 +30,7 @@ test("rejects a bare place name without tehsil, district and state", () => {
 test("rejects invalid coordinates, country codes and timezones", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, latitude: 91 }), /Latitude/);
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, countryCode: "IND" }), /ISO 3166/);
-  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, timeZone: "Jaipur/Local" }), /IANA timezone/);
+  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, timeZone: "Jaipur\/Local" }), /IANA timezone/);
 });
 
 test("requires a provider ID and explicit administrative hierarchy", () => {
@@ -38,10 +38,36 @@ test("requires a provider ID and explicit administrative hierarchy", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, administrativeHierarchy: [] }), /administrative hierarchy/);
 });
 
+test("rejects missing, duplicated or mismatched hierarchy levels", () => {
+  assert.throws(() => validateResolvedBirthLocation({
+    ...jaipurVillage,
+    administrativeHierarchy: jaipurVillage.administrativeHierarchy.filter((item) => item.level !== "subdistrict"),
+  }), /subdistrict entry/);
+  assert.throws(() => validateResolvedBirthLocation({
+    ...jaipurVillage,
+    administrativeHierarchy: jaipurVillage.administrativeHierarchy.map((item) =>
+      item.level === "district" ? { ...item, name: "Ajmer" } : item),
+  }), /district entry matching/);
+  assert.throws(() => validateResolvedBirthLocation({
+    ...jaipurVillage,
+    administrativeHierarchy: [...jaipurVillage.administrativeHierarchy, { level: "district", name: "Jaipur" }],
+  }), /exactly one district/);
+});
+
+test("rejects a country hierarchy code that conflicts with ISO country code", () => {
+  assert.throws(() => validateResolvedBirthLocation({
+    ...jaipurVillage,
+    administrativeHierarchy: jaipurVillage.administrativeHierarchy.map((item) =>
+      item.level === "country" ? { ...item, code: "US" } : item),
+  }), /country code must match/);
+});
+
 test("normalizes repeated whitespace in every displayed location component", () => {
   const place = validateResolvedBirthLocation({
     ...jaipurVillage,
     localityName: "  Jaipur   Rural ",
+    administrativeHierarchy: jaipurVillage.administrativeHierarchy.map((item) =>
+      item.level === "locality" ? { ...item, name: " Jaipur Rural " } : item),
     subdistrictName: " Sanganer   ",
   });
   assert.equal(place.localityName, "Jaipur Rural");
