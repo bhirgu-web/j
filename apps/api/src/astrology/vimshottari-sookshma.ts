@@ -75,13 +75,15 @@ export function calculateVimshottariSookshmaPreview(
     mahadashaLord: input.mahadashaLord,
     mahadashaStartUtc: input.mahadashaStartUtc,
     mahadashaEndUtc: input.mahadashaEndUtc,
+    clipStartUtc: input.clipStartUtc,
+    clipEndUtc: input.clipEndUtc,
     yearLengthDays,
   }).periods;
   const periods: VimshottariSookshmaPeriod[] = [];
 
   for (const pratyantardasha of pratyantardashas) {
-    const pdStart = parseUtc(pratyantardasha.startUtc, "Pratyantardasha start");
-    const pdEnd = parseUtc(pratyantardasha.endUtc, "Pratyantardasha end");
+    const pdStart = parseUtc(pratyantardasha.theoreticalStartUtc, "Pratyantardasha theoretical start");
+    const pdEnd = parseUtc(pratyantardasha.theoreticalEndUtc, "Pratyantardasha theoretical end");
     const pdDays = (pdEnd - pdStart) / DAY_MS;
     const lordIndex = LORDS.findIndex((item) => item.lord === pratyantardasha.pratyantardashaLord);
     let cursor = pdStart;
