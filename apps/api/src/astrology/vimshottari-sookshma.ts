@@ -39,6 +39,7 @@ export interface VimshottariSookshmaPeriod {
   theoreticalEndUtc: string;
   fullDurationDays: number;
   visibleDurationDays: number;
+  yearLengthDays: number;
 }
 
 function parseUtc(value: string, field: string): number {
@@ -104,6 +105,7 @@ export function calculateVimshottariSookshmaPreview(
           theoreticalEndUtc: new Date(next).toISOString(),
           fullDurationDays,
           visibleDurationDays: (visibleEnd - visibleStart) / DAY_MS,
+          yearLengthDays,
         });
       }
       cursor = next;
