@@ -56,3 +56,37 @@ test("rejects invalid dates, coordinates, elevations and IANA timezones", () => 
     elevationMeters: 20000,
   }), /Elevation/);
 });
+
+
+test("returns null when the Sun does not rise on a polar-night date", () => {
+  const result = calculateLocalSunrise({
+    localDate: "2024-12-21",
+    timeZone: "Europe/Oslo",
+    latitude: 69.6492,
+    longitude: 18.9553,
+  });
+  assert.equal(result, null);
+});
+
+test("accounts for observer elevation when calculating sunrise", () => {
+  const seaLevel = calculateLocalSunrise({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    elevationMeters: 0,
+  });
+  const elevated = calculateLocalSunrise({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    elevationMeters: 1500,
+  });
+  assert.ok(seaLevel);
+  assert.ok(elevated);
+  assert.ok(
+    Date.parse(elevated.utcInstant) < Date.parse(seaLevel.utcInstant),
+    "higher elevation should expose the Sun earlier",
+  );
+});
