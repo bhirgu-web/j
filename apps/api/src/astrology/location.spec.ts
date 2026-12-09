@@ -22,7 +22,7 @@ test("returns the full locality-to-country label, not just a same-named city", (
 });
 
 test("rejects a bare place name without tehsil, district and state", () => {
-  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, subdistrictName: undefined }), /Tehsil\/sub-district/);
+  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, subdistrictName: undefined }), /Indian birth locations require exactly one tehsil/);
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, districtName: "" }), /District name/);
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, stateProvinceName: null }), /State\/province/);
 });
