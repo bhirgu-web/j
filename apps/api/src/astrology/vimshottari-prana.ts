@@ -156,6 +156,9 @@ export function calculateVimshottariPranaForSookshma(
     sookshmaLord: period.sookshmaLord,
     sookshmaStartUtc: period.theoreticalStartUtc,
     sookshmaEndUtc: period.theoreticalEndUtc,
-    ...clipping,
+    ...(clipping ?? {
+      clipStartUtc: period.startUtc,
+      clipEndUtc: period.endUtc,
+    }),
   });
 }
