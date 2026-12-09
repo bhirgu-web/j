@@ -255,23 +255,31 @@ test("mean lunar node polynomial stays within a broad Swiss Ephemeris Moshier en
     Math.abs(((actual - expected + 540) % 360) - 180);
 
   for (const fixture of fixtures) {
-    const actual = calculateKundliResearchPreview({
-      utcInstant: fixture.utc,
-      latitude: 0,
-      longitude: 0,
-    }).planets.find((planet) => planet.body === "rahu");
-    assert.ok(actual);
-    // Convert the sidereal preview back to the model's tropical mean-node longitude.
     const preview = calculateKundliResearchPreview({
       utcInstant: fixture.utc,
       latitude: 0,
       longitude: 0,
     });
-    const tropicalNode = (actual.longitudeDegrees + preview.ayanamshaDegrees) % 360;
+    const rahu = preview.planets.find((planet) => planet.body === "rahu");
+    const ketu = preview.planets.find((planet) => planet.body === "ketu");
+    assert.ok(rahu);
+    assert.ok(ketu);
+    // Convert the sidereal preview back to the model's tropical mean-node longitude.
+    const tropicalNode = (rahu.longitudeDegrees + preview.ayanamshaDegrees) % 360;
     const errorArcseconds = angularDifference(tropicalNode, fixture.expected) * 3600;
     assert.ok(
       errorArcseconds <= 20,
       `mean-node mismatch at ${fixture.utc}: ${errorArcseconds} arcseconds`,
+    );
+    const ketuTropical = (ketu.longitudeDegrees + preview.ayanamshaDegrees) % 360;
+    assert.ok(
+      angularDifference(ketuTropical, (fixture.expected + 180) % 360) * 3600 <= 20,
+      `Ketu opposite-node mismatch at ${fixture.utc}`,
+    );
+    assert.equal(
+      ketu.wholeSignHouse,
+      ((rahu.wholeSignHouse - 1 + 6) % 12) + 1,
+      `Ketu Bhava mismatch at ${fixture.utc}`,
     );
   }
 });
