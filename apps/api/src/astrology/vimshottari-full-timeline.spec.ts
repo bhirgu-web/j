@@ -78,3 +78,36 @@ test("retains the full pre-birth interval of the starting Mahadasha", () => {
     }
   }
 });
+
+test("keeps every full nested period consistent under the 360-day year convention", () => {
+  const result = calculateVimshottariFullTimeline({
+    birthUtc,
+    siderealMoonLongitudeDegrees: 0,
+    yearLengthDays: 360,
+  });
+
+  assert.equal(result.yearLengthDays, 360);
+  assert.deepEqual(result.totals, {
+    mahadasha: 9,
+    antardasha: 81,
+    pratyantardasha: 729,
+    sookshma: 6561,
+  });
+
+  for (const item of result.periods) {
+    const mdDays = (Date.parse(item.mahadasha.theoreticalEndUtc) -
+      Date.parse(item.mahadasha.theoreticalStartUtc)) / 86_400_000;
+    assert.ok(Math.abs(mdDays - item.mahadasha.durationDays) < 0.00002);
+    for (const nested of [
+      item.antardashaPeriods,
+      item.pratyantardashaPeriods,
+      item.sookshmaPeriods,
+    ]) {
+      assert.ok(nested.every((period) => period.yearLengthDays === 360));
+      const totalDays = nested.reduce((sum, period) => sum + period.fullDurationDays, 0);
+      assert.ok(Math.abs(totalDays - mdDays) < 0.00002);
+      assert.equal(nested[0].startUtc, item.mahadasha.theoreticalStartUtc);
+      assert.equal(nested[nested.length - 1].endUtc, item.mahadasha.theoreticalEndUtc);
+    }
+  }
+});
