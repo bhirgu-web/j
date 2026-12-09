@@ -556,3 +556,59 @@ test("integrates independently checked Ascendant and planetary references into w
     assert.equal(result.releaseStatus, "research_only");
   }
 });
+
+
+test("integrates independent mean-node and Ascendant references into Rahu/Ketu whole-sign Bhavas", () => {
+  // Mean-node longitudes are independent Swiss Ephemeris Moshier fixtures;
+  // Ascendant longitudes are the houses_ex reference fixtures above.
+  // The test checks the integrated node-to-Lagna Bhava assignment, not only
+  // the 180-degree Rahu/Ketu opposition invariant.
+  const fixtures = [
+    {
+      utcInstant: "1990-05-20T09:05:00.000Z",
+      latitude: 26.9124,
+      longitude: 75.7873,
+      tropicalAscendant: 179.823035160,
+      tropicalRahu: 311.080776003717,
+    },
+    {
+      utcInstant: "2000-01-01T12:00:00.000Z",
+      latitude: 0,
+      longitude: 0,
+      tropicalAscendant: 11.373899605,
+      tropicalRahu: 125.040646056616,
+    },
+    {
+      utcInstant: "2024-04-08T18:00:00.000Z",
+      latitude: -33.8688,
+      longitude: 151.2093,
+      tropicalAscendant: 350.460301820,
+      tropicalRahu: 15.647729883628,
+    },
+  ] as const;
+  const signIndex = (longitude: number) => Math.floor((((longitude % 360) + 360) % 360) / 30);
+  const expectedHouse = (planetLongitude: number, ascendantLongitude: number, ayanamsha: number) =>
+    ((signIndex(planetLongitude - ayanamsha) - signIndex(ascendantLongitude - ayanamsha) + 12) % 12) + 1;
+
+  for (const fixture of fixtures) {
+    const result = calculateKundliResearchPreview({
+      utcInstant: fixture.utcInstant,
+      latitude: fixture.latitude,
+      longitude: fixture.longitude,
+    });
+    const rahu = result.planets.find((planet) => planet.body === "rahu");
+    const ketu = result.planets.find((planet) => planet.body === "ketu");
+    assert.ok(rahu, `Rahu missing at ${fixture.utcInstant}`);
+    assert.ok(ketu, `Ketu missing at ${fixture.utcInstant}`);
+    assert.equal(
+      rahu.wholeSignHouse,
+      expectedHouse(fixture.tropicalRahu, fixture.tropicalAscendant, result.ayanamshaDegrees),
+      `Rahu Bhava mismatch at ${fixture.utcInstant}`,
+    );
+    assert.equal(
+      ketu.wholeSignHouse,
+      expectedHouse(fixture.tropicalRahu + 180, fixture.tropicalAscendant, result.ayanamshaDegrees),
+      `Ketu Bhava mismatch at ${fixture.utcInstant}`,
+    );
+  }
+});
