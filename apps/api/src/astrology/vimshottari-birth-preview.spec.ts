@@ -131,7 +131,6 @@ test("clips at a Pratyantardasha transition while preserving its Antardasha pare
   const firstAntardashaFraction = 7 / 120;
   const firstPratyantardashaFraction = 7 / 120;
   const transitionProgress =
-    firstAntardashaFraction +
     firstAntardashaFraction * firstPratyantardashaFraction;
   const epsilon = 1e-7;
   const makePreview = (progress: number) =>
