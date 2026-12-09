@@ -247,6 +247,18 @@ test("integrates on-demand Prana with every Sookshma period across all nine full
         assert.equal(result.releaseStatus, "research_only");
         assert.equal(result.yearLengthDays, yearLengthDays);
         assert.equal(result.periods.length, 9);
+        const vimshottariOrder = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];
+        const startLordIndex = vimshottariOrder.indexOf(sookshma.sookshmaLord);
+        assert.deepEqual(
+          result.periods.map((period) => period.pranaLord),
+          Array.from({ length: 9 }, (_, offset) => vimshottariOrder[(startLordIndex + offset) % 9]),
+        );
+        assert.ok(result.periods.every((period) =>
+          period.mahadashaLord === md.mahadashaLord &&
+          period.antardashaLord === sookshma.antardashaLord &&
+          period.pratyantardashaLord === sookshma.pratyantardashaLord &&
+          period.sookshmaLord === sookshma.sookshmaLord
+        ));
         assert.equal(result.periods[0].theoreticalStartUtc, sookshma.theoreticalStartUtc);
         assert.equal(result.periods[result.periods.length - 1].theoreticalEndUtc, sookshma.theoreticalEndUtc);
 
