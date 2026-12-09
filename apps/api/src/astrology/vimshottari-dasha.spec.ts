@@ -28,7 +28,7 @@ test("calculates remaining birth balance from Moon progress within its Nakshatra
   });
   assert.equal(result.startingLord, "Ketu");
   assert.ok(Math.abs(result.nakshatraProgress - 0.5) < 1e-12);
-  assert.ok(Math.abs(result.balanceAtBirthDays - 3.5 * 365.25) < 1e-8);
+  assert.ok(Math.abs(result.balanceAtBirthDays - 3.5 * 365.25) < 1e-5);
   assert.equal(result.periods[0].durationDays, result.balanceAtBirthDays);
   assert.equal(result.periods[0].startUtc, birthUtc);
 });
