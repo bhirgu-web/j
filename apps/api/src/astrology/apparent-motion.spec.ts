@@ -72,7 +72,6 @@ test("apparent motion changes direction on both sides of independently reference
 
 
 test("classifies direct, retrograde and stationary speeds at both threshold edges", () => {
-  const { classifyApparentMotion } = require("./apparent-motion") as typeof import("./apparent-motion");
   assert.equal(classifyApparentMotion(0), "stationary");
   assert.equal(classifyApparentMotion(0.0001), "stationary");
   assert.equal(classifyApparentMotion(-0.0001), "stationary");
