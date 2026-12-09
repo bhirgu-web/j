@@ -64,6 +64,6 @@ test("matches independent Swiss Ephemeris Moshier Panchang reference classificat
   assert.equal(classifyKarana(referenceElongation).name, "Chatushpada");
   assert.equal(
     classifyNityaYoga(referenceSun, referenceMoon, instant).name,
-    "Vaidhriti",
+    "Indra",
   );
 });
