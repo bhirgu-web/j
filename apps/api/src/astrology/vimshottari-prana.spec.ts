@@ -164,3 +164,61 @@ test("integrates Prana adapter with a birth-clipped Sookshma from the birth prev
     assert.equal(fullTimeline.periods[index].startUtc, fullTimeline.periods[index - 1].endUtc);
   }
 });
+
+
+test("keeps every theoretical Prana interval inside its parent Sookshma for both year conventions", () => {
+  for (const yearLengthDays of [360, 365.25] as const) {
+    const birthUtc = "2000-01-01T12:00:00.000Z";
+    const birthPreview = calculateVimshottariBirthPreview({
+      birthUtc,
+      siderealMoonLongitudeDegrees: (360 / 27) / 2,
+      yearLengthDays,
+    });
+
+    assert.equal(birthPreview.yearLengthDays, yearLengthDays);
+    assert.ok(birthPreview.sookshmaPeriods.length > 1);
+
+    // Include the birth-clipped first Sookshma and a later, fully visible one.
+    for (const sookshma of [
+      birthPreview.sookshmaPeriods[0],
+      birthPreview.sookshmaPeriods[Math.min(12, birthPreview.sookshmaPeriods.length - 1)],
+    ]) {
+      const result = calculateVimshottariPranaForSookshma(sookshma, {
+        clipStartUtc: sookshma.theoreticalStartUtc,
+        clipEndUtc: sookshma.theoreticalEndUtc,
+      });
+      assert.equal(result.yearLengthDays, yearLengthDays);
+      assert.equal(result.periods.length, 9);
+      assert.equal(result.periods[0].theoreticalStartUtc, sookshma.theoreticalStartUtc);
+      assert.equal(result.periods[result.periods.length - 1].theoreticalEndUtc, sookshma.theoreticalEndUtc);
+
+      const parentStart = Date.parse(sookshma.theoreticalStartUtc);
+      const parentEnd = Date.parse(sookshma.theoreticalEndUtc);
+      for (let index = 0; index < result.periods.length; index++) {
+        const prana = result.periods[index];
+        const theoreticalStart = Date.parse(prana.theoreticalStartUtc);
+        const theoreticalEnd = Date.parse(prana.theoreticalEndUtc);
+        assert.ok(theoreticalStart >= parentStart, "Prana starts before its parent Sookshma");
+        assert.ok(theoreticalEnd <= parentEnd, "Prana ends after its parent Sookshma");
+        assert.ok(theoreticalEnd > theoreticalStart);
+        assert.equal(prana.yearLengthDays, yearLengthDays);
+        if (index > 0) {
+          assert.equal(theoreticalStart, Date.parse(result.periods[index - 1].theoreticalEndUtc));
+        }
+      }
+
+      const fullDuration = result.periods.reduce((sum, period) => sum + period.fullDurationDays, 0);
+      const parentDuration = (parentEnd - parentStart) / 86_400_000;
+      assert.ok(Math.abs(fullDuration - parentDuration) < 0.00002);
+
+      // Visible output from the default adapter must never escape the visible parent.
+      const visible = calculateVimshottariPranaForSookshma(sookshma);
+      assert.ok(visible.periods.every((period) =>
+        Date.parse(period.startUtc) >= Date.parse(sookshma.startUtc) &&
+        Date.parse(period.endUtc) <= Date.parse(sookshma.endUtc) &&
+        Date.parse(period.startUtc) >= Date.parse(period.theoreticalStartUtc) &&
+        Date.parse(period.endUtc) <= Date.parse(period.theoreticalEndUtc)
+      ));
+    }
+  }
+});
