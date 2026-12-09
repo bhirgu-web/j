@@ -100,3 +100,38 @@ test("matches the published Jupiter Mahadasha Jupiter and Saturn Antardasha arit
   assert.ok(Math.abs(total - mdDays) < 1e-7);
   assert.equal(result.periods.at(-1)?.theoreticalEndUtc, mdEnd);
 });
+
+test("all nine Jupiter Mahadasha Antardashas partition both supported year conventions", () => {
+  for (const yearLengthDays of [360, 365.25]) {
+    const mdDays = 16 * yearLengthDays;
+    const mdEnd = new Date(Date.parse(start) + mdDays * 86400000).toISOString();
+    const result = calculateVimshottariAntardashaPreview({
+      mahadashaLord: "Jupiter",
+      mahadashaStartUtc: start,
+      mahadashaEndUtc: mdEnd,
+      yearLengthDays,
+    });
+    const expectedLords = ["Jupiter", "Saturn", "Mercury", "Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu"];
+    assert.equal(result.periods.length, 9);
+    assert.deepEqual(result.periods.map((period) => period.antardashaLord), expectedLords);
+    assert.ok(result.periods.every((period) => period.yearLengthDays === yearLengthDays));
+
+    for (let index = 0; index < result.periods.length; index++) {
+      const period = result.periods[index];
+      const subLordYears = [16, 19, 17, 7, 20, 6, 10, 7, 18][index];
+      const expectedDays = 16 * subLordYears / 120 * yearLengthDays;
+      assert.ok(Math.abs(period.fullDurationDays - expectedDays) < 1e-8);
+      assert.ok(Math.abs(
+        (Date.parse(period.theoreticalEndUtc) - Date.parse(period.theoreticalStartUtc)) / 86400000 - expectedDays
+      ) < 0.00002);
+      if (index > 0) {
+        assert.equal(period.theoreticalStartUtc, result.periods[index - 1].theoreticalEndUtc);
+      }
+    }
+
+    const totalDays = result.periods.reduce((sum, period) => sum + period.fullDurationDays, 0);
+    assert.ok(Math.abs(totalDays - mdDays) < 1e-7);
+    assert.equal(result.periods[0].theoreticalStartUtc, start);
+    assert.equal(result.periods.at(-1)?.theoreticalEndUtc, mdEnd);
+  }
+});
