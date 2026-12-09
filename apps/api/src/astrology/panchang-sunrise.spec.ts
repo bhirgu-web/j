@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculatePanchangAtLocalSunrise } from "./panchang-sunrise";
 
-test("calculates Jaipur tithi and paksha at local sunrise", () => {
+test("calculates Jaipur tithi, paksha and transition instants at local sunrise", () => {
   const result = calculatePanchangAtLocalSunrise({
     localDate: "2024-04-08",
     timeZone: "Asia/Kolkata",
@@ -24,10 +24,13 @@ test("calculates Jaipur tithi and paksha at local sunrise", () => {
     },
     { paksha: "Krishna", number: 15, name: "Amavasya" },
   );
-  assert.ok(result.limitations.some((item) => item.includes("independent ephemeris")));
+  assert.ok(result.tithiBoundaries);
+  assert.ok(new Date(result.tithiBoundaries.tithiStart.utcInstant) < new Date(result.sunrise.utcInstant));
+  assert.ok(new Date(result.tithiBoundaries.tithiEnd.utcInstant) > new Date(result.sunrise.utcInstant));
+  assert.ok(result.limitations.some((item) => item.includes("numerically bracketed")));
 });
 
-test("returns an explicit unavailable tithi when sunrise does not occur", () => {
+test("returns explicit unavailable tithi and boundaries when sunrise does not occur", () => {
   const result = calculatePanchangAtLocalSunrise({
     localDate: "2024-06-21",
     timeZone: "Europe/Oslo",
@@ -37,6 +40,7 @@ test("returns an explicit unavailable tithi when sunrise does not occur", () => 
 
   assert.equal(result.sunrise, null);
   assert.equal(result.tithiAtSunrise, null);
+  assert.equal(result.tithiBoundaries, null);
   assert.equal(result.sunLongitudeDegrees, null);
   assert.equal(result.moonLongitudeDegrees, null);
   assert.equal(result.releaseStatus, "research_only");
