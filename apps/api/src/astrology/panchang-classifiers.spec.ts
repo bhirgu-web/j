@@ -54,6 +54,23 @@ test("classifies Nitya Yoga across exact 13-degree-20-minute boundaries", () => 
   assert.equal(yogaAtSiderealSum(360).name, "Vishkambha");
 });
 
+test("covers all 27 Nitya Yoga segments and their exact boundaries", () => {
+  const segment = 360 / 27;
+  for (let ordinal = 1; ordinal <= 27; ordinal++) {
+    const boundary = (ordinal - 1) * segment;
+    const midpoint = boundary + segment / 2;
+    assert.equal(yogaAtSiderealSum(midpoint).ordinal, ordinal, `midpoint for yoga ${ordinal}`);
+    assert.equal(yogaAtSiderealSum(boundary).ordinal, ordinal, `boundary for yoga ${ordinal}`);
+    const justBefore = (boundary - 1e-7 + 360) % 360;
+    assert.equal(
+      yogaAtSiderealSum(justBefore).ordinal,
+      ordinal === 1 ? 27 : ordinal - 1,
+      `just before yoga ${ordinal}`,
+    );
+  }
+  assert.equal(yogaAtSiderealSum(360).ordinal, 1);
+});
+
 test("rejects invalid classifier inputs", () => {
   assert.throws(() => classifyKarana(Number.NaN), /finite number/);
   assert.throws(() => classifyNityaYoga(10, Number.POSITIVE_INFINITY, instant), /finite number/);
