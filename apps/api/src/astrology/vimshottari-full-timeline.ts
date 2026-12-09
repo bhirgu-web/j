@@ -17,6 +17,7 @@ export const VIMSHOTTARI_FULL_TIMELINE_RELEASE_STATUS = "research_only" as const
 export interface VimshottariFullTimelineInput {
   birthUtc: string;
   siderealMoonLongitudeDegrees: number;
+  yearLengthDays?: number;
 }
 
 export interface VimshottariFullTimelinePeriod {
@@ -32,6 +33,7 @@ export interface VimshottariFullTimeline {
   birthUtc: string;
   startingLord: string;
   periods: VimshottariFullTimelinePeriod[];
+  yearLengthDays: number;
   totals: {
     mahadasha: number;
     antardasha: number;
@@ -51,6 +53,7 @@ export function calculateVimshottariFullTimeline(
       mahadashaLord: md.lord,
       mahadashaStartUtc: md.theoreticalStartUtc,
       mahadashaEndUtc: md.theoreticalEndUtc,
+      yearLengthDays: mahadasha.yearLengthDays,
     };
     return {
       mahadasha: md,
@@ -66,6 +69,7 @@ export function calculateVimshottariFullTimeline(
     birthUtc: mahadasha.birthUtc,
     startingLord: mahadasha.startingLord,
     periods,
+    yearLengthDays: mahadasha.yearLengthDays,
     totals: {
       mahadasha: periods.length,
       antardasha: periods.reduce((sum, item) => sum + item.antardashaPeriods.length, 0),
@@ -75,7 +79,7 @@ export function calculateVimshottariFullTimeline(
     limitations: [
       "Research-only full Vimshottari timeline; not exposed through customer APIs or UI.",
       "The first Mahadasha includes its full theoretical interval, including the portion before birth; use the birth preview for birth-clipped output.",
-      "Uses 365.25-day years and proportional 120-year Vimshottari fractions.",
+      `Uses ${mahadasha.yearLengthDays}-day years and proportional 120-year Vimshottari fractions.`,
       "Ayanamsha, Moon longitude, calendar conventions and nested boundary rules require independent Jyotish validation.",
       "No Prana Dasha, interpretive predictions, yogas, aspects or remedial recommendations are included.",
     ],
