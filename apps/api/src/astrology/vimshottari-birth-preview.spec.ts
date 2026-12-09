@@ -47,6 +47,19 @@ test("clips nested Dasha periods to birth when the starting Mahadasha is already
   assert.equal(result.antardashaPeriods[0].startUtc, birthUtc);
   assert.equal(result.pratyantardashaPeriods[0].startUtc, birthUtc);
   assert.equal(result.sookshmaPeriods[0].startUtc, birthUtc);
+  // Nested theoretical boundaries must remain anchored to the full parent
+  // intervals even when their visible portions begin at the birth instant.
+  assert.equal(
+    result.pratyantardashaPeriods[0].theoreticalStartUtc,
+    result.antardashaPeriods[0].theoreticalStartUtc,
+  );
+  assert.equal(
+    result.sookshmaPeriods[0].theoreticalStartUtc,
+    result.pratyantardashaPeriods[0].theoreticalStartUtc,
+  );
+  assert.ok(
+    new Date(result.antardashaPeriods[0].theoreticalStartUtc) < new Date(birthUtc),
+  );
   for (const periods of [
     result.antardashaPeriods,
     result.pratyantardashaPeriods,
