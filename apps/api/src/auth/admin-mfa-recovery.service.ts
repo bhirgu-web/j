@@ -116,6 +116,19 @@ export class AdminMfaRecoveryService {
     }
 
     return this.database.withTransaction(async (client) => {
+      // Read the immutable target ID first, then lock target -> request. Request creation
+      // uses the same lock order, avoiding a target/request row-lock deadlock.
+      const snapshot = await client.query<RecoveryRequestRow>(
+        `SELECT id, target_user_id, requested_by, request_reason, status, expires_at
+         FROM admin_mfa_recovery_requests WHERE id = $1`,
+        [requestId],
+      );
+      const initial = snapshot.rows[0];
+      if (!initial) throw new NotFoundException("Recovery request not found.");
+      if (initial.requested_by === user.id || initial.target_user_id === user.id) {
+        throw new ForbiddenException("The requester and target administrator cannot approve or reject this recovery.");
+      }
+      await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [initial.target_user_id]);
       const locked = await client.query<RecoveryRequestRow>(
         `SELECT id, target_user_id, requested_by, request_reason, status, expires_at
          FROM admin_mfa_recovery_requests WHERE id = $1 FOR UPDATE`,
