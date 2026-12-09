@@ -173,11 +173,32 @@ test("propagates every supported year-length convention through all birth-previe
     ]) {
       assert.equal(periods[0].startUtc, birthUtc);
       assert.equal(periods.at(-1)?.endUtc, result.startingMahadasha.theoreticalEndUtc);
-      const fullNestedDays = periods.reduce((sum, period) => sum + period.fullDurationDays, 0);
-      assert.ok(
-        Math.abs(fullNestedDays - theoreticalMahadashaDays) < 0.00002,
-        "full theoretical child durations must partition the complete Mahadasha",
+      assert.equal(
+        periods[0].theoreticalStartUtc,
+        result.startingMahadasha.theoreticalStartUtc,
       );
+      assert.equal(
+        periods.at(-1)?.theoreticalEndUtc,
+        result.startingMahadasha.theoreticalEndUtc,
+      );
+      const fullNestedDays = periods.reduce(
+        (sum, period) =>
+          sum + (Date.parse(period.theoreticalEndUtc) - Date.parse(period.theoreticalStartUtc)) / 86_400_000,
+        0,
+      );
+      assert.ok(
+        Math.abs(fullNestedDays - theoreticalMahadashaDays) < 1e-10,
+        "theoretical child boundaries must partition the complete Mahadasha",
+      );
+      for (const period of periods) {
+        const boundaryDurationDays = (
+          Date.parse(period.theoreticalEndUtc) - Date.parse(period.theoreticalStartUtc)
+        ) / 86_400_000;
+        assert.ok(
+          Math.abs(boundaryDurationDays - period.fullDurationDays) <= 0.00002,
+          "reported full duration must match its UTC theoretical boundaries",
+        );
+      }
       for (let index = 1; index < periods.length; index++) {
         assert.equal(periods[index].startUtc, periods[index - 1].endUtc);
       }
