@@ -80,3 +80,42 @@ test("legacy default keeps existing 365.25-day behavior", () => {
   assert.equal(result.yearLengthDays, 365.25);
   assert.equal(result.periods[0].theoreticalEndUtc, birthAtDays(7 * 365.25));
 });
+
+test("supports mean Gregorian and mean sidereal year candidates across the complete hierarchy", () => {
+  for (const yearLengthDays of [365.2425, 365.25636] as const) {
+    assert.equal(resolveVimshottariYearLengthDays(yearLengthDays), yearLengthDays);
+
+    const birth = calculateVimshottariBirthPreview({
+      birthUtc,
+      siderealMoonLongitudeDegrees: 0,
+      yearLengthDays,
+    });
+    assert.equal(birth.yearLengthDays, yearLengthDays);
+    assert.equal(
+      birth.startingMahadasha.theoreticalEndUtc,
+      birthAtDays(7 * yearLengthDays),
+    );
+    assert.ok(birth.sookshmaPeriods.every(
+      (period) => period.yearLengthDays === yearLengthDays,
+    ));
+
+    const full = calculateVimshottariFullTimeline({
+      birthUtc,
+      siderealMoonLongitudeDegrees: 0,
+      yearLengthDays,
+    });
+    assert.equal(full.yearLengthDays, yearLengthDays);
+    assert.equal(full.periods.length, 9);
+    assert.ok(full.periods.every((md) =>
+      md.mahadasha.yearLengthDays === yearLengthDays &&
+      md.antardashaPeriods.every((period) => period.yearLengthDays === yearLengthDays) &&
+      md.pratyantardashaPeriods.every((period) => period.yearLengthDays === yearLengthDays) &&
+      md.sookshmaPeriods.every((period) => period.yearLengthDays === yearLengthDays)
+    ));
+
+    const firstSookshma = full.periods[0].sookshmaPeriods[0];
+    const prana = calculateVimshottariPranaForSookshma(firstSookshma);
+    assert.equal(prana.yearLengthDays, yearLengthDays);
+    assert.ok(prana.periods.every((period) => period.yearLengthDays === yearLengthDays));
+  }
+});
