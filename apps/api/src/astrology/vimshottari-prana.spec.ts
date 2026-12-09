@@ -130,17 +130,24 @@ test("integrates Prana adapter with a birth-clipped Sookshma from the birth prev
   assert.equal(result.periods[result.periods.length - 1].endUtc, sookshma.endUtc);
   assert.ok(result.periods.every((period) => period.visibleDurationDays > 0));
 
+  const fullTimeline = calculateVimshottariPranaForSookshma(sookshma, {
+    clipStartUtc: sookshma.theoreticalStartUtc,
+    clipEndUtc: sookshma.theoreticalEndUtc,
+  });
   const theoreticalSookshmaDays = (
     Date.parse(sookshma.theoreticalEndUtc) -
     Date.parse(sookshma.theoreticalStartUtc)
   ) / 86_400_000;
-  const fullPranaDays = result.periods.reduce(
+  const fullPranaDays = fullTimeline.periods.reduce(
     (sum, period) => sum + period.fullDurationDays,
     0,
   );
+  assert.equal(fullTimeline.periods.length, 9);
+  assert.equal(fullTimeline.periods[0].startUtc, sookshma.theoreticalStartUtc);
+  assert.equal(fullTimeline.periods[fullTimeline.periods.length - 1].endUtc, sookshma.theoreticalEndUtc);
   assert.ok(Math.abs(fullPranaDays - theoreticalSookshmaDays) < 0.00002);
 
-  for (let index = 1; index < result.periods.length; index++) {
-    assert.equal(result.periods[index].startUtc, result.periods[index - 1].endUtc);
+  for (let index = 1; index < fullTimeline.periods.length; index++) {
+    assert.equal(fullTimeline.periods[index].startUtc, fullTimeline.periods[index - 1].endUtc);
   }
 });
