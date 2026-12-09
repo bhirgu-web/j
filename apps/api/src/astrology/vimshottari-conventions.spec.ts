@@ -107,7 +107,10 @@ test("supports mean Gregorian and mean sidereal year candidates across the compl
     assert.equal(full.yearLengthDays, yearLengthDays);
     assert.equal(full.periods.length, 9);
     assert.ok(full.periods.every((md) =>
-      md.mahadasha.fullYears > 0 &&
+      Math.abs(
+        (Date.parse(md.mahadasha.theoreticalEndUtc) - Date.parse(md.mahadasha.theoreticalStartUtc)) / 86400000 -
+        md.mahadasha.fullYears * yearLengthDays
+      ) < 0.00002 &&
       md.antardashaPeriods.every((period) => period.yearLengthDays === yearLengthDays) &&
       md.pratyantardashaPeriods.every((period) => period.yearLengthDays === yearLengthDays) &&
       md.sookshmaPeriods.every((period) => period.yearLengthDays === yearLengthDays)
