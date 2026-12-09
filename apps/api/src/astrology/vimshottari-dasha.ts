@@ -63,7 +63,7 @@ export function calculateVimshottariMahadashaPreview(input: {
   }
 
   const longitude = ((input.siderealMoonLongitudeDegrees % 360) + 360) % 360;
-  const nakshatraIndex = Math.min(26, Math.floor(longitude / NAKSHATRA_SPAN_DEGREES));
+  const nakshatraIndex = Math.min(26, Math.floor((longitude + 1e-12) / NAKSHATRA_SPAN_DEGREES));
   const positionInNakshatra = longitude - nakshatraIndex * NAKSHATRA_SPAN_DEGREES;
   const nakshatraProgress = positionInNakshatra / NAKSHATRA_SPAN_DEGREES;
   const startingLordIndex = nakshatraIndex % DASHA_LORDS.length;
