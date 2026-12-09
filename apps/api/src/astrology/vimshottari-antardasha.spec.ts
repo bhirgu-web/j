@@ -62,7 +62,7 @@ test("rejects invalid Mahadasha duration, dates and lords", () => {
     mahadashaLord: "Ketu",
     mahadashaStartUtc: start,
     mahadashaEndUtc: days(100),
-  }), /365.25-day/);
+  }), /selected yearLengthDays convention/);
   assert.throws(() => calculateVimshottariAntardashaPreview({
     mahadashaLord: "Ketu",
     mahadashaStartUtc: "invalid",
