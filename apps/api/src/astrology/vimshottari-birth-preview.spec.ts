@@ -143,3 +143,31 @@ test("keeps birth-clipped nested periods aligned to their theoretical parents ac
     }
   }
 });
+
+
+test("propagates every supported year-length convention through all birth-preview levels", () => {
+  for (const yearLengthDays of [360, 365.25, 365.2425, 365.25636] as const) {
+    const result = calculateVimshottariBirthPreview({
+      birthUtc,
+      siderealMoonLongitudeDegrees: (360 / 27) / 3,
+      yearLengthDays,
+    });
+    assert.equal(result.yearLengthDays, yearLengthDays);
+    assert.equal(result.startingMahadasha.yearLengthDays, yearLengthDays);
+    assert.ok(result.antardashaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
+    assert.ok(result.pratyantardashaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
+    assert.ok(result.sookshmaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
+
+    for (const periods of [
+      result.antardashaPeriods,
+      result.pratyantardashaPeriods,
+      result.sookshmaPeriods,
+    ]) {
+      assert.equal(periods[0].startUtc, birthUtc);
+      assert.equal(periods.at(-1)?.endUtc, result.startingMahadasha.theoreticalEndUtc);
+      for (let index = 1; index < periods.length; index++) {
+        assert.equal(periods[index].startUtc, periods[index - 1].endUtc);
+      }
+    }
+  }
+});
