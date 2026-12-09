@@ -28,13 +28,6 @@ function sessionToken(request: Request): string {
     }
   }
   return "";
-  @Header("Cache-Control", "no-store, private")
-  @Post("rotate-keys")
-  async rotateKeys(@Req() request: AuthenticatedRequest) {
-    this.assertTrustedOrigin(request);
-    return this.mfa.rotateEncryptionKeys(this.user(request));
-  }
-
 }
 
 @Controller("auth/admin/mfa")
@@ -101,4 +94,11 @@ export class AdminMfaController {
     }
     return this.mfa.redeemRecoveryCode(this.user(request), body.code, sessionToken(request));
   }
+  @Header("Cache-Control", "no-store, private")
+  @Post("rotate-keys")
+  async rotateKeys(@Req() request: AuthenticatedRequest) {
+    this.assertTrustedOrigin(request);
+    return this.mfa.rotateEncryptionKeys(this.user(request));
+  }
+
 }
