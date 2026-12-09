@@ -57,7 +57,6 @@ test("real HTTP preview route enforces customer auth and strict body validation"
 
   const calls: Array<{ userId: string; input: unknown }> = [];
   class HttpTestModule {}
-  const { AuthService } = await import("../auth/auth.service");
   const authServiceMock = {
     async authenticate(token: string) {
       if (token !== "test-customer-token") {
@@ -74,13 +73,6 @@ test("real HTTP preview route enforces customer auth and strict body validation"
   Module({
     controllers: [CustomerKundliController],
     providers: [
-      { provide: AuthService, useValue: authServiceMock },
-      {
-        // Construct the real guard with its mock dependency explicitly. This HTTP
-        // integration test must not rely on emitted constructor type metadata.
-        provide: CustomerAuthGuard,
-        useValue: new CustomerAuthGuard(authServiceMock as never),
-      },
       {
         provide: BirthKundliService,
         useValue: {
@@ -93,7 +85,15 @@ test("real HTTP preview route enforces customer auth and strict body validation"
     ],
   })(HttpTestModule);
 
+  // Nest's test-module guard discovery instantiates class guards from reflected
+  // metadata without reliably honoring this fixture's provider override. Keep
+  // the production controller's guard declaration covered by the metadata test
+  // above, and exercise the same real guard as an explicitly constructed global
+  // guard for the HTTP integration test.
+  const originalGuards = Reflect.getMetadata(GUARDS_METADATA, CustomerKundliController);
+  Reflect.defineMetadata(GUARDS_METADATA, [], CustomerKundliController);
   const app = await NestFactory.create(HttpTestModule, { logger: ["error", "warn"] });
+  app.useGlobalGuards(new CustomerAuthGuard(authServiceMock as never));
   app.setGlobalPrefix("api/v1");
   await app.listen(0, "127.0.0.1");
   try {
@@ -133,5 +133,6 @@ test("real HTTP preview route enforces customer auth and strict body validation"
     }]);
   } finally {
     await app.close();
+    Reflect.defineMetadata(GUARDS_METADATA, originalGuards, CustomerKundliController);
   }
 });
