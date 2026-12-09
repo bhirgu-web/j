@@ -39,7 +39,7 @@ test("classifies Nitya Yoga across exact 13-degree-20-minute boundaries", () => 
 });
 
 test("rejects invalid classifier inputs", () => {
-  assert.throws(() => classifyKarana(Number.NaN), /finite numbers/);
-  assert.throws(() => classifyNityaYoga(10, Number.POSITIVE_INFINITY, instant), /finite numbers/);
+  assert.throws(() => classifyKarana(Number.NaN), /finite number/);
+  assert.throws(() => classifyNityaYoga(10, Number.POSITIVE_INFINITY, instant), /finite number/);
   assert.throws(() => classifyNityaYoga(10, 20, new Date(Number.NaN)), /valid instant/);
 });
