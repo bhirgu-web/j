@@ -31,6 +31,33 @@ test("splits one complete Sookshma interval into nine ordered Prana periods", ()
   }
 });
 
+
+test("applies each Prana lord's exact 120-year proportion and rejects invalid clipping", () => {
+  const result = calculateVimshottariPranaPreview(input);
+  const yearsByLord: Record<string, number> = {
+    Ketu: 7, Venus: 20, Sun: 6, Moon: 10, Mars: 7,
+    Rahu: 18, Jupiter: 16, Saturn: 19, Mercury: 17,
+  };
+  for (const period of result.periods) {
+    const actualDays = (
+      Date.parse(period.theoreticalEndUtc) - Date.parse(period.theoreticalStartUtc)
+    ) / 86_400_000;
+    assert.ok(Math.abs(actualDays - 10 * yearsByLord[period.pranaLord] / 120) < 1e-8);
+    assert.ok(Math.abs(period.fullDurationDays - actualDays) < 1e-8);
+  }
+
+  assert.throws(() => calculateVimshottariPranaPreview({
+    ...input,
+    clipStartUtc: "not-a-date",
+    clipEndUtc: input.sookshmaEndUtc,
+  }));
+  assert.throws(() => calculateVimshottariPranaPreview({
+    ...input,
+    clipStartUtc: input.sookshmaEndUtc,
+    clipEndUtc: input.sookshmaStartUtc,
+  }));
+});
+
 test("clips visible Prana periods without changing the theoretical sequence", () => {
   const result = calculateVimshottariPranaPreview({
     ...input,
