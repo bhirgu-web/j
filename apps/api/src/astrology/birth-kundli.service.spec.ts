@@ -22,8 +22,9 @@ test("loads persisted verified coordinates and timezone before calculating Kundl
   const locations = {
     getVerifiedById: async (id: string) => { calls.push(id); return verifiedPlace; },
   } as never;
-  const service = new BirthKundliService(locations);
-  const result = await service.calculate({
+  const database = { query: async () => ({ rows: [{ request_count: 1 }] }) } as never;
+  const service = new BirthKundliService(locations, database);
+  const result = await service.calculate("customer-123", {
     birthPlaceId: verifiedPlace.id,
     localDate: "1990-05-20",
     localTime: "14:35",
@@ -41,8 +42,9 @@ test("rejects a missing place ID before any location lookup", async () => {
   const locations = {
     getVerifiedById: async () => { called = true; return verifiedPlace; },
   } as never;
-  const service = new BirthKundliService(locations);
-  await assert.rejects(() => service.calculate({ localDate: "1990-05-20", localTime: "14:35" }), /verified birth location/);
+  const database = { query: async () => ({ rows: [{ request_count: 1 }] }) } as never;
+  const service = new BirthKundliService(locations, database);
+  await assert.rejects(() => service.calculate("customer-123", { localDate: "1990-05-20", localTime: "14:35" }), /verified birth location/);
   assert.equal(called, false);
 });
 
@@ -50,8 +52,9 @@ test("does not accept client-supplied coordinates or timezone as calculation aut
   const locations = {
     getVerifiedById: async () => verifiedPlace,
   } as never;
-  const service = new BirthKundliService(locations);
-  const result = await service.calculate({
+  const database = { query: async () => ({ rows: [{ request_count: 1 }] }) } as never;
+  const service = new BirthKundliService(locations, database);
+  const result = await service.calculate("customer-123", {
     birthPlaceId: verifiedPlace.id,
     localDate: "1990-05-20",
     localTime: "14:35",
