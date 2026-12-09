@@ -107,17 +107,17 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
     throw new TypeError("Administrative hierarchy cannot contain duplicate subdistrict entries.");
   }
   const subdistrictName = subdistrictEntry.length === 1 ? requiredText(input.subdistrictName ?? subdistrictEntry[0].name, "Subdistrict name") : null;
-  const expectedLevels: Array<[string, string]> = [
-    ["locality", localityName],
-    ...(subdistrictName ? [["subdistrict", subdistrictName] as [string, string]] : []),
-    ["district", districtName],
-    ["state", stateProvinceName],
-    ["country", countryName],
+  const requiredLevels: Array<[string[], string, string]> = [
+    [["locality"], localityName, "locality"],
+    ...(subdistrictName ? [[["subdistrict"], subdistrictName, "subdistrict"] as [string[], string, string]] : []),
+    [countryCode === "IN" ? ["district"] : ["district", "county", "administrative_area_2", "second_level"], districtName, "district/equivalent"],
+    [countryCode === "IN" ? ["state"] : ["state", "province", "region", "administrative_area_1"], stateProvinceName, "state/province/region"],
+    [["country"], countryName, "country"],
   ];
-  for (const [level, expectedName] of expectedLevels) {
-    const matches = administrativeHierarchy.filter((item) => item.level === level);
+  for (const [levels, expectedName, label] of requiredLevels) {
+    const matches = administrativeHierarchy.filter((item) => levels.includes(item.level));
     if (matches.length !== 1 || normalizedName(matches[0].name) !== normalizedName(expectedName)) {
-      throw new TypeError(`Administrative hierarchy must contain exactly one ${level} entry matching "${expectedName}".`);
+      throw new TypeError(`Administrative hierarchy must contain exactly one ${label} entry matching "${expectedName}".`);
     }
   }
   if (administrativeHierarchy[0]?.level !== "locality" || administrativeHierarchy.at(-1)?.level !== "country") {
