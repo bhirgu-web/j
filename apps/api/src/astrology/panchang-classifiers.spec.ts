@@ -29,6 +29,22 @@ test("classifies all fixed karana positions and the movable cycle", () => {
   assert.equal(classifyKarana(0).tithiHalf, "first");
 });
 
+test("covers every half-tithi boundary with half-open 6-degree segments", () => {
+  for (let ordinal = 1; ordinal <= 60; ordinal++) {
+    const boundary = (ordinal - 1) * 6;
+    const midpoint = boundary + 3;
+    assert.equal(classifyKarana(midpoint).ordinal, ordinal, `midpoint for ordinal ${ordinal}`);
+    assert.equal(classifyKarana(boundary).ordinal, ordinal, `boundary for ordinal ${ordinal}`);
+    const justBefore = (boundary - 1e-7 + 360) % 360;
+    assert.equal(
+      classifyKarana(justBefore).ordinal,
+      ordinal === 1 ? 60 : ordinal - 1,
+      `just before ordinal ${ordinal}`,
+    );
+  }
+  assert.equal(classifyKarana(360).ordinal, 1);
+});
+
 test("classifies Nitya Yoga across exact 13-degree-20-minute boundaries", () => {
   assert.equal(yogaAtSiderealSum(0).name, "Vishkambha");
   assert.equal(yogaAtSiderealSum(13 + 20 / 60 - 1e-8).name, "Vishkambha");
