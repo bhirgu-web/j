@@ -1,0 +1,65 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { calculateVimshottariFullTimeline } from "./vimshottari-full-timeline";
+
+const birthUtc = "2000-01-01T12:00:00.000Z";
+
+test("builds all nine complete Mahadashas and every nested Vimshottari level", () => {
+  const result = calculateVimshottariFullTimeline({
+    birthUtc,
+    siderealMoonLongitudeDegrees: 0,
+  });
+
+  assert.equal(result.releaseStatus, "research_only");
+  assert.equal(result.periods.length, 9);
+  assert.deepEqual(result.totals, {
+    mahadasha: 9,
+    antardasha: 81,
+    pratyantardasha: 729,
+    sookshma: 6561,
+  });
+
+  for (const item of result.periods) {
+    const mdStart = item.mahadasha.theoreticalStartUtc;
+    const mdEnd = item.mahadasha.theoreticalEndUtc;
+    assert.equal(item.mahadasha.startUtc, mdStart);
+    assert.equal(item.antardashaPeriods.length, 9);
+    assert.equal(item.pratyantardashaPeriods.length, 81);
+    assert.equal(item.sookshmaPeriods.length, 729);
+
+    for (const nested of [
+      item.antardashaPeriods,
+      item.pratyantardashaPeriods,
+      item.sookshmaPeriods,
+    ]) {
+      assert.equal(nested[0].startUtc, mdStart);
+      assert.equal(nested[nested.length - 1].endUtc, mdEnd);
+      for (let index = 0; index < nested.length; index++) {
+        assert.ok(new Date(nested[index].endUtc) > new Date(nested[index].startUtc));
+        if (index > 0) {
+          assert.equal(nested[index].startUtc, nested[index - 1].endUtc);
+        }
+      }
+    }
+  }
+
+  for (let index = 1; index < result.periods.length; index++) {
+    assert.equal(
+      result.periods[index].mahadasha.theoreticalStartUtc,
+      result.periods[index - 1].mahadasha.theoreticalEndUtc,
+    );
+  }
+});
+
+test("retains the full pre-birth interval of the starting Mahadasha", () => {
+  const result = calculateVimshottariFullTimeline({
+    birthUtc,
+    siderealMoonLongitudeDegrees: (360 / 27) / 2,
+  });
+  const first = result.periods[0].mahadasha;
+
+  assert.ok(new Date(first.theoreticalStartUtc) < new Date(birthUtc));
+  assert.equal(first.startUtc, first.theoreticalStartUtc);
+  assert.equal(first.endUtc, first.theoreticalEndUtc);
+  assert.ok(first.durationDays > 0);
+});
