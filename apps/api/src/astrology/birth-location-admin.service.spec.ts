@@ -78,6 +78,9 @@ test("verifies a pending record only when reviewer differs from submitter", asyn
   assert.equal(result.displayLabel, "Jaipur, Sanganer, Jaipur, Rajasthan, India");
   const update = mock.calls.find((call) => call.sql.includes("UPDATE birth_place_references"));
   assert.ok(update?.sql.includes("submitted_by_user_id IS DISTINCT FROM $2"));
+  assert.deepEqual(JSON.parse(update?.values[3] as string), {
+    sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true,
+  });
   assert.ok(mock.calls.some((call) => call.sql.includes("location.birth_reference_verified")));
 });
 
