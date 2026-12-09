@@ -77,3 +77,100 @@ Keep this module marked `research_only`. Before customer release, add at least
 two independently computed worked examples from a named traditional reference
 or qualified practitioner, verify all nested boundaries against those examples,
 and record the year-length and rounding conventions explicitly.
+
+
+## Reproducible arithmetic examples (software cross-checks, not lineage certification)
+
+These examples independently recompute the nested proportional arithmetic from
+the published rules. They are **not** claimed to be two complete, independently
+published traditional case studies: the cited references state the formulas,
+but do not provide a full set of dated Prana start/end boundaries for these
+exact inputs. They are useful regression fixtures for arithmetic and sequence.
+
+The nine lord weights used below are Ketu 7, Venus 20, Sun 6, Moon 10,
+Mars 7, Rahu 18, Jupiter 16, Saturn 19, Mercury 17 (sum = 120).
+Each level starts with its parent lord and proceeds in that order.
+
+### Example A — 365.25-day software year
+
+Input hierarchy:
+
+- Mahadasha: Venus = 20 years
+- Antardasha: Sun = 6 years
+- Pratyantardasha: Moon = 10 years
+- Sookshma: Mars = 7 years
+
+The full Sookshma duration is:
+
+`20 × 6 × 10 × 7 ÷ 120³ × 365.25 = 1.775520833333 days`
+
+Prana sequence starts from Mars, the Sookshma lord:
+
+| Prana lord | Weight | Full duration (minutes, rounded to 3 decimals) |
+|---|---:|---:|
+| Mars | 7 | 149.144 |
+| Rahu | 18 | 383.513 |
+| Jupiter | 16 | 340.900 |
+| Saturn | 19 | 404.819 |
+| Mercury | 17 | 362.206 |
+| Ketu | 7 | 149.144 |
+| Venus | 20 | 426.125 |
+| Sun | 6 | 127.838 |
+| Moon | 10 | 213.063 |
+| **Total** | **120** | **2,556.750** |
+
+The total is exactly the parent Sookshma span before display rounding.
+
+### Example B — 360-day comparative software year
+
+Input hierarchy:
+
+- Mahadasha: Jupiter = 16 years
+- Antardasha: Saturn = 19 years
+- Pratyantardasha: Mercury = 17 years
+- Sookshma: Venus = 20 years
+
+The full Sookshma duration is:
+
+`16 × 19 × 17 × 20 ÷ 120³ × 360 = 21.533333333333 days`
+
+Prana sequence starts from Venus:
+
+| Prana lord | Weight | Full duration (days, rounded to 6 decimals) |
+|---|---:|---:|
+| Venus | 20 | 3.588889 |
+| Sun | 6 | 1.076667 |
+| Moon | 10 | 1.794444 |
+| Mars | 7 | 1.256111 |
+| Rahu | 18 | 3.230000 |
+| Jupiter | 16 | 2.871111 |
+| Saturn | 19 | 3.409444 |
+| Mercury | 17 | 3.050556 |
+| Ketu | 7 | 1.256111 |
+| **Total** | **120** | **21.533333** |
+
+The displayed row values are rounded; the unrounded values sum to the full
+parent interval. This example demonstrates the software's 360-day option,
+not that 360 days is universally prescribed for Vimshottari.
+
+### Cross-check interpretation
+
+- BPHS Chapter 63.1 gives the Sookshma span × Prana-lord years ÷ 120 rule.
+- Sanatan Veda's calculation exposition gives the same successive proportional
+  formulas for Pratyantar, Sookshma, and Prana.
+- The BPHS chapter's examples begin with same-lord pairs (Sun in Sun Prana,
+  Moon in Moon Prana), consistent with beginning the inner cycle at the
+  Sookshma lord; the standard nine-lord order supplies the subsequent sequence.
+- These checks validate proportional arithmetic and sequence construction
+  only. They do not validate birth Moon/ayanamsha, astronomical inputs,
+  calendar-year convention, timestamp rounding, or predictive interpretations.
+
+## Remaining independent validation gate
+
+Before customer release, a qualified Jyotish reviewer must supply or approve
+at least two fully specified worked charts from a named Sanskrit edition or
+recognized lineage, including birth Moon longitude, starting balance, selected
+year-length convention, and dated boundaries through Prana. Compare every
+level's unrounded durations and final civil timestamps, document the edition
+and rounding method, and retain reviewer sign-off. Until then the engine stays
+`research_only`.
