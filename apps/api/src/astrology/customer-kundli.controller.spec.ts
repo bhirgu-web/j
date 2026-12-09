@@ -20,8 +20,8 @@ test("preview route installs the strict runtime body validation pipe", () => {
   const parameterPipes = Object.values(metadata as Record<string, { pipes?: unknown[] }>)
     .flatMap((entry) => entry.pipes ?? []);
   assert.ok(
-    parameterPipes.includes(CustomerKundliPreviewValidationPipe),
-    "customer preview body must use the strict runtime validation pipe",
+    parameterPipes.some((pipe) => pipe instanceof CustomerKundliPreviewValidationPipe),
+    "customer preview body must use a directly-bound strict runtime validation pipe instance",
   );
 });
 
@@ -60,7 +60,6 @@ test("real HTTP preview route enforces customer auth and strict body validation"
   Module({
     controllers: [CustomerKundliController],
     providers: [
-      CustomerKundliPreviewValidationPipe,
       {
         provide: CustomerAuthGuard,
         useValue: {
@@ -111,7 +110,7 @@ test("real HTTP preview route enforces customer auth and strict body validation"
       headers: { "content-type": "application/json", authorization: "Bearer test-customer-token" },
       body: JSON.stringify({ ...validBody, userId: "attacker-user", latitude: 0, timeZone: "Etc/UTC" }),
     });
-    assert.equal(invalidBody.status, 400);
+    assert.equal(invalidBody.status, 400, await invalidBody.text());
     assert.equal(calls.length, 0);
 
     const accepted = await fetch(endpoint, {
