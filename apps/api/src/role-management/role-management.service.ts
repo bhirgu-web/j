@@ -86,10 +86,11 @@ export class RoleManagementService {
         "UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL",
         [targetUserId],
       );
+      const auditAction = action === "assign" ? "admin.role.assigned" : "admin.role.revoked";
       await client.query(
         `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
          VALUES ($1, $2, $3, 'user', $2, $3, jsonb_build_object('role_code', $4, 'change', $5))`,
-        [actorUserId, targetUserId, `admin.role.${action}ed`, roleCode, action],
+        [actorUserId, targetUserId, auditAction, roleCode, action],
       );
 
       return { userId: targetUserId, role: roleCode, action, sessionsRevoked: true };
