@@ -87,6 +87,8 @@ function formatLocalTime(instant: Date, timeZone: string): string {
  * Finds the first apparent sunrise on a local civil date.
  * Astronomy Engine accounts for the Sun's apparent radius and standard refraction.
  * A null result is returned when no sunrise occurs on that local date.
+ * `elevationMeters` is height above sea level; `heightAboveGroundMeters`
+ * separately models horizon dip for an observer above the local ground.
  */
 export function calculateLocalSunrise(input: LocalSunriseInput): LocalSunriseResult | null {
   if (!input || typeof input !== "object") throw new TypeError("Sunrise input is required.");
