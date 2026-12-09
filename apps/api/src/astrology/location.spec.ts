@@ -74,3 +74,30 @@ test("normalizes repeated whitespace in every displayed location component", () 
   assert.equal(place.subdistrictName, "Sanganer");
   assert.equal(place.displayLabel, "Jaipur Rural, Sanganer, Jaipur, Rajasthan, India");
 });
+
+
+test("supports international hierarchy without inventing a subdistrict", () => {
+  const place = validateResolvedBirthLocation({
+    localityName: "New York", localityType: "city",
+    districtName: "New York", stateProvinceName: "New York",
+    countryName: "United States", countryCode: "US",
+    latitude: 40.7128, longitude: -74.006, elevationMeters: 10,
+    timeZone: "America/New_York", sourceProvider: "openstreetmap", sourcePlaceId: "relation:nyc",
+    administrativeHierarchy: [
+      { level: "locality", name: "New York" },
+      { level: "county", name: "New York" },
+      { level: "state", name: "New York" },
+      { level: "country", name: "United States", code: "US" },
+    ],
+  });
+  assert.equal(place.subdistrictName, null);
+  assert.equal(place.displayLabel, "New York, New York, New York, United States");
+});
+
+test("still requires tehsil/subdistrict for Indian locations", () => {
+  assert.throws(() => validateResolvedBirthLocation({
+    ...jaipurVillage,
+    subdistrictName: undefined,
+    administrativeHierarchy: jaipurVillage.administrativeHierarchy.filter((item) => item.level !== "subdistrict"),
+  }), /Indian birth locations require exactly one tehsil/);
+});
