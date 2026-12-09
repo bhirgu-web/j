@@ -11,9 +11,10 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { AuthGuard } from "./auth.guard";
-import { PublicUser } from "./auth.service";
+import type { PublicUser } from "./auth.service";
 import { Roles } from "./roles.decorator";
 import { RolesGuard } from "./roles.guard";
+import { isTrustedAuthOrigin } from "./auth-origin";
 import { AdminMfaRecoveryService } from "./admin-mfa-recovery.service";
 
 type AuthenticatedRequest = Request & { user?: PublicUser };
@@ -24,6 +25,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 @Roles("super_admin")
 export class AdminMfaRecoveryController {
   constructor(private readonly recovery: AdminMfaRecoveryService) {}
+
+  private assertTrustedOrigin(request: Request) {
+    const configured = (process.env.WEB_ORIGIN ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+    if (!isTrustedAuthOrigin(request.headers.origin, configured, process.env.NODE_ENV)) {
+      throw new BadRequestException("Request origin is not allowed.");
+    }
+  }
 
   private user(request: AuthenticatedRequest) {
     if (!request.user) throw new BadRequestException("Authenticated Super Admin required.");
