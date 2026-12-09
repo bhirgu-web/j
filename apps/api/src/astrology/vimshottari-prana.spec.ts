@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { calculateVimshottariPranaPreview } from "./vimshottari-prana";
+import { calculateVimshottariPranaForSookshma, calculateVimshottariPranaPreview } from "./vimshottari-prana";
 
 const input = {
   mahadashaLord: "Ketu" as const,
@@ -49,8 +49,7 @@ test("rejects invalid Sookshma boundaries and lords", () => {
   }));
 });
 
-test("adapts a generated Sookshma record without callers remapping its fields", async () => {
-  const { calculateVimshottariPranaForSookshma } = await import("./vimshottari-prana");
+test("adapts a generated Sookshma record without callers remapping its fields", () => {
   const result = calculateVimshottariPranaForSookshma({
     mahadashaLord: "Ketu",
     antardashaLord: "Venus",
@@ -58,6 +57,8 @@ test("adapts a generated Sookshma record without callers remapping its fields", 
     sookshmaLord: "Moon",
     startUtc: input.sookshmaStartUtc,
     endUtc: input.sookshmaEndUtc,
+    theoreticalStartUtc: input.sookshmaStartUtc,
+    theoreticalEndUtc: input.sookshmaEndUtc,
   });
   assert.equal(result.periods.length, 9);
   assert.ok(result.periods.every((period) =>
@@ -66,4 +67,24 @@ test("adapts a generated Sookshma record without callers remapping its fields", 
     period.pratyantardashaLord === "Sun" &&
     period.sookshmaLord === "Moon"
   ));
+});
+
+test("uses theoretical Sookshma boundaries when the visible interval is birth-clipped", () => {
+  const result = calculateVimshottariPranaForSookshma({
+    mahadashaLord: "Ketu",
+    antardashaLord: "Venus",
+    pratyantardashaLord: "Sun",
+    sookshmaLord: "Moon",
+    startUtc: "2024-01-04T00:00:00.000Z",
+    endUtc: input.sookshmaEndUtc,
+    theoreticalStartUtc: input.sookshmaStartUtc,
+    theoreticalEndUtc: input.sookshmaEndUtc,
+  });
+  const expected = calculateVimshottariPranaPreview({
+    ...input,
+    clipStartUtc: "2024-01-04T00:00:00.000Z",
+  });
+  assert.deepEqual(result.periods, expected.periods);
+  assert.equal(result.periods[0].startUtc, "2024-01-04T00:00:00.000Z");
+  assert.equal(result.periods[0].pranaLord, "Mars");
 });
