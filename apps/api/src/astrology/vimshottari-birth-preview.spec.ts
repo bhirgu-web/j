@@ -157,6 +157,11 @@ test("propagates every supported year-length convention through all birth-previe
     assert.ok(result.pratyantardashaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
     assert.ok(result.sookshmaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
 
+    const theoreticalMahadashaDays = (
+      Date.parse(result.startingMahadasha.theoreticalEndUtc) -
+      Date.parse(result.startingMahadasha.theoreticalStartUtc)
+    ) / 86_400_000;
+
     for (const periods of [
       result.antardashaPeriods,
       result.pratyantardashaPeriods,
@@ -164,6 +169,11 @@ test("propagates every supported year-length convention through all birth-previe
     ]) {
       assert.equal(periods[0].startUtc, birthUtc);
       assert.equal(periods.at(-1)?.endUtc, result.startingMahadasha.theoreticalEndUtc);
+      const fullNestedDays = periods.reduce((sum, period) => sum + period.fullDurationDays, 0);
+      assert.ok(
+        Math.abs(fullNestedDays - theoreticalMahadashaDays) < 0.00002,
+        "full theoretical child durations must partition the complete Mahadasha",
+      );
       for (let index = 1; index < periods.length; index++) {
         assert.equal(periods[index].startUtc, periods[index - 1].endUtc);
       }
