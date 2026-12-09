@@ -364,3 +364,51 @@ test("preserves Prana lord order and exact parent boundaries across all supporte
     assert.ok(Math.abs(childTotal - parentDays) < 0.00002);
   }
 });
+
+
+test("integrates Prana across every Mahadasha at boundary and interior Sookshma samples for all year conventions", () => {
+  const yearLengths = [360, 365.25, 365.2425, 365.25636] as const;
+  for (const yearLengthDays of yearLengths) {
+    const timeline = calculateVimshottariFullTimeline({
+      birthUtc: "2000-01-01T12:00:00.000Z",
+      siderealMoonLongitudeDegrees: 0,
+      yearLengthDays,
+    });
+
+    for (const md of timeline.periods) {
+      const candidates = [
+        md.sookshmaPeriods[0],
+        md.sookshmaPeriods[Math.floor(md.sookshmaPeriods.length / 2)],
+        md.sookshmaPeriods[md.sookshmaPeriods.length - 1],
+      ];
+      for (const sookshma of candidates) {
+        const result = calculateVimshottariPranaForSookshma(sookshma, {
+          clipStartUtc: sookshma.theoreticalStartUtc,
+          clipEndUtc: sookshma.theoreticalEndUtc,
+        });
+        assert.equal(result.yearLengthDays, yearLengthDays);
+        assert.equal(result.periods.length, 9);
+        assert.equal(result.periods[0].theoreticalStartUtc, sookshma.theoreticalStartUtc);
+        assert.equal(result.periods[8].theoreticalEndUtc, sookshma.theoreticalEndUtc);
+        assert.ok(result.periods.every((period) =>
+          period.mahadashaLord === md.mahadasha.lord &&
+          period.yearLengthDays === yearLengthDays &&
+          Date.parse(period.theoreticalStartUtc) >= Date.parse(sookshma.theoreticalStartUtc) &&
+          Date.parse(period.theoreticalEndUtc) <= Date.parse(sookshma.theoreticalEndUtc)
+        ));
+        for (let index = 1; index < result.periods.length; index++) {
+          assert.equal(
+            result.periods[index].theoreticalStartUtc,
+            result.periods[index - 1].theoreticalEndUtc,
+          );
+        }
+        const childDays = result.periods.reduce((sum, period) => sum + period.fullDurationDays, 0);
+        const parentDays = (
+          Date.parse(sookshma.theoreticalEndUtc) -
+          Date.parse(sookshma.theoreticalStartUtc)
+        ) / 86_400_000;
+        assert.ok(Math.abs(childDays - parentDays) < 0.00002);
+      }
+    }
+  }
+});
