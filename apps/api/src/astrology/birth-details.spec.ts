@@ -57,6 +57,7 @@ test("birth details reject DST ambiguity before the calculation engine is called
   const dstPlace = {
     ...place,
     localityName: "New York",
+    subdistrictName: "Manhattan",
     districtName: "New York",
     stateProvinceName: "New York",
     countryName: "United States",
