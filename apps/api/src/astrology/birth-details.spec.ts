@@ -30,3 +30,55 @@ test("rejects a bare place name and incomplete hierarchy", () => {
   assert.throws(() => validateBirthDetails({ localDate: "1990-05-20", localTime: "14:35", resolvedLocation: { localityName: "Jaipur" }, locationVerificationStatus: "verified" }), /Tehsil\/sub-district/);
   assert.throws(() => validateBirthDetails({ localDate: "1990-05-20", localTime: "14:35", locationVerificationStatus: "verified" }), /full administrative hierarchy/);
 });
+
+
+test("verified local birth details integrate timezone resolution with the Kundli UTC input contract", async () => {
+  const { calculateKundliResearchPreview } = await import("./kundli-calculation");
+  const birth = validateBirthDetails({
+    localDate: "1990-05-20",
+    localTime: "14:35",
+    resolvedLocation: place,
+    locationVerificationStatus: "verified",
+  });
+  const preview = calculateKundliResearchPreview({
+    utcInstant: birth.utcInstant,
+    latitude: birth.place.latitude,
+    longitude: birth.place.longitude,
+  });
+  assert.equal(preview.utcInstant, "1990-05-20T09:05:00.000Z");
+  assert.equal(preview.coordinates.latitude, 26.9124);
+  assert.equal(preview.coordinates.longitude, 75.7873);
+  assert.equal(preview.releaseStatus, "research_only");
+  assert.ok(Number.isFinite(preview.ascendant.longitudeDegrees));
+  assert.equal(preview.planets.length, 9);
+});
+
+test("birth details reject DST ambiguity before the calculation engine is called", () => {
+  const dstPlace = {
+    ...place,
+    localityName: "New York",
+    districtName: "New York",
+    stateProvinceName: "New York",
+    countryName: "United States",
+    countryCode: "US",
+    latitude: 40.7128,
+    longitude: -74.006,
+    timeZone: "America/New_York",
+    administrativeHierarchy: [
+      { level: "locality", name: "New York" },
+      { level: "subdistrict", name: "Manhattan" },
+      { level: "district", name: "New York" },
+      { level: "state", name: "New York" },
+      { level: "country", name: "United States", code: "US" },
+    ],
+  } as const;
+  assert.throws(
+    () => validateBirthDetails({
+      localDate: "2024-11-03",
+      localTime: "01:30",
+      resolvedLocation: dstPlace,
+      locationVerificationStatus: "verified",
+    }),
+    /ambiguous/,
+  );
+});
