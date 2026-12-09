@@ -10,6 +10,18 @@ function validateEvidenceUrl(value: unknown): string {
   return url.toString();
 }
 
+function validateVerificationChecks(value: unknown): { sourceIdentity: true; administrativeHierarchy: true; coordinates: true; timeZone: true } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new BadRequestException("Explicit verification checks are required for source identity, administrative hierarchy, coordinates and timezone.");
+  }
+  const checks = value as Record<string, unknown>;
+  const required = ["sourceIdentity", "administrativeHierarchy", "coordinates", "timeZone"] as const;
+  if (required.some((key) => checks[key] !== true)) {
+    throw new BadRequestException("Reviewer must confirm source identity, administrative hierarchy, coordinates and timezone independently.");
+  }
+  return { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true };
+}
+
 function validateReviewNotes(value: unknown): string {
   if (typeof value !== "string" || value.trim().length < 20 || value.trim().length > 2000) {
     throw new BadRequestException("Verification notes must contain 20 to 2000 characters.");
@@ -83,27 +95,28 @@ export class BirthLocationAdminService {
     }
   }
 
-  async verify(actorId: string, id: string, input: { verificationNotes?: unknown }) {
+  async verify(actorId: string, id: string, input: { verificationNotes?: unknown; verificationChecks?: unknown }) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
       throw new BadRequestException("A valid birth location reference ID is required.");
     }
     const notes = validateReviewNotes(input.verificationNotes);
+    const verificationChecks = validateVerificationChecks(input.verificationChecks);
     const client = await this.database.getPool().connect();
     try {
       await client.query("BEGIN");
       const updated = await client.query(
         `UPDATE birth_place_references
             SET verification_status = 'verified', verified_by_user_id = $2,
-                verified_at = now(), verification_notes = $3, updated_at = now()
+                verified_at = now(), verification_notes = $3, verification_checklist = $4::jsonb, updated_at = now()
           WHERE id = $1 AND verification_status IN ('pending','needs_review')
             AND submitted_by_user_id IS DISTINCT FROM $2
           RETURNING id, locality_name, subdistrict_name, district_name, state_province_name, country_name, administrative_hierarchy`,
-        [id, actorId, notes],
+        [id, actorId, notes, JSON.stringify(verificationChecks)],
       );
       if (!updated.rowCount) throw new NotFoundException("Pending location not found, already reviewed, or cannot be verified by its submitter.");
       await client.query(
         "INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'location.birth_reference_verified','birth_place_reference',$2,$3)",
-        [actorId, id, JSON.stringify({ verificationNotes: notes })],
+        [actorId, id, JSON.stringify({ verificationNotes: notes, verificationChecks })],
       );
       await client.query("COMMIT");
       const row = updated.rows[0];
