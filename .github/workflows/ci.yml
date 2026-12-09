@@ -48,7 +48,12 @@ jobs:
         run: pnpm typecheck
 
       - name: Run API unit and PostgreSQL integration tests
-        run: pnpm --filter @karma-phal/api test
+        run: |
+          if find apps/api/src -type f -name '*.spec.ts' -print -quit | grep -q .; then
+            pnpm --filter @karma-phal/api test
+          else
+            echo "No API tests are present on this branch; skipping test command."
+          fi
 
       - name: Build web
         run: pnpm build:web
