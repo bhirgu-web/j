@@ -55,3 +55,50 @@ test("MFA recovery rejection requires a meaningful reason", async () => {
     ConflictException,
   );
 });
+
+test("MFA recovery target cannot approve their own reset", async () => {
+  const database = {
+    withTransaction: async <T>(work: (client: any) => Promise<T>) => work({
+      query: async (sql: string) => ({
+        rows: sql.includes("SELECT id, target_user_id")
+          ? [{ id: "33333333-3333-4333-8333-333333333333", target_user_id: second.id,
+               requested_by: first.id, request_reason: "Administrator device lost during travel.", status: "pending",
+               expires_at: new Date(Date.now() + 60_000) }]
+          : [],
+        rowCount: 1,
+      }),
+    }),
+  } as unknown as DatabaseService;
+  const service = new AdminMfaRecoveryService(database);
+  await assert.rejects(
+    () => service.decide(second, "33333333-3333-4333-8333-333333333333", "approve"),
+    ForbiddenException,
+  );
+});
+
+test("MFA recovery approval atomically deletes the credential and revokes sessions", async () => {
+  const statements: string[] = [];
+  const database = {
+    withTransaction: async <T>(work: (client: any) => Promise<T>) => work({
+      query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("SELECT id, target_user_id")) {
+          return { rows: [{ id: "33333333-3333-4333-8333-333333333333", target_user_id: "44444444-4444-4444-8444-444444444444",
+            requested_by: first.id, request_reason: "Administrator device lost during travel.", status: "pending",
+            expires_at: new Date(Date.now() + 60_000) }], rowCount: 1 };
+        }
+        if (sql.includes("SELECT users.id, users.status")) {
+          return { rows: [{ id: "44444444-4444-4444-8444-444444444444", status: "active", is_admin: true }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      },
+    }),
+  } as unknown as DatabaseService;
+  const service = new AdminMfaRecoveryService(database);
+  const result = await service.decide(second, "33333333-3333-4333-8333-333333333333", "approve");
+  assert.equal(result.mfaCredentialReset, true);
+  assert.equal(result.sessionsRevoked, true);
+  assert.ok(statements.some((sql) => sql.includes("DELETE FROM admin_mfa_credentials")));
+  assert.ok(statements.some((sql) => sql.includes("UPDATE sessions SET revoked_at")));
+  assert.ok(statements.some((sql) => sql.includes("admin.mfa.recovery_approved")));
+});
