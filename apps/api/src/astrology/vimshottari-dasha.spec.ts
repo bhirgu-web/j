@@ -114,3 +114,23 @@ test("rejects invalid birth timestamps and Moon longitudes", () => {
     siderealMoonLongitudeDegrees: Number.NaN,
   }), /finite/);
 });
+
+
+test("matches the published Punarvasu birth-balance arithmetic under a 360-day year", () => {
+  // Sanatan Veda's worked example: Moon at Gemini 23°56′, i.e. 236′
+  // into Punarvasu (800′ total); Jupiter is the Nakshatra lord (16 years).
+  const result = calculateVimshottariMahadashaPreview({
+    birthUtc,
+    siderealMoonLongitudeDegrees: 60 + 23 + 56 / 60,
+    yearLengthDays: 360,
+  });
+
+  assert.equal(result.nakshatraIndex, 7);
+  assert.equal(result.startingLord, "Jupiter");
+  assert.equal(result.yearLengthDays, 360);
+  assert.ok(Math.abs(result.nakshatraProgress - 236 / 800) < 1e-12);
+  // Remaining fraction = (800 - 236) / 800 = 0.705.
+  // 16 × 0.705 = 11.28 years; 11.28 × 360 = 4,060.8 days.
+  assert.ok(Math.abs(result.balanceAtBirthDays - 4_060.8) < 1e-7);
+  assert.ok(Math.abs(result.periods[0].elapsedBeforeBirthDays - 1_699.2) < 1e-7);
+});
