@@ -5,7 +5,8 @@ ALTER TABLE birth_place_references
   CHECK (
     verification_status <> 'verified'
     OR (
-      jsonb_typeof(verification_checklist) = 'object'
+      verification_checklist IS NOT NULL
+      AND jsonb_typeof(verification_checklist) = 'object'
       AND verification_checklist ->> 'sourceIdentity' = 'true'
       AND verification_checklist ->> 'administrativeHierarchy' = 'true'
       AND verification_checklist ->> 'coordinates' = 'true'
