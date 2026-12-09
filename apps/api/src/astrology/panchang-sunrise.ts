@@ -1,8 +1,9 @@
 import { calculateGeocentricTropicalLongitude } from "./astronomy-engine.provider";
 import { calculateLocalSunrise, LocalSunriseInput, LocalSunriseResult } from "./local-sunrise";
 import { classifyTithi } from "./kundli-calculation";
+import { calculateTithiBoundaries, TithiBoundaryResult } from "./panchang-tithi-boundaries";
 
-export const PANCHANG_SUNRISE_ALGORITHM = "geocentric-sun-moon-elongation-at-local-sunrise-v1";
+export const PANCHANG_SUNRISE_ALGORITHM = "geocentric-sun-moon-elongation-at-local-sunrise-v2";
 
 export interface PanchangSunrisePreview {
   releaseStatus: "research_only";
@@ -13,6 +14,7 @@ export interface PanchangSunrisePreview {
   sunLongitudeDegrees: number | null;
   moonLongitudeDegrees: number | null;
   tithiAtSunrise: ReturnType<typeof classifyTithi> | null;
+  tithiBoundaries: TithiBoundaryResult | null;
   limitations: string[];
 }
 
@@ -37,6 +39,7 @@ export function calculatePanchangAtLocalSunrise(
       sunLongitudeDegrees: null,
       moonLongitudeDegrees: null,
       tithiAtSunrise: null,
+      tithiBoundaries: null,
       limitations: [
         "No local sunrise occurs on the requested civil date at this location.",
         "Research preview only; not enabled for customer-facing Panchang.",
@@ -48,6 +51,7 @@ export function calculatePanchangAtLocalSunrise(
   const sun = calculateGeocentricTropicalLongitude("sun", instant);
   const moon = calculateGeocentricTropicalLongitude("moon", instant);
   const tithiAtSunrise = classifyTithi(moon.longitudeDegrees - sun.longitudeDegrees);
+  const tithiBoundaries = calculateTithiBoundaries(instant, input.timeZone);
 
   return {
     releaseStatus: "research_only",
@@ -58,10 +62,11 @@ export function calculatePanchangAtLocalSunrise(
     sunLongitudeDegrees: sun.longitudeDegrees,
     moonLongitudeDegrees: moon.longitudeDegrees,
     tithiAtSunrise,
+    tithiBoundaries,
     limitations: [
       "Tithi uses geocentric apparent ecliptic longitudes at calculated local sunrise.",
-      "Tithi start/end instants, karana, yoga, nakshatra-at-sunrise and regional Panchang conventions are not implemented.",
-      "Astronomical results require independent ephemeris and traditional Panchang fixture validation.",
+      "Tithi transition instants are numerically bracketed and bisected in UTC; independent ephemeris fixtures are required for accuracy qualification.",
+      "Karana, yoga, nakshatra-at-sunrise and regional Panchang conventions are not implemented.",
       "Research preview only; not enabled for customer-facing Panchang.",
     ],
   };
