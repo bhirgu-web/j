@@ -4,6 +4,7 @@ import { calculateVimshottariFullTimeline } from "./vimshottari-full-timeline";
 
 const birthUtc = "2000-01-01T12:00:00.000Z";
 const DAY_MS = 86_400_000;
+const TIMESTAMP_TOLERANCE_DAYS = 0.00000002;
 
 function assertTimestampDurationMatches(period: {
   theoreticalStartUtc: string;
@@ -13,7 +14,7 @@ function assertTimestampDurationMatches(period: {
   const timestampDays = (Date.parse(period.theoreticalEndUtc) -
     Date.parse(period.theoreticalStartUtc)) / DAY_MS;
   // ISO timestamps are stored at millisecond precision.
-  assert.ok(Math.abs(timestampDays - period.fullDurationDays) <= 0.00002);
+  assert.ok(Math.abs(timestampDays - period.fullDurationDays) <= TIMESTAMP_TOLERANCE_DAYS);
 }
 
 test("builds all nine complete Mahadashas and every nested Vimshottari level", () => {
@@ -107,7 +108,7 @@ test("retains the full pre-birth interval of the starting Mahadasha", () => {
     assert.equal(nested[0].startUtc, first.theoreticalStartUtc);
     assert.equal(nested[nested.length - 1].endUtc, first.theoreticalEndUtc);
     const fullDays = nested.reduce((sum, period) => sum + period.fullDurationDays, 0);
-    assert.ok(Math.abs(fullDays - theoreticalMahadashaDays) < 0.00002);
+    assert.ok(Math.abs(fullDays - theoreticalMahadashaDays) < TIMESTAMP_TOLERANCE_DAYS);
     for (let index = 1; index < nested.length; index++) {
       assert.equal(nested[index].startUtc, nested[index - 1].endUtc);
     }
