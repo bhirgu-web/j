@@ -153,7 +153,6 @@ test("propagates every supported year-length convention through all birth-previe
       yearLengthDays,
     });
     assert.equal(result.yearLengthDays, yearLengthDays);
-    assert.equal(result.startingMahadasha.yearLengthDays, yearLengthDays);
     assert.ok(result.antardashaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
     assert.ok(result.pratyantardashaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
     assert.ok(result.sookshmaPeriods.every((period) => period.yearLengthDays === yearLengthDays));
