@@ -174,3 +174,19 @@ year-length convention, and dated boundaries through Prana. Compare every
 level's unrounded durations and final civil timestamps, document the edition
 and rounding method, and retain reviewer sign-off. Until then the engine stays
 `research_only`.
+
+
+## Sanskrit verse cross-check
+
+A separately published Sanskrit-text presentation gives BPHS Chapter 63, verse 1 as:
+
+`पृथक् खगदशावर्षैर्हन्यात् सूक्ष्मदशामितिम् ।
+खसूर्यैर्विभजेल्लिब्धर्ज्ञेय प्राणदशामितिः ॥१॥`
+
+It presents the verse in Devanagari and IAST and translates the calculation as deriving Prana duration from the Sookshma measure and planetary Dasha-year weights, divided by 120. This is a useful Sanskrit-text cross-check alongside the English translations above, but the web presentation is not itself a critical edition. The selected Sanskrit edition and its reading of the numerical expression `kha-sūrya` must still be checked by the reviewer.
+
+Reference:
+- https://enjoylearningsanskrit.com/scriptures/parashara/chapter-63/verse-1/
+- A second chapter presentation also supplies the Sanskrit verse and an English gloss explicitly reading the divisor as 120: https://vedicpupil.in/library/books/brihat-parashara-hora-shastra/chapter-63
+
+This corroborates the arithmetic divisor used by the implementation; it does not independently establish the software's year-length convention, exact timestamp rounding, or predictive interpretation.
