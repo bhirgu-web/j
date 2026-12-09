@@ -35,7 +35,7 @@ test("rejects invalid coordinates, country codes and timezones", () => {
 
 test("requires a provider ID and explicit administrative hierarchy", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, sourcePlaceId: "" }), /Source place ID/);
-  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, administrativeHierarchy: [] }), /selected location must include locality/);
+  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, administrativeHierarchy: [] }), /Indian birth locations require exactly one tehsil/);
 });
 
 test("rejects missing, duplicated or mismatched hierarchy levels", () => {
