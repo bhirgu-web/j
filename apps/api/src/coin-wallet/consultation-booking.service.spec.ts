@@ -44,6 +44,8 @@ test("creates an INR per-minute booking with an immutable INR price snapshot",as
   assert.equal(result.rateSnapshot.pricingMethod,"per_minute");
   const insert=statements.find(x=>x.sql.includes("INSERT INTO bookings"));
   assert.ok(insert);
+  assert.ok(insert.sql.includes("provider_type"));
+  assert.match(insert.sql, /\x27pandit\x27/);
   assert.ok(insert.sql.includes("inr_rate_id"));
   assert.ok(insert.sql.includes("inr_rate_snapshot"));
   assert.equal(insert.values[8],rateId);
