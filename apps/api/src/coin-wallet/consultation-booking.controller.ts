@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { CustomerAuthGuard } from "../auth/customer-auth.guard";
 import { ConsultationBookingService } from "./consultation-booking.service";
 
@@ -9,6 +9,10 @@ export class ConsultationBookingController {
   @Post()
   create(@Req() req:{customerUser:{id:string}},@Body() body:Record<string,unknown>) {
     return this.bookings.create(req.customerUser.id,body);
+  }
+  @Post(":bookingId/cancel")
+  cancel(@Req() req:{customerUser:{id:string}},@Param("bookingId") bookingId:string) {
+    return this.bookings.cancelRequested(req.customerUser.id,bookingId);
   }
   @Get()
   list(@Req() req:{customerUser:{id:string}}) {
