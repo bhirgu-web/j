@@ -121,6 +121,17 @@ test("real HTTP preview route enforces customer auth and strict body validation"
     assert.equal(invalidBody.status, 400, await invalidBody.text());
     assert.equal(calls.length, 0);
 
+    const previousGate = process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED;
+    delete process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED;
+    const disabledByDefault = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-customer-token" },
+      body: JSON.stringify(validBody),
+    });
+    assert.equal(disabledByDefault.status, 403);
+    assert.equal(calls.length, 0);
+
+    process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED = "true";
     const accepted = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer test-customer-token" },
