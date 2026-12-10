@@ -237,6 +237,30 @@ export class PanditService {
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
 
+async listAdminConsultationBookings(actorId:string,profileId:string){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(profileId))throw new BadRequestException("Invalid Pandit profile ID.");
+  const profile=await this.db.query<{id:string}>("SELECT id FROM pandit_profiles WHERE id=$1",[profileId]);
+  if(!profile.rowCount)throw new NotFoundException("Pandit profile not found.");
+  const result=await this.db.query(
+   `SELECT b.id,b.booking_number,b.status,b.service_id,s.name AS service_name,
+     b.customer_id,u.display_name AS customer_name,b.consultation_mode,
+     b.currency,b.scheduled_at,b.customer_timezone,b.created_at
+    FROM bookings b JOIN services s ON s.id=b.service_id
+    JOIN users u ON u.id=b.customer_id
+    WHERE b.pandit_profile_id=$1 AND b.consultation_mode IS NOT NULL
+    ORDER BY b.created_at DESC LIMIT 200`,[profileId]);
+  await this.db.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'admin.pandit_consultation_bookings_viewed','pandit_profile',$2,'{}'::jsonb)",[actorId,profileId]);
+  return {items:result.rows};
+ }
+ async getAdminAvailability(actorId:string,profileId:string){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(profileId))throw new BadRequestException("Invalid Pandit profile ID.");
+  const profile=await this.db.query<{id:string}>("SELECT id FROM pandit_profiles WHERE id=$1",[profileId]);
+  if(!profile.rowCount)throw new NotFoundException("Pandit profile not found.");
+  const result=await this.db.query("SELECT id,weekday,start_time::text,end_time::text,timezone,is_active FROM pandit_availability_rules WHERE pandit_profile_id=$1 ORDER BY weekday,start_time",[profileId]);
+  await this.db.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'admin.pandit_availability_viewed','pandit_profile',$2,'{}'::jsonb)",[actorId,profileId]);
+  return {items:result.rows};
+ }
+
 async listMyConsultationBookings(userId:string){
   const result=await this.db.query(
    `SELECT b.id,b.booking_number,b.status,b.service_id,s.name AS service_name,
