@@ -81,7 +81,7 @@ export class ConsultationBookingService {
       await client.query("COMMIT");
       return {
         id:row.id,bookingNumber:row.booking_number,status:row.status,serviceId:row.service_id,
-        panditProfileId:row.pandit_profile_id,consultationMode:row.consultation_mode,
+        providerType:row.provider_type,panditProfileId:row.pandit_profile_id,consultationMode:row.consultation_mode,
         currency:"INR",rateSnapshot:snapshot,scheduledAt:row.scheduled_at,createdAt:row.created_at,
         message:"Consultation request submitted. The displayed INR price is saved with this booking; billing starts only after Pandit acceptance and a supported INR session is started.",
       };
