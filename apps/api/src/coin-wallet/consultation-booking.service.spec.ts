@@ -57,6 +57,15 @@ test("creates an INR per-minute booking with an immutable INR price snapshot",as
   assert.equal(insert.values[9],JSON.stringify(result.rateSnapshot));
   assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
+test("scheduled per-minute booking fails closed until Admin configures maximum slot duration",async()=>{
+  const {service,statements}=fixture();
+  await assert.rejects(
+    ()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video",scheduledAt:"2030-01-01T10:00:00.000Z"}),
+    /Admin configures its maximum slot duration/,
+  );
+  assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO bookings")));
+});
+
 test("fixed-duration INR booking remains unavailable until upfront debit and refund policies are approved",async()=>{
   const {service,statements}=fixture({pricing_method:"fixed_duration",price_paise:"49900",fixed_duration_minutes:30});
   await assert.rejects(()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video"}),/Fixed-duration consultation bookings are not available yet/);
