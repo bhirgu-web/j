@@ -74,7 +74,7 @@ export class OneHundredMsWebhookService {
         return { received: true, duplicate: true };
       }
 
-      if (roomId && peerId && (event.type === "peer.join.success" || event.type === "peer.leave.success")) {
+      if (roomId && providerSessionId && peerId && (event.type === "peer.join.success" || event.type === "peer.leave.success")) {
         const session = await client.query<{
           id:string;booking_id:string;provider_type:"pandit"|"jyotishi"|null;
           pandit_profile_id:string|null;pandit_user_id:string|null;pandit_status:string|null;
@@ -86,8 +86,8 @@ export class OneHundredMsWebhookService {
            FROM consultation_coin_sessions s JOIN bookings b ON b.id=s.booking_id
            LEFT JOIN pandit_profiles pp ON pp.id=b.pandit_profile_id
            LEFT JOIN jyotishi_profiles jp ON jp.id=b.jyotishi_profile_id
-           WHERE s.provider='100ms' AND s.provider_room_id=$1 FOR UPDATE OF s,b`,
-          [roomId],
+           WHERE s.provider='100ms' AND s.provider_room_id=$1 AND s.provider_session_id=$2 FOR UPDATE OF s,b`,
+          [roomId, providerSessionId],
         );
         const sessionRow=session.rows[0];
         const provider=sessionRow?resolveBookingProvider({
@@ -122,7 +122,7 @@ export class OneHundredMsWebhookService {
 
       // A peer leaving is not a consultation end: the other participant may still be present
       // or the departing peer may reconnect. Only definitive session/room end events close it.
-      if (roomId && (event.type === "session.close.success" || event.type === "room.end.success")) {
+      if (roomId && providerSessionId && (event.type === "session.close.success" || event.type === "room.end.success")) {
         const active = await client.query<{
           id:string;booking_id:string;provider_type:"pandit"|"jyotishi"|null;
           pandit_profile_id:string|null;pandit_user_id:string|null;pandit_status:string|null;
@@ -134,9 +134,9 @@ export class OneHundredMsWebhookService {
            FROM consultation_coin_sessions s JOIN bookings b ON b.id=s.booking_id
            LEFT JOIN pandit_profiles pp ON pp.id=b.pandit_profile_id
            LEFT JOIN jyotishi_profiles jp ON jp.id=b.jyotishi_profile_id
-           WHERE s.provider='100ms' AND s.provider_room_id=$1 AND s.status='active'
+           WHERE s.provider='100ms' AND s.provider_room_id=$1 AND s.provider_session_id=$2 AND s.status='active'
            FOR UPDATE OF s,b`,
-          [roomId],
+          [roomId, providerSessionId],
         );
         for (const session of active.rows) {
           const provider=resolveBookingProvider({
