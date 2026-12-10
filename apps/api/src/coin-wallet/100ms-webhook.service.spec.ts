@@ -10,7 +10,7 @@ const bookingId = "11111111-1111-4111-8111-111111111111";
 const event = (type: string, id = "event-1", data: Record<string, unknown> = { room_id: roomId, session_id: "provider-session-1" }) =>
   Buffer.from(JSON.stringify({ version: "2.0", id, type, data }));
 
-function fixture(options: { duplicate?: boolean; sessionFound?: boolean } = {}) {
+function fixture(options: { duplicate?: boolean; sessionFound?: boolean; providerType?: "pandit" | "jyotishi" } = {}) {
   const calls: { sql: string; values: unknown[] }[] = [];
   const client = {
     async query(sql: string, values: unknown[] = []) {
@@ -18,11 +18,16 @@ function fixture(options: { duplicate?: boolean; sessionFound?: boolean } = {}) 
       if (sql.includes("INSERT INTO consultation_100ms_webhook_events")) {
         return { rows: options.duplicate ? [] : [{ id: "event-row-1" }], rowCount: options.duplicate ? 0 : 1 };
       }
-      if (sql.includes("SELECT id FROM consultation_coin_sessions")) {
-        return { rows: options.sessionFound === false ? [] : [{ id: sessionId }], rowCount: options.sessionFound === false ? 0 : 1 };
-      }
-      if (sql.includes("UPDATE consultation_coin_sessions") && sql.includes("RETURNING id,booking_id")) {
-        return { rows: [{ id: sessionId, booking_id: bookingId }], rowCount: 1 };
+      if (sql.includes("SELECT s.id,b.id AS booking_id,b.provider_type")) {
+        const isJyotishi=options.providerType==="jyotishi";
+        const rows=options.sessionFound===false?[]:[{
+          id:sessionId,booking_id:bookingId,provider_type:options.providerType??"pandit",
+          pandit_profile_id:isJyotishi?null:"55555555-5555-4555-8555-555555555555",
+          pandit_user_id:isJyotishi?null:"33333333-3333-4333-8333-333333333333",pandit_status:isJyotishi?null:"active",
+          jyotishi_profile_id:isJyotishi?"66666666-6666-4666-8666-666666666666":null,
+          jyotishi_user_id:isJyotishi?"77777777-7777-4777-8777-777777777777":null,jyotishi_status:isJyotishi?"active":null,
+        }];
+        return {rows,rowCount:rows.length};
       }
       return { rows: [], rowCount: 1 };
     },
@@ -67,6 +72,23 @@ test("session close ends only the matching active session and booking", async ()
   assert.ok(!closeSql.includes("technical_failure"), "a normal provider close must not be mislabeled as a technical failure");
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE bookings SET status='completed'")));
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE consultation_100ms_participants")));
+});
+
+test("Jyotishi room events do not mutate Pandit-only participant or booking state",async()=>{
+  process.env.KPFJ_100MS_WEBHOOK_SECRET="test-secret";
+  const f=fixture({providerType:"jyotishi"});
+  await f.service.receive({
+    rawBody:event("peer.join.success","event-jyotishi-peer",{room_id:roomId,peer_id:"peer-jyotishi"}),
+    secretHeader:"test-secret",
+  });
+  assert.ok(!f.calls.some(call=>call.sql.includes("INSERT INTO consultation_100ms_participants")));
+  const g=fixture({providerType:"jyotishi"});
+  await g.service.receive({
+    rawBody:event("session.close.success","event-jyotishi-close"),
+    secretHeader:"test-secret",
+  });
+  assert.ok(!g.calls.some(call=>call.sql.includes("UPDATE bookings SET status='completed'")));
+  assert.ok(!g.calls.some(call=>call.sql.includes("SET status='ended'")));
 });
 
 test("duplicate provider event is acknowledged without applying state changes twice", async () => {
