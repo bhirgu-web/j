@@ -29,14 +29,22 @@ export class AuthService {
     return `${body}.${signature}`;
   }
   private verify(token:string):{sub:string;exp:number;aud:PortalAudience} {
-    const [body,signature]=token.split(".");
-    if(!body||!signature)throw new UnauthorizedException("Invalid session.");
+    if(typeof token!=="string")throw new UnauthorizedException("Invalid session.");
+    const parts=token.split(".");
+    if(parts.length!==2)throw new UnauthorizedException("Invalid session.");
+    const [body,signature]=parts;
+    if(!body||!signature||!/^[A-Za-z0-9_-]+$/.test(body)||!/^[A-Za-z0-9_-]+$/.test(signature))throw new UnauthorizedException("Invalid session.");
     const expected=createHmac("sha256",this.secret).update(body).digest();
     const actual=Buffer.from(signature,"base64url");
     if(actual.length!==expected.length||!timingSafeEqual(actual,expected))throw new UnauthorizedException("Invalid session.");
     try {
       const payload=JSON.parse(Buffer.from(body,"base64url").toString("utf8"));
-      if(typeof payload.sub!=="string"||typeof payload.exp!=="number"||payload.exp<Date.now()||!["admin","super_admin","pandit","jyotishi","customer"].includes(payload.aud))throw new UnauthorizedException("Session expired.");
+      if(!payload||typeof payload!=="object"||Array.isArray(payload)||
+         typeof payload.sub!=="string"||payload.sub.length===0||
+         !Number.isSafeInteger(payload.exp)||payload.exp<=Date.now()||
+         !["admin","super_admin","pandit","jyotishi","customer"].includes(payload.aud)) {
+        throw new UnauthorizedException("Invalid session.");
+      }
       return payload;
     } catch { throw new UnauthorizedException("Invalid session."); }
   }
