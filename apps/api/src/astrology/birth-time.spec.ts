@@ -7,6 +7,9 @@ test("resolves India local civil time to the correct UTC instant", () => {
   assert.equal(result.utcInstant,"2000-01-01T06:30:00.000Z");
   assert.equal(result.utcOffsetSeconds,19800);
   assert.equal(result.timeZone,"Asia/Kolkata");
+  assert.equal(result.runtimeVersions.node, process.versions.node ?? null);
+  assert.equal(result.runtimeVersions.icu, process.versions.icu ?? null);
+  assert.equal(result.runtimeVersions.timeZoneDatabase, process.versions.tz ?? null);
 });
 
 test("rejects nonexistent daylight-saving wall-clock times", () => {
