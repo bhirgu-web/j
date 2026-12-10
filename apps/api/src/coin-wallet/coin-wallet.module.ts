@@ -35,12 +35,13 @@ import { ConsultationTransportEnforcementWorker } from "./consultation-transport
 import { OneHundredMsWebhookController } from "./100ms-webhook.controller";
 import { OneHundredMsWebhookService } from "./100ms-webhook.service";
 import { PanditFinanceService } from "./pandit-finance.service";
+import { BookingProviderIdentityService } from "./booking-provider-identity.service";
 import { AdminPanditFinanceController, PanditOwnFinanceController } from "./pandit-finance.controller";
 
 @Module({
   imports: [AuthModule, DatabaseModule],
   controllers: [InrWalletController, InrWalletPaymentWebhookController, InrWalletPackageAdminController, ConsultationInrRateAdminController, CoinWalletController, PaymentWebhookController, CoinPackageAdminController, ConsultationCoinRateAdminController, ConsultationBookingController, CustomerConsultationSessionController, PanditConsultationSessionController, CustomerConsultationNotificationController, PanditConsultationNotificationController, CustomerConsultationChatController, PanditConsultationChatController, CustomerConsultationMediaController, PanditConsultationMediaController, OneHundredMsWebhookController, AdminPanditFinanceController, PanditOwnFinanceController],
-  providers: [InrWalletService, InrWalletCheckoutService, InrWalletPackageAdminService, ConsultationInrRateAdminService, CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, ConsultationSessionService, ConsultationBillingWorker, ConsultationNotificationService, ConsultationChatService, OneHundredMsProviderService, OneHundredMsWebhookService, ConsultationTransportEnforcementWorker, PanditFinanceService, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
-  exports: [InrWalletService, InrWalletCheckoutService, CoinWalletService, CoinPurchaseService, CoinCheckoutService],
+  providers: [InrWalletService, InrWalletCheckoutService, InrWalletPackageAdminService, ConsultationInrRateAdminService, CoinWalletService, CoinPurchaseService, CoinCheckoutService, CoinPackageAdminService, ConsultationCoinRateAdminService, ConsultationBookingService, BookingProviderIdentityService, ConsultationSessionService, ConsultationBillingWorker, ConsultationNotificationService, ConsultationChatService, OneHundredMsProviderService, OneHundredMsWebhookService, ConsultationTransportEnforcementWorker, PanditFinanceService, CustomerAuthGuard, PanditAuthGuard, AdminAuthGuard, AdminPermissionGuard],
+  exports: [InrWalletService, InrWalletCheckoutService, CoinWalletService, CoinPurchaseService, CoinCheckoutService, BookingProviderIdentityService],
 })
 export class CoinWalletModule {}
