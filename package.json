@@ -20,7 +20,7 @@
     "build:admin": "pnpm --filter @karma-phal/admin-web build",
     "build:superadmin": "pnpm --filter @karma-phal/superadmin-web build",
     "build:pandit-web": "pnpm --filter @karma-phal/pandit-web build",
-    "build:mobile": "pnpm --filter @karma-phal/mobile exec expo export --platform all --output-dir dist",
-    "build:pandit-mobile": "pnpm --filter @karma-phal/pandit-mobile exec expo export --platform all --output-dir dist"
+    "build:mobile": "pnpm --filter @karma-phal/mobile exec expo export --platform android --output-dir dist/android && pnpm --filter @karma-phal/mobile exec expo export --platform ios --output-dir dist/ios",
+    "build:pandit-mobile": "pnpm --filter @karma-phal/pandit-mobile exec expo export --platform android --output-dir dist/android && pnpm --filter @karma-phal/pandit-mobile exec expo export --platform ios --output-dir dist/ios"
   }
 }
