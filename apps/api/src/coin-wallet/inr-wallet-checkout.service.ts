@@ -164,7 +164,7 @@ export class InrWalletCheckoutService {
     const paid=successful[0];
     if(paid) {
       if(paid.payment_currency!=="INR"||!Number.isFinite(Number(paid.payment_amount))||
-        Math.round(Number(paid.payment_amount)*100)!==Number(row.amount_paise)||paid.cf_payment_id===undefined)
+        String(parseInrAmountToPaise(paid.payment_amount))!==String(row.amount_paise)||paid.cf_payment_id===undefined)
         throw new ConflictException("Cashfree successful payment does not match this INR recharge.");
       const client=await this.db.getPool().connect();
       try {
@@ -241,7 +241,7 @@ export class InrWalletCheckoutService {
     const providerPayments=await verify.json() as Array<{cf_payment_id?:number|string;payment_status?:string;payment_amount?:number;payment_currency?:string}>;
     const paid=Array.isArray(providerPayments)?providerPayments.find(x=>String(x.cf_payment_id)===cfPaymentId):undefined;
     if(!paid||paid.payment_status!=="SUCCESS"||paid.payment_currency!=="INR"||
-      parseInrAmountToPaise(paid.payment_amount)!==Number(payment.amount_paise))
+      String(parseInrAmountToPaise(paid.payment_amount))!==String(payment.amount_paise))
       throw new ConflictException("Cashfree capture does not match the INR recharge amount.");
 
     const client=await this.db.getPool().connect();
