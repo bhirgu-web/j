@@ -1,5 +1,6 @@
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Req, SetMetadata, UseGuards } from "@nestjs/common";
 import { AdminAuthGuard } from "../auth/admin-auth.guard";
+import { AdminPermissionGuard, ADMIN_PERMISSION_KEY } from "../auth/admin-permission.guard";
 import { SuperAdminAuthGuard } from "../auth/super-admin-auth.guard";
 import { SuperAdminGuard } from "../auth/super-admin.guard";
 import { ExceptionalRefundReviewService } from "./exceptional-refund-review.service";
@@ -9,15 +10,17 @@ import { ExceptionalRefundExecutionService } from "./exceptional-refund-executio
 export class ExceptionalRefundReviewController {
   constructor(private readonly reviews: ExceptionalRefundReviewService, private readonly execution: ExceptionalRefundExecutionService) {}
 
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, AdminPermissionGuard)
   @Get("admin-queue")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "refund_review:manage")
   adminQueue(@Req() req: { adminUser: { roles: string[] } }) {
     this.assertAdminRole(req.adminUser.roles);
     return this.reviews.listAdminQueue();
   }
 
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, AdminPermissionGuard)
   @Post(":id/escalate")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "refund_review:manage")
   escalate(@Req() req: { adminUser: { id: string; roles: string[] } }, @Param("id") id: string) {
     this.assertAdminRole(req.adminUser.roles);
     return this.reviews.escalate(req.adminUser.id, id);
