@@ -318,3 +318,39 @@ for (const accountType of ["administrator", "jyotishi"] as const) {
     assert.equal(calls.includes("RELEASE"), true);
   });
 }
+
+
+test("Super Admin Jyotishi provisioning creates a single-role temporary-password account with audit", async () => {
+  const calls:Array<{sql:string;params?:unknown[]}>= [];
+  const client={
+    query:async(sql:string,params?:unknown[])=>{
+      const normalized=sql.trim().replace(/\\s+/g," ");
+      calls.push({sql:normalized,params});
+      if(normalized.startsWith("INSERT INTO users"))return {rows:[{id:"jyotishi-user-1"}],rowCount:1};
+      if(normalized==="SELECT id FROM roles WHERE code='jyotishi'")return {rows:[{id:"jyotishi-role-id"}],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release:()=>undefined,
+  };
+  const database={
+    query:async()=>({rows:[],rowCount:0}),
+    getPool:()=>({connect:async()=>client}),
+  };
+  const auth=new AuthService(database as never);
+  const result=await auth.createJyotishi("super-admin-1",{
+    username:"jyotishi.test",displayName:"Jyotishi Test",password:"a-strong-temporary-password-123",
+  });
+  assert.deepEqual(result,{
+    id:"jyotishi-user-1",username:"jyotishi.test",displayName:"Jyotishi Test",
+    role:"jyotishi",status:"active",mustChangePassword:true,
+  });
+  const userInsert=calls.find(call=>call.sql.startsWith("INSERT INTO users"));
+  assert.ok(userInsert);
+  assert.equal(userInsert.params?.[1],"jyotishi.test@jyotishi.karma-phal-jyotish.invalid");
+  const roleInsert=calls.find(call=>call.sql.startsWith("INSERT INTO user_roles"));
+  assert.deepEqual(roleInsert?.params,["jyotishi-user-1","jyotishi-role-id"]);
+  const audit=calls.find(call=>call.sql.startsWith("INSERT INTO audit_logs"));
+  assert.ok(audit);
+  assert.equal(audit.params?.[0],"super-admin-1");
+  assert.equal(calls.at(-1)?.sql,"COMMIT");
+});
