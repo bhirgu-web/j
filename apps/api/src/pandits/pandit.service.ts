@@ -361,6 +361,7 @@ async listMyConsultationBookings(userId:string){
    const session=await client.query("SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[r.booking_id]);
    if(session.rowCount)throw new ConflictException("The consultation has already started and cannot be rescheduled.");
    if(decision==="accept"){
+    await client.query("SELECT id FROM pandit_profiles WHERE id=$1 FOR UPDATE",[r.pandit_profile_id]);
     const available=await client.query(
      `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true
       AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE 'Asia/Kolkata')::int
@@ -376,7 +377,7 @@ async listMyConsultationBookings(userId:string){
    await client.query("UPDATE consultation_reschedule_requests SET status=$1,responded_by_user_id=$2,response_reason=$3,responded_at=now() WHERE id=$4",[decision==="accept"?"accepted":"declined",userId,reason||null,requestId]);
    await client.query(
     `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
-     VALUES($1,$2,$3,$4::jsonb) ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
+     VALUES($1,$2,$3,$4::jsonb) ON CONFLICT DO NOTHING`,
     [r.booking_id,r.customer_id,decision==="accept"?"reschedule_accepted":"reschedule_declined",JSON.stringify({requestId,bookingNumber:r.booking_number,proposedScheduledAt:r.proposed_scheduled_at,reason:reason||null})]);
    await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'booking',$3,$4)",[userId,"consultation.reschedule_"+(decision==="accept"?"accepted":"declined"),r.booking_id,JSON.stringify({requestId,customerId:r.customer_id,reason:reason||null})]);
    await client.query("COMMIT");
