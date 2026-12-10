@@ -75,8 +75,10 @@ export class ProfessionalSettlementService {
         `SELECT e.id,e.status,e.professional_amount_paise,l.amount_paise
            FROM professional_settlement_lines l JOIN professional_earning_entries e ON e.id=l.earning_entry_id
           WHERE l.settlement_batch_id=$1 AND l.released_at IS NULL ORDER BY e.id FOR UPDATE OF e`,[batchId]);
-      if (!lines.rows.length || lines.rows.some((row) => row.status !== "eligible" || row.professional_amount_paise === null || BigInt(row.professional_amount_paise) !== BigInt(row.amount_paise))) {
-        throw new ConflictException("Settlement lines are no longer eligible or valued.");
+      const lineTotal = lines.rows.reduce((sum, row) => sum + BigInt(row.amount_paise), 0n);
+      if (!lines.rows.length || lineTotal !== BigInt(batch.amount_paise) ||
+          lines.rows.some((row) => row.status !== "eligible" || row.professional_amount_paise === null || BigInt(row.professional_amount_paise) !== BigInt(row.amount_paise))) {
+        throw new ConflictException("Settlement lines are no longer eligible, valued or consistent with the batch total.");
       }
       await client.query("UPDATE professional_settlement_batches SET status='pending_review',updated_at=now() WHERE id=$1",[batchId]);
       await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'professional_settlement.submitted','professional_settlement_batch',$2,'{}'::jsonb)",[actor.id,batchId]);
@@ -94,7 +96,7 @@ export class ProfessionalSettlementService {
     const client = await this.db.getPool().connect();
     try {
       await client.query("BEGIN");
-      const result = await client.query("SELECT id,prepared_by,status FROM professional_settlement_batches WHERE id=$1 FOR UPDATE",[batchId]);
+      const result = await client.query("SELECT id,prepared_by,status,amount_paise FROM professional_settlement_batches WHERE id=$1 FOR UPDATE",[batchId]);
       const batch = result.rows[0];
       if (!batch) throw new NotFoundException("Settlement not found.");
       if (batch.prepared_by === actor.id) throw new ForbiddenException("The preparer cannot approve their own settlement.");
@@ -103,7 +105,8 @@ export class ProfessionalSettlementService {
         `SELECT e.id,e.status,e.professional_amount_paise,l.amount_paise
            FROM professional_settlement_lines l JOIN professional_earning_entries e ON e.id=l.earning_entry_id
           WHERE l.settlement_batch_id=$1 AND l.released_at IS NULL ORDER BY e.id FOR UPDATE OF e`,[batchId]);
-      if (!lines.rows.length) throw new ConflictException("Settlement has no active earning lines.");
+      const lineTotal = lines.rows.reduce((sum, row) => sum + BigInt(row.amount_paise), 0n);
+      if (!lines.rows.length || lineTotal !== BigInt(batch.amount_paise)) throw new ConflictException("Settlement lines do not match the batch total.");
       if (decision === "approve" && lines.rows.some((row) => row.status !== "eligible" || row.professional_amount_paise === null || BigInt(row.professional_amount_paise) !== BigInt(row.amount_paise))) {
         throw new ConflictException("One or more earning entries are no longer eligible.");
       }
@@ -128,14 +131,15 @@ export class ProfessionalSettlementService {
     const client = await this.db.getPool().connect();
     try {
       await client.query("BEGIN");
-      const result = await client.query("SELECT id,prepared_by,approved_by,status FROM professional_settlement_batches WHERE id=$1 FOR UPDATE",[batchId]);
+      const result = await client.query("SELECT id,prepared_by,approved_by,status,amount_paise FROM professional_settlement_batches WHERE id=$1 FOR UPDATE",[batchId]);
       const batch = result.rows[0];
       if (!batch) throw new NotFoundException("Settlement not found.");
       if (batch.prepared_by === actor.id || batch.approved_by === actor.id) throw new ForbiddenException("The preparer and approver cannot record payment for this settlement.");
       if (batch.status !== "approved") throw new ConflictException("Only an approved settlement can be marked paid.");
       const lines = await client.query(
         "SELECT earning_entry_id FROM professional_settlement_lines WHERE settlement_batch_id=$1 AND released_at IS NULL ORDER BY earning_entry_id FOR UPDATE",[batchId]);
-      if (!lines.rows.length) throw new ConflictException("Settlement has no active earning lines.");
+      const lineTotal = lines.rows.reduce((sum, line) => sum + BigInt(line.amount_paise), 0n);
+      if (!lines.rows.length || lineTotal !== BigInt(batch.amount_paise)) throw new ConflictException("Settlement lines do not match the batch total.");
       const ids = lines.rows.map((line) => line.earning_entry_id);
       const updated = await client.query(
         "UPDATE professional_earning_entries SET status='settled',updated_at=now() WHERE id=ANY($1::uuid[]) AND status='eligible' RETURNING id",[ids]);
