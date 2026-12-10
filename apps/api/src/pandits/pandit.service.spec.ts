@@ -329,7 +329,7 @@ test("Pandit with an applied or under-review profile cannot publish availability
   };
   const service = new PanditService({getPool:()=>({connect:async()=>client})} as never);
   await assert.rejects(
-    service.replaceMyAvailability("pandit-user",[{weekday:1,startTime:"09:00",endTime:"10:00"}]),
+    service.replaceMyAvailability("pandit-user",[{weekday:1,startTime:"09:00",endTime:"10:00"}],"Asia/Kolkata"),
     (error:unknown)=>error instanceof Error&&error.message.includes("only after Admin activates"),
   );
   assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
