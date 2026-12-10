@@ -10,8 +10,8 @@ export class JyotishiAuthGuard implements CanActivate {
     if(typeof header!=="string"||!header.startsWith("Bearer "))throw new UnauthorizedException("Bearer session token required.");
     request.jyotishiUser=await this.auth.authenticate(header.slice(7));
     if(request.jyotishiUser.session_audience!=="jyotishi"||request.jyotishiUser.roles.length!==1||request.jyotishiUser.roles[0]!=="jyotishi")throw new ForbiddenException("Jyotishi portal access required.");
-    const path=String(request.originalUrl??request.url??"");
-    const allowed=path.includes("/jyotishi/auth/me")||path.includes("/jyotishi/auth/change-password")||path.includes("/jyotishi/auth/logout");
+    const routePath=`${request.baseUrl??""}${request.route?.path??""}`;
+    const allowed=["/jyotishi/auth/me","/jyotishi/auth/change-password","/jyotishi/auth/logout"].includes(routePath);
     if(request.jyotishiUser.must_change_password&&!allowed)throw new ForbiddenException("Change your temporary password before continuing.");
     return true;
   }
