@@ -137,10 +137,13 @@ export class AuthService {
       const roleResult=await client.query<{code:string}>(
         "SELECT r.code FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1",[userId]);
       const roles=roleResult.rows.map(row=>row.code);
-      const allowed=user?.status==="active"&&!!user.phone_verified_at&&(
-        audience==="customer" ? roles.length===1&&roles[0]==="customer" : roles.length===1&&roles[0]==="pandit"
-      );
-      if(!allowed)throw new UnauthorizedException(`${audience==="customer"?"Customer":"Pandit"} account is not active or has an incompatible role.`);
+      if(!user||user.status!=="active"||!user.phone_verified_at) {
+        throw new UnauthorizedException(`${audience==="customer"?"Customer":"Pandit"} account is not active or has an incompatible role.`);
+      }
+      const allowedRole=audience==="customer" ? "customer" : "pandit";
+      if(roles.length!==1||roles[0]!==allowedRole) {
+        throw new UnauthorizedException(`${audience==="customer"?"Customer":"Pandit"} account is not active or has an incompatible role.`);
+      }
       const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
       const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:audience});
       await client.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
