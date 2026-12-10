@@ -20,7 +20,11 @@ export class ConsultationBookingService {
     if(!uuid.test(panditId)) throw new BadRequestException("Choose a verified Pandit.");
     if(!["video","audio","chat"].includes(mode)) throw new BadRequestException("Consultation mode must be video, audio or chat.");
     const notes=typeof input.customerNotes==="string"?input.customerNotes.trim().slice(0,2000):"";
-    const timezone=typeof input.timezone==="string"&&input.timezone.length<=80?input.timezone:"Asia/Kolkata";
+    const timezoneInput=typeof input.timezone==="string"?input.timezone.trim():"";
+    if(timezoneInput.length>80)throw new BadRequestException("Customer timezone is too long.");
+    const timezone=timezoneInput||"Asia/Kolkata";
+    try{new Intl.DateTimeFormat("en-US",{timeZone:timezone}).format(new Date());}
+    catch{throw new BadRequestException("Provide a valid IANA customer timezone, for example Asia/Kolkata.");}
     let scheduledAt:Date|null=null;
     if(input.scheduledAt!==undefined&&input.scheduledAt!==null&&input.scheduledAt!==""){
       if(typeof input.scheduledAt!=="string"||!Number.isFinite(Date.parse(input.scheduledAt))) throw new BadRequestException("Scheduled date and time is invalid.");
