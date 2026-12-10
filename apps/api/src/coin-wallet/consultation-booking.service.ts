@@ -97,6 +97,45 @@ export class ConsultationBookingService {
     } finally { client.release(); }
   }
 
+  async cancelRequested(customerId:string,bookingId:string) {
+    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if(!uuid.test(bookingId)) throw new BadRequestException("Invalid booking ID.");
+    const client=await this.db.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const found=await client.query<{
+        id:string;booking_number:string;status:string;customer_id:string;
+        provider_type:string|null;pandit_profile_id:string|null;jyotishi_profile_id:string|null;
+        professional_user_id:string|null;
+      }>(
+        `SELECT b.id,b.booking_number,b.status,b.customer_id,b.provider_type,
+          b.pandit_profile_id,b.jyotishi_profile_id,p.user_id AS professional_user_id
+         FROM bookings b
+         LEFT JOIN pandit_profiles p ON p.id=b.pandit_profile_id
+         WHERE b.id=$1 AND b.customer_id=$2
+         FOR UPDATE OF b`,[bookingId,customerId]);
+      const booking=found.rows[0];
+      if(!booking) throw new NotFoundException("Consultation booking not found.");
+      if(booking.status!=="requested") throw new ConflictException("Only a pending booking request can be cancelled directly. Accepted bookings require the cancellation and refund policy workflow.");
+      if(booking.provider_type!=="pandit"||!booking.pandit_profile_id||booking.jyotishi_profile_id||!booking.professional_user_id)
+        throw new ConflictException("Booking provider identity is incomplete or unsupported; cancellation was not applied.");
+      await client.query("UPDATE bookings SET status='cancelled',updated_at=now() WHERE id=$1",[bookingId]);
+      await client.query(
+        `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
+         VALUES($1,$2,'booking_cancelled',$3::jsonb)
+         ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
+        [bookingId,booking.professional_user_id,JSON.stringify({bookingNumber:booking.booking_number,reason:"customer_cancelled_pending_request"})]);
+      await client.query(
+        "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'consultation.booking_cancelled_by_customer','booking',$2,$3)",
+        [customerId,bookingId,JSON.stringify({bookingNumber:booking.booking_number,providerType:booking.provider_type,providerProfileId:booking.pandit_profile_id})]);
+      await client.query("COMMIT");
+      return {success:true,bookingId,status:"cancelled",message:"Pending consultation request cancelled. No session billing was started."};
+    } catch(error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
+  }
+
   async list(customerId:string) {
     const result=await this.db.query(
       `SELECT b.id,b.booking_number,b.status,b.service_id,s.name AS service_name,
