@@ -43,7 +43,7 @@ export class ConsultationBookingService {
          JOIN pandit_services ps ON ps.service_id=s.id AND ps.pandit_profile_id=$2 AND ps.is_active=true
          JOIN pandit_profiles p ON p.id=ps.pandit_profile_id AND p.verification_status='active'
          WHERE s.id=$1 AND s.is_published=true
-         FOR SHARE OF s,p`,[serviceId,panditId]);
+         FOR SHARE OF s FOR UPDATE OF p`,[serviceId,panditId]);
       if(!service.rows[0]) throw new NotFoundException("This published service is not currently offered by the selected active Pandit.");
 
       const rate=await client.query<RateRow>(
@@ -78,6 +78,20 @@ export class ConsultationBookingService {
            AND $2::timestamptz + ($3::int * interval '1 minute') <= ((($2::timestamptz AT TIME ZONE $4)::date + end_time) AT TIME ZONE $4) LIMIT 1`,
           [panditId,scheduledAt.toISOString(),slotDurationMinutes,providerTimezone]);
         if(!available.rowCount)throw new ConflictException("The complete consultation duration does not fit inside the Pandit's published availability.");
+
+        // The provider row lock serializes scheduled booking creation with reschedule requests.
+        // Pending requests reserve capacity too; unknown legacy durations fail closed.
+        const overlapping=await client.query(
+          `SELECT id FROM bookings
+           WHERE provider_type='pandit' AND pandit_profile_id=$1
+             AND scheduled_at IS NOT NULL
+             AND status IN ('requested','accepted','scheduled','in_progress')
+             AND (slot_duration_minutes IS NULL OR
+               (scheduled_at < $2::timestamptz + ($3::int * interval '1 minute')
+                AND scheduled_at + (slot_duration_minutes * interval '1 minute') > $2::timestamptz))
+           LIMIT 1`,
+          [panditId,scheduledAt.toISOString(),slotDurationMinutes]);
+        if(overlapping.rowCount)throw new ConflictException("The selected consultation time overlaps another reserved provider slot.");
       }
 
       const snapshot={
