@@ -10,6 +10,8 @@ export class ConsultationBookingController {
   create(@Req() req:{customerUser:{id:string}},@Body() body:Record<string,unknown>) {
     return this.bookings.create(req.customerUser.id,body);
   }
+  @Post(":bookingId/reschedule")
+  requestReschedule(@Req() req:{customerUser:{id:string}},@Param("bookingId") bookingId:string,@Body() body:{scheduledAt?:unknown}) { return this.bookings.requestReschedule(req.customerUser.id,bookingId,body); }
   @Post(":bookingId/cancel")
   cancel(@Req() req:{customerUser:{id:string}},@Param("bookingId") bookingId:string) {
     return this.bookings.cancelRequested(req.customerUser.id,bookingId);
