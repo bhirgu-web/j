@@ -7,6 +7,7 @@ export interface ValidatedBirthDetails {
   timeZone: string;
   utcInstant: string;
   utcOffsetSeconds: number;
+  runtimeVersions: ResolvedBirthTime["runtimeVersions"];
   place: ResolvedBirthLocation;
 }
 
@@ -39,6 +40,7 @@ export function validateBirthDetails(input: {
     timeZone: time.timeZone,
     utcInstant: time.utcInstant,
     utcOffsetSeconds: time.utcOffsetSeconds,
+    runtimeVersions: time.runtimeVersions,
     place
   };
 }
