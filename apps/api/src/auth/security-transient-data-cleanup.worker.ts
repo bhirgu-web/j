@@ -47,6 +47,7 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
       if (!locked) {
         return {
           locked: false,
+          expiredSessionsDeleted: 0,
           authAttemptsDeleted: 0,
           kundliQuotaRowsDeleted: 0,
           customerOtpChallengesDeleted: 0,
@@ -55,6 +56,11 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
           panditOtpRateLimitsDeleted: 0,
         };
       }
+
+      const expiredSessions = await client.query(
+        "DELETE FROM auth_sessions WHERE ctid IN (SELECT ctid FROM auth_sessions WHERE expires_at <= now() ORDER BY expires_at ASC LIMIT 500 FOR UPDATE SKIP LOCKED)",
+      );
+      const expiredSessionsDeleted = expiredSessions.rowCount ?? 0;
 
       let authAttemptsDeleted = 0;
       let kundliQuotaRowsDeleted = 0;
@@ -133,6 +139,7 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
 
       return {
         locked: true,
+        expiredSessionsDeleted,
         authAttemptsDeleted,
         kundliQuotaRowsDeleted,
         customerOtpChallengesDeleted: customerChallenges.rowCount ?? 0,
