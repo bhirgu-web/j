@@ -137,7 +137,7 @@ export class ProfessionalSettlementService {
       if (batch.prepared_by === actor.id || batch.approved_by === actor.id) throw new ForbiddenException("The preparer and approver cannot record payment for this settlement.");
       if (batch.status !== "approved") throw new ConflictException("Only an approved settlement can be marked paid.");
       const lines = await client.query(
-        "SELECT earning_entry_id FROM professional_settlement_lines WHERE settlement_batch_id=$1 AND released_at IS NULL ORDER BY earning_entry_id FOR UPDATE",[batchId]);
+        "SELECT earning_entry_id,amount_paise FROM professional_settlement_lines WHERE settlement_batch_id=$1 AND released_at IS NULL ORDER BY earning_entry_id FOR UPDATE",[batchId]);
       const lineTotal = lines.rows.reduce((sum, line) => sum + BigInt(line.amount_paise), 0n);
       if (!lines.rows.length || lineTotal !== BigInt(batch.amount_paise)) throw new ConflictException("Settlement lines do not match the batch total.");
       const ids = lines.rows.map((line) => line.earning_entry_id);
