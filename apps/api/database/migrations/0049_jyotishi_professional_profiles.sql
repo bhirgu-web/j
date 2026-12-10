@@ -58,6 +58,8 @@ CREATE INDEX IF NOT EXISTS jyotishi_availability_profile_idx
   ON jyotishi_availability_rules(jyotishi_profile_id, weekday)
   WHERE is_active = true;
 
+INSERT INTO roles(code,label) VALUES ('jyotishi','Jyotishi') ON CONFLICT (code) DO NOTHING;
+
 INSERT INTO permissions(code,label,description) VALUES
  ('jyotishis:manage','Manage Jyotishi profiles','Review and manage Jyotishi professional profiles.'),
  ('jyotishi_services:manage','Manage Jyotishi services','Configure professional Jyotishi service offerings.')
