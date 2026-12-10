@@ -19,6 +19,8 @@
     "dev:pandit-web": "pnpm --filter @karma-phal/pandit-web dev -- -p 3003",
     "build:admin": "pnpm --filter @karma-phal/admin-web build",
     "build:superadmin": "pnpm --filter @karma-phal/superadmin-web build",
-    "build:pandit-web": "pnpm --filter @karma-phal/pandit-web build"
+    "build:pandit-web": "pnpm --filter @karma-phal/pandit-web build",
+    "build:mobile": "pnpm --filter @karma-phal/mobile exec expo export --platform all --output-dir dist",
+    "build:pandit-mobile": "pnpm --filter @karma-phal/pandit-mobile exec expo export --platform all --output-dir dist"
   }
 }
