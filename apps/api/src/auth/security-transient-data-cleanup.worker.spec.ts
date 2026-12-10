@@ -10,6 +10,7 @@ function fakeDatabase(locked = true) {
     async query(sql: string) {
       statements.push(sql);
       if (sql.includes("pg_try_advisory_lock")) return { rows: [{ locked }], rowCount: 1 };
+      if (sql.includes("DELETE FROM auth_sessions")) return { rows: [], rowCount: 8 };
       if (sql.includes("DELETE FROM auth_login_attempts")) return { rows: [], rowCount: 3 };
       if (sql.includes("DELETE FROM kundli_preview_rate_limits")) return { rows: [], rowCount: 2 };
       if (sql.includes("DELETE FROM customer_otp_challenges")) return { rows: [], rowCount: 4 };
@@ -35,6 +36,7 @@ test("cleanup uses a cross-instance advisory lock and bounded expiry-only delete
 
   assert.deepEqual(result, {
     locked: true,
+    expiredSessionsDeleted: 8,
     authAttemptsDeleted: 3,
     kundliQuotaRowsDeleted: 2,
     customerOtpChallengesDeleted: 4,
@@ -49,7 +51,7 @@ test("cleanup uses a cross-instance advisory lock and bounded expiry-only delete
   assert.ok(fake.statements[2].includes("window_started_at <= now() - interval '15 minutes'"));
   assert.match(fake.statements[2], /ORDER BY window_started_at ASC\s+LIMIT 500\s+FOR UPDATE SKIP LOCKED/);
 
-  const otpCleanupStatements = fake.statements.slice(3, 7);
+  const otpCleanupStatements = fake.statements.slice(4, 8);
   assert.equal(otpCleanupStatements.length, 4);
   for (const sql of otpCleanupStatements) {
     assert.match(sql, /interval '24 hours'/);
@@ -63,7 +65,7 @@ test("cleanup uses a cross-instance advisory lock and bounded expiry-only delete
   assert.ok(fake.statements[5].includes("created_at <"));
   assert.ok(fake.statements[6].includes("pandit_otp_rate_limits"));
   assert.ok(fake.statements[6].includes("updated_at <"));
-  assert.ok(fake.statements[7].includes("pg_advisory_unlock(73190422)"));
+  assert.ok(fake.statements[8].includes("pg_advisory_unlock(73190422"));
   assert.equal(fake.wasReleased(), true);
   if (previousFlag === undefined) delete process.env.SECURITY_TRANSIENT_DATA_CLEANUP_ENABLED;
   else process.env.SECURITY_TRANSIENT_DATA_CLEANUP_ENABLED = previousFlag;
@@ -76,6 +78,7 @@ test("cleanup skips work when another instance owns the advisory lock", async ()
 
   assert.deepEqual(result, {
     locked: false,
+    expiredSessionsDeleted: 0,
     authAttemptsDeleted: 0,
     kundliQuotaRowsDeleted: 0,
     customerOtpChallengesDeleted: 0,
@@ -96,6 +99,7 @@ test("OTP cleanup remains scheduled when optional security cleanup is disabled",
 
   assert.deepEqual(result, {
     locked: true,
+    expiredSessionsDeleted: 8,
     authAttemptsDeleted: 0,
     kundliQuotaRowsDeleted: 0,
     customerOtpChallengesDeleted: 4,
@@ -103,7 +107,7 @@ test("OTP cleanup remains scheduled when optional security cleanup is disabled",
     panditOtpChallengesDeleted: 6,
     panditOtpRateLimitsDeleted: 7,
   });
-  assert.equal(fake.statements.length, 6);
+  assert.equal(fake.statements.length, 7);
   assert.ok(fake.statements.every((sql) => !sql.includes("auth_login_attempts") && !sql.includes("kundli_preview_rate_limits")));
   if (previousFlag === undefined) delete process.env.SECURITY_TRANSIENT_DATA_CLEANUP_ENABLED;
   else process.env.SECURITY_TRANSIENT_DATA_CLEANUP_ENABLED = previousFlag;
