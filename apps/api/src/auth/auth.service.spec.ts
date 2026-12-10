@@ -79,3 +79,15 @@ test("incorrect current password rolls back without revoking sessions", async ()
   assert.equal(calls.includes("ROLLBACK"), true);
   assert.equal(calls.includes("COMMIT"), false);
 });
+
+
+test("session authentication rejects malformed token segments before database access", async () => {
+  process.env.AUTH_TOKEN_SECRET = "ci-only-auth-token-secret-32-characters-minimum";
+  let databaseCalls = 0;
+  const database = { query: async () => { databaseCalls += 1; throw new Error("database must not be reached"); } };
+  const auth = new AuthService(database as never);
+  for (const token of ["", "a", "a.b.c", "a!.b", ".signature", "body."]) {
+    await assert.rejects(() => auth.authenticate(token), UnauthorizedException);
+  }
+  assert.equal(databaseCalls, 0);
+});
