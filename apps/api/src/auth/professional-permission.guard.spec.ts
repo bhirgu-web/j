@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { ForbiddenException } from "@nestjs/common";
 import { ProfessionalPermissionGuard } from "./professional-permission.guard";
 
-function makeGuard(user: Record<string, unknown> | null, allowed = true, metadata = "kundli:compare") {
+function makeGuard(user: Record<string, unknown> | null, allowed = true, metadata: string | undefined = "kundli:compare") {
   const reflector = { getAllAndOverride: () => metadata };
   const database = { query: async () => ({ rows: [{ allowed }] }) };
   const guard = new ProfessionalPermissionGuard(reflector as never, database as never);
@@ -38,10 +38,8 @@ test("professional permission guard blocks temporary-password sessions", async (
   await assert.rejects(makeGuard({ id: "j1", session_audience: "jyotishi", must_change_password: true })(), ForbiddenException);
 });
 
-test("professional permission guard skips only the permission lookup when route has no permission metadata", async () => {
-  const reflector = { getAllAndOverride: () => undefined };
-  const database = { query: async () => ({ rows: [{ allowed: false }] }) };
-  const guard = new ProfessionalPermissionGuard(reflector as never, database as never);
-  const context = { getHandler: () => ({}), getClass: () => ({}), switchToHttp: () => ({ getRequest: () => ({}) }) };
-  assert.equal(await guard.canActivate(context as never), true);
+test("professional permission guard fails closed when route permission metadata is missing or blank", async () => {
+  for (const metadata of [undefined, ""]) {
+    await assert.rejects(makeGuard({ id: "p1", session_audience: "pandit", must_change_password: false }, true, metadata)(), ForbiddenException);
+  }
 });
