@@ -182,8 +182,8 @@ export class ConsultationBookingService {
       const available=await client.query(
         `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true AND timezone=$4
          AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE $4)::int
-         AND start_time <= ($2::timestamptz AT TIME ZONE $4)::time
-         AND end_time >= (($2::timestamptz AT TIME ZONE $4)::time + ($3::int * interval '1 minute')) LIMIT 1`,
+         AND ($2::timestamptz AT TIME ZONE $4) >= (($2::timestamptz AT TIME ZONE $4)::date + start_time)
+         AND ($2::timestamptz AT TIME ZONE $4) + ($3::int * interval '1 minute') <= (($2::timestamptz AT TIME ZONE $4)::date + end_time) LIMIT 1`,
         [b.pandit_profile_id,proposed.toISOString(),b.slot_duration_minutes,providerTimezone]);
       if(!available.rowCount)throw new ConflictException("The complete consultation duration does not fit inside the Pandit's published availability.");
       const duplicate=await client.query(
@@ -193,6 +193,7 @@ export class ConsultationBookingService {
            (scheduled_at < $2::timestamptz + ($4::int * interval '1 minute')
             AND scheduled_at + (slot_duration_minutes * interval '1 minute') > $2::timestamptz))
          LIMIT 1 FOR UPDATE`,[b.pandit_profile_id,proposed.toISOString(),bookingId,b.slot_duration_minutes]);
+      if(duplicate.rowCount)throw new ConflictException("The proposed consultation overlaps another reserved provider slot or an older booking with unknown duration.");
       const pending=await client.query("SELECT id FROM consultation_reschedule_requests WHERE booking_id=$1 AND status='pending' FOR UPDATE",[bookingId]);
       if(pending.rowCount)throw new ConflictException("A reschedule request is already awaiting a response.");
       const created=await client.query<{id:string}>(
