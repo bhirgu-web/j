@@ -61,7 +61,7 @@ jobs:
         run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/lib/customer-request-security.spec.ts
 
       - name: Test Admin and Super Admin request security
-        run: pnpm --filter @karma-phal/api exec tsx --test ../admin-web/src/app/api/admin/\[...path\]/route.spec.ts ../superadmin-web/src/app/api/admin/\[...path\]/route.spec.ts
+        run: pnpm --filter @karma-phal/api exec tsx --test ../admin-web/src/request-security.spec.ts
 
       - name: Build web
         run: pnpm build:web
