@@ -30,6 +30,8 @@ test("preview forwards only place reference and local birth date/time, not clien
   const controller = new CustomerKundliController({
     calculate: async (userId: string, input: unknown) => { received = { userId, input }; return { kundli: { releaseStatus: "research_only" } }; },
   } as never);
+  const previousGate = process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED;
+  process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED = "true";
   const result = await controller.preview(
     { customerUser: { id: "authenticated-user-id" } },
     {
@@ -43,6 +45,8 @@ test("preview forwards only place reference and local birth date/time, not clien
       verificationStatus: "verified",
     } as never,
   );
+  if (previousGate === undefined) delete process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED;
+  else process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED = previousGate;
   assert.deepEqual(received, {
     userId: "authenticated-user-id",
     input: { birthPlaceId: "verified-place-id", localDate: "1990-05-20", localTime: "14:35" },
@@ -142,7 +146,18 @@ test("real HTTP preview route enforces customer auth and strict body validation"
       userId: "authenticated-http-user",
       input: validBody,
     }]);
+
+    process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED = "false";
+    const disabledAfterOptOut = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-customer-token" },
+      body: JSON.stringify(validBody),
+    });
+    assert.equal(disabledAfterOptOut.status, 403);
+    assert.equal(calls.length, 1);
   } finally {
+    if (previousGate === undefined) delete process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED;
+    else process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED = previousGate;
     await app.close();
     Reflect.defineMetadata(GUARDS_METADATA, originalGuards, CustomerKundliController);
   }
