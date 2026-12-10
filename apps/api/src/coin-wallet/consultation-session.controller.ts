@@ -7,6 +7,10 @@ import { ConsultationSessionService } from "./consultation-session.service";
 @UseGuards(CustomerAuthGuard)
 export class CustomerConsultationSessionController {
   constructor(private readonly sessions:ConsultationSessionService){}
+  @Post(":bookingId/end")
+  end(@Req() req:{customerUser:{id:string}},@Param("bookingId") bookingId:string){return this.sessions.interrupt({kind:"customer",userId:req.customerUser.id},bookingId);}
+  @Post(":bookingId/end")
+  end(@Req() req:{panditUser:{id:string}},@Param("bookingId") bookingId:string){return this.sessions.interrupt({kind:"pandit",userId:req.panditUser.id},bookingId);}
   @Post(":bookingId/start")
   start(@Req() req:{customerUser:{id:string}},@Param("bookingId") bookingId:string){
     return this.sessions.start({kind:"customer",userId:req.customerUser.id},bookingId);
