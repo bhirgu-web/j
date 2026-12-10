@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
+import { parseStrictIsoDateTime } from "../strict-iso-date-time";
 
 type CreateInput = { serviceId?: unknown; panditProfileId?: unknown; consultationMode?: unknown; customerNotes?: unknown; scheduledAt?: unknown; timezone?: unknown };
 type RateRow = {
@@ -27,8 +28,9 @@ export class ConsultationBookingService {
     catch{throw new BadRequestException("Provide a valid IANA customer timezone, for example Asia/Kolkata.");}
     let scheduledAt:Date|null=null;
     if(input.scheduledAt!==undefined&&input.scheduledAt!==null&&input.scheduledAt!==""){
-      if(typeof input.scheduledAt!=="string"||!Number.isFinite(Date.parse(input.scheduledAt))) throw new BadRequestException("Scheduled date and time is invalid.");
-      scheduledAt=new Date(input.scheduledAt);
+      const parsedScheduledAt=parseStrictIsoDateTime(input.scheduledAt);
+      if(!parsedScheduledAt) throw new BadRequestException("Scheduled date and time must be a valid ISO-8601 timestamp with Z or an explicit UTC offset.");
+      scheduledAt=parsedScheduledAt;
       if(scheduledAt.getTime()<=Date.now()) throw new BadRequestException("Choose a future consultation time.");
     }
 
@@ -161,8 +163,8 @@ export class ConsultationBookingService {
 
   async requestReschedule(customerId:string,bookingId:string,input:{scheduledAt?:unknown}){
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId))throw new BadRequestException("Invalid booking ID.");
-    if(typeof input.scheduledAt!=="string"||!Number.isFinite(Date.parse(input.scheduledAt)))throw new BadRequestException("Provide a valid proposed consultation date and time.");
-    const proposed=new Date(input.scheduledAt);
+    const proposed=parseStrictIsoDateTime(input.scheduledAt);
+    if(!proposed)throw new BadRequestException("Proposed consultation time must be a valid ISO-8601 timestamp with Z or an explicit UTC offset.");
     if(proposed.getTime()<=Date.now())throw new BadRequestException("Choose a future consultation time.");
     const client=await this.db.getPool().connect();
     try{
