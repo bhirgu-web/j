@@ -21,7 +21,7 @@ export class PanditController {
  @Post("bookings/reschedule-requests/:requestId/respond") respondToReschedule(@Req() req:{panditUser:{id:string}},@Param("requestId") requestId:string,@Body() body:{decision?:unknown;reason?:unknown}){return this.pandits.respondToRescheduleRequest(req.panditUser.id,requestId,body);}
  @Post("bookings/:bookingId/cancel") cancelBooking(@Req() req:{panditUser:{id:string}},@Param("bookingId") bookingId:string,@Body() body:{reason?:unknown}){return this.pandits.cancelAcceptedConsultationBooking(req.panditUser.id,bookingId,body);}
  @Get("availability") getAvailability(@Req() req:{panditUser:{id:string}}){return this.pandits.getMyAvailability(req.panditUser.id);}
- @Put("availability") saveAvailability(@Req() req:{panditUser:{id:string}},@Body() body:{items?:unknown}){return this.pandits.replaceMyAvailability(req.panditUser.id,body.items);}
+ @Put("availability") saveAvailability(@Req() req:{panditUser:{id:string}},@Body() body:{items?:unknown;timezone?:unknown}){return this.pandits.replaceMyAvailability(req.panditUser.id,body.items,body.timezone);}
 }
 
 @Controller("admin/pandits")
