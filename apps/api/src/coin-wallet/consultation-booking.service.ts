@@ -63,16 +63,16 @@ export class ConsultationBookingService {
       };
       const bookingNumber=`KPFJ-${new Date().toISOString().slice(0,10).replace(/-/g,"")}-${randomUUID().replace(/-/g,"").slice(0,10).toUpperCase()}`;
       const created=await client.query<{
-        id:string;booking_number:string;status:string;service_id:string;pandit_profile_id:string;
+        id:string;booking_number:string;status:string;service_id:string;provider_type:string;pandit_profile_id:string;
         consultation_mode:string;scheduled_at:Date|null;created_at:Date;
       }>(
         `INSERT INTO bookings(
-          booking_number,customer_id,pandit_profile_id,service_id,status,delivery_mode,
+          booking_number,customer_id,provider_type,pandit_profile_id,service_id,status,delivery_mode,
           scheduled_at,customer_timezone,amount_paise,currency,customer_notes,
           consultation_mode,inr_rate_id,inr_rate_snapshot,minimum_start_balance_coins,
           coin_rate_id,coin_rate_snapshot
-        ) VALUES($1,$2,$3,$4,'requested','online',$5,$6,0,'INR',$7,$8,$9,$10::jsonb,NULL,NULL,NULL)
-        RETURNING id,booking_number,status,service_id,pandit_profile_id,consultation_mode,scheduled_at,created_at`,
+         ) VALUES($1,$2,'pandit',$3,$4,'requested','online',$5,$6,0,'INR',$7,$8,$9,$10::jsonb,NULL,NULL,NULL)
+        RETURNING id,booking_number,status,service_id,provider_type,pandit_profile_id,consultation_mode,scheduled_at,created_at`,
         [bookingNumber,customerId,panditId,serviceId,scheduledAt,timezone,notes||null,mode,selected.id,JSON.stringify(snapshot)]);
       const row=created.rows[0];
       await client.query(
