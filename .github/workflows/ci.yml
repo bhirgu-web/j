@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, "feature/theme-cms-foundation"]
   pull_request:
-    branches: [main]
+    branches: [main, "feature/theme-cms-foundation"]
 
 permissions:
   contents: read
@@ -16,18 +16,18 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: kfj_test
-          POSTGRES_PASSWORD: kfj_test
-          POSTGRES_DB: kfj_test
+          POSTGRES_USER: kpfj_test
+          POSTGRES_PASSWORD: kpfj_test
+          POSTGRES_DB: kpfj_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U kfj_test -d kfj_test"
+          --health-cmd "pg_isready -U kpfj_test -d kpfj_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     env:
-      DATABASE_URL: postgresql://kfj_test:kfj_test@localhost:5432/kfj_test
+      DATABASE_URL: postgresql://kpfj_test:kpfj_test@localhost:5432/kpfj_test
       DATABASE_SSL: "false"
       AUTH_TOKEN_SECRET: ci-only-auth-token-secret-32-characters-minimum
       OTP_HASH_SECRET: ci-only-otp-hash-secret-32-characters-minimum
@@ -61,7 +61,7 @@ jobs:
         run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/lib/customer-request-security.spec.ts
 
       - name: Test Admin and Super Admin request security
-        run: pnpm --filter @karma-phal/api exec tsx --test ../admin-web/src/app/api/admin/\[...path\]/route.spec.ts ../superadmin-web/src/app/api/admin/\[...path\]/route.spec.ts
+        run: pnpm --filter @karma-phal/api exec tsx --test ../admin-web/src/app/api/admin/\\[...path\\]/route.spec.ts ../superadmin-web/src/app/api/admin/\\[...path\\]/route.spec.ts
 
       - name: Build web
         run: pnpm build:web
