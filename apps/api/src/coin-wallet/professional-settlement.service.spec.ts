@@ -198,6 +198,48 @@ test("payment atomically settles all earnings and marks the batch paid", async (
   assert.ok(statements.some((s) => s.sql === "COMMIT"));
 });
 
+
+test("concurrent reservation uniqueness conflicts roll back the entire draft", async () => {
+  const statements: { sql: string; values: unknown[] }[] = [];
+  const db = {
+    getPool() {
+      return { connect: async () => ({
+        async query(sql: string, values: unknown[] = []) {
+          statements.push({ sql, values });
+          if (sql === "BEGIN" || sql === "ROLLBACK") return { rows: [], rowCount: 0 };
+          if (sql.includes("FROM professional_earning_entries")) return { rows: [eligible(earningA)], rowCount: 1 };
+          if (sql.includes("INSERT INTO professional_settlement_lines")) throw Object.assign(new Error("unique reservation"), { code: "23505" });
+          return { rows: [], rowCount: 0 };
+        },
+        release() {},
+      }) };
+    },
+  };
+  const service = new ProfessionalSettlementService(db as unknown as DatabaseService);
+  await assert.rejects(() => service.createDraft({ id: "maker" }, {
+    providerType: "pandit", professionalProfileId: panditProfile, earningEntryIds: [earningA],
+  }), /already reserved/);
+  assert.ok(statements.some(s => s.sql === "ROLLBACK"));
+  assert.ok(!statements.some(s => s.sql === "COMMIT"));
+});
+
+test("payment rolls back if every reserved earning cannot transition to settled", async () => {
+  const { service, statements } = fixture((sql) => {
+    if (sql.includes("SELECT id,prepared_by,approved_by,status")) {
+      return [{ id: batchId, prepared_by: "maker", approved_by: "reviewer", status: "approved", amount_paise: "600" }];
+    }
+    if (sql.includes("SELECT earning_entry_id,amount_paise FROM professional_settlement_lines")) {
+      return [{ earning_entry_id: earningA, amount_paise: "250" }, { earning_entry_id: earningB, amount_paise: "350" }];
+    }
+    if (sql.includes("UPDATE professional_earning_entries")) return [{ id: earningA }];
+    return [];
+  });
+  await assert.rejects(() => service.recordPayment({ id: "payment-operator" }, batchId, { paymentReference: "UTR-FAIL" }),
+    /no longer eligible/);
+  assert.ok(statements.some(s => s.sql === "ROLLBACK"));
+  assert.ok(!statements.some(s => s.sql.includes("SET status='paid'")));
+});
+
 test("invalid settlement IDs, decisions, reasons, references and dates fail before mutation", async () => {
   const { service, statements } = fixture();
   await assert.rejects(() => service.submitDraft({ id: "maker" }, "bad-id"), /Invalid settlement ID/);
