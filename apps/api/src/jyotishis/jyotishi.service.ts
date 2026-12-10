@@ -41,4 +41,48 @@ export class JyotishiService{
   const status=input.status,reason=s(input.reason,1000);if(typeof status!=="string"||!["under_review","verified","active","suspended","rejected"].includes(status))throw new BadRequestException("Invalid status.");if(status==="rejected"&&!reason)throw new BadRequestException("A rejection reason is required.");
   const c=await this.db.getPool().connect();try{await c.query("BEGIN");const r=await c.query("SELECT id,verification_status FROM jyotishi_profiles WHERE id=$1 FOR UPDATE",[id]);if(!r.rows[0])throw new NotFoundException("Jyotishi profile not found.");const from=r.rows[0].verification_status;const map:Record<string,string[]>={applied:["under_review","rejected"],under_review:["verified","rejected"],verified:["active","suspended"],active:["suspended"],suspended:["active"],rejected:[]};if(!map[from]?.includes(status))throw new BadRequestException("Invalid verification state transition.");await c.query("UPDATE jyotishi_profiles SET verification_status=$1,rejection_reason=$2,verified_at=CASE WHEN $1 IN ('verified','active') THEN now() ELSE verified_at END,verified_by=CASE WHEN $1 IN ('verified','active') THEN $3 ELSE verified_by END,updated_at=now() WHERE id=$4",[status,status==="rejected"?reason:null,actor,id]);await c.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'admin.jyotishi_verification_changed','jyotishi_profile',$2,$3)",[actor,id,JSON.stringify({from,to:status,reason:reason||null})]);await c.query("COMMIT");return {success:true,profileId:id,verificationStatus:status};}catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
  }
+
+ private validateAvailability(input:unknown){
+  if(!Array.isArray(input)||input.length>42)throw new BadRequestException("Provide at most 42 weekly availability slots.");
+  const slots=input.map((value)=>{
+   if(!value||typeof value!=="object"||Array.isArray(value))throw new BadRequestException("Invalid availability slot.");
+   const slot=value as Record<string,unknown>,weekday=Number(slot.weekday),start=typeof slot.startTime==="string"?slot.startTime:"",end=typeof slot.endTime==="string"?slot.endTime:"",timezone=typeof slot.timezone==="string"?slot.timezone.trim():"Asia/Kolkata";
+   if(!Number.isInteger(weekday)||weekday<0||weekday>6)throw new BadRequestException("Weekday must be between 0 (Sunday) and 6 (Saturday).");
+   if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(start)||!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(end)||start>=end)throw new BadRequestException("Each slot needs valid 24-hour times with end after start.");
+   if(timezone.length>80)throw new BadRequestException("Invalid timezone.");
+   try{new Intl.DateTimeFormat("en-US",{timeZone:timezone});}catch{throw new BadRequestException("Timezone must be a valid IANA timezone.");}
+   return {weekday,start,end,timezone};
+  });
+  for(let i=0;i<slots.length;i++)for(let j=i+1;j<slots.length;j++){const a=slots[i],b=slots[j];if(a.weekday===b.weekday&&a.start<b.end&&b.start<a.end)throw new BadRequestException("Availability slots on the same weekday cannot overlap.");}
+  return slots;
+ }
+ async getMyAvailability(userId:string){
+  const p=await this.db.query("SELECT id FROM jyotishi_profiles WHERE user_id=$1",[userId]);
+  if(!p.rows[0])throw new NotFoundException("Submit your Jyotishi application before setting availability.");
+  const r=await this.db.query("SELECT id,weekday,start_time::text,end_time::text,timezone,is_active FROM jyotishi_availability_rules WHERE jyotishi_profile_id=$1 ORDER BY weekday,start_time",[p.rows[0].id]);
+  return {items:r.rows};
+ }
+ async replaceMyAvailability(userId:string,input:unknown){
+  const slots=this.validateAvailability(input),c=await this.db.getPool().connect();
+  try{
+   await c.query("BEGIN");
+   const p=await c.query("SELECT id,verification_status FROM jyotishi_profiles WHERE user_id=$1 FOR UPDATE",[userId]);
+   if(!p.rows[0])throw new NotFoundException("Submit your Jyotishi application before setting availability.");
+   if(p.rows[0].verification_status!=="active")throw new ForbiddenException("Availability can be published only after Admin activates your Jyotishi profile.");
+   const id=p.rows[0].id;
+   await c.query("DELETE FROM jyotishi_availability_rules WHERE jyotishi_profile_id=$1",[id]);
+   for(const slot of slots)await c.query("INSERT INTO jyotishi_availability_rules(jyotishi_profile_id,weekday,start_time,end_time,timezone,is_active) VALUES($1,$2,$3::time,$4::time,$5,true)",[id,slot.weekday,slot.start,slot.end,slot.timezone]);
+   await c.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'jyotishi.availability_updated','jyotishi_profile',$2,$3)",[userId,id,JSON.stringify({slotCount:slots.length})]);
+   await c.query("COMMIT");
+   return {success:true,slotCount:slots.length};
+  }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
+ }
+ async getAdminAvailability(actorId:string,profileId:string){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(profileId))throw new BadRequestException("Invalid profile ID.");
+  const p=await this.db.query("SELECT id FROM jyotishi_profiles WHERE id=$1",[profileId]);
+  if(!p.rows[0])throw new NotFoundException("Jyotishi profile not found.");
+  const r=await this.db.query("SELECT id,weekday,start_time::text,end_time::text,timezone,is_active FROM jyotishi_availability_rules WHERE jyotishi_profile_id=$1 ORDER BY weekday,start_time",[profileId]);
+  await this.db.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id) VALUES($1,'admin.jyotishi_availability_viewed','jyotishi_profile',$2)",[actorId,profileId]);
+  return {profileId,items:r.rows};
+ }
 }
