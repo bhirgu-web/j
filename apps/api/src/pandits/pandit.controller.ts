@@ -32,6 +32,12 @@ export class AdminPanditsController {
  @Get(":id")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  get(@Param("id") id:string){return this.pandits.getApplication(id);}
+ @Get(":id/consultation-bookings")
+ @SetMetadata(ADMIN_PERMISSION_KEY,"bookings:manage")
+ listConsultationBookings(@Req() req:{adminUser:{id:string}},@Param("id") id:string){return this.pandits.listAdminConsultationBookings(req.adminUser.id,id);}
+ @Get(":id/availability")
+ @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
+ getAvailability(@Req() req:{adminUser:{id:string}},@Param("id") id:string){return this.pandits.getAdminAvailability(req.adminUser.id,id);}
  @Get(":id/external-document-requests")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  listExternalDocumentRequests(@Param("id") id:string){return this.pandits.listExternalDocumentRequests(id);}
