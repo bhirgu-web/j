@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { UnauthorizedException } from "@nestjs/common";
+import { ConflictException, UnauthorizedException } from "@nestjs/common";
 import { AuthService } from "./auth.service";
 import { hashPassword, hashSessionToken } from "./password";
 
@@ -287,3 +287,34 @@ test("ordinary administrator status changes cannot suspend Super Admin accounts"
   assert.equal(calls.includes("ROLLBACK"),true);
   assert.equal(calls.includes("COMMIT"),false);
 });
+
+for (const accountType of ["administrator", "jyotishi"] as const) {
+  test(`concurrent duplicate ${accountType} creation maps the database unique constraint to HTTP conflict`, async () => {
+    const calls: string[] = [];
+    const client = {
+      query: async (sql: string) => {
+        const normalized = sql.trim().replace(/\\s+/g, " ");
+        calls.push(normalized);
+        if (normalized.startsWith("INSERT INTO users")) {
+          const error = Object.assign(new Error("duplicate key"), { code: "23505" });
+          throw error;
+        }
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => calls.push("RELEASE"),
+    };
+    const database = {
+      query: async () => ({ rows: [], rowCount: 0 }),
+      getPool: () => ({ connect: async () => client }),
+    };
+    const auth = new AuthService(database as never);
+    const body = { username: "duplicate-user", displayName: "Duplicate User", password: "long-enough-password-123", role: "support" };
+    const create = accountType === "administrator"
+      ? auth.createAdministrator("actor-1", body)
+      : auth.createJyotishi("actor-1", body);
+    await assert.rejects(create, ConflictException);
+    assert.equal(calls.includes("ROLLBACK"), true);
+    assert.equal(calls.includes("COMMIT"), false);
+    assert.equal(calls.includes("RELEASE"), true);
+  });
+}
