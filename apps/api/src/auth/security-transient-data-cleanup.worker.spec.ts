@@ -32,7 +32,8 @@ test("cleanup uses a cross-instance advisory lock and bounded expiry-only delete
     authAttemptsDeleted: 3,
     kundliQuotaRowsDeleted: 2,
   });
-  assert.ok(fake.statements[1].includes("COALESCE(locked_until, window_started_at + interval '15 minutes') <= now()"));
+  assert.ok(fake.statements[1].includes("locked_until IS NOT NULL AND locked_until <= now()"));
+  assert.ok(fake.statements[1].includes("locked_until IS NULL AND window_started_at <= now() - interval '15 minutes'"));
   assert.ok(fake.statements[1].includes("LIMIT 500"));
   assert.ok(fake.statements[2].includes("window_started_at <= now() - interval '15 minutes'"));
   assert.ok(fake.statements[2].includes("LIMIT 500"));
