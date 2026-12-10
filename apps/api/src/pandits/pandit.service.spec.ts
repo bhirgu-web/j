@@ -504,6 +504,7 @@ test("scheduled acceptance permits adjacent half-open intervals and rechecks dur
   assert.ok(ownerLock,"booking and provider profile must be locked before the capacity check");
   const capacity=statements.find(x=>x.sql.includes("SELECT id FROM bookings WHERE provider_type='pandit'"));
   assert.ok(capacity);
+  assert.ok(statements.indexOf(ownerLock)<statements.indexOf(capacity), "provider row lock must be acquired before the capacity read");
   assert.match(capacity!.sql,/scheduled_at < \$3::timestamptz \+ \(\$4::int \* interval '1 minute'\)/);
   assert.match(capacity!.sql,/scheduled_at \+ \(slot_duration_minutes \* interval '1 minute'\) > \$3::timestamptz/);
   assert.deepEqual(capacity!.params,["profile-1",bookingId,new Date("2030-01-01T04:30:00.000Z"),60]);
@@ -609,6 +610,7 @@ test("reschedule approval checks the complete elapsed slot in provider timezone 
   assert.deepEqual(availability!.params,["profile-1",proposedAt,60,"America/New_York"]);
   const conflict=statements.find(x=>x.sql.includes("SELECT id FROM bookings WHERE provider_type='pandit'"));
   assert.ok(conflict);
+  assert.ok(profileLock<statements.indexOf(conflict), "provider row lock must be acquired before the overlap read");
   assert.match(conflict!.sql,/scheduled_at < \$2::timestamptz \+ \(\$4::int \* interval '1 minute'\)/);
   assert.match(conflict!.sql,/scheduled_at \+ \(slot_duration_minutes \* interval '1 minute'\) > \$2::timestamptz/);
   const move=statements.find(x=>x.sql.includes("UPDATE bookings SET scheduled_at"));
