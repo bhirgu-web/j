@@ -98,7 +98,11 @@ export class PanditService {
   const client=await this.db.getPool().connect();
   try{
    await client.query("BEGIN");
-   const found=await client.query<{id:string;verification_status:string;user_id:string}>( "SELECT id,verification_status,user_id FROM pandit_profiles WHERE id=$1 FOR UPDATE",[profileId]);
+   const owner=await client.query<{user_id:string}>("SELECT user_id FROM pandit_profiles WHERE id=$1",[profileId]);
+   if(!owner.rows[0])throw new NotFoundException("Pandit application not found.");
+   // Match the user -> profile lock order used by OTP session issuance.
+   await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[owner.rows[0].user_id]);
+   const found=await client.query<{id:string;verification_status:string;user_id:string}>("SELECT id,verification_status,user_id FROM pandit_profiles WHERE id=$1 FOR UPDATE",[profileId]);
    const p=found.rows[0];if(!p)throw new NotFoundException("Pandit application not found.");
    if(!(graph[p.verification_status]??[]).includes(next))throw new BadRequestException(`Transition from ${p.verification_status} to ${next} is not allowed.`);
    if(next==="verified"||next==="active"){
@@ -108,7 +112,10 @@ export class PanditService {
    }
    if(next==="rejected"&&!reason)throw new BadRequestException("A rejection reason is required.");
    await client.query("UPDATE pandit_profiles SET verification_status=$1,verified_at=CASE WHEN $1='verified' THEN now() ELSE verified_at END,verified_by=CASE WHEN $1='verified' THEN $2 ELSE verified_by END,rejection_reason=CASE WHEN $1='rejected' THEN $3 ELSE NULL END,updated_at=now() WHERE id=$4",[next,actorId,reason||null,profileId]);
-   if(next==="suspended")await client.query("UPDATE pandit_availability_rules SET is_active=false WHERE pandit_profile_id=$1",[profileId]);
+   if(next==="suspended"){
+    await client.query("UPDATE pandit_availability_rules SET is_active=false WHERE pandit_profile_id=$1",[profileId]);
+    await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[p.user_id]);
+   }
    await client.query("INSERT INTO pandit_verification_events(pandit_profile_id,actor_user_id,from_status,to_status,reason) VALUES($1,$2,$3,$4,$5)",[profileId,actorId,p.verification_status,next,reason||null]);
    await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.verification_status_changed','pandit_profile',$2,$3)",[actorId,profileId,JSON.stringify({from:p.verification_status,to:next,reason})]);
    await client.query("COMMIT");
