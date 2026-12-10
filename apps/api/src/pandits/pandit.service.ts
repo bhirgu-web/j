@@ -361,6 +361,7 @@ async listMyConsultationBookings(userId:string){
    const session=await client.query("SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[r.booking_id]);
    if(session.rowCount)throw new ConflictException("The consultation has already started and cannot be rescheduled.");
    if(decision==="accept"){
+    if(new Date(r.proposed_scheduled_at).getTime()<=Date.now())throw new ConflictException("The proposed consultation time has passed. Ask the customer to submit a new time.");
     await client.query("SELECT id FROM pandit_profiles WHERE id=$1 FOR UPDATE",[r.pandit_profile_id]);
     const available=await client.query(
      `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true
@@ -372,7 +373,8 @@ async listMyConsultationBookings(userId:string){
      `SELECT id FROM bookings WHERE provider_type='pandit' AND pandit_profile_id=$1 AND scheduled_at=$2
       AND status IN ('accepted','scheduled','in_progress') AND id<>$3 LIMIT 1 FOR UPDATE`,[r.pandit_profile_id,r.proposed_scheduled_at,r.booking_id]);
     if(conflict.rowCount)throw new ConflictException("The proposed start time has been taken by another consultation.");
-    await client.query("UPDATE bookings SET scheduled_at=$1,updated_at=now() WHERE id=$2 AND status='accepted'",[r.proposed_scheduled_at,r.booking_id]);
+    const moved=await client.query("UPDATE bookings SET scheduled_at=$1,updated_at=now() WHERE id=$2 AND status='accepted'",[r.proposed_scheduled_at,r.booking_id]);
+    if(!moved.rowCount)throw new ConflictException("Booking is no longer in an accepted state; rescheduling was not applied.");
    }
    await client.query("UPDATE consultation_reschedule_requests SET status=$1,responded_by_user_id=$2,response_reason=$3,responded_at=now() WHERE id=$4",[decision==="accept"?"accepted":"declined",userId,reason||null,requestId]);
    await client.query(
