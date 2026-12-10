@@ -104,3 +104,41 @@ test("Admin suspension disables all previously published Jyotishi availability",
  assert.ok(statements.some(x=>x.includes("UPDATE jyotishi_availability_rules SET is_active=false")));
  assert.ok(statements.includes("COMMIT"));
 });
+
+test("Jyotishi service selection validates UUIDs and duplicate IDs before database access",async()=>{
+ const service=new JyotishiService({getPool:()=>{throw new Error("database should not be reached");}} as never);
+ await assert.rejects(service.replaceMyServices("jyotishi-user",["bad-id"]),BadRequestException);
+ await assert.rejects(service.replaceMyServices("jyotishi-user",["11111111-1111-4111-8111-111111111111","11111111-1111-4111-8111-111111111111"]),BadRequestException);
+ await assert.rejects(service.replaceMyServices("jyotishi-user",Array(31).fill("11111111-1111-4111-8111-111111111111")),BadRequestException);
+});
+
+test("active Jyotishi can select only published online services; selections are audited and not bookable",async()=>{
+ const statements:{sql:string;params?:unknown[]}[]=[];
+ const client={query:async(sql:string,params?:unknown[])=>{statements.push({sql,params});if(sql.includes("SELECT id,verification_status FROM jyotishi_profiles"))return {rows:[{id:"profile-1",verification_status:"active"}],rowCount:1};if(sql.includes("SELECT id FROM services"))return {rows:[{id:"11111111-1111-4111-8111-111111111111"}],rowCount:1};return {rows:[],rowCount:1};},release:()=>undefined};
+ const service=new JyotishiService({getPool:()=>({connect:async()=>client})} as never);
+ const result=await service.replaceMyServices("jyotishi-user",["11111111-1111-4111-8111-111111111111"]);
+ assert.deepEqual(result,{success:true,selectedCount:1,bookable:false,message:"Service preferences saved. Customer booking remains disabled until provider-aware booking and finance workflows are ready."});
+ assert.ok(statements.some(x=>x.sql.includes("delivery_mode IN ('online','both')")&&x.params?.[0]?.[0]==="11111111-1111-4111-8111-111111111111"));
+ assert.ok(statements.some(x=>x.sql.includes("jyotishi.services_updated")&&x.params?.[0]==="jyotishi-user"));
+ assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+
+test("unapproved Jyotishi cannot publish service offerings",async()=>{
+ const statements:string[]=[];
+ const client={query:async(sql:string)=>{statements.push(sql);if(sql.includes("SELECT id,verification_status FROM jyotishi_profiles"))return {rows:[{id:"profile-1",verification_status:"verified"}],rowCount:1};return {rows:[],rowCount:1};},release:()=>undefined};
+ const service=new JyotishiService({getPool:()=>({connect:async()=>client})} as never);
+ await assert.rejects(service.replaceMyServices("jyotishi-user",[]),ForbiddenException);
+ assert.ok(!statements.some(x=>x.includes("UPDATE jyotishi_services")));
+ assert.ok(statements.includes("ROLLBACK"));
+});
+
+test("Admin service offering review is target-scoped and audited",async()=>{
+ const statements:{sql:string;params?:unknown[]}[]=[];
+ const db={query:async(sql:string,params?:unknown[])=>{statements.push({sql,params});if(sql.includes("SELECT id,public_name,verification_status FROM jyotishi_profiles"))return {rows:[{id:"profile-1",public_name:"Acharya",verification_status:"active"}],rowCount:1};if(sql.includes("FROM services s LEFT JOIN jyotishi_services"))return {rows:[{id:"service-1",is_selected:true}],rowCount:1};return {rows:[],rowCount:1};}};
+ const service=new JyotishiService(db as never);
+ await assert.rejects(service.getAdminServices("admin","not-a-uuid"),BadRequestException);
+ const result=await service.getAdminServices("admin","123e4567-e89b-42d3-a456-426614174000");
+ assert.equal(result.bookable,false);
+ assert.equal(result.items.length,1);
+ assert.ok(statements.some(x=>x.sql.includes("admin.jyotishi_services_viewed")&&x.params?.[0]==="admin"&&x.params?.[1]==="123e4567-e89b-42d3-a456-426614174000"));
+});
