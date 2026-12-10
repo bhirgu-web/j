@@ -69,11 +69,6 @@ export class CustomerOtpService {
     let challengeId: string | undefined;
     let lockAcquired = false;
     try {
-      // Opportunistically prune stale authentication metadata on OTP traffic.
-      // Keep a 24-hour grace period for operational troubleshooting while ensuring
-      // expired challenges and rate-limit keys do not accumulate indefinitely.
-      await client.query("DELETE FROM customer_otp_challenges WHERE created_at < now() - interval '24 hours'");
-      await client.query("DELETE FROM customer_otp_rate_limits WHERE updated_at < now() - interval '24 hours'");
       await client.query("SELECT pg_advisory_lock(hashtext($1))", [`customer-otp:${phone}`]);
       lockAcquired = true;
       await client.query("BEGIN");
