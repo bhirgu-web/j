@@ -371,6 +371,8 @@ test("active Pandit can accept only their own requested consultation booking",as
   assert.equal(result.status,"accepted");
   assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")&&x.params?.[0]==="accepted"));
   assert.ok(statements.some(x=>x.sql.includes("INSERT INTO audit_logs")&&x.params?.[1]==="consultation.booking_accepted"));
+  const notice=statements.find(x=>x.sql.includes("INSERT INTO consultation_booking_notifications"));
+  assert.deepEqual(notice?.params?.slice(0,3),["booking-1","customer-1","booking_accepted"]);
   assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
 test("Pandit cannot respond to a booking outside their own profile",async()=>{
@@ -388,6 +390,8 @@ test("declining a consultation booking requires a reason and records cancellatio
   assert.equal(result.status,"cancelled");
   assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")&&x.params?.[0]==="cancelled"));
   assert.ok(statements.some(x=>x.sql.includes("INSERT INTO audit_logs")&&x.params?.[1]==="consultation.booking_declined"));
+  const notice=statements.find(x=>x.sql.includes("INSERT INTO consultation_booking_notifications"));
+  assert.deepEqual(notice?.params?.slice(0,3),["booking-1","customer-1","booking_declined"]);
 });
 test("suspended Pandit cannot accept consultation requests",async()=>{
   const booking={id:"booking-1",status:"requested",booking_number:"KPFJ-1",customer_id:"customer-1",pandit_profile_id:"profile-1",verification_status:"suspended"};
