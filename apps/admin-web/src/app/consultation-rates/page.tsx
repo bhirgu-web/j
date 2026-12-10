@@ -16,7 +16,7 @@ export default function ConsultationRatesPage(){
  const [mode,setMode]=useState<"video"|"audio"|"chat">("video");
  const [method,setMethod]=useState<"per_minute"|"fixed_duration">("per_minute");
  const [price,setPrice]=useState("");
- const [duration,setDuration]=useState("30");
+ const [duration,setDuration]=useState("");
  const [maxSlotDuration,setMaxSlotDuration]=useState("");
  const [active,setActive]=useState(false);
  const [editing,setEditing]=useState("");
@@ -46,8 +46,8 @@ export default function ConsultationRatesPage(){
  },[api,router]);
  useEffect(()=>{void load();},[load]);
 
- function reset(){setEditing("");setServiceId("");setPanditProfileId("");setMode("video");setMethod("per_minute");setPrice("");setDuration("30");setMaxSlotDuration("");setActive(false);}
- function edit(r:Rate){setEditing(r.id);setServiceId(r.serviceId);setPanditProfileId(r.panditProfileId??"");setMode(r.consultationMode);setMethod(r.pricingMethod);setPrice(r.priceRupees.toFixed(2));setDuration(String(r.fixedDurationMinutes??30));setMaxSlotDuration(r.maxSlotDurationMinutes===null?"":String(r.maxSlotDurationMinutes));setActive(r.isActive);}
+ function reset(){setEditing("");setServiceId("");setPanditProfileId("");setMode("video");setMethod("per_minute");setPrice("");setDuration("");setMaxSlotDuration("");setActive(false);}
+ function edit(r:Rate){setEditing(r.id);setServiceId(r.serviceId);setPanditProfileId(r.panditProfileId??"");setMode(r.consultationMode);setMethod(r.pricingMethod);setPrice(r.priceRupees.toFixed(2));setDuration(r.fixedDurationMinutes===null?"":String(r.fixedDurationMinutes));setMaxSlotDuration(r.maxSlotDurationMinutes===null?"":String(r.maxSlotDurationMinutes));setActive(r.isActive);}
 
  async function save(e:FormEvent<HTMLFormElement>){
   e.preventDefault();setWorking("save");setError("");setNotice("");
