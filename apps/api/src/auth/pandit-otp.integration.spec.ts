@@ -17,7 +17,7 @@ test("Pandit OTP verification persists attempts, enforces role isolation, create
   const customerPhone = `+918${suffix}`;
   const expiredPhone = `+917${suffix}`;
   const concurrentPhone = `+916${suffix}`;
-  const attemptsPhone = `+91${String(randomInt(600000000, 999999999))}`;
+  const attemptsPhone = `+91${String(randomInt(6000000000, 9999999999))}`;
   const panditCode = "482615";
   const customerCode = "739204";
   const expiredCode = "165839";
@@ -102,7 +102,7 @@ test("Pandit OTP verification persists attempts, enforces role isolation, create
   } finally {
     await db.query("DELETE FROM pandit_profiles WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = ANY($1::text[]))", [[panditPhone, customerPhone, expiredPhone, concurrentPhone, attemptsPhone]]).catch(() => undefined);
     await db.query("DELETE FROM users WHERE phone_e164 = ANY($1::text[])", [[panditPhone, customerPhone, expiredPhone, concurrentPhone, attemptsPhone]]).catch(() => undefined);
-    await db.query("DELETE FROM pandit_otp_challenges WHERE phone_e164 = ANY($1::text[])", [[panditPhone, customerPhone, expiredPhone]]).catch(() => undefined);
+    await db.query("DELETE FROM pandit_otp_challenges WHERE phone_e164 = ANY($1::text[])", [[panditPhone, customerPhone, expiredPhone, concurrentPhone, attemptsPhone]]).catch(() => undefined);
     await db.onModuleDestroy();
   }
 });
