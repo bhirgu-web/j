@@ -43,7 +43,17 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
         "SELECT pg_try_advisory_lock(73190422) AS locked",
       );
       locked = lock.rows[0]?.locked === true;
-      if (!locked) return { locked: false, authAttemptsDeleted: 0, kundliQuotaRowsDeleted: 0 };
+      if (!locked) {
+        return {
+          locked: false,
+          authAttemptsDeleted: 0,
+          kundliQuotaRowsDeleted: 0,
+          customerOtpChallengesDeleted: 0,
+          customerOtpRateLimitsDeleted: 0,
+          panditOtpChallengesDeleted: 0,
+          panditOtpRateLimitsDeleted: 0,
+        };
+      }
 
       // The login throttling window and lockout are both 15 minutes. Delete
       // only after the later applicable expiry has passed.
@@ -70,10 +80,58 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
            FOR UPDATE SKIP LOCKED
          )`,
       );
+
+      // OTP state retains its existing 24-hour operational grace period.
+      // Bounded batches keep the hourly worker from monopolising the database.
+      const customerChallenges = await client.query(
+        `DELETE FROM customer_otp_challenges
+         WHERE ctid IN (
+           SELECT ctid FROM customer_otp_challenges
+           WHERE created_at < now() - interval '24 hours'
+           ORDER BY created_at ASC
+           LIMIT 500
+           FOR UPDATE SKIP LOCKED
+         )`,
+      );
+      const customerRateLimits = await client.query(
+        `DELETE FROM customer_otp_rate_limits
+         WHERE ctid IN (
+           SELECT ctid FROM customer_otp_rate_limits
+           WHERE updated_at < now() - interval '24 hours'
+           ORDER BY updated_at ASC
+           LIMIT 500
+           FOR UPDATE SKIP LOCKED
+         )`,
+      );
+      const panditChallenges = await client.query(
+        `DELETE FROM pandit_otp_challenges
+         WHERE ctid IN (
+           SELECT ctid FROM pandit_otp_challenges
+           WHERE created_at < now() - interval '24 hours'
+           ORDER BY created_at ASC
+           LIMIT 500
+           FOR UPDATE SKIP LOCKED
+         )`,
+      );
+      const panditRateLimits = await client.query(
+        `DELETE FROM pandit_otp_rate_limits
+         WHERE ctid IN (
+           SELECT ctid FROM pandit_otp_rate_limits
+           WHERE updated_at < now() - interval '24 hours'
+           ORDER BY updated_at ASC
+           LIMIT 500
+           FOR UPDATE SKIP LOCKED
+         )`,
+      );
+
       return {
         locked: true,
         authAttemptsDeleted: attempts.rowCount ?? 0,
         kundliQuotaRowsDeleted: quotas.rowCount ?? 0,
+        customerOtpChallengesDeleted: customerChallenges.rowCount ?? 0,
+        customerOtpRateLimitsDeleted: customerRateLimits.rowCount ?? 0,
+        panditOtpChallengesDeleted: panditChallenges.rowCount ?? 0,
+        panditOtpRateLimitsDeleted: panditRateLimits.rowCount ?? 0,
       };
     } finally {
       if (locked) await client.query("SELECT pg_advisory_unlock(73190422)");
