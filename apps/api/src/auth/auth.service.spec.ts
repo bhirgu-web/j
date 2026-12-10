@@ -164,3 +164,24 @@ test("account suspension locks the user and atomically revokes sessions with its
   assert.equal(calls.includes("ROLLBACK"),false);
 });
 
+test("Pandit OTP session issuance rejects a suspended Pandit profile", async () => {
+  process.env.AUTH_TOKEN_SECRET = "ci-only-auth-token-secret-32-characters-minimum";
+  const calls: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      const normalized=sql.trim().replace(/\\s+/g," ");
+      calls.push(normalized);
+      if(normalized.startsWith("SELECT id,phone_e164")) return {rows:[{id:"pandit-1",phone_e164:"+919876543210",display_name:"Pandit",status:"active",phone_verified_at:new Date()}],rowCount:1};
+      if(normalized.startsWith("SELECT r.code")) return {rows:[{code:"pandit"}],rowCount:1};
+      if(normalized.startsWith("SELECT verification_status FROM pandit_profiles")) return {rows:[{verification_status:"suspended"}],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release:()=>calls.push("RELEASE"),
+  };
+  const auth=new AuthService({getPool:()=>({connect:async()=>client})} as never);
+  await assert.rejects(()=>auth.issuePanditSession("pandit-1"),UnauthorizedException);
+  assert.equal(calls.some(sql=>sql.startsWith("INSERT INTO auth_sessions")),false);
+  assert.equal(calls.includes("ROLLBACK"),true);
+  assert.equal(calls.includes("COMMIT"),false);
+});
+
