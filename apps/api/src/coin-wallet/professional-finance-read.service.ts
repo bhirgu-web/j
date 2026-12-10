@@ -9,11 +9,6 @@ const providers = new Set(["pandit", "jyotishi"]);
 export class ProfessionalFinanceReadService {
   constructor(private readonly db: DatabaseService) {}
 
-  private validate(providerType?: string, status?: string) {
-    if (providerType && !providers.has(providerType)) throw new BadRequestException("Invalid provider type.");
-    if (status && !statuses.has(status) && !settlementStatuses.has(status)) throw new BadRequestException("Invalid finance status.");
-  }
-
   async listEarnings(actorId: string, providerType?: string, status?: string) {
     if (status && !statuses.has(status)) throw new BadRequestException("Invalid earning status.");
     if (providerType && !providers.has(providerType)) throw new BadRequestException("Invalid provider type.");
