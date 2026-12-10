@@ -319,7 +319,7 @@ async listMyConsultationBookings(userId:string){
       AND (slot_duration_minutes IS NULL OR
        (scheduled_at < $3::timestamptz + ($4::int * interval '1 minute')
         AND scheduled_at + (slot_duration_minutes * interval '1 minute') > $3::timestamptz))
-      LIMIT 1 FOR UPDATE`,
+      LIMIT 1`,
      [booking.pandit_profile_id,bookingId,booking.scheduled_at,booking.slot_duration_minutes]);
     if(conflict.rowCount)throw new ConflictException("This booking overlaps another reserved provider slot or an older booking with unknown duration.");
    }
@@ -412,7 +412,7 @@ async listMyConsultationBookings(userId:string){
       AND (slot_duration_minutes IS NULL OR
         (scheduled_at < $2::timestamptz + ($4::int * interval '1 minute')
          AND scheduled_at + (slot_duration_minutes * interval '1 minute') > $2::timestamptz))
-      LIMIT 1 FOR UPDATE`,
+      LIMIT 1`,
      [r.pandit_profile_id,r.proposed_scheduled_at,r.booking_id,r.slot_duration_minutes]);
     if(conflict.rowCount)throw new ConflictException("The proposed consultation overlaps another reserved provider slot or an older booking with unknown duration.");
     const moved=await client.query("UPDATE bookings SET scheduled_at=$1,provider_timezone=$2,updated_at=now() WHERE id=$3 AND status='accepted'",[r.proposed_scheduled_at,timezone,r.booking_id]);
