@@ -68,6 +68,7 @@ export class BirthKundliService {
         utcInstant: birth.utcInstant,
         latitude: birth.place.latitude,
         longitude: birth.place.longitude,
+        runtimeVersions: birth.runtimeVersions,
       }),
     };
   }
