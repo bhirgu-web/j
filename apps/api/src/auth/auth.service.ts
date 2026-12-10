@@ -131,16 +131,14 @@ export class AuthService {
     try {
       await client.query("BEGIN");
       transactionOpen=true;
-      const result=await client.query<{id:string;phone_e164:string;display_name:string;status:string;phone_verified_at:Date|null;roles:string[]}>(
-        `SELECT u.id,u.phone_e164,u.display_name,u.status,u.phone_verified_at,
-                COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
-         FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
-         WHERE u.id=$1 GROUP BY u.id FOR UPDATE OF u`,[userId]);
+      const result=await client.query<{id:string;phone_e164:string;display_name:string;status:string;phone_verified_at:Date|null}>(
+        "SELECT id,phone_e164,display_name,status,phone_verified_at FROM users WHERE id=$1 FOR UPDATE",[userId]);
       const user=result.rows[0];
+      const roleResult=await client.query<{code:string}>(
+        "SELECT r.code FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1",[userId]);
+      const roles=roleResult.rows.map(row=>row.code);
       const allowed=user?.status==="active"&&!!user.phone_verified_at&&(
-        audience==="customer"
-          ? user.roles.length===1&&user.roles[0]==="customer"
-          : user.roles.length===1&&user.roles[0]==="pandit"
+        audience==="customer" ? roles.length===1&&roles[0]==="customer" : roles.length===1&&roles[0]==="pandit"
       );
       if(!allowed)throw new UnauthorizedException(`${audience==="customer"?"Customer":"Pandit"} account is not active or has an incompatible role.`);
       const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
@@ -256,11 +254,10 @@ export class AuthService {
     const client=await this.database.getPool().connect();let transactionOpen=false;
     try {
       await client.query("BEGIN");transactionOpen=true;
-      const target=await client.query<{id:string;roles:string[]}>(
-        `SELECT u.id,COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
-         FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
-         WHERE u.id=$1 GROUP BY u.id FOR UPDATE OF u`,[targetId]);
-      const row=target.rows[0];
+      const target=await client.query<{id:string}>("SELECT id FROM users WHERE id=$1 FOR UPDATE",[targetId]);
+      const roleRows=await client.query<{code:string}>(
+        "SELECT r.code FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1",[targetId]);
+      const row=target.rows[0] ? {id:target.rows[0].id,roles:roleRows.rows.map(item=>item.code)} : undefined;
       if(!row||row.roles.length!==1||row.roles[0]!=="jyotishi")throw new BadRequestException("Jyotishi account not found.");
       await client.query("UPDATE users SET status=$1,updated_at=now() WHERE id=$2",[statusInput,targetId]);
       if(statusInput==="suspended")await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[targetId]);
