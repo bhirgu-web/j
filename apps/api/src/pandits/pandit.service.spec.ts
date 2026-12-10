@@ -554,3 +554,88 @@ test("scheduled acceptance fails closed when the complete duration no longer fit
   assert.ok(!statements.some(x=>x.sql.includes("SELECT id FROM bookings WHERE provider_type='pandit'")));
   assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
 });
+
+
+function makeRescheduleApprovalService(options:{
+  conflict?:boolean;availability?:boolean;duration?:number|null;timezone?:string;status?:string;
+}={}){
+  const statements:Array<{sql:string;params?:unknown[]}>=[];
+  const requestId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const bookingId="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const proposedAt=new Date("2030-03-10T06:30:00.000Z");
+  const client={
+    query:async(sql:string,params?:unknown[])=>{
+      statements.push({sql,params});
+      if(sql.includes("SELECT r.id,r.booking_id,r.status")){
+        return {rowCount:1,rows:[{
+          id:requestId,booking_id:bookingId,status:options.status??"pending",proposed_scheduled_at:proposedAt,
+          booking_number:"KPFJ-RESCHEDULE-1",customer_id:"customer-1",pandit_profile_id:"profile-1",
+          verification_status:"active",slot_duration_minutes:options.duration===undefined?60:options.duration,
+        }]};
+      }
+      if(sql.includes("SELECT DISTINCT timezone FROM pandit_availability_rules")){
+        return {rowCount:1,rows:[{timezone:options.timezone??"America/New_York"}]};
+      }
+      if(sql.includes("SELECT 1 FROM pandit_availability_rules")){
+        return {rowCount:options.availability===false?0:1,rows:options.availability===false?[]:[{}]};
+      }
+      if(sql.includes("SELECT id FROM bookings WHERE provider_type='pandit'")){
+        return {rowCount:options.conflict?1:0,rows:options.conflict?[{id:"other-booking"}]:[]};
+      }
+      if(sql.includes("UPDATE bookings SET scheduled_at")){
+        return {rowCount:1,rows:[]};
+      }
+      return {rowCount:1,rows:[]};
+    },
+    release:()=>undefined,
+  };
+  const service=new PanditService({getPool:()=>({connect:async()=>client})} as never);
+  return {service,statements,requestId,bookingId,proposedAt};
+}
+
+test("reschedule approval checks the complete elapsed slot in provider timezone and commits atomically",async()=>{
+  const {service,statements,requestId,bookingId,proposedAt}=makeRescheduleApprovalService();
+  const result=await service.respondToRescheduleRequest("pandit-user-1",requestId,{decision:"accept"});
+  assert.equal(result.status,"accepted");
+  const profileLock=statements.findIndex(x=>x.sql==="SELECT id FROM pandit_profiles WHERE id=$1 FOR UPDATE");
+  const availability=statements.find(x=>x.sql.includes("SELECT 1 FROM pandit_availability_rules"));
+  assert.ok(profileLock>=0);
+  assert.ok(availability);
+  assert.match(availability!.sql,/\$2::timestamptz \+ \(\$3::int \* interval '1 minute'\)/);
+  assert.match(availability!.sql,/AT TIME ZONE \$4/);
+  assert.deepEqual(availability!.params,["profile-1",proposedAt,60,"America/New_York"]);
+  const conflict=statements.find(x=>x.sql.includes("SELECT id FROM bookings WHERE provider_type='pandit'"));
+  assert.ok(conflict);
+  assert.match(conflict!.sql,/scheduled_at < \$2::timestamptz \+ \(\$4::int \* interval '1 minute'\)/);
+  assert.match(conflict!.sql,/scheduled_at \+ \(slot_duration_minutes \* interval '1 minute'\) > \$2::timestamptz/);
+  const move=statements.find(x=>x.sql.includes("UPDATE bookings SET scheduled_at"));
+  assert.deepEqual(move?.params,[proposedAt,"America/New_York",bookingId]);
+  assert.ok(statements.some(x=>x.sql.includes("UPDATE consultation_reschedule_requests SET status=$1")));
+  assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+
+test("reschedule approval rejects a partial interval overlap without moving booking",async()=>{
+  const {service,statements,requestId}=makeRescheduleApprovalService({conflict:true});
+  await assert.rejects(
+    service.respondToRescheduleRequest("pandit-user-1",requestId,{decision:"accept"}),
+    /overlaps another reserved provider slot/,
+  );
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET scheduled_at")));
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE consultation_reschedule_requests SET status=$1")));
+  assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
+});
+
+test("reschedule approval fails closed for unknown legacy duration or unavailable full slot",async()=>{
+  const legacy=makeRescheduleApprovalService({duration:null});
+  await assert.rejects(
+    legacy.service.respondToRescheduleRequest("pandit-user-1",legacy.requestId,{decision:"accept"}),
+    /no valid duration snapshot/,
+  );
+  assert.ok(!legacy.statements.some(x=>x.sql.includes("UPDATE bookings SET scheduled_at")));
+  const unavailable=makeRescheduleApprovalService({availability:false});
+  await assert.rejects(
+    unavailable.service.respondToRescheduleRequest("pandit-user-1",unavailable.requestId,{decision:"accept"}),
+    /complete consultation duration does not fit/,
+  );
+  assert.ok(!unavailable.statements.some(x=>x.sql.includes("UPDATE bookings SET scheduled_at")));
+});
