@@ -4,6 +4,7 @@ export interface ResolvedBirthTime {
   timeZone: string;
   utcInstant: string;
   utcOffsetSeconds: number;
+  runtimeVersions: { node: string | null; icu: string | null; timeZoneDatabase: string | null };
 }
 
 type LocalParts = { year:number; month:number; day:number; hour:number; minute:number; second:number };
@@ -74,6 +75,11 @@ export function resolveBirthTimeToUtc(localDate:string,localTime:string,timeZone
     localTime:localTime.length===5?localTime+":00":localTime,
     timeZone:timeZone.trim(),
     utcInstant:new Date(candidate.epochMs).toISOString(),
-    utcOffsetSeconds:candidate.offsetSeconds
+    utcOffsetSeconds:candidate.offsetSeconds,
+    runtimeVersions: {
+      node: process.versions.node ?? null,
+      icu: process.versions.icu ?? null,
+      timeZoneDatabase: process.versions.tz ?? null,
+    },
   };
 }
