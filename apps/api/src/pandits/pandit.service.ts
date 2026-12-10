@@ -296,6 +296,12 @@ async listMyConsultationBookings(userId:string){
    const next=decision==="accept"?"accepted":"cancelled";
    await client.query("UPDATE bookings SET status=$1,updated_at=now() WHERE id=$2",[next,bookingId]);
    await client.query(
+    `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
+     VALUES($1,$2,$3,$4::jsonb)
+     ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
+    [bookingId,booking.customer_id,decision==="accept"?"booking_accepted":"booking_declined",
+      JSON.stringify({bookingNumber:booking.booking_number,reason:reason||null})]);
+   await client.query(
     "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'booking',$3,$4)",
     [userId,decision==="accept"?"consultation.booking_accepted":"consultation.booking_declined",bookingId,JSON.stringify({bookingNumber:booking.booking_number,customerId:booking.customer_id,reason:reason||null})]);
    await client.query("COMMIT");
