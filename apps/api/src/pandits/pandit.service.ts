@@ -341,4 +341,47 @@ async listMyConsultationBookings(userId:string){
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
 
+ async respondToRescheduleRequest(userId:string,requestId:string,input:{decision?:unknown;reason?:unknown}){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))throw new BadRequestException("Invalid reschedule request ID.");
+  const decision=typeof input.decision==="string"?input.decision:"";
+  if(!["accept","decline"].includes(decision))throw new BadRequestException("Choose accept or decline.");
+  const reason=textValue(input.reason,500);
+  const client=await this.db.getPool().connect();
+  try{
+   await client.query("BEGIN");
+   const found=await client.query<{id:string;booking_id:string;status:string;proposed_scheduled_at:Date;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string}>(
+    `SELECT r.id,r.booking_id,r.status,r.proposed_scheduled_at,b.booking_number,b.customer_id,b.pandit_profile_id,p.verification_status
+     FROM consultation_reschedule_requests r JOIN bookings b ON b.id=r.booking_id
+     JOIN pandit_profiles p ON p.id=b.pandit_profile_id
+     WHERE r.id=$1 AND p.user_id=$2 AND b.provider_type='pandit' FOR UPDATE OF r,b,p`,[requestId,userId]);
+   const r=found.rows[0];
+   if(!r)throw new NotFoundException("Reschedule request not found.");
+   if(r.verification_status!=="active")throw new ForbiddenException("Only an active Pandit can respond to reschedule requests.");
+   if(r.status!=="pending")throw new BadRequestException("This reschedule request has already been processed.");
+   const session=await client.query("SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[r.booking_id]);
+   if(session.rowCount)throw new ConflictException("The consultation has already started and cannot be rescheduled.");
+   if(decision==="accept"){
+    const available=await client.query(
+     `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true
+      AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE 'Asia/Kolkata')::int
+      AND start_time <= ($2::timestamptz AT TIME ZONE 'Asia/Kolkata')::time
+      AND end_time > ($2::timestamptz AT TIME ZONE 'Asia/Kolkata')::time LIMIT 1`,[r.pandit_profile_id,r.proposed_scheduled_at]);
+    if(!available.rowCount)throw new ConflictException("The proposed time is no longer inside the Pandit's published availability.");
+    const conflict=await client.query(
+     `SELECT id FROM bookings WHERE provider_type='pandit' AND pandit_profile_id=$1 AND scheduled_at=$2
+      AND status IN ('accepted','scheduled','in_progress') AND id<>$3 LIMIT 1 FOR UPDATE`,[r.pandit_profile_id,r.proposed_scheduled_at,r.booking_id]);
+    if(conflict.rowCount)throw new ConflictException("The proposed start time has been taken by another consultation.");
+    await client.query("UPDATE bookings SET scheduled_at=$1,updated_at=now() WHERE id=$2 AND status='accepted'",[r.proposed_scheduled_at,r.booking_id]);
+   }
+   await client.query("UPDATE consultation_reschedule_requests SET status=$1,responded_by_user_id=$2,response_reason=$3,responded_at=now() WHERE id=$4",[decision==="accept"?"accepted":"declined",userId,reason||null,requestId]);
+   await client.query(
+    `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
+     VALUES($1,$2,$3,$4::jsonb) ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
+    [r.booking_id,r.customer_id,decision==="accept"?"reschedule_accepted":"reschedule_declined",JSON.stringify({requestId,bookingNumber:r.booking_number,proposedScheduledAt:r.proposed_scheduled_at,reason:reason||null})]);
+   await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'booking',$3,$4)",[userId,"consultation.reschedule_"+(decision==="accept"?"accepted":"declined"),r.booking_id,JSON.stringify({requestId,customerId:r.customer_id,reason:reason||null})]);
+   await client.query("COMMIT");
+   return {success:true,requestId,status:decision==="accept"?"accepted":"declined",bookingId:r.booking_id};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ }
+
 }
