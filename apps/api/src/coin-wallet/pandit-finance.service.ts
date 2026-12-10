@@ -9,7 +9,7 @@ type FinanceActor = { id: string };
 export class PanditFinanceService {
   constructor(private readonly db: DatabaseService) {}
 
-  async listAdminSettlements(status?: string) {
+  async listAdminSettlements(actor: FinanceActor, status?: string) {
     const allowed = new Set(["draft", "pending_review", "approved", "paid", "rejected", "reversed"]);
     if (status && !allowed.has(status)) throw new BadRequestException("Invalid settlement status.");
     const result = await this.db.query(
@@ -24,10 +24,11 @@ export class PanditFinanceService {
          JOIN pandit_profiles p ON p.id=b.pandit_profile_id
         WHERE ($1::text IS NULL OR b.status=$1)
         ORDER BY b.created_at DESC LIMIT 250`, [status ?? null]);
+    await this.db.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'admin.pandit_settlements_viewed','pandit_settlement_batch',NULL,$2::jsonb)",[actor.id,JSON.stringify({status:status??null,rowCount:result.rows.length})]);
     return { items: result.rows };
   }
 
-  async listAdminEarnings(status?: string) {
+  async listAdminEarnings(actor: FinanceActor, status?: string) {
     const allowed = new Set(["policy_pending", "eligible", "held", "settled", "reversed"]);
     if (status && !allowed.has(status)) throw new BadRequestException("Invalid earning status.");
     const result = await this.db.query(
@@ -40,10 +41,11 @@ export class PanditFinanceService {
          JOIN pandit_profiles p ON p.id = e.pandit_profile_id
         WHERE ($1::text IS NULL OR e.status = $1)
         ORDER BY e.created_at DESC LIMIT 250`, [status ?? null]);
+    await this.db.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'admin.pandit_earnings_viewed','pandit_earning_entry',NULL,$2::jsonb)",[actor.id,JSON.stringify({status:status??null,rowCount:result.rows.length})]);
     return { items: result.rows };
   }
 
-  async getAdminEarningDetail(earningEntryId: string) {
+  async getAdminEarningDetail(actor: FinanceActor, earningEntryId: string) {
     if (!UUID.test(earningEntryId)) throw new BadRequestException("Invalid earning entry ID.");
     const source = await this.db.query(
       `SELECT e.id, e.pandit_profile_id AS "panditProfileId", p.public_name AS "panditName",
@@ -64,6 +66,7 @@ export class PanditFinanceService {
     );
     const entry = source.rows[0];
     if (!entry) throw new NotFoundException("Earning entry not found.");
+    await this.db.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'admin.pandit_earning_detail_viewed','pandit_earning_entry',$2,'{}'::jsonb)",[actor.id,earningEntryId]);
 
     const [debits, events] = await Promise.all([
       this.db.query(
