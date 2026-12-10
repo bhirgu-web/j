@@ -21,7 +21,7 @@ function fixture(rate:{pricing_method:"per_minute"|"fixed_duration";price_paise:
       }
       if(sql.includes("INSERT INTO bookings"))return {rows:[{
         id:bookingId,booking_number:"KPFJ-20261207-ABCDEF1234",status:"requested",
-        service_id:serviceId,pandit_profile_id:panditId,consultation_mode:"video",
+        service_id:serviceId,provider_type:"pandit",pandit_profile_id:panditId,consultation_mode:"video",
         scheduled_at:null,created_at:new Date()
       }],rowCount:1};
       return {rows:[],rowCount:1};
@@ -38,6 +38,7 @@ test("creates an INR per-minute booking with an immutable INR price snapshot",as
   const {service,statements}=fixture();
   const result=await service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video"});
   assert.equal(result.status,"requested");
+  assert.equal(result.providerType,"pandit");
   assert.equal(result.currency,"INR");
   assert.equal(result.rateSnapshot.pricePaise,1250);
   assert.equal(result.rateSnapshot.priceRupees,12.5);
