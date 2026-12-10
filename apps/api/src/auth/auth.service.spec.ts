@@ -1,8 +1,9 @@
 import { strict as assert } from "node:assert";
+import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { UnauthorizedException } from "@nestjs/common";
 import { AuthService } from "./auth.service";
-import { hashPassword } from "./password";
+import { hashPassword, hashSessionToken } from "./password";
 
 test("login throttling serializes username attempts and commits each failure atomically", async () => {
   process.env.AUTH_TOKEN_SECRET = "ci-only-auth-token-secret-32-characters-minimum";
@@ -183,5 +184,62 @@ test("Pandit OTP session issuance rejects a suspended Pandit profile", async () 
   assert.equal(calls.some(sql=>sql.startsWith("INSERT INTO auth_sessions")),false);
   assert.equal(calls.includes("ROLLBACK"),true);
   assert.equal(calls.includes("COMMIT"),false);
+});
+
+function makeTestSessionToken(sub="user-1",aud="customer") {
+  const secret="ci-only-auth-token-secret-32-characters-minimum";
+  process.env.AUTH_TOKEN_SECRET=secret;
+  const body=Buffer.from(JSON.stringify({sub,aud,exp:Date.now()+60_000})).toString("base64url");
+  const signature=createHmac("sha256",secret).update(body).digest("base64url");
+  return `${body}.${signature}`;
+}
+
+test("session authentication locks user before session and atomically updates last-used", async () => {
+  const token=makeTestSessionToken();
+  const calls:string[]=[];
+  const client={
+    query:async(sql:string,params?:unknown[])=>{
+      const normalized=sql.trim().replace(/\\s+/g," ");
+      calls.push(normalized);
+      if(normalized.startsWith("SELECT id,username"))return {rows:[{id:"user-1",username:"customer",display_name:"Customer",phone_e164:"+919876543210",must_change_password:false}],rowCount:1};
+      if(normalized.startsWith("SELECT id FROM auth_sessions")) {
+        assert.deepEqual(params,["user-1",hashSessionToken(token)]);
+        return {rows:[{id:"session-1"}],rowCount:1};
+      }
+      if(normalized.startsWith("SELECT r.code"))return {rows:[{code:"customer"}],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release:()=>calls.push("RELEASE"),
+  };
+  const auth=new AuthService({getPool:()=>({connect:async()=>client})} as never);
+  const user=await auth.authenticate(token);
+  assert.equal(user.id,"user-1");
+  assert.deepEqual(user.roles,["customer"]);
+  assert.equal(user.session_audience,"customer");
+  const userLock=calls.findIndex(sql=>sql.includes("FOR SHARE"));
+  const sessionLock=calls.findIndex(sql=>sql.includes("FROM auth_sessions")&&sql.includes("FOR UPDATE"));
+  const touch=calls.findIndex(sql=>sql.startsWith("UPDATE auth_sessions SET last_used_at"));
+  const commit=calls.indexOf("COMMIT");
+  assert.ok(userLock>0&&sessionLock>userLock&&touch>sessionLock&&commit>touch);
+});
+
+test("session authentication rejects a concurrently revoked or expired session", async () => {
+  const token=makeTestSessionToken();
+  const calls:string[]=[];
+  const client={
+    query:async(sql:string)=>{
+      const normalized=sql.trim().replace(/\\s+/g," ");
+      calls.push(normalized);
+      if(normalized.startsWith("SELECT id,username"))return {rows:[{id:"user-1",username:"customer",display_name:"Customer",phone_e164:null,must_change_password:false}],rowCount:1};
+      if(normalized.startsWith("SELECT id FROM auth_sessions"))return {rows:[],rowCount:0};
+      return {rows:[],rowCount:0};
+    },
+    release:()=>calls.push("RELEASE"),
+  };
+  const auth=new AuthService({getPool:()=>({connect:async()=>client})} as never);
+  await assert.rejects(()=>auth.authenticate(token),UnauthorizedException);
+  assert.equal(calls.includes("COMMIT"),false);
+  assert.equal(calls.includes("ROLLBACK"),true);
+  assert.equal(calls.some(sql=>sql.startsWith("UPDATE auth_sessions SET last_used_at")),false);
 });
 
