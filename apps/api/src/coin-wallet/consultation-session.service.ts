@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
+import { resolveBookingProvider } from "./booking-provider-identity.service";
 
 type Actor={kind:"customer"|"pandit";userId:string};
 @Injectable()
@@ -18,22 +19,38 @@ export class ConsultationSessionService {
     try{
       await client.query("BEGIN");
       const found=await client.query<{
-        id:string;customer_id:string;pandit_profile_id:string;pandit_user_id:string;
-        pandit_status:string;status:string;consultation_mode:string|null;
-        inr_rate_snapshot:Record<string,unknown>|null;
+        id:string;customer_id:string;provider_type:"pandit"|"jyotishi"|null;
+        pandit_profile_id:string|null;pandit_user_id:string|null;pandit_status:string|null;
+        jyotishi_profile_id:string|null;jyotishi_user_id:string|null;jyotishi_status:string|null;
+        status:string;consultation_mode:string|null;inr_rate_snapshot:Record<string,unknown>|null;
       }>(
-        `SELECT b.id,b.customer_id,b.pandit_profile_id,p.user_id AS pandit_user_id,
-          p.verification_status AS pandit_status,b.status,b.consultation_mode,b.inr_rate_snapshot
-         FROM bookings b JOIN pandit_profiles p ON p.id=b.pandit_profile_id
-         WHERE b.id=$1 FOR UPDATE OF b,p`,[bookingId]);
+        `SELECT b.id,b.customer_id,b.provider_type,b.pandit_profile_id,
+          pp.user_id AS pandit_user_id,pp.verification_status AS pandit_status,
+          b.jyotishi_profile_id,jp.user_id AS jyotishi_user_id,jp.verification_status AS jyotishi_status,
+          b.status,b.consultation_mode,b.inr_rate_snapshot
+         FROM bookings b
+         LEFT JOIN pandit_profiles pp ON pp.id=b.pandit_profile_id
+         LEFT JOIN jyotishi_profiles jp ON jp.id=b.jyotishi_profile_id
+         WHERE b.id=$1 FOR UPDATE OF b`,[bookingId]);
       const booking=found.rows[0];
       if(!booking)throw new NotFoundException("Consultation booking not found.");
       if(actor.kind==="customer"&&booking.customer_id!==actor.userId)
         throw new ForbiddenException("This consultation does not belong to your account.");
-      if(actor.kind==="pandit"&&booking.pandit_user_id!==actor.userId)
+      const provider=resolveBookingProvider({
+        booking_id:booking.id,provider_type:booking.provider_type,
+        pandit_profile_id:booking.pandit_profile_id,pandit_user_id:booking.pandit_user_id,
+        pandit_status:booking.pandit_status,jyotishi_profile_id:booking.jyotishi_profile_id,
+        jyotishi_user_id:booking.jyotishi_user_id,jyotishi_status:booking.jyotishi_status,
+      });
+      if(!provider)throw new ConflictException("A consultation session requires an explicitly assigned professional.");
+      if(provider.providerType!=="pandit")
+        throw new ConflictException("Jyotishi session billing and transport are not enabled; this booking cannot start yet.");
+      if(actor.kind==="pandit"&&provider.userId!==actor.userId)
         throw new ForbiddenException("This consultation is not assigned to your Pandit account.");
-      if(booking.pandit_status!=="active")
+      if(provider.status!=="active")
         throw new ForbiddenException("Consultation cannot start because the assigned Pandit is not active.");
+      if(!booking.pandit_profile_id)
+        throw new ConflictException("Pandit booking is missing its professional profile reference.");
       if(booking.status!=="accepted")
         throw new ConflictException("Only an accepted consultation booking can be started.");
       if(!booking.consultation_mode)
