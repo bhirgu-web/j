@@ -110,7 +110,6 @@ test("ConsultationBookingService.create serializes two overlapping scheduled req
   assert.ok(pool);
   const suffix=randomUUID(),customerA=randomUUID(),customerB=randomUUID(),panditUser=randomUUID();
   const profileId=randomUUID(),categoryId=randomUUID(),serviceId=randomUUID();
-  const bookingNumbers:string[]=[];
   const scheduledAt=new Date(Date.now()+14*86400000);
   scheduledAt.setUTCMinutes(0,0,0);
   const db=new DatabaseService();
@@ -151,7 +150,6 @@ test("ConsultationBookingService.create serializes two overlapping scheduled req
     assert.equal(fulfilled.length,1,"exactly one actual service request must commit");
     assert.equal(rejected.length,1,"the competing actual service request must be rejected");
     assert.match(String(rejected[0].reason?.message??rejected[0].reason),/overlaps another reserved provider slot/);
-    bookingNumbers.push(fulfilled[0].value.bookingNumber);
     const stored=await pool.query(
       "SELECT count(*)::int AS count FROM bookings WHERE provider_type='pandit' AND pandit_profile_id=$1 AND scheduled_at=$2",
       [profileId,scheduledAt],
@@ -159,6 +157,7 @@ test("ConsultationBookingService.create serializes two overlapping scheduled req
     assert.equal(stored.rows[0].count,1,"database must contain exactly one reservation at the contested time");
   }finally{
     await db.onModuleDestroy();
+    await pool.query("DELETE FROM consultation_booking_notifications WHERE booking_id IN (SELECT id FROM bookings WHERE pandit_profile_id=$1)",[profileId]);
     await pool.query("DELETE FROM bookings WHERE pandit_profile_id=$1",[profileId]);
     await pool.query("DELETE FROM pandit_availability_rules WHERE pandit_profile_id=$1",[profileId]);
     await pool.query("DELETE FROM pandit_services WHERE pandit_profile_id=$1",[profileId]);
