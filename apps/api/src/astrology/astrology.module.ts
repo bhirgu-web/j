@@ -10,6 +10,7 @@ import { BirthLocationAdminService } from "./birth-location-admin.service";
 import {
   AdminEphemerisResearchController,
   PanditEphemerisResearchController,
+  JyotishiEphemerisResearchController,
   SuperAdminEphemerisResearchController,
 } from "./ephemeris-research.controller";
 import { EphemerisResearchService } from "./ephemeris-research.service";
@@ -21,6 +22,7 @@ import { EphemerisResearchService } from "./ephemeris-research.service";
     CustomerKundliController,
     BirthLocationAdminController,
     PanditEphemerisResearchController,
+    JyotishiEphemerisResearchController,
     AdminEphemerisResearchController,
     SuperAdminEphemerisResearchController,
   ],
