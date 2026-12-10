@@ -50,7 +50,7 @@ export class AdminPanditsController {
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  updateExternalDocumentRequest(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Param("requestId") requestId:string,@Body() body:{status?:unknown;reviewNote?:unknown}){return this.pandits.updateExternalDocumentRequest(req.adminUser.id,id,requestId,body);}
  @Get(":id/documents/:documentId/download")
- @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
+ @SetMetadata(ADMIN_PERMISSION_KEY,"pandit_documents:read")
  async downloadDocument(@Req() req:{adminUser:{id:string}},@Param("id") id:string,@Param("documentId") documentId:string){
   const file=await this.documents.getAdminDocumentDownload(req.adminUser.id,id,documentId);
   const fallback=file.filename.replace(/[^\x20-\x7e]/g,"_").replace(/["\\]/g,"_");
