@@ -18,6 +18,7 @@ export class PanditController {
  }
  @Get("bookings") getBookings(@Req() req:{panditUser:{id:string}}){return this.pandits.listMyConsultationBookings(req.panditUser.id);}
  @Post("bookings/:bookingId/respond") respondToBooking(@Req() req:{panditUser:{id:string}},@Param("bookingId") bookingId:string,@Body() body:{decision?:unknown;reason?:unknown}){return this.pandits.respondToConsultationBooking(req.panditUser.id,bookingId,body);}
+ @Post("bookings/:bookingId/cancel") cancelBooking(@Req() req:{panditUser:{id:string}},@Param("bookingId") bookingId:string,@Body() body:{reason?:unknown}){return this.pandits.cancelAcceptedConsultationBooking(req.panditUser.id,bookingId,body);}
  @Get("availability") getAvailability(@Req() req:{panditUser:{id:string}}){return this.pandits.getMyAvailability(req.panditUser.id);}
  @Put("availability") saveAvailability(@Req() req:{panditUser:{id:string}},@Body() body:{items?:unknown}){return this.pandits.replaceMyAvailability(req.panditUser.id,body.items);}
 }
