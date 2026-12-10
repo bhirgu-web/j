@@ -69,9 +69,21 @@ test("PostgreSQL permits only one of two concurrent overlapping scheduled bookin
 
     const first=reserveSlot(c1,profileId,customerA,serviceId,scheduledAt,bookingNumbers[0],{entered:firstEntered,continue:allowFirstCommit});
     await firstEntered.promise;
+    const secondBackend=await c2.query<{pid:number}>("SELECT pg_backend_pid() AS pid");
     const second=reserveSlot(c2,profileId,customerB,serviceId,scheduledAt,bookingNumbers[1]);
-    // The second transaction must wait on the same Pandit row lock.
-    await new Promise<void>(resolve=>setTimeout(resolve,100));
+    // Confirm PostgreSQL reports the second transaction waiting on a lock;
+    // a fixed sleep alone could pass even if the second transaction never started.
+    const deadline=Date.now()+5000;
+    let isWaiting=false;
+    while(Date.now()<deadline){
+      const activity=await pool.query<{wait_event_type:string|null}>(
+        "SELECT wait_event_type FROM pg_stat_activity WHERE pid=$1",
+        [secondBackend.rows[0].pid],
+      );
+      if(activity.rows[0]?.wait_event_type==="Lock"){isWaiting=true;break;}
+      await new Promise<void>(resolve=>setTimeout(resolve,10));
+    }
+    assert.equal(isWaiting,true,"the second PostgreSQL backend must be observed waiting for the provider row lock");
     allowFirstCommit.release();
     const outcomes=await Promise.allSettled([first,second]);
     assert.equal(outcomes.filter(x=>x.status==="fulfilled").length,1,"only one overlapping reservation may commit");
