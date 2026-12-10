@@ -19,3 +19,10 @@ ALTER TABLE consultation_booking_notifications
 ALTER TABLE consultation_booking_notifications
  ADD CONSTRAINT consultation_booking_notifications_event_type_check
  CHECK(event_type IN ('booking_requested','booking_accepted','booking_declined','booking_cancelled','booking_cancelled_by_pandit','reschedule_requested','reschedule_accepted','reschedule_declined'));
+
+-- Reschedule notifications may repeat for the same booking; make each request idempotent
+-- by requestId while preserving de-duplication for legacy events without requestId.
+ALTER TABLE consultation_booking_notifications
+ DROP CONSTRAINT IF EXISTS consultation_booking_notifications_booking_id_recipient_user_id_event_type_key;
+CREATE UNIQUE INDEX consultation_booking_notifications_event_dedupe_idx
+ ON consultation_booking_notifications(booking_id,recipient_user_id,event_type,COALESCE(payload->>'requestId',''));
