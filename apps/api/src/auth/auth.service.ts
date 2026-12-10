@@ -125,36 +125,38 @@ export class AuthService {
     await this.database.query("UPDATE auth_sessions SET last_used_at=now() WHERE token_hash=$1",[hashSessionToken(token)]);
     return {...user,session_audience:payload.aud};
   }
-  async issueCustomerSession(userId:string) {
-    const result=await this.database.query<{id:string;phone_e164:string;display_name:string;roles:string[]}>(
-      `SELECT u.id,u.phone_e164,u.display_name,
-              COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
-       FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
-       WHERE u.id=$1 AND u.status='active' AND u.phone_verified_at IS NOT NULL
-       GROUP BY u.id`,[userId]);
-    const user=result.rows[0];
-    if(!user||!user.roles.includes("customer"))throw new UnauthorizedException("Customer account is not active.");
-    const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
-    const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:"customer"});
-    await this.database.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
-    await this.database.query("UPDATE users SET last_login_at=now() WHERE id=$1",[user.id]);
-    return {accessToken,expiresAt:expiresAt.toISOString(),user:{id:user.id,phoneNumber:user.phone_e164,displayName:user.display_name}};
+  private async issuePhoneSession(userId:string,audience:"customer"|"pandit") {
+    const client=await this.database.getPool().connect();
+    let transactionOpen=false;
+    try {
+      await client.query("BEGIN");
+      transactionOpen=true;
+      const result=await client.query<{id:string;phone_e164:string;display_name:string;status:string;phone_verified_at:Date|null;roles:string[]}>(
+        `SELECT u.id,u.phone_e164,u.display_name,u.status,u.phone_verified_at,
+                COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
+         FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
+         WHERE u.id=$1 GROUP BY u.id FOR UPDATE OF u`,[userId]);
+      const user=result.rows[0];
+      const allowed=user?.status==="active"&&!!user.phone_verified_at&&(
+        audience==="customer"
+          ? user.roles.length===1&&user.roles[0]==="customer"
+          : user.roles.length===1&&user.roles[0]==="pandit"
+      );
+      if(!allowed)throw new UnauthorizedException(`${audience==="customer"?"Customer":"Pandit"} account is not active or has an incompatible role.`);
+      const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
+      const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:audience});
+      await client.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
+      await client.query("UPDATE users SET last_login_at=now() WHERE id=$1",[user.id]);
+      await client.query("COMMIT");
+      transactionOpen=false;
+      return {accessToken,expiresAt:expiresAt.toISOString(),user:{id:user.id,phoneNumber:user.phone_e164,displayName:user.display_name}};
+    } catch(error) {
+      if(transactionOpen)await client.query("ROLLBACK").catch(()=>undefined);
+      throw error;
+    } finally { client.release(); }
   }
-  async issuePanditSession(userId:string) {
-    const result=await this.database.query<{id:string;phone_e164:string;display_name:string;roles:string[]}>(
-      `SELECT u.id,u.phone_e164,u.display_name,
-              COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
-       FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
-       WHERE u.id=$1 AND u.status='active' AND u.phone_verified_at IS NOT NULL
-       GROUP BY u.id`,[userId]);
-    const user=result.rows[0];
-    if(!user||user.roles.length!==1||user.roles[0]!=="pandit")throw new UnauthorizedException("Pandit account is not active or has an incompatible role.");
-    const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
-    const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:"pandit"});
-    await this.database.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
-    await this.database.query("UPDATE users SET last_login_at=now() WHERE id=$1",[userId]);
-    return {accessToken,expiresAt:expiresAt.toISOString(),user:{id:user.id,phoneNumber:user.phone_e164,displayName:user.display_name}};
-  }
+  async issueCustomerSession(userId:string) { return this.issuePhoneSession(userId,"customer"); }
+  async issuePanditSession(userId:string) { return this.issuePhoneSession(userId,"pandit"); }
   async logout(token:string) {
     await this.database.query("DELETE FROM auth_sessions WHERE token_hash=$1",[hashSessionToken(token)]);
     return {success:true};
@@ -251,31 +253,44 @@ export class AuthService {
   async setJyotishiStatus(actorId:string,targetId:string,statusInput:unknown) {
     if(!["active","suspended"].includes(String(statusInput)))throw new BadRequestException("Status must be active or suspended.");
     if(actorId===targetId)throw new BadRequestException("You cannot suspend your own account.");
-    const target=await this.database.query<{id:string;roles:string[]}>(
-      `SELECT u.id,COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
-       FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
-       WHERE u.id=$1 GROUP BY u.id`,[targetId]);
-    const row=target.rows[0];
-    if(!row||row.roles.length!==1||row.roles[0]!=="jyotishi")throw new BadRequestException("Jyotishi account not found.");
-    await this.database.query("UPDATE users SET status=$1,updated_at=now() WHERE id=$2",[statusInput,targetId]);
-    if(statusInput==="suspended")await this.database.query("DELETE FROM auth_sessions WHERE user_id=$1",[targetId]);
-    await this.database.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'jyotishi.account_status_changed','user',$2,$3)",
-      [actorId,targetId,JSON.stringify({status:statusInput})]);
-    return {success:true};
+    const client=await this.database.getPool().connect();let transactionOpen=false;
+    try {
+      await client.query("BEGIN");transactionOpen=true;
+      const target=await client.query<{id:string;roles:string[]}>(
+        `SELECT u.id,COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
+         FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
+         WHERE u.id=$1 GROUP BY u.id FOR UPDATE OF u`,[targetId]);
+      const row=target.rows[0];
+      if(!row||row.roles.length!==1||row.roles[0]!=="jyotishi")throw new BadRequestException("Jyotishi account not found.");
+      await client.query("UPDATE users SET status=$1,updated_at=now() WHERE id=$2",[statusInput,targetId]);
+      if(statusInput==="suspended")await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[targetId]);
+      await client.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'jyotishi.account_status_changed','user',$2,$3)",
+        [actorId,targetId,JSON.stringify({status:statusInput})]);
+      await client.query("COMMIT");transactionOpen=false;
+      return {success:true};
+    } catch(error) { if(transactionOpen)await client.query("ROLLBACK").catch(()=>undefined);throw error; }
+    finally { client.release(); }
   }
   async setAdministratorStatus(actorId:string,targetId:string,statusInput:unknown) {
     if(!["active","suspended"].includes(String(statusInput)))throw new BadRequestException("Status must be active or suspended.");
     if(actorId===targetId)throw new BadRequestException("You cannot suspend your own account.");
-    const target=await this.database.query<{id:string;roles:string[]}>(
-      `SELECT u.id,COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
-       FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
-       WHERE u.id=$1 GROUP BY u.id`,[targetId]);
-    const row=target.rows[0];
-    if(!row||!row.roles.some(r=>["admin","support","finance","reviewer","super_admin"].includes(r)))throw new BadRequestException("Administrator account not found.");
-    if(row.roles.includes("super_admin"))throw new ForbiddenException("Super Admin accounts require a separate protected recovery procedure.");
-    await this.database.query("UPDATE users SET status=$1,updated_at=now() WHERE id=$2",[statusInput,targetId]);
-    if(statusInput==="suspended")await this.database.query("DELETE FROM auth_sessions WHERE user_id=$1",[targetId]);
-    await this.database.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'admin.user_status_changed','user',$2,$3)",[actorId,targetId,JSON.stringify({status:statusInput})]);
-    return {success:true};
+    const client=await this.database.getPool().connect();let transactionOpen=false;
+    try {
+      await client.query("BEGIN");transactionOpen=true;
+      const target=await client.query<{id:string;roles:string[]}>(
+        `SELECT u.id,COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
+         FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
+         WHERE u.id=$1 GROUP BY u.id FOR UPDATE OF u`,[targetId]);
+      const row=target.rows[0];
+      if(!row||!row.roles.some(r=>["admin","support","finance","reviewer","super_admin"].includes(r)))throw new BadRequestException("Administrator account not found.");
+      if(row.roles.includes("super_admin"))throw new ForbiddenException("Super Admin accounts require a separate protected recovery procedure.");
+      await client.query("UPDATE users SET status=$1,updated_at=now() WHERE id=$2",[statusInput,targetId]);
+      if(statusInput==="suspended")await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[targetId]);
+      await client.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'admin.user_status_changed','user',$2,$3)",
+        [actorId,targetId,JSON.stringify({status:statusInput})]);
+      await client.query("COMMIT");transactionOpen=false;
+      return {success:true};
+    } catch(error) { if(transactionOpen)await client.query("ROLLBACK").catch(()=>undefined);throw error; }
+    finally { client.release(); }
   }
 }
