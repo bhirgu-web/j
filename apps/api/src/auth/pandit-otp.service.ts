@@ -38,10 +38,10 @@ export class PanditOtpService {
   async requestOtp(phoneInput:unknown,ip:string){
     const phone=this.normalizePhone(phoneInput),ipValue=ip||"unknown";
     const phoneKey=this.hash(`phone:${phone}`),ipKey=this.hash(`ip:${ipValue}`);
-    const client=await this.db.getPool().connect();let challengeId:string|undefined,locked=false;
+    const client=await this.db.getPool().connect();let challengeId:string|undefined,locked=false,transactionOpen=false;
     try{
       await client.query("SELECT pg_advisory_lock(hashtext($1))",[`pandit-otp:${phone}`]);locked=true;
-      await client.query("BEGIN");
+      await client.query("BEGIN");transactionOpen=true;transactionOpen=true;
       const latest=await client.query<{resend_after:Date}>("SELECT resend_after FROM pandit_otp_challenges WHERE phone_e164=$1 ORDER BY created_at DESC LIMIT 1",[phone]);
       if(latest.rows[0]&&new Date(latest.rows[0].resend_after).getTime()>Date.now())throw new BadRequestException("Please wait before requesting another OTP.");
       for(const [key,limit] of [[phoneKey,PHONE_LIMIT],[ipKey,IP_LIMIT]] as const){
@@ -53,11 +53,11 @@ export class PanditOtpService {
       const otp=String(randomInt(100000,1000000));
       const inserted=await client.query<{id:string}>(`INSERT INTO pandit_otp_challenges(phone_e164,otp_hash,expires_at,resend_after,request_ip_hash)
         VALUES($1,$2,now()+interval '5 minutes',now()+interval '60 seconds',$3) RETURNING id`,[phone,this.hash(`${phone}:${otp}`),this.hash(ipValue)]);
-      challengeId=inserted.rows[0].id;await client.query("COMMIT");
+      challengeId=inserted.rows[0].id;await client.query("COMMIT");transactionOpen=false;
       await this.send(phone,otp);
       return {success:true,message:"If this number can receive SMS, an OTP has been sent.",expiresInSeconds:300,resendAfterSeconds:60};
     }catch(error){
-      await client.query("ROLLBACK").catch(()=>undefined);
+      if(transactionOpen)await client.query("ROLLBACK").catch(()=>undefined);
       if(challengeId)await this.db.query("DELETE FROM pandit_otp_challenges WHERE id=$1 AND consumed_at IS NULL",[challengeId]).catch(()=>undefined);
       throw error;
     }finally{
@@ -68,7 +68,7 @@ export class PanditOtpService {
   async verifyOtp(phoneInput:unknown,otpInput:unknown){
     const phone=this.normalizePhone(phoneInput);
     if(typeof otpInput!=="string"||!/^[0-9]{6}$/.test(otpInput))throw new BadRequestException("Enter the 6-digit OTP.");
-    const client=await this.db.getPool().connect();let userId:string|undefined,locked=false;
+    const client=await this.db.getPool().connect();let userId:string|undefined,locked=false,transactionOpen=false;
     try{
       // Share the issuance lock so verification cannot race a resend.
       await client.query("SELECT pg_advisory_lock(hashtext($1))",[`pandit-otp:${phone}`]);locked=true;
@@ -80,7 +80,7 @@ export class PanditOtpService {
       const expected=Buffer.from(challenge.otp_hash,"hex"),actual=Buffer.from(this.hash(`${phone}:${otpInput}`),"hex");
       if(expected.length!==actual.length||!timingSafeEqual(expected,actual)){
         await client.query("UPDATE pandit_otp_challenges SET attempts=attempts+1 WHERE id=$1",[challenge.id]);
-        await client.query("COMMIT");throw new UnauthorizedException("OTP is incorrect.");
+        await client.query("COMMIT");transactionOpen=false;throw new UnauthorizedException("OTP is incorrect.");
       }
       await client.query("UPDATE pandit_otp_challenges SET consumed_at=now() WHERE id=$1",[challenge.id]);
       const existing=await client.query<{id:string;status:string}>("SELECT id,status FROM users WHERE phone_e164=$1 FOR UPDATE",[phone]);
@@ -99,8 +99,8 @@ export class PanditOtpService {
         await client.query("INSERT INTO user_roles(user_id,role_id) VALUES($1,$2)",[userId,role.rows[0].id]);
       }
       await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.mobile_verified','user',$2,'{}'::jsonb)",[userId,userId]);
-      await client.query("COMMIT");
-    }catch(error){await client.query("ROLLBACK");throw error;}finally{
+      await client.query("COMMIT");transactionOpen=false;
+    }catch(error){if(transactionOpen)await client.query("ROLLBACK");throw error;}finally{
       if(locked)await client.query("SELECT pg_advisory_unlock(hashtext($1))",[`pandit-otp:${phone}`]).catch(()=>undefined);
       client.release();
     }
