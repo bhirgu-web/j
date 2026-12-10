@@ -11,20 +11,20 @@ export class AdminPanditFinanceController {
 
   @Get("earnings")
   @SetMetadata(ADMIN_PERMISSION_KEY, "finance:read")
-  listEarnings(@Query("status") status?: string) {
-    return this.finance.listAdminEarnings(status);
+  listEarnings(@Req() req: { adminUser: { id: string } }, @Query("status") status?: string) {
+    return this.finance.listAdminEarnings(req.adminUser, status);
   }
 
   @Get("earnings/:id")
   @SetMetadata(ADMIN_PERMISSION_KEY, "finance:read")
-  getEarningDetail(@Param("id") id: string) {
-    return this.finance.getAdminEarningDetail(id);
+  getEarningDetail(@Req() req: { adminUser: { id: string } }, @Param("id") id: string) {
+    return this.finance.getAdminEarningDetail(req.adminUser, id);
   }
 
   @Get("settlements")
   @SetMetadata(ADMIN_PERMISSION_KEY, "finance:read")
-  listSettlements(@Query("status") status?: string) {
-    return this.finance.listAdminSettlements(status);
+  listSettlements(@Req() req: { adminUser: { id: string } }, @Query("status") status?: string) {
+    return this.finance.listAdminSettlements(req.adminUser, status);
   }
 
   @Post("settlements")
