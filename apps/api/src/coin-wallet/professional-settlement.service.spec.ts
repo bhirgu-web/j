@@ -111,7 +111,7 @@ test("only the preparer can submit a draft and all active lines are revalidated"
 test("submission fails closed when an earning is no longer eligible", async () => {
   const { service, statements } = fixture((sql) => {
     if (sql.includes("SELECT id,prepared_by,status,batch_number,amount_paise")) {
-      return [{ id: batchId, prepared_by: "maker", status: "draft" }];
+      return [{ id: batchId, prepared_by: "maker", status: "draft", amount_paise: "250" }];
     }
     if (sql.includes("SELECT e.id,e.status,e.professional_amount_paise")) {
       return [{ id: earningA, status: "held", professional_amount_paise: "250", amount_paise: "250" }];
@@ -125,7 +125,7 @@ test("submission fails closed when an earning is no longer eligible", async () =
 
 test("preparer cannot approve their own settlement", async () => {
   const { service, statements } = fixture((sql) => sql.includes("SELECT id,prepared_by,status FROM professional_settlement_batches")
-    ? [{ id: batchId, prepared_by: "maker", status: "pending_review" }] : []);
+    ? [{ id: batchId, prepared_by: "maker", status: "pending_review", amount_paise: "600" }] : []);
   await assert.rejects(() => service.review({ id: "maker" }, batchId, "approve", "Checked"),
     /cannot approve their own settlement/);
   assert.ok(statements.some((s) => s.sql === "ROLLBACK"));
@@ -163,7 +163,7 @@ test("rejection releases active reservations and records the reason", async () =
 test("payment cannot be recorded by the preparer or approver", async () => {
   for (const actorId of ["maker", "approver"]) {
     const { service, statements } = fixture((sql) => sql.includes("SELECT id,prepared_by,approved_by,status")
-      ? [{ id: batchId, prepared_by: "maker", approved_by: "approver", status: "approved" }] : []);
+      ? [{ id: batchId, prepared_by: "maker", approved_by: "approver", status: "approved", amount_paise: "600" }] : []);
     await assert.rejects(() => service.recordPayment({ id: actorId }, batchId, { paymentReference: "UTR-123" }),
       /cannot record payment/);
     assert.ok(statements.some((s) => s.sql === "ROLLBACK"));
@@ -177,7 +177,7 @@ test("payment atomically settles all earnings and marks the batch paid", async (
       return [{ id: batchId, prepared_by: "maker", approved_by: "reviewer", status: "approved" }];
     }
     if (sql.includes("SELECT earning_entry_id FROM professional_settlement_lines")) {
-      return [{ earning_entry_id: earningA }, { earning_entry_id: earningB }];
+      return [{ earning_entry_id: earningA, amount_paise: "250" }, { earning_entry_id: earningB, amount_paise: "350" }];
     }
     if (sql.includes("UPDATE professional_earning_entries")) return [{ id: earningA }, { id: earningB }];
     return [];
