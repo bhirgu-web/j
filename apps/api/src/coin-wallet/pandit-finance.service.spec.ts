@@ -46,8 +46,8 @@ test("Pandit finance statement is scoped to the authenticated user's Pandit prof
 
 test("invalid earning and settlement filters are rejected", async () => {
   const { service } = fixture();
-  await assert.rejects(() => service.listAdminEarnings("all"), /Invalid earning status/);
-  await assert.rejects(() => service.listAdminSettlements("processing"), /Invalid settlement status/);
+  await assert.rejects(() => service.listAdminEarnings({id:"admin-1"},"all"), /Invalid earning status/);
+  await assert.rejects(() => service.listAdminSettlements({id:"admin-1"},"processing"), /Invalid settlement status/);
 });
 
 test("settlement preparer cannot approve their own batch", async () => {
@@ -114,7 +114,7 @@ test("external payment recording rejects invalid dates before database access", 
 
 test("earning source detail rejects malformed IDs before querying", async () => {
   const { service, queries } = fixture();
-  await assert.rejects(() => service.getAdminEarningDetail("bad-id"), /Invalid earning entry ID/);
+  await assert.rejects(() => service.getAdminEarningDetail({id:"admin-1"},"bad-id"), /Invalid earning entry ID/);
   assert.equal(queries.length, 0);
 });
 
@@ -130,6 +130,7 @@ test("earning source detail returns rate snapshot, coin debits and session event
         rateSnapshot: { billingUnit: "per_minute", coinsPerUnit: 5 },
         startedAt: new Date("2026-01-01T10:00:00Z"), endedAt: new Date("2026-01-01T10:05:00Z"),
       }], rowCount: 1 };
+      if (sql.includes("INSERT INTO audit_logs")) return { rows: [], rowCount: 1 };
       if (sql.includes("FROM coin_transactions")) return { rows: [{
         id: "coin-debit-1", amountCoins: "5", balanceAfter: "10", createdAt: new Date("2026-01-01T10:01:00Z"),
       }], rowCount: 1 };
@@ -141,7 +142,7 @@ test("earning source detail returns rate snapshot, coin debits and session event
     },
   };
   const service = new PanditFinanceService(database as unknown as DatabaseService);
-  const result = await service.getAdminEarningDetail(batchId);
+  const result = await service.getAdminEarningDetail({id:"admin-1"},batchId);
   assert.equal(result.entry.stopReason, "balance_exhausted");
   assert.equal(result.entry.rateSnapshot?.billingUnit, "per_minute");
   assert.equal(result.coinDebits.length, 1);
