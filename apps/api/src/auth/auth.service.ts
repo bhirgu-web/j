@@ -144,6 +144,13 @@ export class AuthService {
       if(roles.length!==1||roles[0]!==allowedRole) {
         throw new UnauthorizedException(`${audience==="customer"?"Customer":"Pandit"} account is not active or has an incompatible role.`);
       }
+      if(audience==="pandit") {
+        const profile=await client.query<{verification_status:string}>(
+          "SELECT verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE",[userId]);
+        if(profile.rows[0]?.verification_status==="suspended") {
+          throw new UnauthorizedException("Pandit profile is suspended.");
+        }
+      }
       const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
       const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:audience});
       await client.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
