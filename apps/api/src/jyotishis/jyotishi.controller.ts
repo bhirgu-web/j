@@ -1,4 +1,4 @@
-import { Body,Controller,Get,Param,Patch,Post,Query,Req,SetMetadata,UseGuards } from "@nestjs/common";
+import { Body,Controller,Get,Param,Patch,Post,Put,Query,Req,SetMetadata,UseGuards } from "@nestjs/common";
 import { JyotishiAuthGuard } from "../auth/jyotishi-auth.guard";
 import { AdminAuthGuard } from "../auth/admin-auth.guard";
 import { AdminPermissionGuard,ADMIN_PERMISSION_KEY } from "../auth/admin-permission.guard";
