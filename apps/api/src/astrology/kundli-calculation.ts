@@ -43,6 +43,7 @@ export interface KundliResearchInput {
   utcInstant: string;
   latitude: number;
   longitude: number;
+  runtimeVersions?: { node: string | null; icu: string | null; timeZoneDatabase: string | null };
 }
 
 export interface SiderealCoordinate {
@@ -66,6 +67,7 @@ export interface KundliResearchPreview {
   engineVersion: string;
   provider: "astronomy-engine";
   providerVersion: "2.1.19";
+  runtimeVersions: { node: string | null; icu: string | null; timeZoneDatabase: string | null };
   utcInstant: string;
   coordinates: { latitude: number; longitude: number };
   settings: {
@@ -280,6 +282,11 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     engineVersion: KUNDLI_ENGINE_VERSION,
     provider: "astronomy-engine",
     providerVersion: "2.1.19",
+    runtimeVersions: input.runtimeVersions ?? {
+      node: process.versions.node ?? null,
+      icu: process.versions.icu ?? null,
+      timeZoneDatabase: process.versions.tz ?? null,
+    },
     utcInstant: instant.toISOString(),
     coordinates: { latitude: input.latitude, longitude: input.longitude },
     settings: {
