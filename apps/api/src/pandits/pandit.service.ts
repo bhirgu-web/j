@@ -308,4 +308,37 @@ async listMyConsultationBookings(userId:string){
    return {success:true,bookingId,status:next,message:decision==="accept"?"Booking स्वीकार हुई। Consultation अभी शुरू नहीं हुई है।":"Booking decline कर दी गई।"};
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
+ async cancelAcceptedConsultationBooking(userId:string,bookingId:string,input:{reason?:unknown}){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId))throw new BadRequestException("Invalid booking ID.");
+  const reason=textValue(input.reason,500);
+  if(reason.length<5)throw new BadRequestException("Please provide a cancellation reason of at least 5 characters.");
+  const client=await this.db.getPool().connect();
+  try{
+   await client.query("BEGIN");
+   const found=await client.query<{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string}>(
+    `SELECT b.id,b.status,b.booking_number,b.customer_id,b.pandit_profile_id,p.verification_status
+     FROM bookings b JOIN pandit_profiles p ON p.id=b.pandit_profile_id
+     WHERE b.id=$1 AND b.provider_type='pandit' AND b.jyotishi_profile_id IS NULL AND p.user_id=$2
+     FOR UPDATE OF b,p`,[bookingId,userId]);
+   const booking=found.rows[0];
+   if(!booking)throw new NotFoundException("Consultation booking not found.");
+   if(booking.verification_status!=="active")throw new ForbiddenException("Only an active Pandit can cancel an accepted consultation.");
+   if(booking.status!=="accepted")throw new BadRequestException("Only accepted consultations can be cancelled here. Requested bookings must be declined; started consultations need the formal interruption/refund workflow.");
+   const session=await client.query<{id:string}>(
+    "SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[bookingId]);
+   if(session.rowCount)throw new ConflictException("A consultation session has already been created. Use the formal interruption and refund workflow; this cancellation was not applied.");
+   await client.query("UPDATE bookings SET status='cancelled',updated_at=now() WHERE id=$1 AND status='accepted'",[bookingId]);
+   await client.query(
+    `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
+     VALUES($1,$2,'booking_cancelled_by_pandit',$3::jsonb)
+     ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
+    [bookingId,booking.customer_id,JSON.stringify({bookingNumber:booking.booking_number,reason})]);
+   await client.query(
+    "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'consultation.booking_cancelled_by_pandit','booking',$2,$3)",
+    [userId,bookingId,JSON.stringify({bookingNumber:booking.booking_number,customerId:booking.customer_id,reason,sessionStarted:false})]);
+   await client.query("COMMIT");
+   return {success:true,bookingId,status:"cancelled",message:"Accepted booking cancelled before session start. No consultation-minute debit was made."};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ }
+
 }
