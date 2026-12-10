@@ -78,6 +78,12 @@ export class ConsultationBookingService {
       await client.query(
         "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'consultation.booking_requested','booking',$2,$3)",
         [customerId,row.id,JSON.stringify({serviceId,panditProfileId:panditId,consultationMode:mode,inrRateSnapshot:snapshot})]);
+      await client.query(
+        `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
+         SELECT $1,p.user_id,'booking_requested',$2::jsonb
+         FROM pandit_profiles p WHERE p.id=$3
+         ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
+        [row.id,JSON.stringify({bookingNumber:row.booking_number,serviceName:service.rows[0].name,consultationMode:mode}),panditId]);
       await client.query("COMMIT");
       return {
         id:row.id,bookingNumber:row.booking_number,status:row.status,serviceId:row.service_id,
