@@ -118,7 +118,7 @@ test("active Jyotishi can select only published online services; selections are 
  const service=new JyotishiService({getPool:()=>({connect:async()=>client})} as never);
  const result=await service.replaceMyServices("jyotishi-user",["11111111-1111-4111-8111-111111111111"]);
  assert.deepEqual(result,{success:true,selectedCount:1,bookable:false,message:"Service preferences saved. Customer booking remains disabled until provider-aware booking and finance workflows are ready."});
- assert.ok(statements.some(x=>x.sql.includes("delivery_mode IN ('online','both')")&&x.params?.[0]?.[0]==="11111111-1111-4111-8111-111111111111"));
+ assert.ok(statements.some(x=>x.sql.includes("delivery_mode IN ('online','both')")&&JSON.stringify(x.params?.[0])===JSON.stringify(["11111111-1111-4111-8111-111111111111"])));
  assert.ok(statements.some(x=>x.sql.includes("jyotishi.services_updated")&&x.params?.[0]==="jyotishi-user"));
  assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
