@@ -132,14 +132,27 @@ export class AuthService {
   }
   async changePassword(userId:string,currentPassword:unknown,newPassword:unknown) {
     if(typeof currentPassword!=="string"||typeof newPassword!=="string"||newPassword.length<12||newPassword.length>256)throw new BadRequestException("New password must contain at least 12 characters.");
-    const result=await this.database.query<{password_hash:string}>("SELECT password_hash FROM users WHERE id=$1 AND status='active'",[userId]);
-    const row=result.rows[0];
-    if(!row?.password_hash||!(await verifyPassword(currentPassword,row.password_hash)))throw new UnauthorizedException("Current password is incorrect.");
-    const passwordHash=await hashPassword(newPassword);
-    await this.database.query("UPDATE users SET password_hash=$1,must_change_password=false,updated_at=now() WHERE id=$2",[passwordHash,userId]);
-    await this.database.query("DELETE FROM auth_sessions WHERE user_id=$1",[userId]);
-    await this.database.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id) VALUES ($1,'auth.password_changed','user',$2)",[userId,userId]);
-    return {success:true,message:"Password changed. Please sign in again."};
+    const client=await this.database.getPool().connect();
+    let transactionOpen=false;
+    try {
+      await client.query("BEGIN");
+      transactionOpen=true;
+      const result=await client.query<{password_hash:string}>("SELECT password_hash FROM users WHERE id=$1 AND status='active' FOR UPDATE",[userId]);
+      const row=result.rows[0];
+      if(!row?.password_hash||!(await verifyPassword(currentPassword,row.password_hash)))throw new UnauthorizedException("Current password is incorrect.");
+      const passwordHash=await hashPassword(newPassword);
+      await client.query("UPDATE users SET password_hash=$1,must_change_password=false,updated_at=now() WHERE id=$2",[passwordHash,userId]);
+      await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[userId]);
+      await client.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id) VALUES ($1,'auth.password_changed','user',$2)",[userId,userId]);
+      await client.query("COMMIT");
+      transactionOpen=false;
+      return {success:true,message:"Password changed. Please sign in again."};
+    } catch(error) {
+      if(transactionOpen)await client.query("ROLLBACK").catch(()=>undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
   async listAdministrators() {
     const result=await this.database.query(
