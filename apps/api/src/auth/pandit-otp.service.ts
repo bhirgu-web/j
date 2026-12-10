@@ -40,8 +40,6 @@ export class PanditOtpService {
     const phoneKey=this.hash(`phone:${phone}`),ipKey=this.hash(`ip:${ipValue}`);
     const client=await this.db.getPool().connect();let challengeId:string|undefined,locked=false;
     try{
-      await client.query("DELETE FROM pandit_otp_challenges WHERE created_at<now()-interval '24 hours'");
-      await client.query("DELETE FROM pandit_otp_rate_limits WHERE updated_at<now()-interval '24 hours'");
       await client.query("SELECT pg_advisory_lock(hashtext($1))",[`pandit-otp:${phone}`]);locked=true;
       await client.query("BEGIN");
       const latest=await client.query<{resend_after:Date}>("SELECT resend_after FROM pandit_otp_challenges WHERE phone_e164=$1 ORDER BY created_at DESC LIMIT 1",[phone]);
