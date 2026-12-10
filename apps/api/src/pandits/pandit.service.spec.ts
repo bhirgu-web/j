@@ -14,7 +14,7 @@ test("rejects overlapping availability slots on the same weekday", async () => {
     service.replaceMyAvailability("pandit-user", [
       { weekday: 1, startTime: "09:00", endTime: "12:00" },
       { weekday: 1, startTime: "11:30", endTime: "13:00" },
-    ]),
+    ], "Asia/Kolkata"),
     BadRequestException,
   );
 });
@@ -22,15 +22,15 @@ test("rejects overlapping availability slots on the same weekday", async () => {
 test("rejects invalid weekdays and malformed time ranges", async () => {
   const service = makeService();
   await assert.rejects(
-    service.replaceMyAvailability("pandit-user", [{ weekday: 7, startTime: "09:00", endTime: "10:00" }]),
+    service.replaceMyAvailability("pandit-user", [{ weekday: 7, startTime: "09:00", endTime: "10:00" }], "Asia/Kolkata"),
     BadRequestException,
   );
   await assert.rejects(
-    service.replaceMyAvailability("pandit-user", [{ weekday: 2, startTime: "9:00", endTime: "10:00" }]),
+    service.replaceMyAvailability("pandit-user", [{ weekday: 2, startTime: "9:00", endTime: "10:00" }], "Asia/Kolkata"),
     BadRequestException,
   );
   await assert.rejects(
-    service.replaceMyAvailability("pandit-user", [{ weekday: 2, startTime: "12:00", endTime: "10:00" }]),
+    service.replaceMyAvailability("pandit-user", [{ weekday: 2, startTime: "12:00", endTime: "10:00" }], "Asia/Kolkata"),
     BadRequestException,
   );
 });
@@ -49,7 +49,7 @@ test("allows adjacent time slots through input validation", async () => {
 test("rejects more than 42 weekly availability slots", async () => {
   const service = makeService();
   const slots = Array.from({ length: 43 }, () => ({ weekday: 0, startTime: "09:00", endTime: "10:00" }));
-  await assert.rejects(service.replaceMyAvailability("pandit-user", slots), BadRequestException);
+  await assert.rejects(service.replaceMyAvailability("pandit-user", slots, "Asia/Kolkata"), BadRequestException);
 });
 
 
@@ -85,7 +85,7 @@ test("availability replacement is scoped to the authenticated Pandit profile and
   const { service, statements } = makeTransactionalService("profile-123", undefined, [], "active");
   const result = await service.replaceMyAvailability("user-456", [
     { weekday: 1, startTime: "09:00", endTime: "10:00" },
-  ]);
+  ], "Asia/Kolkata");
   assert.deepEqual(result, { success: true, slotCount: 1, timezone: "Asia/Kolkata" });
   const ownerLock = statements.find((entry) => entry.sql.includes("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE"));
   assert.deepEqual(ownerLock?.params, ["user-456"]);
@@ -98,7 +98,7 @@ test("availability replacement is scoped to the authenticated Pandit profile and
 test("availability cannot be changed by a user without their own Pandit profile", async () => {
   const { service, statements } = makeTransactionalService(null);
   await assert.rejects(
-    service.replaceMyAvailability("unrelated-user", [{ weekday: 1, startTime: "09:00", endTime: "10:00" }]),
+    service.replaceMyAvailability("unrelated-user", [{ weekday: 1, startTime: "09:00", endTime: "10:00" }], "Asia/Kolkata"),
     (error: unknown) => error instanceof Error && error.message.includes("Submit your Pandit application"),
   );
   assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
@@ -451,4 +451,13 @@ test("Pandit cancellation requires a reason and rejects bookings with an existin
  await assert.rejects(()=>service.cancelAcceptedConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{reason:" "}),/at least 5 characters/);
  await assert.rejects(()=>service.cancelAcceptedConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{reason:"Emergency happened"}),/formal interruption and refund workflow/);
  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status='cancelled'")));
+});
+
+
+test("rejects invalid IANA timezone before changing availability", async () => {
+  const service = makeService();
+  await assert.rejects(
+    service.replaceMyAvailability("pandit-user", [{ weekday: 1, startTime: "09:00", endTime: "10:00" }], "Mars/Olympus"),
+    BadRequestException,
+  );
 });
