@@ -9,8 +9,8 @@ export class PanditAuthGuard implements CanActivate {
     if(typeof header!=="string"||!header.startsWith("Bearer "))throw new UnauthorizedException("Bearer session token required.");
     request.panditUser=await this.auth.authenticate(header.slice(7));
     if(request.panditUser.session_audience!=="pandit"||request.panditUser.roles.length!==1||request.panditUser.roles[0]!=="pandit")throw new ForbiddenException("Pandit portal access required.");
-    const path=String(request.originalUrl??request.url??"");
-    const allowed=path.includes("/pandit/auth/me")||path.includes("/pandit/auth/change-password")||path.includes("/pandit/auth/logout");
+    const routePath=`${request.baseUrl??""}${request.route?.path??""}`;
+    const allowed=["/pandit/auth/me","/pandit/auth/change-password","/pandit/auth/logout"].includes(routePath);
     if(request.panditUser.must_change_password&&!allowed)throw new ForbiddenException("Change your temporary password before continuing.");
     return true;
   }
