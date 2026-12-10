@@ -35,7 +35,7 @@ async function seedFixture() {
     [customerA, `customer-a-${suffix}@integration.invalid`, customerB, `customer-b-${suffix}@integration.invalid`, panditUser, `pandit-${suffix}@integration.invalid`],
   );
   await pool.query("INSERT INTO pandit_profiles(id,user_id,public_name,verification_status) VALUES($1,$2,'Concurrency Pandit','active')", [profileId, panditUser]);
-  await pool.query("INSERT INTO service_categories(id,name,slug) VALUES($1,'Integration Test','integration-test-' || $1::text)", [categoryId]);
+  await pool.query("INSERT INTO service_categories(id,name,slug) VALUES($1,'Integration Test',$2)", [categoryId, `integration-test-${suffix}`]);
   await pool.query(
     "INSERT INTO services(id,category_id,slug,name,description,delivery_mode,base_price_paise,duration_minutes,is_published) VALUES($1,$2,$3,'Concurrency Consultation','Integration-only service','online',10000,30,true)",
     [serviceId, categoryId, `integration-${suffix}`],
