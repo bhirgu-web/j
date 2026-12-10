@@ -6,7 +6,7 @@ import { JyotishiAuthGuard } from "./jyotishi-auth.guard";
 function guardFor(user: Record<string, unknown>, authorization = "Bearer test-session") {
   const auth = { authenticate: async () => user };
   const guard = new JyotishiAuthGuard(auth as never);
-  const request = { headers: { authorization }, originalUrl: "/api/v1/jyotishi/auth/me" };
+  const request = { headers: { authorization }, baseUrl: "/jyotishi/auth", route: { path: "/me" } };
   const context = { switchToHttp: () => ({ getRequest: () => request }) };
   return () => guard.canActivate(context as never);
 }
@@ -32,7 +32,7 @@ test("Jyotishi temporary password permits only profile and password-change route
   assert.equal(await guardFor({ id: "j1", session_audience: "jyotishi", roles: ["jyotishi"], must_change_password: true })(), true);
   const auth = { authenticate: async () => ({ id: "j1", session_audience: "jyotishi", roles: ["jyotishi"], must_change_password: true }) };
   const guard = new JyotishiAuthGuard(auth as never);
-  const request = { headers: { authorization: "Bearer test-session" }, originalUrl: "/api/v1/jyotishi/bookings" };
+  const request = { headers: { authorization: "Bearer test-session" }, baseUrl: "/jyotishi", route: { path: "/bookings" } };
   const context = { switchToHttp: () => ({ getRequest: () => request }) };
   await assert.rejects(guard.canActivate(context as never), ForbiddenException);
 });
@@ -40,7 +40,7 @@ test("Jyotishi temporary password permits only profile and password-change route
 test("Jyotishi with a temporary password can still log out", async () => {
   const auth = { authenticate: async () => ({ id: "j1", session_audience: "jyotishi", roles: ["jyotishi"], must_change_password: true }) };
   const guard = new JyotishiAuthGuard(auth as never);
-  const request = { headers: { authorization: "Bearer test-session" }, originalUrl: "/api/v1/jyotishi/auth/logout" };
+  const request = { headers: { authorization: "Bearer test-session" }, baseUrl: "/jyotishi/auth", route: { path: "/logout" } };
   const context = { switchToHttp: () => ({ getRequest: () => request }) };
   assert.equal(await guard.canActivate(context as never), true);
 });
