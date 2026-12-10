@@ -12,7 +12,8 @@ export class AdminAuthGuard implements CanActivate {
     const isSuperAdmin=user.session_audience==="super_admin"&&Array.isArray(user.roles)&&user.roles.length===1&&user.roles[0]==="super_admin";
     const isStaffAdmin=user.session_audience==="admin"&&Array.isArray(user.roles)&&user.roles.length>0&&user.roles.every((role:string)=>["admin","support","finance","reviewer"].includes(role));
     if(!isSuperAdmin&&!isStaffAdmin)throw new ForbiddenException("Administrator portal access required.");
-    const routePath=`${request.baseUrl??""}${typeof request.route?.path==="string"?request.route.path:""}`.replace(/^\\/api\\/v1(?=\\/)/,"");
+    const routePathRaw=`${request.baseUrl??""}${typeof request.route?.path==="string"?request.route.path:""}`;
+    const routePath=routePathRaw.startsWith("/api/v1/")?routePathRaw.slice("/api/v1".length):routePathRaw;
     const passwordChangeAllowed=["/admin/auth/me","/admin/auth/change-password","/admin/auth/logout"].includes(routePath);
     if(user.must_change_password&&!passwordChangeAllowed)throw new ForbiddenException("Change your temporary password before continuing.");
     return true;
