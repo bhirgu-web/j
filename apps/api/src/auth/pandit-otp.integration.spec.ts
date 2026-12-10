@@ -16,9 +16,11 @@ test("Pandit OTP verification persists attempts, enforces role isolation, create
   const panditPhone = `+919${suffix}`;
   const customerPhone = `+918${suffix}`;
   const expiredPhone = `+917${suffix}`;
+  const concurrentPhone = `+916${suffix}`;
   const panditCode = "482615";
   const customerCode = "739204";
   const expiredCode = "165839";
+  const concurrentCode = "593817";
   const digest = (phone: string, code: string) => createHmac("sha256", process.env.OTP_HASH_SECRET!).update(`${phone}:${code}`).digest("hex");
   const addChallenge = async (phone: string, code: string, expired = false) => {
     await db.query(
@@ -31,6 +33,7 @@ test("Pandit OTP verification persists attempts, enforces role isolation, create
     await addChallenge(panditPhone, panditCode);
     await addChallenge(customerPhone, customerCode);
     await addChallenge(expiredPhone, expiredCode, true);
+    await addChallenge(concurrentPhone, concurrentCode);
 
     await assert.rejects(() => otp.verifyOtp(panditPhone, "000000"));
     const attempts = await db.query<{ attempts: number }>("SELECT attempts FROM pandit_otp_challenges WHERE phone_e164=$1", [panditPhone]);
@@ -61,6 +64,14 @@ test("Pandit OTP verification persists attempts, enforces role isolation, create
     assert.equal(beforeApplication.rowCount, 0, "OTP registration must not silently create an incomplete application profile");
     await assert.rejects(() => otp.verifyOtp(panditPhone, panditCode), "a consumed OTP must not be replayable");
 
+    // Two simultaneous submissions of one challenge must never create two sessions.
+    const concurrentResults = await Promise.allSettled([
+      otp.verifyOtp(concurrentPhone, concurrentCode),
+      otp.verifyOtp(concurrentPhone, concurrentCode),
+    ]);
+    assert.equal(concurrentResults.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(concurrentResults.filter((result) => result.status === "rejected").length, 1);
+
     const application = await pandits.submitApplication(session.id, {
       publicName: "Integration Pandit",
       legalName: "Integration Test Pandit",
@@ -75,7 +86,7 @@ test("Pandit OTP verification persists attempts, enforces role isolation, create
     const saved = await db.query<{ verification_status: string }>("SELECT verification_status FROM pandit_profiles WHERE user_id=$1", [session.id]);
     assert.equal(saved.rows[0].verification_status, "applied", "new Pandit must remain unverified after application submission");
   } finally {
-    await db.query("DELETE FROM pandit_profiles WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = ANY($1::text[]))", [[panditPhone, customerPhone, expiredPhone]]).catch(() => undefined);
+    await db.query("DELETE FROM pandit_profiles WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = ANY($1::text[]))", [[panditPhone, customerPhone, expiredPhone, concurrentPhone]]).catch(() => undefined);
     await db.query("DELETE FROM users WHERE phone_e164 = ANY($1::text[])", [[panditPhone, customerPhone, expiredPhone]]).catch(() => undefined);
     await db.query("DELETE FROM pandit_otp_challenges WHERE phone_e164 = ANY($1::text[])", [[panditPhone, customerPhone, expiredPhone]]).catch(() => undefined);
     await db.onModuleDestroy();
