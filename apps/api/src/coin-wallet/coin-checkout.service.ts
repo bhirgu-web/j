@@ -332,7 +332,7 @@ export class CoinCheckoutService {
     if (success) {
       if (
         success.payment_currency !== "INR" ||
-        parseInrAmountToPaise(success.payment_amount) !== Number(row.amount_paise) ||
+        String(parseInrAmountToPaise(success.payment_amount)) !== String(row.amount_paise) ||
         success.cf_payment_id === undefined
       ) throw new ConflictException("Cashfree successful payment does not match this wallet order.");
       const client = await this.database.getPool().connect();
@@ -540,7 +540,7 @@ export class CoinCheckoutService {
       const purchase = orderResult.rows[0];
       if (
         !purchase || purchase.currency !== "INR" || purchase.amount_paise !== payment.amount_paise ||
-        parseInrAmountToPaise(verified.payment_amount) !== Number(payment.amount_paise)
+        String(parseInrAmountToPaise(verified.payment_amount)) !== String(payment.amount_paise)
       ) throw new ConflictException("Verified Cashfree amount does not match the wallet purchase.");
       if (payment.status !== "captured") {
         await client.query(
