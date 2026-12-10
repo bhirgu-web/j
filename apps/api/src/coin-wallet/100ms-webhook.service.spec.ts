@@ -10,17 +10,22 @@ const bookingId = "11111111-1111-4111-8111-111111111111";
 const event = (type: string, id = "event-1", data: Record<string, unknown> = { room_id: roomId, session_id: "provider-session-1" }) =>
   Buffer.from(JSON.stringify({ version: "2.0", id, type, data }));
 
-function fixture(options: { duplicate?: boolean; sessionFound?: boolean; providerType?: "pandit" | "jyotishi" } = {}) {
+function fixture(options: { duplicate?: boolean; sessionFound?: boolean; providerType?: "pandit" | "jyotishi"; providerSessionId?: string | null } = {}) {
   const calls: { sql: string; values: unknown[] }[] = [];
+  let boundProviderSessionId = options.providerSessionId === undefined ? "provider-session-1" : options.providerSessionId;
   const client = {
     async query(sql: string, values: unknown[] = []) {
       calls.push({ sql, values });
       if (sql.includes("INSERT INTO consultation_100ms_webhook_events")) {
         return { rows: options.duplicate ? [] : [{ id: "event-row-1" }], rowCount: options.duplicate ? 0 : 1 };
       }
+      if (sql.includes("UPDATE consultation_coin_sessions s") && sql.includes("provider_session_id IS NULL")) {
+        if (values[0] === roomId && boundProviderSessionId === null) boundProviderSessionId = String(values[1]);
+        return { rows: [], rowCount: boundProviderSessionId === values[1] ? 1 : 0 };
+      }
       if (sql.includes("SELECT s.id,b.id AS booking_id,b.provider_type")) {
-        // Simulate the database's exact room + provider-session predicate.
-        if (values[0] !== roomId || values[1] !== "provider-session-1") {
+        // Simulate the database's exact room + persisted provider-session predicate.
+        if (values[0] !== roomId || values[1] !== boundProviderSessionId) {
           return { rows: [], rowCount: 0 };
         }
         const isJyotishi=options.providerType==="jyotishi";
@@ -95,6 +100,39 @@ test("Jyotishi room events do not mutate Pandit-only participant or booking stat
   assert.ok(!g.calls.some(call=>call.sql.includes("SET status='ended'")));
 });
 
+
+test("session.open.success binds the runtime session before peer and close events are applied", async () => {
+  process.env.KPFJ_100MS_WEBHOOK_SECRET = "test-secret";
+  const f = fixture({ providerSessionId: null });
+  await f.service.receive({
+    rawBody: event("session.open.success", "event-session-open", {
+      room_id: roomId, session_id: "provider-session-1",
+    }),
+    secretHeader: "test-secret",
+  });
+  const bind = f.calls.find((call) => call.sql.includes("provider_session_id IS NULL"));
+  assert.deepEqual(bind?.values, [roomId, "provider-session-1"]);
+  await f.service.receive({
+    rawBody: event("session.close.success", "event-session-close-after-open", {
+      room_id: roomId, session_id: "provider-session-1",
+    }),
+    secretHeader: "test-secret",
+  });
+  assert.ok(f.calls.some((call) => call.sql.includes("SET status='ended'")));
+});
+
+test("a delayed session-open event cannot replace an existing provider-session binding", async () => {
+  process.env.KPFJ_100MS_WEBHOOK_SECRET = "test-secret";
+  const f = fixture({ providerSessionId: "current-provider-session" });
+  await f.service.receive({
+    rawBody: event("session.open.success", "event-stale-session-open", {
+      room_id: roomId, session_id: "old-provider-session",
+    }),
+    secretHeader: "test-secret",
+  });
+  assert.ok(f.calls.some((call) => call.sql.includes("provider_session_id IS NULL")));
+  assert.ok(!f.calls.some((call) => call.sql.includes("SET status='ended'")));
+});
 
 test("webhook state changes require an exact room and provider-session binding", async () => {
   process.env.KPFJ_100MS_WEBHOOK_SECRET = "test-secret";
