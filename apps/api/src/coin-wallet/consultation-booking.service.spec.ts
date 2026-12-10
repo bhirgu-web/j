@@ -19,6 +19,10 @@ function fixture(rate:{pricing_method:"per_minute"|"fixed_duration";price_paise:
       if(sql.includes("FROM consultation_inr_rates")){
         return {rows:rate?[{id:rateId,...rate,consultation_mode:"video"}]:[],rowCount:rate?1:0};
       }
+      if(sql.includes("FROM bookings b") && sql.includes("FOR UPDATE OF b"))return {rows:[{
+        id:bookingId,booking_number:"KPFJ-20261207-ABCDEF1234",status:"requested",customer_id:customerId,
+        provider_type:"pandit",pandit_profile_id:panditId,jyotishi_profile_id:null,professional_user_id:"66666666-6666-4666-8666-666666666666"
+      }],rowCount:1};
       if(sql.includes("INSERT INTO bookings"))return {rows:[{
         id:bookingId,booking_number:"KPFJ-20261207-ABCDEF1234",status:"requested",
         service_id:serviceId,provider_type:"pandit",pandit_profile_id:panditId,consultation_mode:"video",
@@ -74,4 +78,23 @@ test("rejects malformed stored INR rate values before booking insert",async()=>{
   const {service,statements}=fixture({pricing_method:"fixed_duration",price_paise:"0",fixed_duration_minutes:0});
   await assert.rejects(()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video"}),/price is invalid/);
   assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO bookings")));
+});
+
+test("customer can cancel only their own pending Pandit booking and the assigned Pandit is notified atomically",async()=>{
+  const {service,statements}=fixture();
+  const result=await service.cancelRequested(customerId,bookingId);
+  assert.equal(result.status,"cancelled");
+  assert.ok(statements.some(x=>x.sql.includes("WHERE b.id=$1 AND b.customer_id=$2")));
+  assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status='cancelled'")));
+  const notice=statements.find(x=>x.sql.includes("INSERT INTO consultation_booking_notifications"));
+  assert.ok(notice);
+  assert.deepEqual(notice.values.slice(0,2),[bookingId,"66666666-6666-4666-8666-666666666666"]);
+  assert.ok(notice.sql.includes("'booking_cancelled'"));
+  assert.ok(statements.some(x=>x.sql.includes("consultation.booking_cancelled_by_customer")));
+  assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+test("invalid booking ID is rejected before database access for cancellation",async()=>{
+  const {service,statements}=fixture();
+  await assert.rejects(()=>service.cancelRequested(customerId,"not-a-uuid"),/Invalid booking ID/);
+  assert.equal(statements.length,0);
 });
