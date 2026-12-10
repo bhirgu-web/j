@@ -5,7 +5,7 @@ import { AdminAuthGuard } from "./admin-auth.guard";
 test("Admin with a temporary password can still log out", async () => {
   const auth = { authenticate: async () => ({ id: "a1", session_audience: "admin", roles: ["admin"], must_change_password: true }) };
   const guard = new AdminAuthGuard(auth as never);
-  const request = { headers: { authorization: "Bearer test-session" }, originalUrl: "/api/v1/admin/auth/logout" };
+  const request = { headers: { authorization: "Bearer test-session" }, baseUrl: "/admin/auth", route: { path: "/logout" } };
   const context = { switchToHttp: () => ({ getRequest: () => request }) };
   assert.equal(await guard.canActivate(context as never), true);
 });
