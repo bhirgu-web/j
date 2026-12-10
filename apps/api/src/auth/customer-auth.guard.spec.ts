@@ -37,6 +37,15 @@ test("rejects a customer-audience token without customer role", async () => {
   assert.equal(ctx.request.customerUser, undefined);
 });
 
+test("rejects mixed-role customer sessions", async () => {
+  const guard = new CustomerAuthGuard({
+    authenticate: async () => ({ id: "user-1", roles: ["customer", "support"], session_audience: "customer" }),
+  } as never);
+  const ctx = context("Bearer token");
+  await assert.rejects(() => guard.canActivate(ctx.execution), ForbiddenException);
+  assert.equal(ctx.request.customerUser, undefined);
+});
+
 test("attaches the authenticated customer identity to the request", async () => {
   const user = { id: "customer-123", roles: ["customer"], session_audience: "customer" };
   const guard = new CustomerAuthGuard({ authenticate: async (token: string) => {
