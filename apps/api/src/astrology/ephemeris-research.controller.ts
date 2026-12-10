@@ -7,8 +7,6 @@ import { SuperAdminAuthGuard } from "../auth/super-admin-auth.guard";
 import { SuperAdminGuard } from "../auth/super-admin.guard";
 import { EphemerisResearchService } from "./ephemeris-research.service";
 
-@Controller("pandit/research/ephemeris")
-@UseGuards(ProfessionalPortalAuthGuard, ProfessionalPermissionGuard)
 type ProfessionalResearchRequest = { adminUser?: { id: string }; panditUser?: { id: string } };
 function researchActorId(request: ProfessionalResearchRequest): string {
   const actorId = request.adminUser?.id ?? request.panditUser?.id;
@@ -16,6 +14,8 @@ function researchActorId(request: ProfessionalResearchRequest): string {
   return actorId;
 }
 
+@Controller("pandit/research/ephemeris")
+@UseGuards(ProfessionalPortalAuthGuard, ProfessionalPermissionGuard)
 export class PanditEphemerisResearchController {
   constructor(private readonly research: EphemerisResearchService) {}
   @Get("sources") @SetMetadata(ADMIN_PERMISSION_KEY,"research:read")
