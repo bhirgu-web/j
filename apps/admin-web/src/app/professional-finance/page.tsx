@@ -207,7 +207,6 @@ export default function ProfessionalFinancePage() {
                 <td style={cell}>{item.policyVersion ?? "Not approved"}</td>
                 <td style={cell}>{earningLabels[item.status] ?? item.status}{item.holdReason && <div><small>{item.holdReason}</small></div>}</td>
                 <td style={cell}>{dateLabel(item.createdAt)}</td>
-                <td style={cell}>{item.status === "draft" ? <button type="button" disabled={actionBusy} onClick={() => void submitDraft(item.id)}>Submit for review</button> : "—"}</td>
               </tr>)}
             </tbody>
           </table>
@@ -220,7 +219,7 @@ export default function ProfessionalFinancePage() {
           <table style={table}>
             <thead><tr>{["Batch", "Provider", "Amount", "Entries", "Status", "Prepared by", "Approved by", "Payment reference", "Created", "Action"].map(x => <th key={x} style={cell}>{x}</th>)}</tr></thead>
             <tbody>
-              {!loading && settlements.length === 0 && <tr><td style={cell} colSpan={9}>No settlement batches found.</td></tr>}
+              {!loading && settlements.length === 0 && <tr><td style={cell} colSpan={10}>No settlement batches found.</td></tr>}
               {settlements.map(item => <tr key={item.id}>
                 <td style={cell}><strong>{item.batchNumber}</strong>{item.reviewReason && <div><small>{item.reviewReason}</small></div>}</td>
                 <td style={cell}>{item.providerType === "pandit" ? "Pandit" : "Jyotishi"}<div>{item.panditName ?? item.jyotishiName ?? "Profile unavailable"}</div></td>
@@ -231,6 +230,7 @@ export default function ProfessionalFinancePage() {
                 <td style={cell}>{item.approvedBy?.slice(0, 8) ?? "—"}</td>
                 <td style={cell}>{item.paymentReference ?? "—"}{item.paidAt && <div><small>{dateLabel(item.paidAt)}</small></div>}</td>
                 <td style={cell}>{dateLabel(item.createdAt)}</td>
+                <td style={cell}>{item.status === "draft" ? <button type="button" disabled={actionBusy} onClick={() => void submitDraft(item.id)}>Submit for review</button> : "—"}</td>
               </tr>)}
             </tbody>
           </table>
