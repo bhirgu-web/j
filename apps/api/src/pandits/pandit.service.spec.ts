@@ -61,6 +61,9 @@ function makeTransactionalService(profileId: string | null, document?: { id: str
       if (sql.includes("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE")) {
         return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: currentStatus }] : [] };
       }
+      if (sql.includes("SELECT user_id FROM pandit_profiles WHERE id=$1")) {
+        return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ user_id: "pandit-user" }] : [] };
+      }
       if (sql.includes("SELECT id,verification_status,user_id FROM pandit_profiles")) {
         return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: currentStatus, user_id: "pandit-user" }] : [] };
       }
@@ -338,7 +341,12 @@ test("suspending an active Pandit immediately unpublishes all availability slots
   const {service,statements}=makeTransactionalService("profile-active",undefined,[],"active");
   const result=await service.transition("admin-1","profile-active",{status:"suspended",reason:"Verification concern"});
   assert.deepEqual(result,{success:true,profileId:"profile-active",verificationStatus:"suspended"});
+  const ownerLookup=statements.findIndex(x=>x.sql.includes("SELECT user_id FROM pandit_profiles WHERE id=$1"));
+  const userLock=statements.findIndex(x=>x.sql.includes("SELECT id FROM users WHERE id=$1 FOR UPDATE"));
+  const profileLock=statements.findIndex(x=>x.sql.includes("SELECT id,verification_status,user_id FROM pandit_profiles"));
+  assert.ok(ownerLookup>=0&&userLock>ownerLookup&&profileLock>userLock);
   assert.ok(statements.some(x=>x.sql==="UPDATE pandit_availability_rules SET is_active=false WHERE pandit_profile_id=$1"&&x.params?.[0]==="profile-active"));
+  assert.ok(statements.some(x=>x.sql==="DELETE FROM auth_sessions WHERE user_id=$1"&&x.params?.[0]==="pandit-user"));
   assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
 
