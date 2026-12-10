@@ -74,6 +74,22 @@ export class OneHundredMsWebhookService {
         return { received: true, duplicate: true };
       }
 
+      // Bind the provider's runtime session on its authoritative open event.
+      // Never overwrite an existing binding: delayed events from an older room session
+      // must not replace the currently bound provider session.
+      if (roomId && providerSessionId && event.type === "session.open.success") {
+        await client.query(
+          `UPDATE consultation_coin_sessions s
+           SET provider_session_id=$2,updated_at=now()
+           FROM bookings b
+           WHERE b.id=s.booking_id
+             AND s.provider='100ms' AND s.provider_room_id=$1
+             AND s.provider_session_id IS NULL AND s.status='active'
+             AND b.status='in_progress' AND b.provider_type='pandit'`,
+          [roomId, providerSessionId],
+        );
+      }
+
       if (roomId && providerSessionId && peerId && (event.type === "peer.join.success" || event.type === "peer.leave.success")) {
         const session = await client.query<{
           id:string;booking_id:string;provider_type:"pandit"|"jyotishi"|null;
