@@ -86,4 +86,55 @@ export class JyotishiService{
   await this.db.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id) VALUES($1,'admin.jyotishi_availability_viewed','jyotishi_profile',$2)",[actorId,profileId]);
   return {profileId,items:r.rows};
  }
+
+ async listMyServices(userId:string){
+  const p=await this.db.query("SELECT id,verification_status FROM jyotishi_profiles WHERE user_id=$1",[userId]);
+  if(!p.rows[0])throw new NotFoundException("Submit your Jyotishi application before choosing services.");
+  const r=await this.db.query(
+   `SELECT s.id,s.name,s.slug,s.description,s.delivery_mode,s.base_price_paise,s.currency,
+      COALESCE(js.is_active,false) AS is_selected,js.price_paise AS jyotishi_price_paise
+    FROM services s
+    LEFT JOIN jyotishi_services js ON js.service_id=s.id AND js.jyotishi_profile_id=$1
+    WHERE s.is_published=true AND s.delivery_mode IN ('online','both')
+    ORDER BY s.name ASC`,[p.rows[0].id]);
+  return {profileStatus:p.rows[0].verification_status,bookable:false,bookingNotice:"Jyotishi booking and payment activation is pending provider-aware booking, session, notification and finance integration.",items:r.rows};
+ }
+ async replaceMyServices(userId:string,input:unknown){
+  if(!Array.isArray(input)||input.length>30)throw new BadRequestException("Choose up to 30 services.");
+  const ids=input.map(x=>typeof x==="string"?x:"");
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(ids.some(x=>!uuid.test(x))||new Set(ids).size!==ids.length)throw new BadRequestException("Service IDs must be valid, unique UUIDs.");
+  const c=await this.db.getPool().connect();
+  try{
+   await c.query("BEGIN");
+   const p=await c.query("SELECT id,verification_status FROM jyotishi_profiles WHERE user_id=$1 FOR UPDATE",[userId]);
+   if(!p.rows[0])throw new NotFoundException("Jyotishi profile not found.");
+   if(p.rows[0].verification_status!=="active")throw new ForbiddenException("Only an active, Admin-approved Jyotishi can publish service offerings.");
+   if(ids.length){
+    const valid=await c.query("SELECT id FROM services WHERE id=ANY($1::uuid[]) AND is_published=true AND delivery_mode IN ('online','both') FOR SHARE",[ids]);
+    if(valid.rows.length!==ids.length)throw new BadRequestException("Every selected service must be published and support online delivery.");
+   }
+   await c.query("UPDATE jyotishi_services SET is_active=false,updated_at=now() WHERE jyotishi_profile_id=$1 AND is_active=true",[p.rows[0].id]);
+   for(const serviceId of ids)await c.query(
+    "INSERT INTO jyotishi_services(jyotishi_profile_id,service_id,price_paise,is_active) VALUES($1,$2,NULL,true) ON CONFLICT(jyotishi_profile_id,service_id) DO UPDATE SET is_active=true,updated_at=now()",
+    [p.rows[0].id,serviceId]);
+   await c.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'jyotishi.services_updated','jyotishi_profile',$2,$3)",[userId,p.rows[0].id,JSON.stringify({serviceIds:ids,selectedCount:ids.length})]);
+   await c.query("COMMIT");
+   return {success:true,selectedCount:ids.length,bookable:false,message:"Service preferences saved. Customer booking remains disabled until provider-aware booking and finance workflows are ready."};
+  }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
+ }
+ async getAdminServices(actorId:string,profileId:string){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(profileId))throw new BadRequestException("Invalid profile ID.");
+  const p=await this.db.query("SELECT id,public_name,verification_status FROM jyotishi_profiles WHERE id=$1",[profileId]);
+  if(!p.rows[0])throw new NotFoundException("Jyotishi profile not found.");
+  const r=await this.db.query(
+   `SELECT s.id,s.name,s.slug,s.delivery_mode,s.is_published,s.base_price_paise,s.currency,
+      COALESCE(js.is_active,false) AS is_selected,js.price_paise AS jyotishi_price_paise
+    FROM services s LEFT JOIN jyotishi_services js
+      ON js.service_id=s.id AND js.jyotishi_profile_id=$1
+    WHERE s.delivery_mode IN ('online','both')
+    ORDER BY s.name ASC`,[profileId]);
+  await this.db.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id) VALUES($1,'admin.jyotishi_services_viewed','jyotishi_profile',$2)",[actorId,profileId]);
+  return {profile:p.rows[0],bookable:false,items:r.rows};
+ }
 }
