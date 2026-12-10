@@ -96,3 +96,71 @@ test("session authentication rejects malformed token segments before database ac
   }
   assert.equal(databaseCalls, 0);
 });
+
+test("phone OTP session issuance locks active user and commits session atomically", async () => {
+  process.env.AUTH_TOKEN_SECRET = "ci-only-auth-token-secret-32-characters-minimum";
+  const calls: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      const normalized=sql.trim().replace(/\\s+/g," ");
+      calls.push(normalized);
+      if(normalized.startsWith("SELECT id,phone_e164")) return {rows:[{id:"user-1",phone_e164:"+919876543210",display_name:"Test",status:"active",phone_verified_at:new Date()}],rowCount:1};
+      if(normalized.startsWith("SELECT r.code")) return {rows:[{code:"customer"}],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release:()=>calls.push("RELEASE"),
+  };
+  const auth=new AuthService({getPool:()=>({connect:async()=>client})} as never);
+  const result=await auth.issueCustomerSession("user-1");
+  assert.equal(result.user.id,"user-1");
+  const lockIndex=calls.findIndex(sql=>sql.includes("FOR UPDATE"));
+  const sessionIndex=calls.findIndex(sql=>sql.startsWith("INSERT INTO auth_sessions"));
+  const commitIndex=calls.indexOf("COMMIT");
+  assert.ok(lockIndex>0&&sessionIndex>lockIndex&&commitIndex>sessionIndex);
+  assert.equal(calls.includes("ROLLBACK"),false);
+});
+
+test("phone OTP session issuance rejects suspended accounts without creating a session", async () => {
+  process.env.AUTH_TOKEN_SECRET = "ci-only-auth-token-secret-32-characters-minimum";
+  const calls: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      const normalized=sql.trim().replace(/\\s+/g," ");
+      calls.push(normalized);
+      if(normalized.startsWith("SELECT id,phone_e164")) return {rows:[{id:"user-1",phone_e164:"+919876543210",display_name:"Test",status:"suspended",phone_verified_at:new Date()}],rowCount:1};
+      if(normalized.startsWith("SELECT r.code")) return {rows:[{code:"customer"}],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release:()=>calls.push("RELEASE"),
+  };
+  const auth=new AuthService({getPool:()=>({connect:async()=>client})} as never);
+  await assert.rejects(()=>auth.issueCustomerSession("user-1"),UnauthorizedException);
+  assert.equal(calls.some(sql=>sql.startsWith("INSERT INTO auth_sessions")),false);
+  assert.equal(calls.includes("ROLLBACK"),true);
+  assert.equal(calls.includes("COMMIT"),false);
+});
+
+test("account suspension locks the user and atomically revokes sessions with its audit event", async () => {
+  const calls: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      const normalized=sql.trim().replace(/\\s+/g," ");
+      calls.push(normalized);
+      if(normalized.startsWith("SELECT id FROM users")) return {rows:[{id:"user-1"}],rowCount:1};
+      if(normalized.startsWith("SELECT r.code")) return {rows:[{code:"jyotishi"}],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release:()=>calls.push("RELEASE"),
+  };
+  const auth=new AuthService({getPool:()=>({connect:async()=>client})} as never);
+  const result=await auth.setJyotishiStatus("admin-1","user-1","suspended");
+  assert.equal(result.success,true);
+  const lockIndex=calls.findIndex(sql=>sql.includes("FOR UPDATE"));
+  const statusIndex=calls.findIndex(sql=>sql.startsWith("UPDATE users SET status"));
+  const revokeIndex=calls.findIndex(sql=>sql.startsWith("DELETE FROM auth_sessions"));
+  const auditIndex=calls.findIndex(sql=>sql.startsWith("INSERT INTO audit_logs"));
+  const commitIndex=calls.indexOf("COMMIT");
+  assert.ok(lockIndex>0&&statusIndex>lockIndex&&revokeIndex>statusIndex&&auditIndex>revokeIndex&&commitIndex>auditIndex);
+  assert.equal(calls.includes("ROLLBACK"),false);
+});
+
