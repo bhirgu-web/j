@@ -13,7 +13,8 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
   constructor(private readonly database: DatabaseService) {}
 
   onModuleInit() {
-    if (process.env.SECURITY_TRANSIENT_DATA_CLEANUP_ENABLED !== "true") return;
+    // OTP metadata was previously pruned on OTP traffic, so its cleanup must
+    // remain active even when the additional security cleanup is opt-in.
     this.timer = setInterval(() => { void this.runSafely(); }, 60 * 60 * 1000);
     this.timer.unref?.();
     void this.runSafely();
@@ -55,31 +56,37 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
         };
       }
 
-      // The login throttling window and lockout are both 15 minutes. Delete
-      // only after the later applicable expiry has passed.
-      const attempts = await client.query(
-        `DELETE FROM auth_login_attempts
-         WHERE ctid IN (
-           SELECT ctid FROM auth_login_attempts
-           WHERE (locked_until IS NOT NULL AND locked_until <= now())
-              OR (locked_until IS NULL AND window_started_at <= now() - interval '15 minutes')
-           ORDER BY updated_at ASC
-           LIMIT 500
-           FOR UPDATE SKIP LOCKED
-         )`,
-      );
-      // Removing a quota row before its fixed window expires would reset the
-      // customer's counter. Expired rows are therefore the only eligible rows.
-      const quotas = await client.query(
-        `DELETE FROM kundli_preview_rate_limits
-         WHERE ctid IN (
-           SELECT ctid FROM kundli_preview_rate_limits
-           WHERE window_started_at <= now() - interval '15 minutes'
-           ORDER BY window_started_at ASC
-           LIMIT 500
-           FOR UPDATE SKIP LOCKED
-         )`,
-      );
+      let authAttemptsDeleted = 0;
+      let kundliQuotaRowsDeleted = 0;
+      if (process.env.SECURITY_TRANSIENT_DATA_CLEANUP_ENABLED === "true") {
+        // The login throttling window and lockout are both 15 minutes. Delete
+        // only after the later applicable expiry has passed.
+        const attempts = await client.query(
+          `DELETE FROM auth_login_attempts
+           WHERE ctid IN (
+             SELECT ctid FROM auth_login_attempts
+             WHERE (locked_until IS NOT NULL AND locked_until <= now())
+                OR (locked_until IS NULL AND window_started_at <= now() - interval '15 minutes')
+             ORDER BY updated_at ASC
+             LIMIT 500
+             FOR UPDATE SKIP LOCKED
+           )`,
+        );
+        // Removing a quota row before its fixed window expires would reset the
+        // customer's counter. Expired rows are therefore the only eligible rows.
+        const quotas = await client.query(
+          `DELETE FROM kundli_preview_rate_limits
+           WHERE ctid IN (
+             SELECT ctid FROM kundli_preview_rate_limits
+             WHERE window_started_at <= now() - interval '15 minutes'
+             ORDER BY window_started_at ASC
+             LIMIT 500
+             FOR UPDATE SKIP LOCKED
+           )`,
+        );
+        authAttemptsDeleted = attempts.rowCount ?? 0;
+        kundliQuotaRowsDeleted = quotas.rowCount ?? 0;
+      }
 
       // OTP state retains its existing 24-hour operational grace period.
       // Bounded batches keep the hourly worker from monopolising the database.
@@ -126,8 +133,8 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
 
       return {
         locked: true,
-        authAttemptsDeleted: attempts.rowCount ?? 0,
-        kundliQuotaRowsDeleted: quotas.rowCount ?? 0,
+        authAttemptsDeleted,
+        kundliQuotaRowsDeleted,
         customerOtpChallengesDeleted: customerChallenges.rowCount ?? 0,
         customerOtpRateLimitsDeleted: customerRateLimits.rowCount ?? 0,
         panditOtpChallengesDeleted: panditChallenges.rowCount ?? 0,
