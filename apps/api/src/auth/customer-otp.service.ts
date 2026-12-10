@@ -117,7 +117,12 @@ export class CustomerOtpService {
     if (typeof otpInput !== "string" || !/^\d{6}$/.test(otpInput)) throw new BadRequestException("Enter the 6-digit OTP.");
     const client = await this.database.getPool().connect();
     let userId: string | undefined;
+    let lockAcquired = false;
     try {
+      // Serialize verification with OTP issuance for this phone number. If a
+      // resend is in flight, verification must inspect the newest committed challenge.
+      await client.query("SELECT pg_advisory_lock(hashtext($1))", [`customer-otp:${phone}`]);
+      lockAcquired = true;
       await client.query("BEGIN");
       const challenge = await client.query<{ id: string; otp_hash: string; expires_at: Date; attempts: number }>(
         `SELECT id,otp_hash,expires_at,attempts FROM customer_otp_challenges
@@ -174,6 +179,7 @@ export class CustomerOtpService {
       await client.query("ROLLBACK");
       throw error;
     } finally {
+      if (lockAcquired) await client.query("SELECT pg_advisory_unlock(hashtext($1))", [`customer-otp:${phone}`]).catch(() => undefined);
       client.release();
     }
     if (!userId) throw new UnauthorizedException("Customer sign-in could not be completed.");
