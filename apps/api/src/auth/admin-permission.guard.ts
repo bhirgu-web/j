@@ -9,7 +9,9 @@ export class AdminPermissionGuard implements CanActivate {
   constructor(private readonly reflector: Reflector, private readonly database: DatabaseService) {}
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const permission = this.reflector.getAllAndOverride<string>(ADMIN_PERMISSION_KEY, [context.getHandler(), context.getClass()]);
-    if (!permission) return true;
+    if (typeof permission !== "string" || !permission.trim()) {
+      throw new ForbiddenException("Administrator permission metadata is required.");
+    }
     const request = context.switchToHttp().getRequest();
     const userId = request.adminUser?.id;
     if (!userId || request.adminUser?.must_change_password) throw new ForbiddenException("Administrator session is not ready.");
