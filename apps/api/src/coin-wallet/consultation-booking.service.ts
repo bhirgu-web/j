@@ -136,6 +136,51 @@ export class ConsultationBookingService {
     } finally { client.release(); }
   }
 
+  async requestReschedule(customerId:string,bookingId:string,input:{scheduledAt?:unknown}){
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId))throw new BadRequestException("Invalid booking ID.");
+    if(typeof input.scheduledAt!=="string"||!Number.isFinite(Date.parse(input.scheduledAt)))throw new BadRequestException("Provide a valid proposed consultation date and time.");
+    const proposed=new Date(input.scheduledAt);
+    if(proposed.getTime()<=Date.now())throw new BadRequestException("Choose a future consultation time.");
+    const client=await this.db.getPool().connect();
+    try{
+      await client.query("BEGIN");
+      const found=await client.query<{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string|null;provider_type:string|null;pandit_user_id:string|null;scheduled_at:Date|null}>(
+        `SELECT b.id,b.status,b.booking_number,b.customer_id,b.pandit_profile_id,b.provider_type,p.user_id AS pandit_user_id,b.scheduled_at
+         FROM bookings b LEFT JOIN pandit_profiles p ON p.id=b.pandit_profile_id
+         WHERE b.id=$1 AND b.customer_id=$2 FOR UPDATE OF b`,[bookingId,customerId]);
+      const b=found.rows[0];
+      if(!b)throw new NotFoundException("Consultation booking not found.");
+      if(b.status!=="accepted"||b.provider_type!=="pandit"||!b.pandit_profile_id||!b.pandit_user_id)throw new ConflictException("Only accepted Pandit consultations can request rescheduling.");
+      const session=await client.query("SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[bookingId]);
+      if(session.rowCount)throw new ConflictException("An active or previously started session cannot be rescheduled through this workflow.");
+      const available=await client.query(
+        `SELECT 1 FROM pandit_availability_rules
+         WHERE pandit_profile_id=$1 AND is_active=true
+          AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE 'Asia/Kolkata')::int
+          AND start_time <= ($2::timestamptz AT TIME ZONE 'Asia/Kolkata')::time
+          AND end_time > ($2::timestamptz AT TIME ZONE 'Asia/Kolkata')::time
+         LIMIT 1`,[b.pandit_profile_id,proposed.toISOString()]);
+      if(!available.rowCount)throw new ConflictException("The proposed time is outside the Pandit's published weekly availability.");
+      const duplicate=await client.query(
+        `SELECT id FROM bookings WHERE provider_type='pandit' AND pandit_profile_id=$1
+         AND scheduled_at=$2 AND status IN ('accepted','scheduled','in_progress')
+         AND id<>$3 LIMIT 1 FOR UPDATE`,[b.pandit_profile_id,proposed.toISOString(),bookingId]);
+      if(duplicate.rowCount)throw new ConflictException("The proposed start time is already occupied by another consultation.");
+      const pending=await client.query("SELECT id FROM consultation_reschedule_requests WHERE booking_id=$1 AND status='pending' FOR UPDATE",[bookingId]);
+      if(pending.rowCount)throw new ConflictException("A reschedule request is already awaiting a response.");
+      const created=await client.query<{id:string}>(
+        `INSERT INTO consultation_reschedule_requests(booking_id,requested_by_user_id,requested_by_role,previous_scheduled_at,proposed_scheduled_at,status)
+         VALUES($1,$2,'customer',$3,$4,'pending') RETURNING id`,[bookingId,customerId,b.scheduled_at,proposed.toISOString()]);
+      await client.query(
+        `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
+         VALUES($1,$2,'reschedule_requested',$3::jsonb) ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
+        [bookingId,b.pandit_user_id,JSON.stringify({requestId:created.rows[0].id,bookingNumber:b.booking_number,proposedScheduledAt:proposed.toISOString()})]);
+      await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'consultation.reschedule_requested','booking',$2,$3)",[customerId,bookingId,JSON.stringify({requestId:created.rows[0].id,previousScheduledAt:b.scheduled_at,proposedScheduledAt:proposed.toISOString()})]);
+      await client.query("COMMIT");
+      return {success:true,requestId:created.rows[0].id,status:"pending",proposedScheduledAt:proposed.toISOString(),message:"Reschedule request sent to the Pandit. The existing booking time remains unchanged until approval."};
+    }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+  }
+
   async list(customerId:string) {
     const result=await this.db.query(
       `SELECT b.id,b.booking_number,b.status,b.service_id,s.name AS service_name,
