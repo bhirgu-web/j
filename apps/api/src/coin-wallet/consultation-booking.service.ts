@@ -153,6 +153,7 @@ export class ConsultationBookingService {
       if(b.status!=="accepted"||b.provider_type!=="pandit"||!b.pandit_profile_id||!b.pandit_user_id)throw new ConflictException("Only accepted Pandit consultations can request rescheduling.");
       const session=await client.query("SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[bookingId]);
       if(session.rowCount)throw new ConflictException("An active or previously started session cannot be rescheduled through this workflow.");
+      await client.query("SELECT id FROM pandit_profiles WHERE id=$1 FOR UPDATE",[b.pandit_profile_id]);
       const available=await client.query(
         `SELECT 1 FROM pandit_availability_rules
          WHERE pandit_profile_id=$1 AND is_active=true
@@ -173,7 +174,7 @@ export class ConsultationBookingService {
          VALUES($1,$2,'customer',$3,$4,'pending') RETURNING id`,[bookingId,customerId,b.scheduled_at,proposed.toISOString()]);
       await client.query(
         `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
-         VALUES($1,$2,'reschedule_requested',$3::jsonb) ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
+         VALUES($1,$2,'reschedule_requested',$3::jsonb) ON CONFLICT DO NOTHING`,
         [bookingId,b.pandit_user_id,JSON.stringify({requestId:created.rows[0].id,bookingNumber:b.booking_number,proposedScheduledAt:proposed.toISOString()})]);
       await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'consultation.reschedule_requested','booking',$2,$3)",[customerId,bookingId,JSON.stringify({requestId:created.rows[0].id,previousScheduledAt:b.scheduled_at,proposedScheduledAt:proposed.toISOString()})]);
       await client.query("COMMIT");
