@@ -461,3 +461,96 @@ test("rejects invalid IANA timezone before changing availability", async () => {
     BadRequestException,
   );
 });
+
+
+function makeScheduledAcceptanceService(options:{
+  scheduledAt?:Date;duration?:number|null;timezone?:string;conflict?:boolean;availability?:boolean;
+}={}){
+  const statements:Array<{sql:string;params?:unknown[]}>=[];
+  const bookingId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const client={
+    query:async(sql:string,params?:unknown[])=>{
+      statements.push({sql,params});
+      if(sql.includes("SELECT b.id,b.status,b.booking_number")){
+        return {rowCount:1,rows:[{
+          id:bookingId,status:"requested",booking_number:"KPFJ-SCHEDULED-1",customer_id:"customer-1",
+          pandit_profile_id:"profile-1",verification_status:"active",
+          scheduled_at:options.scheduledAt??new Date("2030-01-01T04:30:00.000Z"),
+          slot_duration_minutes:options.duration===undefined?60:options.duration,
+        }]};
+      }
+      if(sql.includes("SELECT DISTINCT timezone FROM pandit_availability_rules")){
+        return {rowCount:1,rows:[{timezone:options.timezone??"Asia/Kolkata"}]};
+      }
+      if(sql.includes("SELECT 1 FROM pandit_availability_rules")){
+        return {rowCount:options.availability===false?0:1,rows:options.availability===false?[]:[{}]};
+      }
+      if(sql.includes("SELECT id FROM bookings WHERE provider_type='pandit'")){
+        return {rowCount:options.conflict?1:0,rows:options.conflict?[{id:"existing-booking"}]:[]};
+      }
+      return {rowCount:1,rows:[]};
+    },
+    release:()=>undefined,
+  };
+  const service=new PanditService({getPool:()=>({connect:async()=>client})} as never);
+  return {service,statements,bookingId};
+}
+
+test("scheduled acceptance permits adjacent half-open intervals and rechecks duration under provider lock",async()=>{
+  const {service,statements,bookingId}=makeScheduledAcceptanceService({conflict:false});
+  const result=await service.respondToConsultationBooking("pandit-user-1",bookingId,{decision:"accept"});
+  assert.equal(result.status,"accepted");
+  const ownerLock=statements.find(x=>x.sql.includes("FOR UPDATE OF b,p"));
+  assert.ok(ownerLock,"booking and provider profile must be locked before the capacity check");
+  const capacity=statements.find(x=>x.sql.includes("SELECT id FROM bookings WHERE provider_type='pandit'"));
+  assert.ok(capacity);
+  assert.match(capacity!.sql,/scheduled_at < \$3::timestamptz \+ \(\$4::int \* interval '1 minute'\)/);
+  assert.match(capacity!.sql,/scheduled_at \+ \(slot_duration_minutes \* interval '1 minute'\) > \$3::timestamptz/);
+  assert.deepEqual(capacity!.params,["profile-1",bookingId,new Date("2030-01-01T04:30:00.000Z"),60]);
+  assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+
+test("scheduled acceptance rejects a partial overlap with an already reserved booking",async()=>{
+  const {service,statements,bookingId}=makeScheduledAcceptanceService({conflict:true});
+  await assert.rejects(
+    service.respondToConsultationBooking("pandit-user-1",bookingId,{decision:"accept"}),
+    /overlaps another reserved provider slot/,
+  );
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
+  assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
+});
+
+test("legacy active booking with unknown duration blocks scheduled acceptance conservatively",async()=>{
+  const {service,statements,bookingId}=makeScheduledAcceptanceService({conflict:true});
+  await assert.rejects(
+    service.respondToConsultationBooking("pandit-user-1",bookingId,{decision:"accept"}),
+    /older booking with unknown duration/,
+  );
+  const capacity=statements.find(x=>x.sql.includes("SELECT id FROM bookings WHERE provider_type='pandit'"));
+  assert.ok(capacity?.sql.includes("slot_duration_minutes IS NULL"));
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
+});
+
+test("scheduled acceptance validates complete duration in the provider timezone across DST boundaries",async()=>{
+  const scheduledAt=new Date("2030-03-10T06:30:00.000Z");
+  const {service,statements,bookingId}=makeScheduledAcceptanceService({
+    scheduledAt,duration:60,timezone:"America/New_York",availability:true,
+  });
+  const result=await service.respondToConsultationBooking("pandit-user-1",bookingId,{decision:"accept"});
+  assert.equal(result.status,"accepted");
+  const availability=statements.find(x=>x.sql.includes("SELECT 1 FROM pandit_availability_rules"));
+  assert.ok(availability?.sql.includes("AT TIME ZONE $4"));
+  assert.deepEqual(availability?.params,["profile-1",scheduledAt,60,"America/New_York"]);
+  const update=statements.find(x=>x.sql.includes("UPDATE bookings SET status=$1"));
+  assert.equal(update?.params?.[1],"America/New_York");
+});
+
+test("scheduled acceptance fails closed when the complete duration no longer fits availability",async()=>{
+  const {service,statements,bookingId}=makeScheduledAcceptanceService({availability:false});
+  await assert.rejects(
+    service.respondToConsultationBooking("pandit-user-1",bookingId,{decision:"accept"}),
+    /complete consultation duration does not fit/,
+  );
+  assert.ok(!statements.some(x=>x.sql.includes("SELECT id FROM bookings WHERE provider_type='pandit'")));
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
+});
