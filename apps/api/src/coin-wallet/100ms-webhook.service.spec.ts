@@ -51,7 +51,7 @@ test("records peer leave without ending the consultation", async () => {
   process.env.KPFJ_100MS_WEBHOOK_SECRET = "test-secret";
   const f = fixture();
   const result = await f.service.receive({
-    rawBody: event("peer.leave.success", "event-peer-left", { room_id: roomId, peer_id: "peer-1" }),
+    rawBody: event("peer.leave.success", "event-peer-left", { room_id: roomId, session_id: "provider-session-1", peer_id: "peer-1" }),
     secretHeader: "test-secret",
   });
   assert.equal(result.duplicate, false);
@@ -89,6 +89,40 @@ test("Jyotishi room events do not mutate Pandit-only participant or booking stat
   });
   assert.ok(!g.calls.some(call=>call.sql.includes("UPDATE bookings SET status='completed'")));
   assert.ok(!g.calls.some(call=>call.sql.includes("SET status='ended'")));
+});
+
+
+test("webhook state changes require an exact room and provider-session binding", async () => {
+  process.env.KPFJ_100MS_WEBHOOK_SECRET = "test-secret";
+  const peer = fixture();
+  await peer.service.receive({
+    rawBody: event("peer.join.success", "event-wrong-peer-session", {
+      room_id: roomId, session_id: "different-provider-session", peer_id: "peer-wrong-session",
+    }),
+    secretHeader: "test-secret",
+  });
+  assert.ok(!peer.calls.some((call) => call.sql.includes("INSERT INTO consultation_100ms_participants")));
+
+  const close = fixture();
+  await close.service.receive({
+    rawBody: event("session.close.success", "event-wrong-close-session", {
+      room_id: roomId, session_id: "different-provider-session",
+    }),
+    secretHeader: "test-secret",
+  });
+  assert.ok(!close.calls.some((call) => call.sql.includes("SET status='ended'")));
+  assert.ok(!close.calls.some((call) => call.sql.includes("UPDATE bookings SET status='completed'")));
+});
+
+test("events without a provider session ID are recorded but cannot mutate consultation state", async () => {
+  process.env.KPFJ_100MS_WEBHOOK_SECRET = "test-secret";
+  const f = fixture();
+  await f.service.receive({
+    rawBody: event("session.close.success", "event-missing-session-id", { room_id: roomId }),
+    secretHeader: "test-secret",
+  });
+  assert.ok(!f.calls.some((call) => call.sql.includes("SET status='ended'")));
+  assert.ok(f.calls.some((call) => call.sql === "COMMIT"));
 });
 
 test("duplicate provider event is acknowledged without applying state changes twice", async () => {
