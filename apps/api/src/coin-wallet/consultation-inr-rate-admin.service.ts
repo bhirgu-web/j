@@ -4,12 +4,12 @@ import { DatabaseService } from "../database/database.service";
 
 type RateInput = {
   serviceId?: unknown; panditProfileId?: unknown; consultationMode?: unknown;
-  pricingMethod?: unknown; pricePaise?: unknown; fixedDurationMinutes?: unknown; isActive?: unknown;
+  pricingMethod?: unknown; pricePaise?: unknown; fixedDurationMinutes?: unknown; maxSlotDurationMinutes?: unknown; isActive?: unknown;
 };
 type RateRow = QueryResultRow & {
   id:string; service_id:string; pandit_profile_id:string|null; consultation_mode:string;
   pricing_method:"per_minute"|"fixed_duration"; price_paise:string|number;
-  fixed_duration_minutes:number|null; is_active:boolean; created_at:Date|string; updated_at:Date|string;
+  fixed_duration_minutes:number|null; max_slot_duration_minutes:number|null; is_active:boolean; created_at:Date|string; updated_at:Date|string;
 };
 
 @Injectable()
@@ -62,10 +62,23 @@ export class ConsultationInrRateAdminService {
         throw new BadRequestException("Fixed duration must be a whole number from 1 to 1440 minutes.");
       out.fixed_duration_minutes=duration;
     }
+    if(input.maxSlotDurationMinutes!==undefined) {
+      const duration=input.maxSlotDurationMinutes;
+      if(duration!==null&&(typeof duration!=="number"||!Number.isSafeInteger(duration)||duration<1||duration>1440))
+        throw new BadRequestException("Maximum slot duration must be null or a whole number from 1 to 1440 minutes.");
+      out.max_slot_duration_minutes=duration;
+    } else if(!partial) out.max_slot_duration_minutes=null;
     if(input.isActive!==undefined) {
       if(typeof input.isActive!=="boolean")throw new BadRequestException("isActive must be boolean.");
       out.is_active=input.isActive;
     } else if(!partial) out.is_active=false;
+    const active=out.is_active??input.isActive;
+    const maxDuration=out.max_slot_duration_minutes??(input.maxSlotDurationMinutes===undefined?undefined:input.maxSlotDurationMinutes);
+    const pricing=out.pricing_method??input.pricingMethod;
+    if(active===true&&pricing==="per_minute"&&!(typeof maxDuration==="number"&&Number.isSafeInteger(maxDuration)&&maxDuration>=1&&maxDuration<=1440))
+      throw new BadRequestException("An active per-minute rate requires an Admin-configured maximum slot duration.");
+    if(pricing==="fixed_duration"&&input.maxSlotDurationMinutes!==undefined&&input.maxSlotDurationMinutes!==null)
+      throw new BadRequestException("Fixed-duration rates use fixedDurationMinutes, not maxSlotDurationMinutes.");
     return out;
   }
 
@@ -74,7 +87,7 @@ export class ConsultationInrRateAdminService {
     return {
       id:r.id,serviceId:r.service_id,panditProfileId:r.pandit_profile_id,
       consultationMode:r.consultation_mode,pricingMethod:r.pricing_method,
-      pricePaise:paise,priceRupees:paise/100,fixedDurationMinutes:r.fixed_duration_minutes,
+      pricePaise:paise,priceRupees:paise/100,fixedDurationMinutes:r.fixed_duration_minutes,maxSlotDurationMinutes:r.max_slot_duration_minutes,
       isActive:r.is_active,createdAt:r.created_at,updatedAt:r.updated_at,
     };
   }
@@ -94,7 +107,7 @@ export class ConsultationInrRateAdminService {
 
   async list() {
     const r=await this.database.query<RateRow>(
-      "SELECT id,service_id,pandit_profile_id,consultation_mode,pricing_method,price_paise,fixed_duration_minutes,is_active,created_at,updated_at FROM consultation_inr_rates ORDER BY created_at DESC");
+      "SELECT id,service_id,pandit_profile_id,consultation_mode,pricing_method,price_paise,fixed_duration_minutes,max_slot_duration_minutes,is_active,created_at,updated_at FROM consultation_inr_rates ORDER BY created_at DESC");
     return r.rows.map(x=>this.shape(x));
   }
 
@@ -102,10 +115,10 @@ export class ConsultationInrRateAdminService {
     const v=this.parse(input);
     try {
       const r=await this.database.query<RateRow>(
-        `INSERT INTO consultation_inr_rates(service_id,pandit_profile_id,consultation_mode,pricing_method,price_paise,fixed_duration_minutes,is_active,created_by,updated_by)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8)
-         RETURNING id,service_id,pandit_profile_id,consultation_mode,pricing_method,price_paise,fixed_duration_minutes,is_active,created_at,updated_at`,
-        [v.service_id,v.pandit_profile_id,v.consultation_mode,v.pricing_method,v.price_paise,v.fixed_duration_minutes,v.is_active,actorId]);
+        `INSERT INTO consultation_inr_rates(service_id,pandit_profile_id,consultation_mode,pricing_method,price_paise,fixed_duration_minutes,max_slot_duration_minutes,is_active,created_by,updated_by)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
+         RETURNING id,service_id,pandit_profile_id,consultation_mode,pricing_method,price_paise,fixed_duration_minutes,max_slot_duration_minutes,is_active,created_at,updated_at`,
+        [v.service_id,v.pandit_profile_id,v.consultation_mode,v.pricing_method,v.price_paise,v.fixed_duration_minutes,v.max_slot_duration_minutes,v.is_active,actorId]);
       await this.audit(actorId,r.rows[0].id,"consultation_inr_rate.created",v);
       return this.shape(r.rows[0]);
     } catch(e) {
@@ -124,7 +137,7 @@ export class ConsultationInrRateAdminService {
       const r=await this.database.query<RateRow>(
         `UPDATE consultation_inr_rates SET ${cols.map((k,i)=>`${k}=$${i+1}`).join(",")},updated_by=$${params.length-1},updated_at=now()
          WHERE id=$${params.length}
-         RETURNING id,service_id,pandit_profile_id,consultation_mode,pricing_method,price_paise,fixed_duration_minutes,is_active,created_at,updated_at`,params);
+         RETURNING id,service_id,pandit_profile_id,consultation_mode,pricing_method,price_paise,fixed_duration_minutes,max_slot_duration_minutes,is_active,created_at,updated_at`,params);
       if(!r.rows[0])throw new NotFoundException("INR consultation rate not found.");
       await this.audit(actorId,id,"consultation_inr_rate.updated",v);
       return this.shape(r.rows[0]);
