@@ -8,7 +8,10 @@ export class ProfessionalPermissionGuard implements CanActivate {
   constructor(private readonly reflector:Reflector,private readonly database:DatabaseService) {}
   async canActivate(context:ExecutionContext):Promise<boolean> {
     const permission=this.reflector.getAllAndOverride<string>(ADMIN_PERMISSION_KEY,[context.getHandler(),context.getClass()]);
-    if(!permission)return true;
+    // This guard is intentionally fail-closed: forgetting route metadata must never
+    // silently turn a protected professional operation into an authenticated-only route.
+    if(typeof permission!=="string"||permission.trim().length===0)
+      throw new ForbiddenException("Professional API permission metadata is required.");
     const request=context.switchToHttp().getRequest();
     const candidates=[
       {user:request.adminUser,audiences:["admin","super_admin"]},
