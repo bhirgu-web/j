@@ -48,6 +48,44 @@ CREATE INDEX professional_earning_jyotishi_status_idx
   ON professional_earning_entries(jyotishi_profile_id, status, created_at DESC)
   WHERE provider_type='jyotishi';
 
+-- Enforce that the earning provider, booking and session are the same professional.
+CREATE OR REPLACE FUNCTION validate_professional_earning_identity()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+DECLARE
+  booking_provider text;
+  booking_pandit uuid;
+  booking_jyotishi uuid;
+  session_provider text;
+  session_pandit uuid;
+  session_jyotishi uuid;
+BEGIN
+  SELECT provider_type, pandit_profile_id, jyotishi_profile_id
+    INTO booking_provider, booking_pandit, booking_jyotishi
+    FROM bookings WHERE id=NEW.booking_id;
+  SELECT provider_type, pandit_profile_id, jyotishi_profile_id
+    INTO session_provider, session_pandit, session_jyotishi
+    FROM consultation_coin_sessions WHERE id=NEW.consultation_session_id;
+
+  IF booking_provider IS DISTINCT FROM NEW.provider_type
+     OR booking_pandit IS DISTINCT FROM NEW.pandit_profile_id
+     OR booking_jyotishi IS DISTINCT FROM NEW.jyotishi_profile_id
+     OR session_provider IS DISTINCT FROM NEW.provider_type
+     OR session_pandit IS DISTINCT FROM NEW.pandit_profile_id
+     OR session_jyotishi IS DISTINCT FROM NEW.jyotishi_profile_id THEN
+    RAISE EXCEPTION 'Professional earning provider must match both its booking and consultation session.'
+      USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$;
+CREATE TRIGGER professional_earning_provider_identity_validate
+BEFORE INSERT OR UPDATE OF provider_type, pandit_profile_id, jyotishi_profile_id, booking_id, consultation_session_id
+ON professional_earning_entries
+FOR EACH ROW EXECUTE FUNCTION validate_professional_earning_identity();
+
+
 CREATE TABLE professional_settlement_batches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   batch_number text NOT NULL UNIQUE,
@@ -125,6 +163,10 @@ BEGIN
     RAISE EXCEPTION 'Professional settlement batch and earning entry must exist.'
       USING ERRCODE='23503';
   END IF;
+  IF batch.status='paid' THEN
+    RAISE EXCEPTION 'Cannot add or change lines on a paid professional settlement.'
+      USING ERRCODE='55000';
+  END IF;
   IF batch.provider_type IS DISTINCT FROM earning.provider_type
      OR batch.pandit_profile_id IS DISTINCT FROM earning.pandit_profile_id
      OR batch.jyotishi_profile_id IS DISTINCT FROM earning.jyotishi_profile_id THEN
@@ -132,8 +174,8 @@ BEGIN
       USING ERRCODE='23514';
   END IF;
   IF earning.professional_amount_paise IS NULL
-     OR NEW.amount_paise > earning.professional_amount_paise THEN
-    RAISE EXCEPTION 'Settlement line exceeds the valued professional earning.'
+     OR NEW.amount_paise <> earning.professional_amount_paise THEN
+    RAISE EXCEPTION 'Settlement line must equal the full valued professional earning.'
       USING ERRCODE='23514';
   END IF;
   RETURN NEW;
@@ -154,9 +196,10 @@ BEGIN
     RAISE EXCEPTION 'Paid professional settlement batches are immutable; use a compensating reversal.'
       USING ERRCODE='55000';
   END IF;
-  RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
 END;
-$$;
+$;
 CREATE TRIGGER professional_settlement_batch_immutable_after_paid
 BEFORE UPDATE OR DELETE ON professional_settlement_batches
 FOR EACH ROW EXECUTE FUNCTION prevent_paid_professional_settlement_mutation();
