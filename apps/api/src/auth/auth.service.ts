@@ -6,6 +6,9 @@ import { DatabaseService } from "../database/database.service";
 import { hashPassword, hashSessionToken, verifyPassword } from "./password";
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+function isUniqueViolation(error:unknown):boolean {
+  return typeof error==="object"&&error!==null&&"code" in error&&(error as {code?:unknown}).code==="23505";
+}
 type AuthUser = { id:string; username:string; display_name:string; password_hash:string; must_change_password:boolean; roles:string[] };
 export type PortalAudience = "admin" | "super_admin" | "pandit" | "jyotishi" | "customer";
 const PORTAL_ROLES: Record<PortalAudience,string[]> = {
@@ -233,8 +236,11 @@ export class AuthService {
       await client.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'admin.user_created','user',$2,$3)",[actorId,user.rows[0].id,JSON.stringify({username,role})]);
       await client.query("COMMIT");
       return {id:user.rows[0].id,username,displayName,role,status:"active",mustChangePassword:true};
-    } catch(error) { await client.query("ROLLBACK");throw error; }
-    finally { client.release(); }
+    } catch(error) {
+      await client.query("ROLLBACK").catch(()=>undefined);
+      if(isUniqueViolation(error))throw new ConflictException("Username already exists.");
+      throw error;
+    } finally { client.release(); }
   }
   async listJyotishis() {
     const result=await this.database.query(
@@ -266,8 +272,11 @@ export class AuthService {
         [actorId,user.rows[0].id,JSON.stringify({username,role:"jyotishi"})]);
       await client.query("COMMIT");
       return {id:user.rows[0].id,username,displayName,role:"jyotishi",status:"active",mustChangePassword:true};
-    } catch(error) { await client.query("ROLLBACK");throw error; }
-    finally { client.release(); }
+    } catch(error) {
+      await client.query("ROLLBACK").catch(()=>undefined);
+      if(isUniqueViolation(error))throw new ConflictException("Username already exists.");
+      throw error;
+    } finally { client.release(); }
   }
   async setJyotishiStatus(actorId:string,targetId:string,statusInput:unknown) {
     if(!["active","suspended"].includes(String(statusInput)))throw new BadRequestException("Status must be active or suspended.");
