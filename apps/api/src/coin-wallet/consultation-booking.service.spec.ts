@@ -8,14 +8,16 @@ const panditId="22222222-2222-4222-8222-222222222222";
 const customerId="33333333-3333-4333-8333-333333333333";
 const rateId="44444444-4444-4444-8444-444444444444";
 const bookingId="55555555-5555-4555-8555-555555555555";
-function fixture(rate:{pricing_method:"per_minute"|"fixed_duration";price_paise:string;fixed_duration_minutes:number|null}|null={
-  pricing_method:"per_minute",price_paise:"1250",fixed_duration_minutes:null
+function fixture(rate:{pricing_method:"per_minute"|"fixed_duration";price_paise:string;fixed_duration_minutes:number|null;max_slot_duration_minutes?:number|null}|null={
+  pricing_method:"per_minute",price_paise:"1250",fixed_duration_minutes:null,max_slot_duration_minutes:null
 }) {
   const statements:{sql:string;values:unknown[]}[]=[];
   const client={
     async query(sql:string,values:unknown[]=[]){
       statements.push({sql,values});
       if(sql.includes("SELECT s.id,s.name"))return {rows:[{id:serviceId,name:"Jyotish Consultation"}],rowCount:1};
+      if(sql.includes("SELECT DISTINCT timezone FROM pandit_availability_rules"))return {rows:[{timezone:"Asia/Kolkata"}],rowCount:1};
+      if(sql.includes("SELECT 1 FROM pandit_availability_rules"))return {rows:[{}],rowCount:1};
       if(sql.includes("FROM consultation_inr_rates")){
         return {rows:rate?[{id:rateId,...rate,consultation_mode:"video"}]:[],rowCount:rate?1:0};
       }
@@ -64,6 +66,21 @@ test("scheduled per-minute booking fails closed until Admin configures maximum s
     /Admin configures its maximum slot duration/,
   );
   assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO bookings")));
+});
+
+test("scheduled INR booking snapshots configured duration and provider timezone",async()=>{
+  const {service,statements}=fixture({
+    pricing_method:"per_minute",price_paise:"1250",fixed_duration_minutes:null,max_slot_duration_minutes:60
+  });
+  const result=await service.create(customerId,{
+    serviceId,panditProfileId:panditId,consultationMode:"video",scheduledAt:"2030-01-01T10:00:00.000Z"
+  });
+  assert.equal(result.rateSnapshot.slotDurationMinutes,60);
+  assert.equal(result.rateSnapshot.providerTimezone,"Asia/Kolkata");
+  const insert=statements.find(x=>x.sql.includes("INSERT INTO bookings"));
+  assert.ok(insert?.sql.includes("slot_duration_minutes,provider_timezone"));
+  assert.equal(insert?.values[10],60);
+  assert.equal(insert?.values[11],"Asia/Kolkata");
 });
 
 test("fixed-duration INR booking remains unavailable until upfront debit and refund policies are approved",async()=>{
