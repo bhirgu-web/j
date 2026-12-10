@@ -4,7 +4,7 @@ import { ForbiddenException } from "@nestjs/common";
 import { ProfessionalPermissionGuard } from "./professional-permission.guard";
 
 function makeGuard(user: Record<string, unknown> | null, allowed = true, metadata: string | undefined = "kundli:compare") {
-  const reflector = { getAllAndOverride: () => metadata };
+  const reflector = { getAllAndOverride: () => metadata === "__MISSING__" ? undefined : metadata };
   const database = { query: async () => ({ rows: [{ allowed }] }) };
   const guard = new ProfessionalPermissionGuard(reflector as never, database as never);
   const request = {
@@ -39,7 +39,7 @@ test("professional permission guard blocks temporary-password sessions", async (
 });
 
 test("professional permission guard fails closed when route permission metadata is missing or blank", async () => {
-  for (const metadata of [undefined, ""]) {
+  for (const metadata of ["__MISSING__", ""]) {
     await assert.rejects(makeGuard({ id: "p1", session_audience: "pandit", must_change_password: false }, true, metadata)(), ForbiddenException);
   }
 });
