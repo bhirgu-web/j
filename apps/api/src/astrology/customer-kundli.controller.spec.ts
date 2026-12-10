@@ -100,6 +100,7 @@ test("real HTTP preview route enforces customer auth and strict body validation"
   app.useGlobalGuards(new CustomerAuthGuard(authServiceMock as never));
   app.setGlobalPrefix("api/v1");
   await app.listen(0, "127.0.0.1");
+  const previousGate = process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED;
   try {
     const address = app.getHttpServer().address();
     assert.ok(address && typeof address === "object");
@@ -125,7 +126,6 @@ test("real HTTP preview route enforces customer auth and strict body validation"
     assert.equal(invalidBody.status, 400, await invalidBody.text());
     assert.equal(calls.length, 0);
 
-    const previousGate = process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED;
     delete process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED;
     const disabledByDefault = await fetch(endpoint, {
       method: "POST",
