@@ -124,7 +124,7 @@ test("submission fails closed when an earning is no longer eligible", async () =
 });
 
 test("preparer cannot approve their own settlement", async () => {
-  const { service, statements } = fixture((sql) => sql.includes("SELECT id,prepared_by,status FROM professional_settlement_batches")
+  const { service, statements } = fixture((sql) => sql.includes("SELECT id,prepared_by,status,amount_paise FROM professional_settlement_batches")
     ? [{ id: batchId, prepared_by: "maker", status: "pending_review", amount_paise: "600" }] : []);
   await assert.rejects(() => service.review({ id: "maker" }, batchId, "approve", "Checked"),
     /cannot approve their own settlement/);
@@ -134,7 +134,7 @@ test("preparer cannot approve their own settlement", async () => {
 
 test("approval requires every reserved earning to remain eligible and valued", async () => {
   const { service, statements } = fixture((sql) => {
-    if (sql.includes("SELECT id,prepared_by,status FROM professional_settlement_batches")) {
+    if (sql.includes("SELECT id,prepared_by,status,amount_paise FROM professional_settlement_batches")) {
       return [{ id: batchId, prepared_by: "maker", status: "pending_review" }];
     }
     if (sql.includes("SELECT e.id,e.status,e.professional_amount_paise")) {
@@ -151,7 +151,7 @@ test("approval requires every reserved earning to remain eligible and valued", a
 });
 
 test("rejection releases active reservations and records the reason", async () => {
-  const { service, statements } = fixture((sql) => sql.includes("SELECT id,prepared_by,status FROM professional_settlement_batches")
+  const { service, statements } = fixture((sql) => sql.includes("SELECT id,prepared_by,status,amount_paise FROM professional_settlement_batches")
     ? [{ id: batchId, prepared_by: "maker", status: "pending_review" }] : []);
   const result = await service.review({ id: "reviewer" }, batchId, "reject", "Documents incomplete");
   assert.equal(result.status, "rejected");
