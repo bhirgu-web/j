@@ -9,7 +9,7 @@ export class AdminAuthGuard implements CanActivate {
     if(typeof header!=="string"||!header.startsWith("Bearer "))throw new UnauthorizedException("Bearer session token required.");
     request.adminUser=await this.auth.authenticate(header.slice(7));
     if(!["admin","super_admin"].includes(request.adminUser.session_audience)||!request.adminUser.roles.some((role:string)=>["admin","support","finance","reviewer","super_admin"].includes(role)))throw new ForbiddenException("Administrator portal access required.");
-    const routePath=`${request.baseUrl??""}${request.route?.path??""}`;
+    const routePath=`${request.baseUrl??""}${typeof request.route?.path==="string"?request.route.path:""}`.replace(/^\/api\/v1(?=\/)/,"");
     const passwordChangeAllowed=["/admin/auth/me","/admin/auth/change-password","/admin/auth/logout"].includes(routePath);
     if(request.adminUser.must_change_password&&!passwordChangeAllowed)throw new ForbiddenException("Change your temporary password before continuing.");
     return true;
