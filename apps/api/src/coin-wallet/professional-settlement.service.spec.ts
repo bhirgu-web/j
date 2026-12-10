@@ -151,8 +151,15 @@ test("approval requires every reserved earning to remain eligible and valued", a
 });
 
 test("rejection releases active reservations and records the reason", async () => {
-  const { service, statements } = fixture((sql) => sql.includes("SELECT id,prepared_by,status,amount_paise FROM professional_settlement_batches")
-    ? [{ id: batchId, prepared_by: "maker", status: "pending_review" }] : []);
+  const { service, statements } = fixture((sql) => {
+    if (sql.includes("SELECT id,prepared_by,status,amount_paise FROM professional_settlement_batches")) {
+      return [{ id: batchId, prepared_by: "maker", status: "pending_review", amount_paise: "250" }];
+    }
+    if (sql.includes("SELECT e.id,e.status,e.professional_amount_paise")) {
+      return [{ id: earningA, status: "eligible", professional_amount_paise: "250", amount_paise: "250" }];
+    }
+    return [];
+  });
   const result = await service.review({ id: "reviewer" }, batchId, "reject", "Documents incomplete");
   assert.equal(result.status, "rejected");
   assert.ok(statements.some((s) => s.sql.includes("SET released_at=now()")));
