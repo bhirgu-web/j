@@ -1,4 +1,4 @@
-import { BadRequestException,ForbiddenException,Injectable,NotFoundException } from "@nestjs/common";
+import { BadRequestException,ConflictException,ForbiddenException,Injectable,NotFoundException } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 
 type ApplicationInput={publicName?:unknown;legalName?:unknown;phoneE164?:unknown;email?:unknown;bio?:unknown;experienceYears?:unknown;qualifications?:unknown;sampradaya?:unknown;languages?:unknown;address?:unknown;serviceAreas?:unknown};
