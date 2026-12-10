@@ -118,7 +118,7 @@ test("submission fails closed when an earning is no longer eligible", async () =
     }
     return [];
   });
-  await assert.rejects(() => service.submitDraft({ id: "maker" }, batchId), /no longer eligible or valued/);
+  await assert.rejects(() => service.submitDraft({ id: "maker" }, batchId), /no longer eligible, valued/);
   assert.ok(statements.some((s) => s.sql === "ROLLBACK"));
   assert.ok(!statements.some((s) => s.sql.includes("SET status='pending_review'")));
 });
@@ -163,7 +163,7 @@ test("rejection releases active reservations and records the reason", async () =
   const result = await service.review({ id: "reviewer" }, batchId, "reject", "Documents incomplete");
   assert.equal(result.status, "rejected");
   assert.ok(statements.some((s) => s.sql.includes("SET released_at=now()")));
-  assert.ok(statements.some((s) => s.sql.includes("professional_settlement.rejected")));
+  assert.ok(statements.some((s) => s.values[1] === "professional_settlement.rejected"));
   assert.ok(statements.some((s) => s.sql === "COMMIT"));
 });
 
@@ -183,7 +183,7 @@ test("payment atomically settles all earnings and marks the batch paid", async (
     if (sql.includes("SELECT id,prepared_by,approved_by,status")) {
       return [{ id: batchId, prepared_by: "maker", approved_by: "reviewer", status: "approved" }];
     }
-    if (sql.includes("SELECT earning_entry_id FROM professional_settlement_lines")) {
+    if (sql.includes("SELECT earning_entry_id,amount_paise FROM professional_settlement_lines")) {
       return [{ earning_entry_id: earningA, amount_paise: "250" }, { earning_entry_id: earningB, amount_paise: "350" }];
     }
     if (sql.includes("UPDATE professional_earning_entries")) return [{ id: earningA }, { id: earningB }];
