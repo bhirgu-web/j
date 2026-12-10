@@ -295,11 +295,10 @@ export class AuthService {
     const client=await this.database.getPool().connect();let transactionOpen=false;
     try {
       await client.query("BEGIN");transactionOpen=true;
-      const target=await client.query<{id:string;roles:string[]}>(
-        `SELECT u.id,COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
-         FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
-         WHERE u.id=$1 GROUP BY u.id FOR UPDATE OF u`,[targetId]);
-      const row=target.rows[0];
+      const target=await client.query<{id:string}>("SELECT id FROM users WHERE id=$1 FOR UPDATE",[targetId]);
+      const roleRows=await client.query<{code:string}>(
+        "SELECT r.code FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1",[targetId]);
+      const row=target.rows[0] ? {id:target.rows[0].id,roles:roleRows.rows.map(item=>item.code)} : undefined;
       if(!row||!row.roles.some(r=>["admin","support","finance","reviewer","super_admin"].includes(r)))throw new BadRequestException("Administrator account not found.");
       if(row.roles.includes("super_admin"))throw new ForbiddenException("Super Admin accounts require a separate protected recovery procedure.");
       await client.query("UPDATE users SET status=$1,updated_at=now() WHERE id=$2",[statusInput,targetId]);
