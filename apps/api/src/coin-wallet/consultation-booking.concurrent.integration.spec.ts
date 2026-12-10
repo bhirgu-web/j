@@ -2,6 +2,8 @@ import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { Pool, PoolClient } from "pg";
+import { DatabaseService } from "../database/database.service";
+import { ConsultationBookingService } from "./consultation-booking.service";
 
 /**
  * Real PostgreSQL concurrency regression for the same provider-row lock and
@@ -96,6 +98,71 @@ test("PostgreSQL permits only one of two concurrent overlapping scheduled bookin
     await pool.query("DELETE FROM bookings WHERE booking_number=ANY($1::text[])",[bookingNumbers]);
     await pool.query("DELETE FROM pandit_availability_rules WHERE pandit_profile_id=$1",[profileId]);
     await pool.query("DELETE FROM pandit_services WHERE pandit_profile_id=$1",[profileId]);
+    await pool.query("DELETE FROM pandit_profiles WHERE id=$1",[profileId]);
+    await pool.query("DELETE FROM services WHERE id=$1",[serviceId]);
+    await pool.query("DELETE FROM service_categories WHERE id=$1",[categoryId]);
+    await pool.query("DELETE FROM users WHERE id=ANY($1::uuid[])",[[customerA,customerB,panditUser]]);
+  }
+});
+
+
+test("ConsultationBookingService.create serializes two overlapping scheduled requests for the same Pandit",{skip:!integration},async()=>{
+  assert.ok(pool);
+  const suffix=randomUUID(),customerA=randomUUID(),customerB=randomUUID(),panditUser=randomUUID();
+  const profileId=randomUUID(),categoryId=randomUUID(),serviceId=randomUUID();
+  const bookingNumbers:string[]=[];
+  const scheduledAt=new Date(Date.now()+14*86400000);
+  scheduledAt.setUTCMinutes(0,0,0);
+  const db=new DatabaseService();
+  const bookingService=new ConsultationBookingService(db);
+  try{
+    await pool.query(
+      "INSERT INTO users(id,email,display_name,status) VALUES($1,$2,'Service Race A','active'),($3,$4,'Service Race B','active'),($5,$6,'Service Race Pandit','active')",
+      [customerA,`service-race-a-${suffix}@integration.invalid`,customerB,`service-race-b-${suffix}@integration.invalid`,panditUser,`service-race-p-${suffix}@integration.invalid`],
+    );
+    await pool.query(
+      "INSERT INTO pandit_profiles(id,user_id,public_name,verification_status) VALUES($1,$2,'Service Race Pandit','active')",
+      [profileId,panditUser],
+    );
+    await pool.query(
+      "INSERT INTO service_categories(id,name,slug) VALUES($1,'Service Race Test',$2)",
+      [categoryId,`service-race-${suffix}`],
+    );
+    await pool.query(
+      "INSERT INTO services(id,category_id,slug,name,description,delivery_mode,base_price_paise,duration_minutes,is_published) VALUES($1,$2,$3,'Service Race Test','Integration-only','online',10000,60,true)",
+      [serviceId,categoryId,`service-race-service-${suffix}`],
+    );
+    await pool.query("INSERT INTO pandit_services(pandit_profile_id,service_id,is_active) VALUES($1,$2,true)",[profileId,serviceId]);
+    await pool.query(
+      "INSERT INTO consultation_inr_rates(service_id,pandit_profile_id,consultation_mode,pricing_method,price_paise,fixed_duration_minutes,max_slot_duration_minutes,is_active) VALUES($1,$2,'video','per_minute',10000,NULL,60,true)",
+      [serviceId,profileId],
+    );
+    await pool.query(
+      "INSERT INTO pandit_availability_rules(pandit_profile_id,weekday,start_time,end_time,timezone,is_active) SELECT $1,day,'00:00'::time,'23:59'::time,'Asia/Kolkata',true FROM generate_series(0,6) AS day",
+      [profileId],
+    );
+
+    const request=(customerId:string)=>bookingService.create(customerId,{
+      serviceId,panditProfileId:profileId,consultationMode:"video",scheduledAt:scheduledAt.toISOString(),timezone:"Asia/Kolkata",
+    });
+    const outcomes=await Promise.allSettled([request(customerA),request(customerB)]);
+    const fulfilled=outcomes.filter((x):x is PromiseFulfilledResult<Awaited<ReturnType<typeof request>>>=>x.status==="fulfilled");
+    const rejected=outcomes.filter((x):x is PromiseRejectedResult=>x.status==="rejected");
+    assert.equal(fulfilled.length,1,"exactly one actual service request must commit");
+    assert.equal(rejected.length,1,"the competing actual service request must be rejected");
+    assert.match(String(rejected[0].reason?.message??rejected[0].reason),/overlaps another reserved provider slot/);
+    bookingNumbers.push(fulfilled[0].value.bookingNumber);
+    const stored=await pool.query(
+      "SELECT count(*)::int AS count FROM bookings WHERE provider_type='pandit' AND pandit_profile_id=$1 AND scheduled_at=$2",
+      [profileId,scheduledAt],
+    );
+    assert.equal(stored.rows[0].count,1,"database must contain exactly one reservation at the contested time");
+  }finally{
+    await db.onModuleDestroy();
+    await pool.query("DELETE FROM bookings WHERE pandit_profile_id=$1",[profileId]);
+    await pool.query("DELETE FROM pandit_availability_rules WHERE pandit_profile_id=$1",[profileId]);
+    await pool.query("DELETE FROM pandit_services WHERE pandit_profile_id=$1",[profileId]);
+    await pool.query("DELETE FROM consultation_inr_rates WHERE service_id=$1",[serviceId]);
     await pool.query("DELETE FROM pandit_profiles WHERE id=$1",[profileId]);
     await pool.query("DELETE FROM services WHERE id=$1",[serviceId]);
     await pool.query("DELETE FROM service_categories WHERE id=$1",[categoryId]);
