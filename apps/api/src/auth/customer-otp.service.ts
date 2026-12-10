@@ -68,10 +68,13 @@ export class CustomerOtpService {
     const client = await this.database.getPool().connect();
     let challengeId: string | undefined;
     let lockAcquired = false;
+    let transactionOpen = false;
     try {
       await client.query("SELECT pg_advisory_lock(hashtext($1))", [`customer-otp:${phone}`]);
       lockAcquired = true;
       await client.query("BEGIN");
+      transactionOpen = true;
+      transactionOpen = true;
       const latest = await client.query<{ resend_after: Date }>(
         "SELECT resend_after FROM customer_otp_challenges WHERE phone_e164=$1 ORDER BY created_at DESC LIMIT 1",
         [phone],
@@ -100,10 +103,11 @@ export class CustomerOtpService {
       );
       challengeId = inserted.rows[0].id;
       await client.query("COMMIT");
+      transactionOpen = false;
       await this.sendWithMsg91(phone, otp);
       return { success: true, message: "If this number can receive SMS, an OTP has been sent.", expiresInSeconds: 300, resendAfterSeconds: 60 };
     } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
+      if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
       if (challengeId) await this.database.query("DELETE FROM customer_otp_challenges WHERE id=$1 AND consumed_at IS NULL", [challengeId]).catch(() => undefined);
       throw error;
     } finally {
@@ -118,6 +122,7 @@ export class CustomerOtpService {
     const client = await this.database.getPool().connect();
     let userId: string | undefined;
     let lockAcquired = false;
+    let transactionOpen = false;
     try {
       // Serialize verification with OTP issuance for this phone number. If a
       // resend is in flight, verification must inspect the newest committed challenge.
@@ -138,6 +143,7 @@ export class CustomerOtpService {
       if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
         await client.query("UPDATE customer_otp_challenges SET attempts=attempts+1 WHERE id=$1", [row.id]);
         await client.query("COMMIT");
+        transactionOpen = false;
         throw new UnauthorizedException("OTP is incorrect.");
       }
       await client.query("UPDATE customer_otp_challenges SET consumed_at=now() WHERE id=$1", [row.id]);
@@ -175,8 +181,9 @@ export class CustomerOtpService {
         [userId, userId],
       );
       await client.query("COMMIT");
+      transactionOpen = false;
     } catch (error) {
-      await client.query("ROLLBACK");
+      if (transactionOpen) await client.query("ROLLBACK");
       throw error;
     } finally {
       if (lockAcquired) await client.query("SELECT pg_advisory_unlock(hashtext($1))", [`customer-otp:${phone}`]).catch(() => undefined);
