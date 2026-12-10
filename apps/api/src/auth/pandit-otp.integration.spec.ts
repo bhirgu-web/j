@@ -17,7 +17,7 @@ test("Pandit OTP verification persists attempts, enforces role isolation, create
   const customerPhone = `+918${suffix}`;
   const expiredPhone = `+917${suffix}`;
   const concurrentPhone = `+916${suffix}`;
-  const attemptsPhone = `+917${suffix}`;
+  const attemptsPhone = `+91${String(randomInt(600000000, 999999999))}`;
   const panditCode = "482615";
   const customerCode = "739204";
   const expiredCode = "165839";
