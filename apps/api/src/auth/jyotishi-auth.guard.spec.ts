@@ -44,3 +44,11 @@ test("Jyotishi with a temporary password can still log out", async () => {
   const context = { switchToHttp: () => ({ getRequest: () => request }) };
   assert.equal(await guard.canActivate(context as never), true);
 });
+
+test("Jyotishi temporary password does not allow nested routes under an allowed path", async () => {
+  const auth = { authenticate: async () => ({ id: "j1", session_audience: "jyotishi", roles: ["jyotishi"], must_change_password: true }) };
+  const guard = new JyotishiAuthGuard(auth as never);
+  const request = { headers: { authorization: "Bearer test-session" }, baseUrl: "/jyotishi/auth", route: { path: "/me/privileged" } };
+  const context = { switchToHttp: () => ({ getRequest: () => request }) };
+  await assert.rejects(guard.canActivate(context as never), ForbiddenException);
+});
