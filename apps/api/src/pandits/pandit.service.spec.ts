@@ -511,6 +511,17 @@ test("scheduled acceptance permits adjacent half-open intervals and rechecks dur
   assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
 
+test("scheduled acceptance rejects an expired consultation time before capacity checks",async()=>{
+  const {service,statements,bookingId}=makeScheduledAcceptanceService({scheduledAt:new Date("2020-01-01T04:30:00.000Z")});
+  await assert.rejects(
+    service.respondToConsultationBooking("pandit-user-1",bookingId,{decision:"accept"}),
+    /scheduled consultation time has passed/,
+  );
+  assert.ok(!statements.some(x=>x.sql.includes("SELECT id FROM bookings WHERE provider_type='pandit'")));
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
+  assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
+});
+
 test("scheduled acceptance rejects a partial overlap with an already reserved booking",async()=>{
   const {service,statements,bookingId}=makeScheduledAcceptanceService({conflict:true});
   await assert.rejects(
