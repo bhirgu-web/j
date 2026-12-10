@@ -97,7 +97,7 @@ test("Admin availability lookup validates the target and records the acting Admi
 
 test("Admin suspension disables all previously published Jyotishi availability",async()=>{
  const statements:string[]=[];
- const client={query:async(sql:string)=>{statements.push(sql);if(sql.includes("SELECT id,user_id,verification_status FROM jyotishi_profiles"))return {rows:[{id:"profile-1",user_id:"jyotishi-user",verification_status:"active"}],rowCount:1};return {rows:[],rowCount:1};},release:()=>undefined};
+ const client={query:async(sql:string)=>{statements.push(sql);if(sql.includes("SELECT id,verification_status FROM jyotishi_profiles"))return {rows:[{id:"profile-1",verification_status:"active"}],rowCount:1};return {rows:[],rowCount:1};},release:()=>undefined};
  const service=new JyotishiService({getPool:()=>({connect:async()=>client})} as never);
  const result=await service.transition("admin-actor","profile-1",{status:"suspended",reason:"Verification concern"});
  assert.equal(result.verificationStatus,"suspended");
