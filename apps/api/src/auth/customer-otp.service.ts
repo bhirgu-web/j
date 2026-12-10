@@ -10,6 +10,10 @@ export function canSignInAsCustomer(status: string, roles: string[]): boolean {
   return status === "active" && roles.length === 1 && roles[0] === "customer";
 }
 
+export function isOtpVerificationRateLimited(windowStartedAt: Date, attempts: number, now = Date.now()): boolean {
+  return Number(attempts) >= 5 && new Date(windowStartedAt).getTime() > now - 60 * 60 * 1000;
+}
+
 @Injectable()
 export class CustomerOtpService {
   constructor(private readonly database: DatabaseService, private readonly auth: AuthService) {}
@@ -129,6 +133,14 @@ export class CustomerOtpService {
       lockAcquired = true;
       await client.query("BEGIN");
       transactionOpen = true;
+      const verificationRateKey = this.keyedHash(`verify:${phone}`);
+      const verificationRate = await client.query<{ window_started_at: Date; request_count: number }>(
+        "SELECT window_started_at,request_count FROM customer_otp_rate_limits WHERE rate_key=$1 FOR UPDATE",
+        [verificationRateKey],
+      );
+      if (verificationRate.rows[0] && isOtpVerificationRateLimited(verificationRate.rows[0].window_started_at, verificationRate.rows[0].request_count)) {
+        throw new UnauthorizedException("Too many incorrect OTP attempts. Try again after one hour.");
+      }
       const challenge = await client.query<{ id: string; otp_hash: string; expires_at: Date; attempts: number }>(
         `SELECT id,otp_hash,expires_at,attempts FROM customer_otp_challenges
          WHERE phone_e164=$1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
@@ -141,12 +153,22 @@ export class CustomerOtpService {
       const expected = Buffer.from(row.otp_hash, "hex");
       const actual = Buffer.from(this.keyedHash(`${phone}:${otpInput}`), "hex");
       if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+        await client.query(
+          `INSERT INTO customer_otp_rate_limits(rate_key,window_started_at,request_count,updated_at)
+           VALUES($1,now(),1,now())
+           ON CONFLICT(rate_key) DO UPDATE SET
+             request_count=CASE WHEN customer_otp_rate_limits.window_started_at < now()-interval '1 hour' THEN 1 ELSE customer_otp_rate_limits.request_count+1 END,
+             window_started_at=CASE WHEN customer_otp_rate_limits.window_started_at < now()-interval '1 hour' THEN now() ELSE customer_otp_rate_limits.window_started_at END,
+             updated_at=now()`,
+          [verificationRateKey],
+        );
         await client.query("UPDATE customer_otp_challenges SET attempts=attempts+1 WHERE id=$1", [row.id]);
         await client.query("COMMIT");
         transactionOpen = false;
         throw new UnauthorizedException("OTP is incorrect.");
       }
       await client.query("UPDATE customer_otp_challenges SET consumed_at=now() WHERE id=$1", [row.id]);
+      await client.query("DELETE FROM customer_otp_rate_limits WHERE rate_key=$1", [verificationRateKey]);
       const existingUser = await client.query<{ id: string; status: string }>(
         "SELECT id,status FROM users WHERE phone_e164=$1 FOR UPDATE",
         [phone],
