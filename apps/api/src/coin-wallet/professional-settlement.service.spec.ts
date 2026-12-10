@@ -135,7 +135,7 @@ test("preparer cannot approve their own settlement", async () => {
 test("approval requires every reserved earning to remain eligible and valued", async () => {
   const { service, statements } = fixture((sql) => {
     if (sql.includes("SELECT id,prepared_by,status,amount_paise FROM professional_settlement_batches")) {
-      return [{ id: batchId, prepared_by: "maker", status: "pending_review" }];
+      return [{ id: batchId, prepared_by: "maker", status: "pending_review", amount_paise: "600" }];
     }
     if (sql.includes("SELECT e.id,e.status,e.professional_amount_paise")) {
       return [
