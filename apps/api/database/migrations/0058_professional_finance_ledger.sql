@@ -52,7 +52,7 @@ CREATE INDEX professional_earning_jyotishi_status_idx
 CREATE OR REPLACE FUNCTION validate_professional_earning_identity()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 DECLARE
   booking_provider text;
   booking_pandit uuid;
@@ -79,7 +79,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 CREATE TRIGGER professional_earning_provider_identity_validate
 BEFORE INSERT OR UPDATE OF provider_type, pandit_profile_id, jyotishi_profile_id, booking_id, consultation_session_id
 ON professional_earning_entries
@@ -199,7 +199,7 @@ BEGIN
   IF TG_OP='DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END;
-$;
+$$;
 CREATE TRIGGER professional_settlement_batch_immutable_after_paid
 BEFORE UPDATE OR DELETE ON professional_settlement_batches
 FOR EACH ROW EXECUTE FUNCTION prevent_paid_professional_settlement_mutation();
