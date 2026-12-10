@@ -41,7 +41,7 @@ export class PanditOtpService {
     const client=await this.db.getPool().connect();let challengeId:string|undefined,locked=false,transactionOpen=false;
     try{
       await client.query("SELECT pg_advisory_lock(hashtext($1))",[`pandit-otp:${phone}`]);locked=true;
-      await client.query("BEGIN");transactionOpen=true;transactionOpen=true;
+      await client.query("BEGIN");transactionOpen=true;
       const latest=await client.query<{resend_after:Date}>("SELECT resend_after FROM pandit_otp_challenges WHERE phone_e164=$1 ORDER BY created_at DESC LIMIT 1",[phone]);
       if(latest.rows[0]&&new Date(latest.rows[0].resend_after).getTime()>Date.now())throw new BadRequestException("Please wait before requesting another OTP.");
       for(const [key,limit] of [[phoneKey,PHONE_LIMIT],[ipKey,IP_LIMIT]] as const){
@@ -72,7 +72,7 @@ export class PanditOtpService {
     try{
       // Share the issuance lock so verification cannot race a resend.
       await client.query("SELECT pg_advisory_lock(hashtext($1))",[`pandit-otp:${phone}`]);locked=true;
-      await client.query("BEGIN");
+      await client.query("BEGIN");transactionOpen=true;
       const found=await client.query<{id:string;otp_hash:string;expires_at:Date;attempts:number}>(`SELECT id,otp_hash,expires_at,attempts FROM pandit_otp_challenges
         WHERE phone_e164=$1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,[phone]);
       const challenge=found.rows[0];
