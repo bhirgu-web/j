@@ -74,7 +74,6 @@ export class CustomerOtpService {
       lockAcquired = true;
       await client.query("BEGIN");
       transactionOpen = true;
-      transactionOpen = true;
       const latest = await client.query<{ resend_after: Date }>(
         "SELECT resend_after FROM customer_otp_challenges WHERE phone_e164=$1 ORDER BY created_at DESC LIMIT 1",
         [phone],
@@ -129,6 +128,7 @@ export class CustomerOtpService {
       await client.query("SELECT pg_advisory_lock(hashtext($1))", [`customer-otp:${phone}`]);
       lockAcquired = true;
       await client.query("BEGIN");
+      transactionOpen = true;
       const challenge = await client.query<{ id: string; otp_hash: string; expires_at: Date; attempts: number }>(
         `SELECT id,otp_hash,expires_at,attempts FROM customer_otp_challenges
          WHERE phone_e164=$1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
