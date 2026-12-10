@@ -181,7 +181,7 @@ test("payment cannot be recorded by the preparer or approver", async () => {
 test("payment atomically settles all earnings and marks the batch paid", async () => {
   const { service, statements } = fixture((sql) => {
     if (sql.includes("SELECT id,prepared_by,approved_by,status")) {
-      return [{ id: batchId, prepared_by: "maker", approved_by: "reviewer", status: "approved" }];
+      return [{ id: batchId, prepared_by: "maker", approved_by: "reviewer", status: "approved", amount_paise: "600" }];
     }
     if (sql.includes("SELECT earning_entry_id,amount_paise FROM professional_settlement_lines")) {
       return [{ earning_entry_id: earningA, amount_paise: "250" }, { earning_entry_id: earningB, amount_paise: "350" }];
