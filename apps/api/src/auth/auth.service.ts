@@ -113,17 +113,28 @@ export class AuthService {
   }
   async authenticate(token:string) {
     const payload=this.verify(token);
-    const session=await this.database.query<{id:string;username:string;display_name:string;phone_e164:string|null;roles:string[];must_change_password:boolean}>(
-      `SELECT u.id,u.username,u.display_name,u.phone_e164,u.must_change_password,
-              COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
-       FROM auth_sessions s JOIN users u ON u.id=s.user_id
-       LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
-       WHERE s.user_id=$1 AND s.token_hash=$2 AND s.expires_at>now() AND u.status='active'
-       GROUP BY u.id`,[payload.sub,hashSessionToken(token)]);
-    const user=session.rows[0];
-    if(!user)throw new UnauthorizedException("Session is invalid or expired.");
-    await this.database.query("UPDATE auth_sessions SET last_used_at=now() WHERE token_hash=$1",[hashSessionToken(token)]);
-    return {...user,session_audience:payload.aud};
+    const client=await this.database.getPool().connect();
+    let transactionOpen=false;
+    try {
+      await client.query("BEGIN");transactionOpen=true;
+      // User -> session is the common lock order used by password changes and suspension.
+      const userResult=await client.query<{id:string;username:string;display_name:string;phone_e164:string|null;must_change_password:boolean}>(
+        "SELECT id,username,display_name,phone_e164,must_change_password FROM users WHERE id=$1 AND status='active' FOR SHARE",[payload.sub]);
+      const user=userResult.rows[0];
+      if(!user)throw new UnauthorizedException("Session is invalid or expired.");
+      const sessionResult=await client.query<{id:string}>(
+        "SELECT id FROM auth_sessions WHERE user_id=$1 AND token_hash=$2 AND expires_at>now() FOR UPDATE",
+        [payload.sub,hashSessionToken(token)]);
+      if(!sessionResult.rows[0])throw new UnauthorizedException("Session is invalid or expired.");
+      const roleResult=await client.query<{code:string}>(
+        "SELECT r.code FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1",[payload.sub]);
+      await client.query("UPDATE auth_sessions SET last_used_at=now() WHERE id=$1",[sessionResult.rows[0].id]);
+      await client.query("COMMIT");transactionOpen=false;
+      return {...user,roles:roleResult.rows.map(row=>row.code),session_audience:payload.aud};
+    } catch(error) {
+      if(transactionOpen)await client.query("ROLLBACK").catch(()=>undefined);
+      throw error;
+    } finally { client.release(); }
   }
   private async issuePhoneSession(userId:string,audience:"customer"|"pandit") {
     const client=await this.database.getPool().connect();
