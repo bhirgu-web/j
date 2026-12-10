@@ -158,9 +158,9 @@ export class ConsultationSessionService {
 
       const session=await client.query<{id:string;started_at:Date|string}>(
         `INSERT INTO consultation_coin_sessions
-          (booking_id,customer_id,pandit_profile_id,consultation_mode,rate_snapshot,inr_rate_snapshot,
+          (booking_id,customer_id,provider_type,pandit_profile_id,consultation_mode,rate_snapshot,inr_rate_snapshot,
            status,started_at,last_billed_at)
-         VALUES($1,$2,$3,$4,NULL,$5::jsonb,'active',now(),now())
+         VALUES($1,$2,'pandit',$3,$4,NULL,$5::jsonb,'active',now(),now())
          RETURNING id,started_at`,
         [bookingId,booking.customer_id,booking.pandit_profile_id,booking.consultation_mode,JSON.stringify(snapshot)]);
       // Reserve/pay the first minute in the same transaction as session creation.
