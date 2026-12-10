@@ -46,7 +46,7 @@ test("ordinary Admin is denied approval when its role lacks finance:approve", as
     permission: "finance:approve",
     allowed: false,
   });
-  await assert.rejects(() => guard.canActivate(context as never), ForbiddenException);
+  await assert.rejects(() => guard.canActivate(context as never), (error) => error instanceof ForbiddenException);
 });
 
 test("ordinary Admin can prepare settlements when finance:prepare is granted", async () => {
@@ -64,7 +64,7 @@ test("temporary-password sessions cannot use permission-protected finance APIs",
     permission: "finance:record_payment",
     allowed: true,
   });
-  await assert.rejects(() => guard.canActivate(context as never), ForbiddenException);
+  await assert.rejects(() => guard.canActivate(context as never), (error) => error instanceof ForbiddenException);
   assert.equal(calls.length, 0);
 });
 
@@ -72,6 +72,6 @@ test("missing administrator identity is denied even when a permission exists", a
   const { guard, context, calls } = setup({ allowed: true });
   (context as unknown as { switchToHttp: () => { getRequest: () => { adminUser?: unknown } } })
     .switchToHttp().getRequest().adminUser = undefined;
-  await assert.rejects(() => guard.canActivate(context as never), ForbiddenException);
+  await assert.rejects(() => guard.canActivate(context as never), (error) => error instanceof ForbiddenException);
   assert.equal(calls.length, 0);
 });
