@@ -243,3 +243,47 @@ test("session authentication rejects a concurrently revoked or expired session",
   assert.equal(calls.some(sql=>sql.startsWith("UPDATE auth_sessions SET last_used_at")),false);
 });
 
+
+
+test("administrator suspension locks user separately from roles and revokes sessions atomically", async () => {
+  const calls:string[]=[];
+  const client={
+    query:async(sql:string)=>{
+      const normalized=sql.trim().replace(/\\s+/g," ");
+      calls.push(normalized);
+      if(normalized.startsWith("SELECT id FROM users WHERE id=$1 FOR UPDATE"))return {rows:[{id:"staff-1"}],rowCount:1};
+      if(normalized.startsWith("SELECT r.code"))return {rows:[{code:"support"}],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release:()=>calls.push("RELEASE"),
+  };
+  const auth=new AuthService({getPool:()=>({connect:async()=>client})} as never);
+  assert.deepEqual(await auth.setAdministratorStatus("admin-1","staff-1","suspended"),{success:true});
+  const userLock=calls.findIndex(sql=>sql.includes("SELECT id FROM users")&&sql.includes("FOR UPDATE"));
+  const roles=calls.findIndex(sql=>sql.startsWith("SELECT r.code"));
+  const update=calls.findIndex(sql=>sql.startsWith("UPDATE users SET status"));
+  const revoke=calls.findIndex(sql=>sql.startsWith("DELETE FROM auth_sessions"));
+  const audit=calls.findIndex(sql=>sql.startsWith("INSERT INTO audit_logs"));
+  const commit=calls.indexOf("COMMIT");
+  assert.ok(userLock>0&&roles>userLock&&update>roles&&revoke>update&&audit>revoke&&commit>audit);
+  assert.equal(calls.some(sql=>sql.includes("GROUP BY")&&sql.includes("FOR UPDATE")),false);
+});
+
+test("ordinary administrator status changes cannot suspend Super Admin accounts", async () => {
+  const calls:string[]=[];
+  const client={
+    query:async(sql:string)=>{
+      const normalized=sql.trim().replace(/\\s+/g," ");
+      calls.push(normalized);
+      if(normalized.startsWith("SELECT id FROM users WHERE id=$1 FOR UPDATE"))return {rows:[{id:"root-1"}],rowCount:1};
+      if(normalized.startsWith("SELECT r.code"))return {rows:[{code:"super_admin"}],rowCount:1};
+      return {rows:[],rowCount:1};
+    },
+    release:()=>calls.push("RELEASE"),
+  };
+  const auth=new AuthService({getPool:()=>({connect:async()=>client})} as never);
+  await assert.rejects(()=>auth.setAdministratorStatus("admin-1","root-1","suspended"));
+  assert.equal(calls.some(sql=>sql.startsWith("UPDATE users SET status")),false);
+  assert.equal(calls.includes("ROLLBACK"),true);
+  assert.equal(calls.includes("COMMIT"),false);
+});
