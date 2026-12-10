@@ -53,42 +53,63 @@ export class AuthService {
     const username=usernameInput.trim();
     if(!username||username.length>40||passwordInput.length>256)throw new BadRequestException("Invalid credentials.");
     const loginKey=createHmac("sha256",this.secret).update(`login-attempt:${username.toLowerCase()}`).digest("hex");
-    const lock=await this.database.query<{locked_until:Date|null}>(
-      "SELECT locked_until FROM auth_login_attempts WHERE identifier_hash=$1 AND locked_until>now()",[loginKey]);
-    if(lock.rows[0])throw new UnauthorizedException("Too many login attempts. Please try again after 15 minutes.");
-    const result=await this.database.query<AuthUser>(
-      `SELECT u.id,u.username,u.display_name,u.password_hash,u.must_change_password,
-              COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
-       FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
-       WHERE lower(u.username)=lower($1) AND u.status='active' GROUP BY u.id`,[username]);
-    const user=result.rows[0];
-    if(!user?.password_hash||!(await verifyPassword(passwordInput,user.password_hash))) {
-      await this.database.query(
-        `INSERT INTO auth_login_attempts (identifier_hash,failed_attempts,window_started_at,locked_until,updated_at)
-         VALUES ($1,1,now(),NULL,now())
-         ON CONFLICT (identifier_hash) DO UPDATE SET
-           failed_attempts=CASE WHEN auth_login_attempts.window_started_at<=now()-interval '15 minutes' THEN 1 ELSE auth_login_attempts.failed_attempts+1 END,
-           window_started_at=CASE WHEN auth_login_attempts.window_started_at<=now()-interval '15 minutes' THEN now() ELSE auth_login_attempts.window_started_at END,
-           locked_until=CASE WHEN (CASE WHEN auth_login_attempts.window_started_at<=now()-interval '15 minutes' THEN 1 ELSE auth_login_attempts.failed_attempts+1 END)>=8 THEN now()+interval '15 minutes' ELSE NULL END,
-           updated_at=now()`,
-        [loginKey]);
-      await this.database.query(
-        "INSERT INTO auth_login_events (identifier_hash,audience,outcome) VALUES ($1,$2,'failure')",
-        [loginKey,audience]);
-      throw new UnauthorizedException("Username or password is incorrect.");
+    const client=await this.database.getPool().connect();
+    let transactionOpen=false;
+    try {
+      await client.query("BEGIN");
+      transactionOpen=true;
+      // Serialize all attempts for this normalized username across API instances.
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[`auth-login:${loginKey}`]);
+      const lock=await client.query<{locked_until:Date|null}>(
+        "SELECT locked_until FROM auth_login_attempts WHERE identifier_hash=$1 AND locked_until>now() FOR UPDATE",[loginKey]);
+      if(lock.rows[0]) {
+        await client.query("COMMIT");
+        transactionOpen=false;
+        throw new UnauthorizedException("Too many login attempts. Please try again after 15 minutes.");
+      }
+      // Lock the account row so password changes/status changes cannot race session issuance.
+      const account=await client.query<{id:string}>(
+        "SELECT id FROM users WHERE lower(username)=lower($1) AND status='active' FOR UPDATE",[username]);
+      const result=account.rows[0] ? await client.query<AuthUser>(
+        `SELECT u.id,u.username,u.display_name,u.password_hash,u.must_change_password,
+                COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL),'{}') AS roles
+         FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id
+         WHERE u.id=$1 AND u.status='active' GROUP BY u.id`,[account.rows[0].id]) : {rows:[] as AuthUser[],rowCount:0};
+      const user=result.rows[0];
+      if(!user?.password_hash||!(await verifyPassword(passwordInput,user.password_hash))) {
+        await client.query(
+          `INSERT INTO auth_login_attempts (identifier_hash,failed_attempts,window_started_at,locked_until,updated_at)
+           VALUES ($1,1,now(),NULL,now())
+           ON CONFLICT (identifier_hash) DO UPDATE SET
+             failed_attempts=CASE WHEN auth_login_attempts.window_started_at<=now()-interval '15 minutes' THEN 1 ELSE auth_login_attempts.failed_attempts+1 END,
+             window_started_at=CASE WHEN auth_login_attempts.window_started_at<=now()-interval '15 minutes' THEN now() ELSE auth_login_attempts.window_started_at END,
+             locked_until=CASE WHEN (CASE WHEN auth_login_attempts.window_started_at<=now()-interval '15 minutes' THEN 1 ELSE auth_login_attempts.failed_attempts+1 END)>=8 THEN now()+interval '15 minutes' ELSE NULL END,
+             updated_at=now()`,
+          [loginKey]);
+        await client.query("INSERT INTO auth_login_events (identifier_hash,audience,outcome) VALUES ($1,$2,'failure')",[loginKey,audience]);
+        await client.query("COMMIT");
+        transactionOpen=false;
+        throw new UnauthorizedException("Username or password is incorrect.");
+      }
+      const authorized=audience==="pandit"||audience==="jyotishi"
+        ? user.roles.length===1&&user.roles[0]===audience
+        : user.roles.some(role=>PORTAL_ROLES[audience].includes(role));
+      if(!authorized)throw new ForbiddenException("This account is not authorized for this portal.");
+      const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
+      const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:audience});
+      await client.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
+      await client.query("DELETE FROM auth_login_attempts WHERE identifier_hash=$1",[loginKey]);
+      await client.query("INSERT INTO auth_login_events (identifier_hash,audience,outcome) VALUES ($1,$2,'success')",[loginKey,audience]);
+      await client.query("UPDATE users SET last_login_at=now() WHERE id=$1",[user.id]);
+      await client.query("COMMIT");
+      transactionOpen=false;
+      return {accessToken,expiresAt:expiresAt.toISOString(),mustChangePassword:user.must_change_password,user:{id:user.id,username:user.username,displayName:user.display_name,roles:user.roles}};
+    } catch(error) {
+      if(transactionOpen)await client.query("ROLLBACK").catch(()=>undefined);
+      throw error;
+    } finally {
+      client.release();
     }
-    const authorized=audience==="pandit"||audience==="jyotishi"
-      ? user.roles.length===1&&user.roles[0]===audience
-      : user.roles.some(role=>PORTAL_ROLES[audience].includes(role));
-    if(!authorized)throw new ForbiddenException("This account is not authorized for this portal.");
-    const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
-    const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:audience});
-    await this.database.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
-    await this.database.query("DELETE FROM auth_login_attempts WHERE identifier_hash=$1",[loginKey]);
-    await this.database.query(
-      "INSERT INTO auth_login_events (identifier_hash,audience,outcome) VALUES ($1,$2,'success')",
-      [loginKey,audience]);
-    return {accessToken,expiresAt:expiresAt.toISOString(),mustChangePassword:user.must_change_password,user:{id:user.id,username:user.username,displayName:user.display_name,roles:user.roles}};
   }
   async authenticate(token:string) {
     const payload=this.verify(token);
