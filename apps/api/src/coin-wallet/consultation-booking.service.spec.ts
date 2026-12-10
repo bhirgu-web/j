@@ -100,6 +100,15 @@ test("validates service, Pandit and consultation mode before database access",as
   await assert.rejects(()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"phone"}),/video, audio or chat/);
   assert.equal(statements.length,0);
 });
+test("rejects an invalid customer timezone before database access",async()=>{
+  const {service,statements}=fixture();
+  await assert.rejects(
+    ()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video",timezone:"Not/A_Real_Zone"}),
+    /valid IANA customer timezone/,
+  );
+  assert.equal(statements.length,0);
+});
+
 test("rejects malformed stored INR rate values before booking insert",async()=>{
   const {service,statements}=fixture({pricing_method:"fixed_duration",price_paise:"0",fixed_duration_minutes:0});
   await assert.rejects(()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video"}),/price is invalid/);
