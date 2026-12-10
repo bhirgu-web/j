@@ -5,7 +5,7 @@ import { DatabaseService } from "../database/database.service";
 type CreateInput = { serviceId?: unknown; panditProfileId?: unknown; consultationMode?: unknown; customerNotes?: unknown; scheduledAt?: unknown; timezone?: unknown };
 type RateRow = {
   id:string; pricing_method:"per_minute"|"fixed_duration"; price_paise:string;
-  fixed_duration_minutes:number|null; max_slot_duration_minutes:number|null; consultation_mode:string;
+  fixed_duration_minutes:number|null; max_slot_duration_minutes?:number|null; consultation_mode:string;
 };
 @Injectable()
 export class ConsultationBookingService {
