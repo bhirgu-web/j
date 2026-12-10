@@ -51,7 +51,8 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
         `DELETE FROM auth_login_attempts
          WHERE ctid IN (
            SELECT ctid FROM auth_login_attempts
-           WHERE COALESCE(locked_until, window_started_at + interval '15 minutes') <= now()
+           WHERE (locked_until IS NOT NULL AND locked_until <= now())
+              OR (locked_until IS NULL AND window_started_at <= now() - interval '15 minutes')
            ORDER BY updated_at ASC
            FOR UPDATE SKIP LOCKED
            LIMIT 500
