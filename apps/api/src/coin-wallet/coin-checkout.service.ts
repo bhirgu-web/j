@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
+import { parseInrAmountToPaise } from "./inr-amount";
 import { CoinWalletService } from "./coin-wallet.service";
 
 type CheckoutOrder = {
@@ -331,8 +332,7 @@ export class CoinCheckoutService {
     if (success) {
       if (
         success.payment_currency !== "INR" ||
-        !Number.isFinite(Number(success.payment_amount)) ||
-        Math.round(Number(success.payment_amount) * 100) !== Number(row.amount_paise) ||
+        parseInrAmountToPaise(success.payment_amount) !== Number(row.amount_paise) ||
         success.cf_payment_id === undefined
       ) throw new ConflictException("Cashfree successful payment does not match this wallet order.");
       const client = await this.database.getPool().connect();
@@ -540,7 +540,7 @@ export class CoinCheckoutService {
       const purchase = orderResult.rows[0];
       if (
         !purchase || purchase.currency !== "INR" || purchase.amount_paise !== payment.amount_paise ||
-        Math.round(Number(verified.payment_amount) * 100) !== Number(payment.amount_paise)
+        parseInrAmountToPaise(verified.payment_amount) !== Number(payment.amount_paise)
       ) throw new ConflictException("Verified Cashfree amount does not match the wallet purchase.");
       if (payment.status !== "captured") {
         await client.query(
