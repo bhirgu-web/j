@@ -6,7 +6,7 @@ import { PanditAuthGuard } from "./pandit-auth.guard";
 function guardFor(user: Record<string, unknown>) {
   const auth = { authenticate: async () => user };
   const guard = new PanditAuthGuard(auth as never);
-  const request = { headers: { authorization: "Bearer test-session" }, originalUrl: "/api/v1/pandit/application" };
+  const request = { headers: { authorization: "Bearer test-session" }, baseUrl: "/pandit", route: { path: "/application" } };
   const context = { switchToHttp: () => ({ getRequest: () => request }) };
   return () => guard.canActivate(context as never);
 }
@@ -26,7 +26,7 @@ test("Pandit guard rejects a non-Pandit audience even when the role is Pandit", 
 test("Pandit with a temporary password can still log out", async () => {
   const auth = { authenticate: async () => ({ id: "p1", session_audience: "pandit", roles: ["pandit"], must_change_password: true }) };
   const guard = new PanditAuthGuard(auth as never);
-  const request = { headers: { authorization: "Bearer test-session" }, originalUrl: "/api/v1/pandit/auth/logout" };
+  const request = { headers: { authorization: "Bearer test-session" }, baseUrl: "/pandit/auth", route: { path: "/logout" } };
   const context = { switchToHttp: () => ({ getRequest: () => request }) };
   assert.equal(await guard.canActivate(context as never), true);
 });
