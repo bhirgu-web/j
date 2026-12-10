@@ -77,3 +77,9 @@ jobs:
 
       - name: Build Pandit portal
         run: pnpm build:pandit-web
+
+      - name: Export customer mobile app
+        run: pnpm build:mobile
+
+      - name: Export Pandit mobile app
+        run: pnpm build:pandit-mobile
