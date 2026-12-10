@@ -10,7 +10,7 @@ const rateId="44444444-4444-4444-8444-444444444444";
 const bookingId="55555555-5555-4555-8555-555555555555";
 function fixture(rate:{pricing_method:"per_minute"|"fixed_duration";price_paise:string;fixed_duration_minutes:number|null;max_slot_duration_minutes?:number|null}|null={
   pricing_method:"per_minute",price_paise:"1250",fixed_duration_minutes:null,max_slot_duration_minutes:null
-}) {
+},overlappingBooking=false) {
   const statements:{sql:string;values:unknown[]}[]=[];
   const client={
     async query(sql:string,values:unknown[]=[]){
@@ -18,6 +18,7 @@ function fixture(rate:{pricing_method:"per_minute"|"fixed_duration";price_paise:
       if(sql.includes("SELECT s.id,s.name"))return {rows:[{id:serviceId,name:"Jyotish Consultation"}],rowCount:1};
       if(sql.includes("SELECT DISTINCT timezone FROM pandit_availability_rules"))return {rows:[{timezone:"Asia/Kolkata"}],rowCount:1};
       if(sql.includes("SELECT 1 FROM pandit_availability_rules"))return {rows:[{}],rowCount:1};
+      if(sql.includes("FROM bookings") && sql.includes("provider_type='pandit'"))return {rows:overlappingBooking?[{id:bookingId}]:[],rowCount:overlappingBooking?1:0};
       if(sql.includes("FROM consultation_inr_rates")){
         return {rows:rate?[{id:rateId,...rate,consultation_mode:"video"}]:[],rowCount:rate?1:0};
       }
@@ -81,6 +82,26 @@ test("scheduled INR booking snapshots configured duration and provider timezone"
   assert.ok(insert?.sql.includes("slot_duration_minutes,provider_timezone"));
   assert.equal(insert?.values[10],60);
   assert.equal(insert?.values[11],"Asia/Kolkata");
+});
+
+test("serializes scheduled booking on the Pandit row and rejects an overlapping reserved slot",async()=>{
+  const {service,statements}=fixture({
+    pricing_method:"per_minute",price_paise:"1250",fixed_duration_minutes:null,max_slot_duration_minutes:60
+  },true);
+  await assert.rejects(
+    ()=>service.create(customerId,{
+      serviceId,panditProfileId:panditId,consultationMode:"video",scheduledAt:"2030-01-01T10:00:00.000Z"
+    }),
+    /overlaps another reserved provider slot/,
+  );
+  const providerLock=statements.find(x=>x.sql.includes("SELECT s.id,s.name"));
+  assert.ok(providerLock?.sql.includes("FOR UPDATE OF p"));
+  const overlap=statements.find(x=>x.sql.includes("provider_type='pandit'"));
+  assert.ok(overlap);
+  assert.match(overlap.sql,/status IN \('requested','accepted','scheduled','in_progress'\)/);
+  assert.deepEqual(overlap.values,[panditId,"2030-01-01T10:00:00.000Z",60]);
+  assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO bookings")));
+  assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
 });
 
 test("fixed-duration INR booking remains unavailable until upfront debit and refund policies are approved",async()=>{
