@@ -566,6 +566,9 @@ function makeRescheduleApprovalService(options:{
   const client={
     query:async(sql:string,params?:unknown[])=>{
       statements.push({sql,params});
+      if(sql.includes("SELECT id FROM consultation_coin_sessions")){
+        return {rowCount:0,rows:[]};
+      }
       if(sql.includes("SELECT r.id,r.booking_id,r.status")){
         return {rowCount:1,rows:[{
           id:requestId,booking_id:bookingId,status:options.status??"pending",proposed_scheduled_at:proposedAt,
