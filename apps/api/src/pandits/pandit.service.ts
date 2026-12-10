@@ -299,6 +299,8 @@ async listMyConsultationBookings(userId:string){
    if(booking.status!=="requested")throw new BadRequestException("Only requested bookings can be accepted or declined.");
    let providerTimezone:string|null=null;
    if(decision==="accept"&&booking.scheduled_at){
+    if(new Date(booking.scheduled_at).getTime()<=Date.now())
+      throw new ConflictException("The scheduled consultation time has passed. Ask the customer to request a new time.");
     if(!Number.isSafeInteger(booking.slot_duration_minutes)||!booking.slot_duration_minutes||booking.slot_duration_minutes<1||booking.slot_duration_minutes>1440)
       throw new ConflictException("This scheduled booking has no valid duration snapshot. Admin must resolve it before acceptance.");
     const tz=await client.query<{timezone:string}>("SELECT DISTINCT timezone FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true",[booking.pandit_profile_id]);
