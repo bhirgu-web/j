@@ -63,7 +63,7 @@ export class ConsultationSessionService {
         `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
          SELECT b.id,recipient.user_id,'consultation_interrupted',$2::jsonb
          FROM bookings b JOIN pandit_profiles p ON p.id=b.pandit_profile_id
-         CROSS JOIN (SELECT $3::uuid AS user_id UNION SELECT p.user_id) recipient
+         CROSS JOIN LATERAL (SELECT $3::uuid AS user_id UNION SELECT p.user_id) recipient
          WHERE b.id=$1 ON CONFLICT DO NOTHING`,
         [bookingId,JSON.stringify({bookingId,sessionId:active.id,stopReason,endedBy:actor.kind}),booking.customer_id]);
       await client.query(
