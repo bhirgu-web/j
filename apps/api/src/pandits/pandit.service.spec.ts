@@ -429,3 +429,26 @@ test("Admin Pandit operational reads reject malformed and unknown target profile
   await assert.rejects(service.listAdminConsultationBookings("admin-1","not-a-uuid"),BadRequestException);
   await assert.rejects(service.getAdminAvailability("admin-1","not-a-uuid"),BadRequestException);
 });
+
+test("active Pandit can cancel own accepted booking before session start with customer notice and audit",async()=>{
+ const statements:Array<{sql:string;params?:unknown[]}>=[],booking={id:"booking-1",status:"accepted",booking_number:"KPFJ-1",customer_id:"customer-1",pandit_profile_id:"profile-1",verification_status:"active"};
+ const client={query:async(sql:string,params?:unknown[])=>{statements.push({sql,params});if(sql.includes("SELECT b.id,b.status,b.booking_number"))return {rowCount:1,rows:[booking]};if(sql.includes("SELECT id FROM consultation_coin_sessions"))return {rowCount:0,rows:[]};return {rowCount:1,rows:[]};},release:()=>undefined};
+ const service=new PanditService({getPool:()=>({connect:async()=>client})} as never);
+ const result=await service.cancelAcceptedConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{reason:"Unexpected emergency"});
+ assert.equal(result.status,"cancelled");
+ assert.ok(statements.some(x=>x.sql.includes("provider_type='pandit'")&&x.sql.includes("p.user_id=$2")));
+ assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status='cancelled'")));
+ const notice=statements.find(x=>x.sql.includes("INSERT INTO consultation_booking_notifications"));
+ assert.deepEqual(notice?.params?.slice(0,2),["11111111-1111-4111-8111-111111111111","customer-1"]);
+ assert.ok(notice?.sql.includes("'booking_cancelled_by_pandit'"));
+ assert.ok(statements.some(x=>x.sql.includes("consultation.booking_cancelled_by_pandit")));
+ assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+test("Pandit cancellation requires a reason and rejects bookings with an existing session",async()=>{
+ const statements:Array<{sql:string;params?:unknown[]}>=[],booking={id:"booking-1",status:"accepted",booking_number:"KPFJ-1",customer_id:"customer-1",pandit_profile_id:"profile-1",verification_status:"active"};
+ const client={query:async(sql:string,params?:unknown[])=>{statements.push({sql,params});if(sql.includes("SELECT b.id,b.status,b.booking_number"))return {rowCount:1,rows:[booking]};if(sql.includes("SELECT id FROM consultation_coin_sessions"))return {rowCount:1,rows:[{id:"session-1"}]};return {rowCount:1,rows:[]};},release:()=>undefined};
+ const service=new PanditService({getPool:()=>({connect:async()=>client})} as never);
+ await assert.rejects(()=>service.cancelAcceptedConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{reason:" "}),/at least 5 characters/);
+ await assert.rejects(()=>service.cancelAcceptedConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{reason:"Emergency happened"}),/formal interruption and refund workflow/);
+ assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status='cancelled'")));
+});
