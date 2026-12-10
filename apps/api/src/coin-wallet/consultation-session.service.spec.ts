@@ -17,11 +17,17 @@ const bookingId="11111111-1111-4111-8111-111111111111";
 const customerId="22222222-2222-4222-8222-222222222222";
 const panditUserId="33333333-3333-4333-8333-333333333333";
 const sessionId="55555555-5555-4555-8555-555555555555";
-function fixture(options:{status?:string;owner?:boolean;rate?:Record<string,unknown>|null;balance?:string;existing?:boolean;mode?:string}={}){
+function fixture(options:{status?:string;owner?:boolean;rate?:Record<string,unknown>|null;balance?:string;existing?:boolean;mode?:string;providerType?:"pandit"|"jyotishi"}={}){
  const statements:{sql:string;values:unknown[]}[]=[];
  const booking={
-  id:bookingId,customer_id:customerId,pandit_profile_id:"44444444-4444-4444-8444-444444444444",
-  pandit_user_id:panditUserId,pandit_status:"active",status:options.status??"accepted",
+  id:bookingId,customer_id:customerId,provider_type:options.providerType??"pandit",
+  pandit_profile_id:options.providerType==="jyotishi"?null:"44444444-4444-4444-8444-444444444444",
+  pandit_user_id:options.providerType==="jyotishi"?null:panditUserId,
+  pandit_status:options.providerType==="jyotishi"?null:"active",
+  jyotishi_profile_id:options.providerType==="jyotishi"?"66666666-6666-4666-8666-666666666666":null,
+  jyotishi_user_id:options.providerType==="jyotishi"?"77777777-7777-4777-8777-777777777777":null,
+  jyotishi_status:options.providerType==="jyotishi"?"active":null,
+  status:options.status??"accepted",
   consultation_mode:options.mode??"chat",inr_rate_snapshot:options.rate===undefined?{currency:"INR",pricePaise:1250,pricingMethod:"per_minute"}:options.rate
  };
  const client={async query(sql:string,values:unknown[]=[]){
@@ -80,6 +86,13 @@ test("customer starts funded INR per-minute booking and persists INR snapshot",a
  assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status='in_progress'")));
  assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
+test("Jyotishi-owned bookings fail closed until provider-aware session billing and transport are implemented",async()=>{
+ const {service,statements}=fixture({providerType:"jyotishi"});
+ await assert.rejects(()=>service.start({kind:"customer",userId:customerId},bookingId),/Jyotishi session billing and transport are not enabled/);
+ assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO consultation_coin_sessions")));
+ assert.ok(!statements.some(x=>x.sql.includes("UPDATE inr_wallets SET balance_paise")));
+});
+
 test("rejects start when INR wallet cannot fund one full minute",async()=>{
  const {service,statements}=fixture({balance:"0"});
  await assert.rejects(()=>service.start({kind:"customer",userId:customerId},bookingId),/insufficient for the first consultation minute/);
