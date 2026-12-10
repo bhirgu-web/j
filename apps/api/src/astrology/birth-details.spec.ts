@@ -19,6 +19,9 @@ test("resolves UTC from a verified, complete selected place", () => {
   assert.equal(result.utcInstant, "1990-05-20T09:05:00.000Z");
   assert.equal(result.place.displayLabel, "Jaipur, Sanganer, Jaipur, Rajasthan, India");
   assert.equal(result.place.sourcePlaceId, "relation:jaipur");
+  assert.equal(result.runtimeVersions.node, process.versions.node ?? null);
+  assert.equal(result.runtimeVersions.icu, process.versions.icu ?? null);
+  assert.equal(result.runtimeVersions.timeZoneDatabase, process.versions.tz ?? null);
 });
 
 test("rejects pending or missing location verification", () => {
@@ -49,6 +52,7 @@ test("verified local birth details integrate timezone resolution with the Kundli
   assert.equal(preview.coordinates.latitude, 26.9124);
   assert.equal(preview.coordinates.longitude, 75.7873);
   assert.equal(preview.releaseStatus, "research_only");
+  assert.deepEqual(preview.runtimeVersions, birth.runtimeVersions);
   assert.ok(Number.isFinite(preview.ascendant.longitudeDegrees));
   assert.equal(preview.planets.length, 9);
 });
