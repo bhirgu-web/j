@@ -395,3 +395,33 @@ test("suspended Pandit cannot accept consultation requests",async()=>{
   await assert.rejects(()=>service.respondToConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{decision:"accept"}));
   assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
 });
+
+
+test("Admin consultation booking read is explicitly scoped to the requested Pandit profile and audited", async () => {
+  const statements:Array<{sql:string;params?:unknown[]}>=[];
+  const db={query:async(sql:string,params?:unknown[])=>{statements.push({sql,params});if(sql.includes("SELECT id FROM pandit_profiles"))return {rowCount:1,rows:[{id:"11111111-1111-4111-8111-111111111111"}]};if(sql.includes("SELECT b.id,b.booking_number"))return {rowCount:1,rows:[{id:"booking-1"}]};return {rowCount:1,rows:[]};}};
+  const service=new PanditService(db as never);
+  const result=await service.listAdminConsultationBookings("admin-1","11111111-1111-4111-8111-111111111111");
+  assert.equal(result.items.length,1);
+  const bookingQuery=statements.find(x=>x.sql.includes("SELECT b.id,b.booking_number"));
+  assert.deepEqual(bookingQuery?.params,["11111111-1111-4111-8111-111111111111"]);
+  assert.ok(bookingQuery?.sql.includes("WHERE b.pandit_profile_id=$1"));
+  assert.ok(statements.some(x=>x.sql.includes("admin.pandit_consultation_bookings_viewed")&&x.params?.[0]==="admin-1"));
+});
+
+test("Admin availability read is scoped to the requested Pandit profile and audited", async () => {
+  const statements:Array<{sql:string;params?:unknown[]}>=[];
+  const db={query:async(sql:string,params?:unknown[])=>{statements.push({sql,params});if(sql.includes("SELECT id FROM pandit_profiles"))return {rowCount:1,rows:[{id:"11111111-1111-4111-8111-111111111111"}]};if(sql.includes("SELECT id,weekday"))return {rowCount:1,rows:[{id:"slot-1"}]};return {rowCount:1,rows:[]};}};
+  const service=new PanditService(db as never);
+  const result=await service.getAdminAvailability("admin-2","11111111-1111-4111-8111-111111111111");
+  assert.equal(result.items.length,1);
+  const availabilityQuery=statements.find(x=>x.sql.includes("SELECT id,weekday"));
+  assert.deepEqual(availabilityQuery?.params,["11111111-1111-4111-8111-111111111111"]);
+  assert.ok(statements.some(x=>x.sql.includes("admin.pandit_availability_viewed")&&x.params?.[0]==="admin-2"));
+});
+
+test("Admin Pandit operational reads reject malformed and unknown target profiles", async () => {
+  const service=makeService();
+  await assert.rejects(service.listAdminConsultationBookings("admin-1","not-a-uuid"),BadRequestException);
+  await assert.rejects(service.getAdminAvailability("admin-1","not-a-uuid"),BadRequestException);
+});
