@@ -19,7 +19,7 @@ test("INR per-minute rate accepts integer paise and no fixed duration",async()=>
   const row={
     id:"22222222-2222-4222-8222-222222222222",service_id:validBase.serviceId,
     pandit_profile_id:null,consultation_mode:"video",pricing_method:"per_minute",
-    price_paise:2500,fixed_duration_minutes:null,is_active:false,
+    price_paise:2500,fixed_duration_minutes:null,max_slot_duration_minutes:null,is_active:false,
     created_at:new Date(0),updated_at:new Date(0),
   };
   const database={query:async(sql:string)=>{
@@ -32,6 +32,22 @@ test("INR per-minute rate accepts integer paise and no fixed duration",async()=>
   assert.equal(result.priceRupees,25);
   assert.equal(result.fixedDurationMinutes,null);
   assert.equal(calls.length,2);
+});
+
+test("active per-minute rates require an explicitly configured maximum slot duration",async()=>{
+  const rates=service();
+  await assert.rejects(
+    rates.create("admin-1",{...validBase,pricingMethod:"per_minute",isActive:true}),
+    /Admin-configured maximum slot duration/,
+  );
+  await assert.rejects(
+    rates.create("admin-1",{...validBase,pricingMethod:"per_minute",isActive:true,maxSlotDurationMinutes:null}),
+    /Admin-configured maximum slot duration/,
+  );
+  await assert.rejects(
+    rates.create("admin-1",{...validBase,pricingMethod:"per_minute",maxSlotDurationMinutes:1441}),
+    /Maximum slot duration must be null or a whole number/,
+  );
 });
 
 test("INR rate rejects decimal, zero and unsafe paise amounts",async()=>{
