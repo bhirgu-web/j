@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
+import { parseInrAmountToPaise } from "./inr-amount";
 import { InrWalletService } from "./inr-wallet.service";
 
 @Injectable()
@@ -240,7 +241,7 @@ export class InrWalletCheckoutService {
     const providerPayments=await verify.json() as Array<{cf_payment_id?:number|string;payment_status?:string;payment_amount?:number;payment_currency?:string}>;
     const paid=Array.isArray(providerPayments)?providerPayments.find(x=>String(x.cf_payment_id)===cfPaymentId):undefined;
     if(!paid||paid.payment_status!=="SUCCESS"||paid.payment_currency!=="INR"||
-      !Number.isFinite(Number(paid.payment_amount))||Math.round(Number(paid.payment_amount)*100)!==Number(payment.amount_paise))
+      parseInrAmountToPaise(paid.payment_amount)!==Number(payment.amount_paise))
       throw new ConflictException("Cashfree capture does not match the INR recharge amount.");
 
     const client=await this.db.getPool().connect();
