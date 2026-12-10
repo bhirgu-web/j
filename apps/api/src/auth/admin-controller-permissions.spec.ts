@@ -9,12 +9,12 @@ import { ExceptionalRefundReviewController } from "../refund-review/exceptional-
 import { AdminPanditsController } from "../pandits/pandit.controller";
 
 function guards(target: object, method: string) {
-  const handler = (target as Record<string, unknown>)[method];
+  const handler = (target as Record<string, unknown>)[method] as object;
   return Reflect.getMetadata("__guards__", handler) as unknown[] | undefined;
 }
 
 function permission(target: object, method: string) {
-  const handler = (target as Record<string, unknown>)[method];
+  const handler = (target as Record<string, unknown>)[method] as object;
   return Reflect.getMetadata(ADMIN_PERMISSION_KEY, handler);
 }
 
