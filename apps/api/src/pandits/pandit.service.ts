@@ -288,25 +288,52 @@ async listMyConsultationBookings(userId:string){
   const client=await this.db.getPool().connect();
   try{
    await client.query("BEGIN");
-   const found=await client.query<{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string}>(
-    `SELECT b.id,b.status,b.booking_number,b.customer_id,b.pandit_profile_id,p.verification_status
+   const found=await client.query<{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string;scheduled_at:Date|null;slot_duration_minutes:number|null}>(
+    `SELECT b.id,b.status,b.booking_number,b.customer_id,b.pandit_profile_id,p.verification_status,b.scheduled_at,b.slot_duration_minutes
      FROM bookings b JOIN pandit_profiles p ON p.id=b.pandit_profile_id
-     WHERE b.id=$1 AND p.user_id=$2 FOR UPDATE OF b,p`,[bookingId,userId]);
+     WHERE b.id=$1 AND b.provider_type='pandit' AND b.jyotishi_profile_id IS NULL AND p.user_id=$2
+     FOR UPDATE OF b,p`,[bookingId,userId]);
    const booking=found.rows[0];
    if(!booking)throw new NotFoundException("Consultation booking not found.");
    if(booking.verification_status!=="active")throw new ForbiddenException("Only an active Pandit can respond to consultation bookings.");
    if(booking.status!=="requested")throw new BadRequestException("Only requested bookings can be accepted or declined.");
+   let providerTimezone:string|null=null;
+   if(decision==="accept"&&booking.scheduled_at){
+    if(!Number.isSafeInteger(booking.slot_duration_minutes)||!booking.slot_duration_minutes||booking.slot_duration_minutes<1||booking.slot_duration_minutes>1440)
+      throw new ConflictException("This scheduled booking has no valid duration snapshot. Admin must resolve it before acceptance.");
+    const tz=await client.query<{timezone:string}>("SELECT DISTINCT timezone FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true",[booking.pandit_profile_id]);
+    if(tz.rows.length!==1||!tz.rows[0].timezone)throw new ConflictException("Pandit must publish availability in exactly one timezone before accepting a scheduled booking.");
+    providerTimezone=tz.rows[0].timezone;
+    try{new Intl.DateTimeFormat("en-US",{timeZone:providerTimezone}).format(new Date());}catch{throw new ConflictException("Pandit's configured availability timezone is invalid.");}
+    const available=await client.query(
+     `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true AND timezone=$4
+      AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE $4)::int
+      AND ($2::timestamptz AT TIME ZONE $4) >= (($2::timestamptz AT TIME ZONE $4)::date + start_time)
+      AND ($2::timestamptz AT TIME ZONE $4) + ($3::int * interval '1 minute') <= (($2::timestamptz AT TIME ZONE $4)::date + end_time)
+      LIMIT 1`,
+     [booking.pandit_profile_id,booking.scheduled_at,booking.slot_duration_minutes,providerTimezone]);
+    if(!available.rowCount)throw new ConflictException("The complete consultation duration does not fit inside the Pandit's current availability.");
+    const conflict=await client.query(
+     `SELECT id FROM bookings WHERE provider_type='pandit' AND pandit_profile_id=$1
+      AND scheduled_at IS NOT NULL AND status IN ('accepted','scheduled','in_progress') AND id<>$2
+      AND (slot_duration_minutes IS NULL OR
+       (scheduled_at < $3::timestamptz + ($4::int * interval '1 minute')
+        AND scheduled_at + (slot_duration_minutes * interval '1 minute') > $3::timestamptz))
+      LIMIT 1 FOR UPDATE`,
+     [booking.pandit_profile_id,bookingId,booking.scheduled_at,booking.slot_duration_minutes]);
+    if(conflict.rowCount)throw new ConflictException("This booking overlaps another reserved provider slot or an older booking with unknown duration.");
+   }
    const next=decision==="accept"?"accepted":"cancelled";
-   await client.query("UPDATE bookings SET status=$1,updated_at=now() WHERE id=$2",[next,bookingId]);
+   await client.query("UPDATE bookings SET status=$1,provider_timezone=COALESCE($2,provider_timezone),updated_at=now() WHERE id=$3",[next,providerTimezone,bookingId]);
    await client.query(
     `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
      VALUES($1,$2,$3,$4::jsonb)
      ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
     [bookingId,booking.customer_id,decision==="accept"?"booking_accepted":"booking_declined",
-      JSON.stringify({bookingNumber:booking.booking_number,reason:reason||null})]);
+      JSON.stringify({bookingNumber:booking.booking_number,reason:reason||null,slotDurationMinutes:booking.slot_duration_minutes,providerTimezone})]);
    await client.query(
     "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'booking',$3,$4)",
-    [userId,decision==="accept"?"consultation.booking_accepted":"consultation.booking_declined",bookingId,JSON.stringify({bookingNumber:booking.booking_number,customerId:booking.customer_id,reason:reason||null})]);
+    [userId,decision==="accept"?"consultation.booking_accepted":"consultation.booking_declined",bookingId,JSON.stringify({bookingNumber:booking.booking_number,customerId:booking.customer_id,reason:reason||null,slotDurationMinutes:booking.slot_duration_minutes,providerTimezone})]);
    await client.query("COMMIT");
    return {success:true,bookingId,status:next,message:decision==="accept"?"Booking स्वीकार हुई। Consultation अभी शुरू नहीं हुई है।":"Booking decline कर दी गई।"};
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
@@ -375,8 +402,8 @@ async listMyConsultationBookings(userId:string){
     const available=await client.query(
      `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true AND timezone=$4
       AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE $4)::int
-      AND start_time <= ($2::timestamptz AT TIME ZONE $4)::time
-      AND end_time >= (($2::timestamptz AT TIME ZONE $4)::time + ($3::int * interval '1 minute')) LIMIT 1`,
+      AND ($2::timestamptz AT TIME ZONE $4) >= (($2::timestamptz AT TIME ZONE $4)::date + start_time)
+      AND ($2::timestamptz AT TIME ZONE $4) + ($3::int * interval '1 minute') <= (($2::timestamptz AT TIME ZONE $4)::date + end_time) LIMIT 1`,
      [r.pandit_profile_id,r.proposed_scheduled_at,r.slot_duration_minutes,timezone]);
     if(!available.rowCount)throw new ConflictException("The complete consultation duration does not fit inside the Pandit's published availability.");
     const conflict=await client.query(
