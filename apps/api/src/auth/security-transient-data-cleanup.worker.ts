@@ -54,8 +54,8 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
            WHERE (locked_until IS NOT NULL AND locked_until <= now())
               OR (locked_until IS NULL AND window_started_at <= now() - interval '15 minutes')
            ORDER BY updated_at ASC
-           FOR UPDATE SKIP LOCKED
            LIMIT 500
+           FOR UPDATE SKIP LOCKED
          )`,
       );
       // Removing a quota row before its fixed window expires would reset the
@@ -66,8 +66,8 @@ export class SecurityTransientDataCleanupWorker implements OnModuleInit, OnModul
            SELECT ctid FROM kundli_preview_rate_limits
            WHERE window_started_at <= now() - interval '15 minutes'
            ORDER BY window_started_at ASC
-           FOR UPDATE SKIP LOCKED
            LIMIT 500
+           FOR UPDATE SKIP LOCKED
          )`,
       );
       return {
