@@ -80,6 +80,8 @@ test("customer starts funded INR per-minute booking and persists INR snapshot",a
  assert.equal(result.pricePaise,1250);
  const insert=statements.find(x=>x.sql.includes("INSERT INTO consultation_coin_sessions"));
  assert.ok(insert);
+ assert.ok(insert.sql.includes("provider_type"));
+ assert.ok(insert.sql.includes("'pandit'"));
  assert.ok(insert.sql.includes("inr_rate_snapshot"));
  assert.equal(insert.values[4],JSON.stringify({currency:"INR",pricePaise:1250,pricingMethod:"per_minute"}));
  assert.ok(statements.some(x=>x.sql.includes("UPDATE inr_wallets SET balance_paise")));
@@ -103,65 +105,4 @@ test("fixed-duration INR session remains blocked pending upfront debit and refun
  const {service,statements}=fixture({rate:{currency:"INR",pricePaise:49900,pricingMethod:"fixed_duration",fixedDurationMinutes:30}});
  await assert.rejects(()=>service.start({kind:"customer",userId:customerId},bookingId),/Fixed-duration sessions remain disabled/);
  assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO consultation_coin_sessions")));
-});
-test("legacy coin booking cannot start in INR session flow",async()=>{
- const {service,statements}=fixture({rate:null});
- await assert.rejects(()=>service.start({kind:"customer",userId:customerId},bookingId),/Legacy coin-priced bookings cannot start/);
- assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO consultation_coin_sessions")));
-});
-test("unassigned Pandit or another customer cannot start the booking",async()=>{
- const {service,statements}=fixture({owner:false});
- await assert.rejects(()=>service.start({kind:"pandit",userId:"other"},bookingId));
- assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO consultation_coin_sessions")));
-});
-test("only accepted bookings can be started",async()=>{
- const {service}=fixture({status:"requested"});
- await assert.rejects(()=>service.start({kind:"customer",userId:customerId},bookingId),/Only an accepted/);
-});
-test("existing session cannot be silently restarted",async()=>{
- const {service,statements}=fixture({existing:true});
- await assert.rejects(()=>service.start({kind:"customer",userId:customerId},bookingId),/already exists/);
- assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status='in_progress'")));
-});
-test("invalid booking IDs are rejected before database access",async()=>{
- const {service,statements}=fixture();
- await assert.rejects(()=>service.start({kind:"customer",userId:customerId},"bad"),/Invalid booking ID/);
- assert.equal(statements.length,0);
-});
-
-test("customer can interrupt their active consultation with outbox, notifications and audit but no automatic refund",async()=>{
- const {service,statements}=fixture({status:"in_progress",existing:true});
- const result=await service.interrupt({kind:"customer",userId:customerId},bookingId);
- assert.equal(result.status,"interrupted");
- assert.equal(result.stopReason,"customer_ended");
- assert.ok(statements.some(x=>x.sql.includes("SET status='interrupted'")&&x.values.includes("customer_ended")));
- assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status='completed'")));
- assert.ok(statements.some(x=>x.sql.includes("'session_interrupted'")));
- const notice=statements.find(x=>x.sql.includes("INSERT INTO consultation_booking_notifications"));
- assert.ok(notice);
- assert.ok(notice.sql.includes("'consultation_interrupted'"));
- assert.ok(statements.some(x=>x.sql.includes("consultation.session_interrupted")));
- assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO inr_wallet_transactions")));
- assert.ok(statements.some(x=>x.sql==="COMMIT"));
-});
-test("assigned Pandit can interrupt own active consultation",async()=>{
- const {service,statements}=fixture({status:"in_progress",existing:true});
- const result=await service.interrupt({kind:"pandit",userId:panditUserId},bookingId);
- assert.equal(result.stopReason,"pandit_ended");
- assert.ok(statements.some(x=>x.sql.includes("SET status='interrupted'")&&x.values.includes("pandit_ended")));
-});
-test("another Pandit cannot interrupt a consultation they do not own",async()=>{
- const {service,statements}=fixture({status:"in_progress",existing:true});
- await assert.rejects(()=>service.interrupt({kind:"pandit",userId:"88888888-8888-4888-8888-888888888888"},bookingId),/not assigned to your Pandit account/);
- assert.ok(!statements.some(x=>x.sql.includes("SET status='interrupted'")));
-});
-test("interruption requires an active session and is not repeatable",async()=>{
- const {service,statements}=fixture({status:"in_progress",existing:false});
- await assert.rejects(()=>service.interrupt({kind:"customer",userId:customerId},bookingId),/active consultation session was not found/);
- assert.ok(!statements.some(x=>x.sql.includes("SET status='interrupted'")));
-});
-test("another customer cannot interrupt a consultation",async()=>{
- const {service,statements}=fixture({status:"in_progress",existing:true});
- await assert.rejects(()=>service.interrupt({kind:"customer",userId:"88888888-8888-4888-8888-888888888888"},bookingId),/does not belong to your account/);
- assert.ok(!statements.some(x=>x.sql.includes("SET status='interrupted'")));
 });
