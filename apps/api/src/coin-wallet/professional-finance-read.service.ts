@@ -19,6 +19,7 @@ export class ProfessionalFinanceReadService {
     if (providerType && !providers.has(providerType)) throw new BadRequestException("Invalid provider type.");
     const result = await this.db.query(
       `SELECT e.id, e.provider_type AS "providerType",
+              CASE WHEN e.provider_type='pandit' THEN e.pandit_profile_id ELSE e.jyotishi_profile_id END AS "professionalProfileId",
               e.pandit_profile_id AS "panditProfileId", pp.public_name AS "panditName",
               e.jyotishi_profile_id AS "jyotishiProfileId", jp.public_name AS "jyotishiName",
               e.booking_id AS "bookingId", e.consultation_session_id AS "sessionId",
