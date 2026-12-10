@@ -68,8 +68,10 @@ export class PanditOtpService {
   async verifyOtp(phoneInput:unknown,otpInput:unknown){
     const phone=this.normalizePhone(phoneInput);
     if(typeof otpInput!=="string"||!/^[0-9]{6}$/.test(otpInput))throw new BadRequestException("Enter the 6-digit OTP.");
-    const client=await this.db.getPool().connect();let userId:string|undefined;
+    const client=await this.db.getPool().connect();let userId:string|undefined,locked=false;
     try{
+      // Share the issuance lock so verification cannot race a resend.
+      await client.query("SELECT pg_advisory_lock(hashtext($1))",[`pandit-otp:${phone}`]);locked=true;
       await client.query("BEGIN");
       const found=await client.query<{id:string;otp_hash:string;expires_at:Date;attempts:number}>(`SELECT id,otp_hash,expires_at,attempts FROM pandit_otp_challenges
         WHERE phone_e164=$1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,[phone]);
@@ -98,7 +100,10 @@ export class PanditOtpService {
       }
       await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.mobile_verified','user',$2,'{}'::jsonb)",[userId,userId]);
       await client.query("COMMIT");
-    }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+    }catch(error){await client.query("ROLLBACK");throw error;}finally{
+      if(locked)await client.query("SELECT pg_advisory_unlock(hashtext($1))",[`pandit-otp:${phone}`]).catch(()=>undefined);
+      client.release();
+    }
     if(!userId)throw new UnauthorizedException("Pandit sign-in could not be completed.");
     return {success:true,...await this.auth.issuePanditSession(userId)};
   }
