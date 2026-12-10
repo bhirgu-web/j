@@ -7,6 +7,9 @@ const PHONE_LIMIT=5, IP_LIMIT=20;
 export function canSignInAsPandit(status:string,roles:string[]):boolean {
   return status==="active" && roles.length===1 && roles[0]==="pandit";
 }
+export function isOtpVerificationRateLimited(windowStartedAt:Date,attempts:number,now=Date.now()):boolean {
+  return Number(attempts)>=5 && new Date(windowStartedAt).getTime()>now-60*60*1000;
+}
 @Injectable()
 export class PanditOtpService {
   constructor(private readonly db:DatabaseService,private readonly auth:AuthService){}
@@ -73,16 +76,28 @@ export class PanditOtpService {
       // Share the issuance lock so verification cannot race a resend.
       await client.query("SELECT pg_advisory_lock(hashtext($1))",[`pandit-otp:${phone}`]);locked=true;
       await client.query("BEGIN");transactionOpen=true;
+      const verificationRateKey=this.hash(`verify:${phone}`);
+      const verificationRate=await client.query<{window_started_at:Date;request_count:number}>(
+        "SELECT window_started_at,request_count FROM pandit_otp_rate_limits WHERE rate_key=$1 FOR UPDATE",[verificationRateKey]);
+      if(verificationRate.rows[0]&&isOtpVerificationRateLimited(verificationRate.rows[0].window_started_at,verificationRate.rows[0].request_count)){
+        throw new UnauthorizedException("Too many incorrect OTP attempts. Try again after one hour.");
+      }
       const found=await client.query<{id:string;otp_hash:string;expires_at:Date;attempts:number}>(`SELECT id,otp_hash,expires_at,attempts FROM pandit_otp_challenges
         WHERE phone_e164=$1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,[phone]);
       const challenge=found.rows[0];
       if(!challenge||new Date(challenge.expires_at).getTime()<=Date.now()||Number(challenge.attempts)>=5)throw new UnauthorizedException("OTP is invalid or expired. Request a new OTP.");
       const expected=Buffer.from(challenge.otp_hash,"hex"),actual=Buffer.from(this.hash(`${phone}:${otpInput}`),"hex");
       if(expected.length!==actual.length||!timingSafeEqual(expected,actual)){
+        await client.query(`INSERT INTO pandit_otp_rate_limits(rate_key,window_started_at,request_count,updated_at) VALUES($1,now(),1,now())
+          ON CONFLICT(rate_key) DO UPDATE SET
+          request_count=CASE WHEN pandit_otp_rate_limits.window_started_at<now()-interval '1 hour' THEN 1 ELSE pandit_otp_rate_limits.request_count+1 END,
+          window_started_at=CASE WHEN pandit_otp_rate_limits.window_started_at<now()-interval '1 hour' THEN now() ELSE pandit_otp_rate_limits.window_started_at END,
+          updated_at=now()`,[verificationRateKey]);
         await client.query("UPDATE pandit_otp_challenges SET attempts=attempts+1 WHERE id=$1",[challenge.id]);
         await client.query("COMMIT");transactionOpen=false;throw new UnauthorizedException("OTP is incorrect.");
       }
       await client.query("UPDATE pandit_otp_challenges SET consumed_at=now() WHERE id=$1",[challenge.id]);
+      await client.query("DELETE FROM pandit_otp_rate_limits WHERE rate_key=$1",[verificationRateKey]);
       const existing=await client.query<{id:string;status:string}>("SELECT id,status FROM users WHERE phone_e164=$1 FOR UPDATE",[phone]);
       let roles:string[]=[];
       if(existing.rows[0]){
