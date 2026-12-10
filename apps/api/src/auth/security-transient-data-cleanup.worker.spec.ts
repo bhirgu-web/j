@@ -45,11 +45,11 @@ test("cleanup uses a cross-instance advisory lock and bounded expiry-only delete
     panditOtpRateLimitsDeleted: 7,
   });
 
-  assert.ok(fake.statements[1].includes("locked_until IS NOT NULL AND locked_until <= now()"));
-  assert.ok(fake.statements[1].includes("locked_until IS NULL AND window_started_at <= now() - interval '15 minutes'"));
-  assert.match(fake.statements[1], /ORDER BY updated_at ASC\s+LIMIT 500\s+FOR UPDATE SKIP LOCKED/);
-  assert.ok(fake.statements[2].includes("window_started_at <= now() - interval '15 minutes'"));
-  assert.match(fake.statements[2], /ORDER BY window_started_at ASC\s+LIMIT 500\s+FOR UPDATE SKIP LOCKED/);
+  assert.ok(fake.statements[2].includes("locked_until IS NOT NULL AND locked_until <= now()"));
+  assert.ok(fake.statements[2].includes("locked_until IS NULL AND window_started_at <= now() - interval '15 minutes'"));
+  assert.match(fake.statements[2], /ORDER BY updated_at ASC\s+LIMIT 500\s+FOR UPDATE SKIP LOCKED/);
+  assert.ok(fake.statements[3].includes("window_started_at <= now() - interval '15 minutes'"));
+  assert.match(fake.statements[3], /ORDER BY window_started_at ASC\s+LIMIT 500\s+FOR UPDATE SKIP LOCKED/);
 
   const otpCleanupStatements = fake.statements.slice(4, 8);
   assert.equal(otpCleanupStatements.length, 4);
@@ -57,14 +57,14 @@ test("cleanup uses a cross-instance advisory lock and bounded expiry-only delete
     assert.match(sql, /interval '24 hours'/);
     assert.match(sql, /LIMIT 500\s+FOR UPDATE SKIP LOCKED/);
   }
-  assert.ok(fake.statements[3].includes("customer_otp_challenges"));
-  assert.ok(fake.statements[3].includes("created_at <"));
-  assert.ok(fake.statements[4].includes("customer_otp_rate_limits"));
-  assert.ok(fake.statements[4].includes("updated_at <"));
-  assert.ok(fake.statements[5].includes("pandit_otp_challenges"));
-  assert.ok(fake.statements[5].includes("created_at <"));
-  assert.ok(fake.statements[6].includes("pandit_otp_rate_limits"));
-  assert.ok(fake.statements[6].includes("updated_at <"));
+  assert.ok(fake.statements[4].includes("customer_otp_challenges"));
+  assert.ok(fake.statements[4].includes("created_at <"));
+  assert.ok(fake.statements[5].includes("customer_otp_rate_limits"));
+  assert.ok(fake.statements[5].includes("updated_at <"));
+  assert.ok(fake.statements[6].includes("pandit_otp_challenges"));
+  assert.ok(fake.statements[6].includes("created_at <"));
+  assert.ok(fake.statements[7].includes("pandit_otp_rate_limits"));
+  assert.ok(fake.statements[7].includes("updated_at <"));
   assert.ok(fake.statements[8].includes("pg_advisory_unlock(73190422"));
   assert.equal(fake.wasReleased(), true);
   if (previousFlag === undefined) delete process.env.SECURITY_TRANSIENT_DATA_CLEANUP_ENABLED;
