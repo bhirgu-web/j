@@ -5,7 +5,7 @@ import { DatabaseService } from "../database/database.service";
 type CreateInput = { serviceId?: unknown; panditProfileId?: unknown; consultationMode?: unknown; customerNotes?: unknown; scheduledAt?: unknown; timezone?: unknown };
 type RateRow = {
   id:string; pricing_method:"per_minute"|"fixed_duration"; price_paise:string;
-  fixed_duration_minutes:number|null; consultation_mode:string;
+  fixed_duration_minutes:number|null; max_slot_duration_minutes:number|null; consultation_mode:string;
 };
 @Injectable()
 export class ConsultationBookingService {
@@ -41,7 +41,7 @@ export class ConsultationBookingService {
       if(!service.rows[0]) throw new NotFoundException("This published service is not currently offered by the selected active Pandit.");
 
       const rate=await client.query<RateRow>(
-        `SELECT id,pricing_method,price_paise,fixed_duration_minutes,consultation_mode
+        `SELECT id,pricing_method,price_paise,fixed_duration_minutes,max_slot_duration_minutes,consultation_mode
          FROM consultation_inr_rates
          WHERE service_id=$1 AND consultation_mode=$2 AND is_active=true
            AND (pandit_profile_id=$3 OR pandit_profile_id IS NULL)
@@ -55,10 +55,29 @@ export class ConsultationBookingService {
         throw new ConflictException("Configured fixed consultation duration is invalid.");
       if(selected.pricing_method==="fixed_duration")
         throw new ConflictException("Fixed-duration consultation bookings are not available yet; upfront debit, unused-time refunds and disconnect rules need approval.");
+      let slotDurationMinutes:number|null=null;
+      let providerTimezone:string|null=null;
+      if(scheduledAt){
+        if(!Number.isSafeInteger(selected.max_slot_duration_minutes)||!selected.max_slot_duration_minutes||selected.max_slot_duration_minutes<1||selected.max_slot_duration_minutes>1440)
+          throw new ConflictException("This rate is not eligible for scheduled booking until Admin configures its maximum slot duration.");
+        slotDurationMinutes=selected.max_slot_duration_minutes;
+        const tz=await client.query<{timezone:string}>("SELECT DISTINCT timezone FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true",[panditId]);
+        if(tz.rows.length!==1||!tz.rows[0].timezone)throw new ConflictException("Pandit must publish availability in exactly one timezone before a scheduled booking can be requested.");
+        providerTimezone=tz.rows[0].timezone;
+        try{new Intl.DateTimeFormat("en-US",{timeZone:providerTimezone}).format(new Date());}catch{throw new ConflictException("Pandit's configured availability timezone is invalid.");}
+        const available=await client.query(
+          `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true AND timezone=$4
+           AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE $4)::int
+           AND start_time <= ($2::timestamptz AT TIME ZONE $4)::time
+           AND end_time >= (($2::timestamptz AT TIME ZONE $4)::time + ($3::int * interval '1 minute')) LIMIT 1`,
+          [panditId,scheduledAt.toISOString(),slotDurationMinutes,providerTimezone]);
+        if(!available.rowCount)throw new ConflictException("The complete consultation duration does not fit inside the Pandit's published availability.");
+      }
 
       const snapshot={
         rateId:selected.id,currency:"INR",pricePaise,priceRupees:pricePaise/100,
         pricingMethod:selected.pricing_method,fixedDurationMinutes:selected.fixed_duration_minutes,
+        maxSlotDurationMinutes:selected.max_slot_duration_minutes??null,slotDurationMinutes,providerTimezone,
         consultationMode:mode,serviceId,panditProfileId:panditId,
       };
       const bookingNumber=`KPFJ-${new Date().toISOString().slice(0,10).replace(/-/g,"")}-${randomUUID().replace(/-/g,"").slice(0,10).toUpperCase()}`;
@@ -70,10 +89,10 @@ export class ConsultationBookingService {
           booking_number,customer_id,provider_type,pandit_profile_id,service_id,status,delivery_mode,
           scheduled_at,customer_timezone,amount_paise,currency,customer_notes,
           consultation_mode,inr_rate_id,inr_rate_snapshot,minimum_start_balance_coins,
-          coin_rate_id,coin_rate_snapshot
-         ) VALUES($1,$2,'pandit',$3,$4,'requested','online',$5,$6,0,'INR',$7,$8,$9,$10::jsonb,NULL,NULL,NULL)
+          coin_rate_id,coin_rate_snapshot,slot_duration_minutes,provider_timezone
+         ) VALUES($1,$2,'pandit',$3,$4,'requested','online',$5,$6,0,'INR',$7,$8,$9,$10::jsonb,NULL,NULL,NULL,$11,$12)
         RETURNING id,booking_number,status,service_id,provider_type,pandit_profile_id,consultation_mode,scheduled_at,created_at`,
-        [bookingNumber,customerId,panditId,serviceId,scheduledAt,timezone,notes||null,mode,selected.id,JSON.stringify(snapshot)]);
+        [bookingNumber,customerId,panditId,serviceId,scheduledAt,timezone,notes||null,mode,selected.id,JSON.stringify(snapshot),slotDurationMinutes,providerTimezone]);
       const row=created.rows[0];
       await client.query(
         "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'consultation.booking_requested','booking',$2,$3)",
@@ -144,8 +163,8 @@ export class ConsultationBookingService {
     const client=await this.db.getPool().connect();
     try{
       await client.query("BEGIN");
-      const found=await client.query<{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string|null;provider_type:string|null;pandit_user_id:string|null;scheduled_at:Date|null}>(
-        `SELECT b.id,b.status,b.booking_number,b.customer_id,b.pandit_profile_id,b.provider_type,p.user_id AS pandit_user_id,b.scheduled_at
+      const found=await client.query<{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string|null;provider_type:string|null;pandit_user_id:string|null;scheduled_at:Date|null;slot_duration_minutes:number|null}>(
+        `SELECT b.id,b.status,b.booking_number,b.customer_id,b.pandit_profile_id,b.provider_type,p.user_id AS pandit_user_id,b.scheduled_at,b.slot_duration_minutes
          FROM bookings b LEFT JOIN pandit_profiles p ON p.id=b.pandit_profile_id
          WHERE b.id=$1 AND b.customer_id=$2 FOR UPDATE OF b`,[bookingId,customerId]);
       const b=found.rows[0];
@@ -153,20 +172,27 @@ export class ConsultationBookingService {
       if(b.status!=="accepted"||b.provider_type!=="pandit"||!b.pandit_profile_id||!b.pandit_user_id)throw new ConflictException("Only accepted Pandit consultations can request rescheduling.");
       const session=await client.query("SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[bookingId]);
       if(session.rowCount)throw new ConflictException("An active or previously started session cannot be rescheduled through this workflow.");
+      if(!Number.isSafeInteger(b.slot_duration_minutes)||!b.slot_duration_minutes||b.slot_duration_minutes<1||b.slot_duration_minutes>1440)
+        throw new ConflictException("This booking has no valid duration snapshot. Admin must resolve it before rescheduling.");
       await client.query("SELECT id FROM pandit_profiles WHERE id=$1 FOR UPDATE",[b.pandit_profile_id]);
+      const tz=await client.query<{timezone:string}>("SELECT DISTINCT timezone FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true",[b.pandit_profile_id]);
+      if(tz.rows.length!==1||!tz.rows[0].timezone)throw new ConflictException("Pandit must publish availability in exactly one timezone before rescheduling.");
+      const providerTimezone=tz.rows[0].timezone;
+      try{new Intl.DateTimeFormat("en-US",{timeZone:providerTimezone}).format(new Date());}catch{throw new ConflictException("Pandit's configured availability timezone is invalid.");}
       const available=await client.query(
-        `SELECT 1 FROM pandit_availability_rules
-         WHERE pandit_profile_id=$1 AND is_active=true
-          AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE 'Asia/Kolkata')::int
-          AND start_time <= ($2::timestamptz AT TIME ZONE 'Asia/Kolkata')::time
-          AND end_time > ($2::timestamptz AT TIME ZONE 'Asia/Kolkata')::time
-         LIMIT 1`,[b.pandit_profile_id,proposed.toISOString()]);
-      if(!available.rowCount)throw new ConflictException("The proposed time is outside the Pandit's published weekly availability.");
+        `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true AND timezone=$4
+         AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE $4)::int
+         AND start_time <= ($2::timestamptz AT TIME ZONE $4)::time
+         AND end_time >= (($2::timestamptz AT TIME ZONE $4)::time + ($3::int * interval '1 minute')) LIMIT 1`,
+        [b.pandit_profile_id,proposed.toISOString(),b.slot_duration_minutes,providerTimezone]);
+      if(!available.rowCount)throw new ConflictException("The complete consultation duration does not fit inside the Pandit's published availability.");
       const duplicate=await client.query(
         `SELECT id FROM bookings WHERE provider_type='pandit' AND pandit_profile_id=$1
-         AND scheduled_at=$2 AND status IN ('accepted','scheduled','in_progress')
-         AND id<>$3 LIMIT 1 FOR UPDATE`,[b.pandit_profile_id,proposed.toISOString(),bookingId]);
-      if(duplicate.rowCount)throw new ConflictException("The proposed start time is already occupied by another consultation.");
+         AND scheduled_at IS NOT NULL AND status IN ('accepted','scheduled','in_progress') AND id<>$3
+         AND (slot_duration_minutes IS NULL OR
+           (scheduled_at < $2::timestamptz + ($4::int * interval '1 minute')
+            AND scheduled_at + (slot_duration_minutes * interval '1 minute') > $2::timestamptz))
+         LIMIT 1 FOR UPDATE`,[b.pandit_profile_id,proposed.toISOString(),bookingId,b.slot_duration_minutes]);
       const pending=await client.query("SELECT id FROM consultation_reschedule_requests WHERE booking_id=$1 AND status='pending' FOR UPDATE",[bookingId]);
       if(pending.rowCount)throw new ConflictException("A reschedule request is already awaiting a response.");
       const created=await client.query<{id:string}>(
