@@ -19,6 +19,10 @@ function fixture(options: { duplicate?: boolean; sessionFound?: boolean; provide
         return { rows: options.duplicate ? [] : [{ id: "event-row-1" }], rowCount: options.duplicate ? 0 : 1 };
       }
       if (sql.includes("SELECT s.id,b.id AS booking_id,b.provider_type")) {
+        // Simulate the database's exact room + provider-session predicate.
+        if (values[0] !== roomId || values[1] !== "provider-session-1") {
+          return { rows: [], rowCount: 0 };
+        }
         const isJyotishi=options.providerType==="jyotishi";
         const rows=options.sessionFound===false?[]:[{
           id:sessionId,booking_id:bookingId,provider_type:options.providerType??"pandit",
@@ -102,6 +106,8 @@ test("webhook state changes require an exact room and provider-session binding",
     secretHeader: "test-secret",
   });
   assert.ok(!peer.calls.some((call) => call.sql.includes("INSERT INTO consultation_100ms_participants")));
+  const peerLookup = peer.calls.find((call) => call.sql.includes("provider_session_id=$2"));
+  assert.deepEqual(peerLookup?.values, [roomId, "different-provider-session"]);
 
   const close = fixture();
   await close.service.receive({
@@ -112,6 +118,8 @@ test("webhook state changes require an exact room and provider-session binding",
   });
   assert.ok(!close.calls.some((call) => call.sql.includes("SET status='ended'")));
   assert.ok(!close.calls.some((call) => call.sql.includes("UPDATE bookings SET status='completed'")));
+  const closeLookup = close.calls.find((call) => call.sql.includes("provider_session_id=$2"));
+  assert.deepEqual(closeLookup?.values, [roomId, "different-provider-session"]);
 });
 
 test("events without a provider session ID are recorded but cannot mutate consultation state", async () => {
