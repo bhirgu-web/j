@@ -109,6 +109,28 @@ test("rejects an invalid customer timezone before database access",async()=>{
   assert.equal(statements.length,0);
 });
 
+test("rejects date-only, offset-less and invalid calendar booking timestamps before database access",async()=>{
+  const {service,statements}=fixture();
+  for(const scheduledAt of ["2030-01-01","2030-01-01T10:00:00","2030-02-30T10:00:00Z"]){
+    await assert.rejects(
+      ()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video",scheduledAt}),
+      /valid ISO-8601 timestamp/,
+    );
+  }
+  assert.equal(statements.length,0);
+});
+
+test("rejects malformed reschedule timestamps before database access",async()=>{
+  const {service,statements}=fixture();
+  for(const scheduledAt of ["2030-01-01","2030-01-01T10:00:00","2030-02-30T10:00:00Z"]){
+    await assert.rejects(
+      ()=>service.requestReschedule(customerId,bookingId,{scheduledAt}),
+      /valid ISO-8601 timestamp/,
+    );
+  }
+  assert.equal(statements.length,0);
+});
+
 test("rejects malformed stored INR rate values before booking insert",async()=>{
   const {service,statements}=fixture({pricing_method:"fixed_duration",price_paise:"0",fixed_duration_minutes:0});
   await assert.rejects(()=>service.create(customerId,{serviceId,panditProfileId:panditId,consultationMode:"video"}),/price is invalid/);
