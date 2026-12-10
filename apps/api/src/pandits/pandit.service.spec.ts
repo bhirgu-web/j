@@ -41,7 +41,7 @@ test("allows adjacent time slots through input validation", async () => {
     service.replaceMyAvailability("pandit-user", [
       { weekday: 3, startTime: "09:00", endTime: "10:00" },
       { weekday: 3, startTime: "10:00", endTime: "11:00" },
-    ]),
+    ], "Asia/Kolkata"),
     (error: unknown) => error instanceof Error && error.message.includes("Database must not be reached"),
   );
 });
