@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { UnauthorizedException } from "@nestjs/common";
 import { AuthService } from "./auth.service";
+import { hashPassword } from "./password";
 
 test("login throttling locks a username after eight failed attempts across portal audiences", async () => {
   process.env.AUTH_TOKEN_SECRET = "ci-only-auth-token-secret-32-characters-minimum";
@@ -35,4 +36,46 @@ test("login throttling locks a username after eight failed attempts across porta
     (error: unknown) => error instanceof UnauthorizedException && error.message.includes("15 minutes"),
   );
   assert.equal(failedAttempts, 8, "locked attempts must not increment the failure counter");
+});
+
+
+test("password change revokes every session and writes audit atomically", async () => {
+  const calls: string[] = [];
+  const passwordHash = await hashPassword("current-password-123");
+  const client = {
+    query: async (sql: string) => {
+      calls.push(sql.trim().replace(/\\s+/g, " "));
+      if (sql.includes("SELECT password_hash")) return { rows: [{ password_hash: passwordHash }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => calls.push("RELEASE"),
+  };
+  const database = { getPool: () => ({ connect: async () => client }) };
+  const auth = new AuthService(database as never);
+  const result = await auth.changePassword("user-1", "current-password-123", "new-password-456");
+  assert.equal(result.success, true);
+  const revokeIndex = calls.findIndex((sql) => sql.startsWith("DELETE FROM auth_sessions"));
+  const auditIndex = calls.findIndex((sql) => sql.startsWith("INSERT INTO audit_logs"));
+  const commitIndex = calls.indexOf("COMMIT");
+  assert.ok(revokeIndex > 0 && auditIndex > revokeIndex && commitIndex > auditIndex);
+  assert.equal(calls.includes("ROLLBACK"), false);
+});
+
+test("incorrect current password rolls back without revoking sessions", async () => {
+  const calls: string[] = [];
+  const passwordHash = await hashPassword("correct-current-password");
+  const client = {
+    query: async (sql: string) => {
+      calls.push(sql.trim().replace(/\\s+/g, " "));
+      if (sql.includes("SELECT password_hash")) return { rows: [{ password_hash: passwordHash }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => calls.push("RELEASE"),
+  };
+  const database = { getPool: () => ({ connect: async () => client }) };
+  const auth = new AuthService(database as never);
+  await assert.rejects(() => auth.changePassword("user-1", "wrong-current-password", "new-password-456"));
+  assert.equal(calls.some((sql) => sql.startsWith("DELETE FROM auth_sessions")), false);
+  assert.equal(calls.includes("ROLLBACK"), true);
+  assert.equal(calls.includes("COMMIT"), false);
 });
