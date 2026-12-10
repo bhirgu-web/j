@@ -101,7 +101,7 @@ test("Pandit OTP verification persists attempts, enforces role isolation, create
     assert.equal(saved.rows[0].verification_status, "applied", "new Pandit must remain unverified after application submission");
   } finally {
     await db.query("DELETE FROM pandit_profiles WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = ANY($1::text[]))", [[panditPhone, customerPhone, expiredPhone, concurrentPhone, attemptsPhone]]).catch(() => undefined);
-    await db.query("DELETE FROM users WHERE phone_e164 = ANY($1::text[])", [[panditPhone, customerPhone, expiredPhone]]).catch(() => undefined);
+    await db.query("DELETE FROM users WHERE phone_e164 = ANY($1::text[])", [[panditPhone, customerPhone, expiredPhone, concurrentPhone, attemptsPhone]]).catch(() => undefined);
     await db.query("DELETE FROM pandit_otp_challenges WHERE phone_e164 = ANY($1::text[])", [[panditPhone, customerPhone, expiredPhone]]).catch(() => undefined);
     await db.onModuleDestroy();
   }
