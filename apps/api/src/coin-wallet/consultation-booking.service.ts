@@ -182,8 +182,8 @@ export class ConsultationBookingService {
       const available=await client.query(
         `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true AND timezone=$4
          AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE $4)::int
-         AND ($2::timestamptz AT TIME ZONE $4) >= (($2::timestamptz AT TIME ZONE $4)::date + start_time)
-         AND ($2::timestamptz AT TIME ZONE $4) + ($3::int * interval '1 minute') <= (($2::timestamptz AT TIME ZONE $4)::date + end_time) LIMIT 1`,
+         AND $2::timestamptz >= ((($2::timestamptz AT TIME ZONE $4)::date + start_time) AT TIME ZONE $4)
+         AND $2::timestamptz + ($3::int * interval '1 minute') <= ((($2::timestamptz AT TIME ZONE $4)::date + end_time) AT TIME ZONE $4) LIMIT 1`,
         [b.pandit_profile_id,proposed.toISOString(),b.slot_duration_minutes,providerTimezone]);
       if(!available.rowCount)throw new ConflictException("The complete consultation duration does not fit inside the Pandit's published availability.");
       const duplicate=await client.query(
