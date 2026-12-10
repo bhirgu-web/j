@@ -10,10 +10,10 @@ const panditUserId = "33333333-3333-4333-8333-333333333333";
 const sessionId = "44444444-4444-4444-8444-444444444444";
 const roomId = "room-100ms-existing";
 
-function fixture(options: { mode?: "video" | "audio" | "chat"; room?: string | null; owner?: boolean } = {}) {
+function fixture(options: { mode?: "video" | "audio" | "chat"; room?: string | null; owner?: boolean; providerType?: "pandit" | "jyotishi" } = {}) {
   const calls: { sql: string; values: unknown[] }[] = [];
   const session = {
-    id: sessionId, booking_id: bookingId, customer_id: customerId, provider_type: "pandit",\n    pandit_profile_id: "55555555-5555-4555-8555-555555555555", pandit_user_id: panditUserId, pandit_status: "active",\n    jyotishi_profile_id: null, jyotishi_user_id: null, jyotishi_status: null,
+    id: sessionId, booking_id: bookingId, customer_id: customerId, provider_type: options.providerType ?? "pandit",\n    pandit_profile_id: options.providerType === "jyotishi" ? null : "55555555-5555-4555-8555-555555555555", pandit_user_id: options.providerType === "jyotishi" ? null : panditUserId, pandit_status: options.providerType === "jyotishi" ? null : "active",\n    jyotishi_profile_id: options.providerType === "jyotishi" ? "66666666-6666-4666-8666-666666666666" : null, jyotishi_user_id: options.providerType === "jyotishi" ? "77777777-7777-4777-8777-777777777777" : null, jyotishi_status: options.providerType === "jyotishi" ? "active" : null,
     consultation_mode: options.mode ?? "video", status: "active",
     provider_room_id: options.room ?? null, provider_room_name: options.room ? "kpfj-" + sessionId : null,
   };
@@ -118,13 +118,7 @@ test("Jyotishi-owned sessions fail closed before room provisioning", async () =>
   let called = false;
   globalThis.fetch = (async () => { called = true; return new Response("{}", { status: 200 }); }) as typeof fetch;
   try {
-    const f = fixture();
-    const query = f.calls;
-    const sessionRows = { provider_type: "jyotishi", pandit_profile_id: null, pandit_user_id: null, pandit_status: null,
-      jyotishi_profile_id: "66666666-6666-4666-8666-666666666666", jyotishi_user_id: "77777777-7777-4777-8777-777777777777", jyotishi_status: "active" };
-    const originalQuery = (f.service as unknown as { db?: unknown }).db;
-    void originalQuery;
-    // The fixture's selected booking row is adjusted through its query response below.
+    const f = fixture({ providerType: "jyotishi" });
     await assert.rejects(
       () => f.service.issueJoinToken({ kind: "customer", userId: customerId }, bookingId),
       ConflictException,
