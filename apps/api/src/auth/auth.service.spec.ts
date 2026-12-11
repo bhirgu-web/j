@@ -71,3 +71,36 @@ test("Super Admin login rejects mixed-role accounts and accepts only the exclusi
   assert.equal(result.user.id, "super-admin-user");
   assert.equal(calls.some((sql) => sql.startsWith("INSERT INTO auth_sessions")), true);
 });
+
+
+test("provisioned staff account audit is read-only and never selects credential or contact data", async () => {
+  const statements: string[] = [];
+  const database = {
+    query: async (sql: string) => {
+      statements.push(sql);
+      return {
+        rows: [{
+          id: "staff-1",
+          username: "pandit01",
+          display_name: "Pandit One",
+          status: "active",
+          must_change_password: true,
+          created_at: new Date("2026-01-01T00:00:00Z"),
+          roles: ["pandit"],
+        }],
+        rowCount: 1,
+      };
+    },
+  };
+  const auth = new AuthService(database as never);
+  const result = await auth.listProvisionedStaffAccounts();
+  assert.equal(result.accountCount, 1);
+  assert.equal(result.accounts[0].username, "pandit01");
+  assert.deepEqual(result.accounts[0].roles, ["pandit"]);
+  assert.equal(result.accounts[0].must_change_password, true);
+  assert.equal(statements.length, 1);
+  assert.match(statements[0], /^\\s*SELECT/i);
+  assert.match(statements[0], /'super_admin'.*'jyotishi'.*'pandit'/);
+  assert.doesNotMatch(statements[0], /password_hash|email|phone_e164/i);
+  assert.doesNotMatch(statements[0], /\\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\\b/i);
+});
