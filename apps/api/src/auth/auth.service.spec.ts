@@ -99,7 +99,7 @@ test("provisioned staff account audit is read-only and never selects credential 
   assert.deepEqual(result.accounts[0].roles, ["pandit"]);
   assert.equal(result.accounts[0].must_change_password, true);
   assert.equal(statements.length, 1);
-  assert.match(statements[0], /^\\s*SELECT/i);
+  assert.equal(statements[0].trimStart().startsWith("SELECT"), true);
   assert.match(statements[0], /'super_admin'.*'jyotishi'.*'pandit'/);
   assert.doesNotMatch(statements[0], /password_hash|email|phone_e164/i);
   assert.doesNotMatch(statements[0], /\\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\\b/i);
