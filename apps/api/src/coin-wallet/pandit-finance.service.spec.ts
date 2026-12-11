@@ -24,7 +24,7 @@ function fixture() {
           return {
             async query(sql: string, values: unknown[] = []) {
               queries.push({ sql, values });
-              if (sql.includes("SELECT id, prepared_by, status")) return { rows: [{ id: batchId, prepared_by: "admin-maker", status: "pending_review" }], rowCount: 1 };
+              if (sql.includes("SELECT id, prepared_by, approved_by, status") || sql.includes("SELECT id, prepared_by, status")) return { rows: [{ id: batchId, prepared_by: "admin-maker", status: "pending_review" }], rowCount: 1 };
               return { rows: [], rowCount: 0 };
             },
             release() {},
@@ -206,7 +206,7 @@ test("settlement draft submission transitions only a draft prepared by the actor
 
 test("settlement rejection releases reserved earning lines", async () => {
   const { service, queries } = transactionService((sql) => {
-    if (sql.includes("SELECT id, prepared_by, status")) return {
+    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
       rows: [{ id: batchId, prepared_by: "maker", status: "pending_review" }],
     };
     return {};
@@ -219,7 +219,7 @@ test("settlement rejection releases reserved earning lines", async () => {
 
 test("settlement approval rechecks every earning line before commit", async () => {
   const { service, queries } = transactionService((sql) => {
-    if (sql.includes("SELECT id, prepared_by, status")) return {
+    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
       rows: [{ id: batchId, prepared_by: "maker", status: "pending_review" }],
     };
     if (sql.includes("SELECT e.id FROM pandit_settlement_lines")) return {
@@ -236,8 +236,8 @@ test("settlement approval rechecks every earning line before commit", async () =
 
 test("external payment recording atomically settles every line and records the reference", async () => {
   const { service, queries } = transactionService((sql) => {
-    if (sql.includes("SELECT id, prepared_by, status")) return {
-      rows: [{ id: batchId, prepared_by: "maker", status: "approved" }],
+    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
+      rows: [{ id: batchId, prepared_by: "maker", approved_by: "reviewer", status: "approved" }],
     };
     if (sql.includes("SELECT earning_entry_id, amount_paise")) return {
       rows: [
@@ -259,18 +259,47 @@ test("external payment recording atomically settles every line and records the r
 });
 
 
-test("settlement checker audit uses one read-only snapshot and caps returned rows", async () => {
+test("settlement approver cannot also record the external payment", async () => {
+  const { service, queries } = transactionService((sql) => {
+    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
+      rows: [{ id: batchId, prepared_by: "maker", approved_by: "reviewer", status: "approved" }],
+    };
+    return {};
+  });
+  await assert.rejects(
+    () => service.recordPayment({ id: "reviewer" }, batchId, { paymentReference: "BANK-REF-2026-02" }),
+    /approver cannot record payment/,
+  );
+  assert.ok(queries.some((q) => q.sql === "ROLLBACK"));
+  assert.ok(!queries.some((q) => q.sql.includes("UPDATE pandit_earning_entries")));
+  assert.ok(!queries.some((q) => q.sql.includes("SET status='paid'")));
+});
+
+test("settlement checker audit detects every actor-pair violation in one read-only snapshot", async () => {
   const statements: string[] = [];
   const database = {
     async query(sql: string) {
       statements.push(sql);
       return {
         rows: [{
-          duplicateActorCount: "125",
+          duplicateActorCount: "3",
           items: [
-            { id: batchId, batchNumber: "KPFJ-SET-001", status: "paid", createdAt: new Date("2026-01-01T00:00:00Z") },
+            {
+              id: batchId,
+              batchNumber: "KPFJ-SET-001",
+              status: "paid",
+              createdAt: new Date("2026-01-01T00:00:00Z"),
+              violationTypes: ["preparer_approver", "preparer_payment_recorder", "approver_payment_recorder"],
+            },
+            {
+              id: "33333333-3333-4333-8333-333333333333",
+              batchNumber: "KPFJ-SET-002",
+              status: "paid",
+              createdAt: new Date("2026-01-02T00:00:00Z"),
+              violationTypes: ["preparer_payment_recorder"],
+            },
           ],
-          itemsTruncated: true,
+          itemsTruncated: false,
         }],
         rowCount: 1,
       };
@@ -278,13 +307,18 @@ test("settlement checker audit uses one read-only snapshot and caps returned row
   };
   const service = new PanditFinanceService(database as unknown as DatabaseService);
   const result = await service.auditSettlementCheckerSeparation();
-  assert.equal(result.duplicateActorCount, 125);
-  assert.equal(result.items.length, 1);
-  assert.equal(result.itemsTruncated, true);
-  assert.equal(result.items[0].batchNumber, "KPFJ-SET-001");
+  assert.equal(result.duplicateActorCount, 3);
+  assert.equal(result.items.length, 2);
+  assert.equal(result.itemsTruncated, false);
+  assert.deepEqual(result.items[0].violationTypes, [
+    "preparer_approver", "preparer_payment_recorder", "approver_payment_recorder",
+  ]);
+  assert.deepEqual(result.items[1].violationTypes, ["preparer_payment_recorder"]);
   assert.equal(statements.length, 1);
-  assert.ok(/^\s*WITH/i.test(statements[0]));
+  assert.ok(statements[0].trimStart().startsWith("WITH"));
+  assert.ok(statements[0].includes("prepared_by = approved_by"));
+  assert.ok(statements[0].includes("prepared_by = paid_recorded_by"));
   assert.ok(statements[0].includes("approved_by = paid_recorded_by"));
   assert.ok(statements[0].includes("LIMIT 100"));
-  assert.ok(!/\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\b/i.test(statements[0]));
+  assert.ok(!["INSERT", "UPDATE", "DELETE", "ALTER", "DROP", "TRUNCATE"].some((keyword) => new RegExp("\\b" + keyword + "\\b", "i").test(statements[0])));
 });

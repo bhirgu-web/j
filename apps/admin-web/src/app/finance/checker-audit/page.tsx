@@ -7,6 +7,7 @@ type AuditItem = {
   batchNumber: string;
   status: string;
   createdAt: string;
+  violationTypes: string[];
 };
 type AuditReport = {
   auditedAt: string;
@@ -54,7 +55,7 @@ export default function SettlementCheckerAuditPage() {
         <a href="/finance" style={{ marginLeft: "auto" }}>← Pandit Finance</a>
       </header>
       <p style={{ color: "#756b75" }}>
-        यह read-only audit उन settlement batches को खोजता है जिनमें approver और external payment recorder एक ही व्यक्ति हैं।
+        यह read-only audit preparer, approver और external payment recorder के बीच सभी duplicate-actor जोड़ों को खोजता है।
         यह कोई record बदलता या payment execute नहीं करता।
       </p>
       <button type="button" onClick={() => void runAudit()} disabled={busy}>
@@ -66,7 +67,7 @@ export default function SettlementCheckerAuditPage() {
           <p><strong>Audit time:</strong> {new Date(report.auditedAt).toLocaleString("en-IN")}</p>
           <p><strong>Duplicate-actor batches:</strong> {report.duplicateActorCount}</p>
           {report.duplicateActorCount === 0 ? (
-            <p role="status">कोई duplicate approver/payment-recorder batch नहीं मिला।</p>
+            <p role="status">कोई duplicate actor batch नहीं मिला।</p>
           ) : (
             <>
               <p role="alert">Legacy records की manual review और remediation आवश्यक है।</p>
@@ -74,12 +75,14 @@ export default function SettlementCheckerAuditPage() {
                 <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 540 }}>
                   <thead><tr>
                     <th align="left" style={{ padding: 9, borderBottom: "1px solid #ddd" }}>Batch</th>
+                    <th align="left" style={{ padding: 9, borderBottom: "1px solid #ddd" }}>Violations</th>
                     <th align="left" style={{ padding: 9, borderBottom: "1px solid #ddd" }}>Status</th>
                     <th align="left" style={{ padding: 9, borderBottom: "1px solid #ddd" }}>Created</th>
                   </tr></thead>
                   <tbody>{report.items.map((item) => (
                     <tr key={item.id}>
                       <td style={{ padding: 9, borderBottom: "1px solid #eee" }}>{item.batchNumber}</td>
+                      <td style={{ padding: 9, borderBottom: "1px solid #eee" }}>{item.violationTypes.map((type) => ({ preparer_approver: "Preparer = approver", preparer_payment_recorder: "Preparer = payment recorder", approver_payment_recorder: "Approver = payment recorder" }[type] ?? type)).join(", ")}</td>
                       <td style={{ padding: 9, borderBottom: "1px solid #eee" }}>{item.status}</td>
                       <td style={{ padding: 9, borderBottom: "1px solid #eee" }}>{new Date(item.createdAt).toLocaleString("en-IN")}</td>
                     </tr>
