@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/panchang-local-day-limb-transitions"]
   pull_request:
     branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db"]
 
