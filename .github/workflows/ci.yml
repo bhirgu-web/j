@@ -37,8 +37,8 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts
       - name: Commit lockfile on isolated integration branch
         run: |
-          if git diff --quiet -- pnpm-lock.yaml; then
-            echo "Workspace lockfile is already current."
+          if [ -z "$(git status --short -- pnpm-lock.yaml)" ]; then
+            echo "Workspace lockfile is already tracked and current."
             exit 0
           fi
           git config user.name "github-actions[bot]"
