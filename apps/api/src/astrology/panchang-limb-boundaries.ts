@@ -177,8 +177,12 @@ export function calculatePanchangLimbBoundaries(
   const size = segmentSize(limb);
   const coordinate = (value: Date) => coordinateAt(limb, value);
   const anchorCoordinate = coordinate(instant);
+  const active = segmentName(limb, instant);
   const segmentCount = Math.round(360 / size);
-  const segmentIndex = Math.min(segmentCount - 1, Math.floor((anchorCoordinate + 1e-12) / size));
+  const segmentIndex = active.ordinal - 1;
+  if (segmentIndex < 0 || segmentIndex >= segmentCount) {
+    throw new Error("Panchang classifier returned an invalid segment ordinal.");
+  }
   const startDegrees = normalizeDegrees(segmentIndex * size);
   const endDegrees = normalizeDegrees((segmentIndex + 1) * size);
   const startOffset = signedAngularDifference(startDegrees, anchorCoordinate);
@@ -186,7 +190,6 @@ export function calculatePanchangLimbBoundaries(
 
   const previous = findBoundary(instant, anchorCoordinate, startOffset, -1, coordinate);
   const next = findBoundary(instant, anchorCoordinate, endOffset, 1, coordinate);
-  const active = segmentName(limb, instant);
   const nextOrdinal = (segmentIndex + 1) % (360 / size) + 1;
   const previousOrdinal = segmentIndex + 1;
   const durationMinutes = (next.getTime() - previous.getTime()) / 60_000;
