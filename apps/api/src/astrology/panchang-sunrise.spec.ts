@@ -282,13 +282,15 @@ test("keeps local sunrise-day transition intervals correct across 23-hour and 25
   const fixtures = [
     {
       localDate: "2024-03-09",
-      expectedHours: 23,
-      label: "New York spring-forward",
+      expectedSunriseHour: "06",
+      expectedNextSunriseHour: "07",
+      label: "New York spring-forward civil day",
     },
     {
       localDate: "2024-11-02",
-      expectedHours: 25,
-      label: "New York fall-back",
+      expectedSunriseHour: "07",
+      expectedNextSunriseHour: "06",
+      label: "New York fall-back civil day",
     },
   ] as const;
 
@@ -308,9 +310,11 @@ test("keeps local sunrise-day transition intervals correct across 23-hour and 25
       Date.parse(result.sunrise.utcInstant)
     ) / 3_600_000;
     assert.ok(
-      Math.abs(elapsedHours - fixture.expectedHours) < 0.25,
-      `${fixture.label} sunrise interval should be close to ${fixture.expectedHours} hours; got ${elapsedHours}`,
+      Math.abs(elapsedHours - 24) < 0.25,
+      fixture.label + " sunrise-to-sunrise interval should remain close to 24 elapsed hours; got " + elapsedHours,
     );
+    assert.match(result.sunrise.localTime, new RegExp("^" + fixture.expectedSunriseHour + ":"));
+    assert.match(result.nextSunrise.localTime, new RegExp("^" + fixture.expectedNextSunriseHour + ":"));
 
     for (const limb of ["karana", "yoga", "nakshatra"] as const) {
       const sequence: PanchangLimbTransitionSequence = result.limbTransitions[limb];
