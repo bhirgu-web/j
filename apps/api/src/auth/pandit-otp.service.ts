@@ -38,6 +38,7 @@ export class PanditOtpService {
     catch{throw new ServiceUnavailableException("OTP delivery is temporarily unavailable.");}
     const payload=await response.json().catch(()=>({})) as {type?:string};
     if(!response.ok||payload.type!=="success")throw new ServiceUnavailableException("OTP could not be delivered. Please try again later.");
+    return false;
   }
   async requestOtp(phoneInput:unknown,ip:string){
     const phone=this.normalizePhone(phoneInput),ipValue=ip||"unknown";
