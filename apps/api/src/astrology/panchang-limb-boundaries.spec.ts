@@ -56,7 +56,8 @@ test("returns adjacent Yoga and Nakshatra boundaries with valid segment ordinals
 
     // Independent Swiss Ephemeris 2.10.03 Moshier roots at this anchor,
     // using the exact project linearized Lahiri formula for sidereal limbs.
-    // The five-minute envelope allows for cross-engine ephemeris differences.
+    // The five-minute envelope allows for cross-engine ephemeris differences;
+    // these fixtures are comparison gates, not precision certification.
     const expected = limb === "yoga"
       ? {
           previous: "2025-01-14T21:28:12.598Z",
