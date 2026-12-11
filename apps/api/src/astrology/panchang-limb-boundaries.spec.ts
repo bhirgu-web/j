@@ -70,3 +70,45 @@ test("rejects invalid limb, instant and timezone", () => {
     () => calculatePanchangLimbBoundaries("yoga", anchor, "Not/A_Timezone"),
   );
 });
+
+
+test("enumerates ordered transitions across a two-day interval", () => {
+  const start = new Date("2024-04-07T00:00:00.000Z");
+  const end = new Date("2024-04-09T00:00:00.000Z");
+
+  for (const limb of ["karana", "yoga", "nakshatra"] as const) {
+    const result = calculatePanchangLimbTransitionsBetween(limb, start, end, "Asia/Kolkata");
+    assert.equal(result.startUtc, start.toISOString());
+    assert.equal(result.endUtc, end.toISOString());
+    assert.ok(result.transitions.length >= 1);
+    assert.ok(result.transitions.length <= 20);
+
+    let previousInstant = start.getTime();
+    for (const transition of result.transitions) {
+      const boundary = new Date(transition.utcInstant).getTime();
+      assert.ok(boundary > previousInstant && boundary < end.getTime());
+      assert.notEqual(transition.fromOrdinal, transition.toOrdinal);
+      assert.ok(transition.fromName.length > 0 && transition.toName.length > 0);
+      previousInstant = boundary;
+    }
+    assert.ok(result.initialOrdinal >= 1);
+    assert.ok(result.finalOrdinal >= 1);
+  }
+});
+
+test("rejects invalid sunrise-to-sunrise sequence intervals", () => {
+  const start = new Date("2024-04-07T00:00:00.000Z");
+  assert.throws(
+    () => calculatePanchangLimbTransitionsBetween("karana", start, start, "Asia/Kolkata"),
+    /interval must be greater than zero/,
+  );
+  assert.throws(
+    () => calculatePanchangLimbTransitionsBetween(
+      "karana",
+      start,
+      new Date("2024-04-10T00:00:00.000Z"),
+      "Asia/Kolkata",
+    ),
+    /no longer than 48 hours/,
+  );
+});
