@@ -20,12 +20,20 @@ function restoreEnv(name: string, value: string | undefined) {
   else process.env[name] = value;
 }
 
-test("MFA key rotation requires the super_admin role", async () => {
-  const service = new AdminMfaService({ query: async () => ({ rows: [], rowCount: 0 }) } as unknown as DatabaseService);
-  await assert.rejects(
-    () => service.rotateEncryptionKeys({ ...superAdmin, roles: ["admin"] }),
-    (error: unknown) => (error as { getStatus?: () => number }).getStatus?.() === 403,
-  );
+test("MFA key rotation requires the exact Super Admin role", async () => {
+  let transactions = 0;
+  const database = {
+    withTransaction: async () => { transactions += 1; return { rotatedCredentials: 0 }; },
+    query: async () => ({ rows: [], rowCount: 0 }),
+  };
+  const service = new AdminMfaService(database as unknown as DatabaseService);
+  for (const roles of [["admin"], ["super_admin", "admin"], ["super_admin", "reviewer"], []]) {
+    await assert.rejects(
+      () => service.rotateEncryptionKeys({ ...superAdmin, roles }),
+      (error: unknown) => (error as { getStatus?: () => number }).getStatus?.() === 403,
+    );
+  }
+  assert.equal(transactions, 0);
 });
 
 test("MFA key rotation requires recent session MFA", async () => {
