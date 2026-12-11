@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
+import { resolveBookingProvider } from "./booking-provider-identity.service";
 
 type ProviderEvent = {
   id?: unknown;
@@ -73,12 +74,45 @@ export class OneHundredMsWebhookService {
         return { received: true, duplicate: true };
       }
 
-      if (roomId && peerId && (event.type === "peer.join.success" || event.type === "peer.leave.success")) {
-        const session = await client.query<{ id: string }>(
-          "SELECT id FROM consultation_coin_sessions WHERE provider='100ms' AND provider_room_id=$1 FOR UPDATE",
-          [roomId],
+      // Bind the provider's runtime session on its authoritative open event.
+      // Never overwrite an existing binding: delayed events from an older room session
+      // must not replace the currently bound provider session.
+      if (roomId && providerSessionId && event.type === "session.open.success") {
+        await client.query(
+          `UPDATE consultation_coin_sessions s
+           SET provider_session_id=$2,updated_at=now()
+           FROM bookings b
+           WHERE b.id=s.booking_id
+             AND s.provider='100ms' AND s.provider_room_id=$1
+             AND s.provider_session_id IS NULL AND s.status='active'
+             AND b.status='in_progress' AND b.provider_type='pandit'`,
+          [roomId, providerSessionId],
         );
-        if (session.rows[0]) {
+      }
+
+      if (roomId && providerSessionId && peerId && (event.type === "peer.join.success" || event.type === "peer.leave.success")) {
+        const session = await client.query<{
+          id:string;booking_id:string;provider_type:"pandit"|"jyotishi"|null;
+          pandit_profile_id:string|null;pandit_user_id:string|null;pandit_status:string|null;
+          jyotishi_profile_id:string|null;jyotishi_user_id:string|null;jyotishi_status:string|null;
+        }>(
+          `SELECT s.id,b.id AS booking_id,b.provider_type,b.pandit_profile_id,
+             pp.user_id AS pandit_user_id,pp.verification_status AS pandit_status,
+             b.jyotishi_profile_id,jp.user_id AS jyotishi_user_id,jp.verification_status AS jyotishi_status
+           FROM consultation_coin_sessions s JOIN bookings b ON b.id=s.booking_id
+           LEFT JOIN pandit_profiles pp ON pp.id=b.pandit_profile_id
+           LEFT JOIN jyotishi_profiles jp ON jp.id=b.jyotishi_profile_id
+           WHERE s.provider='100ms' AND s.provider_room_id=$1 AND s.provider_session_id=$2 FOR UPDATE OF s,b`,
+          [roomId, providerSessionId],
+        );
+        const sessionRow=session.rows[0];
+        const provider=sessionRow?resolveBookingProvider({
+          booking_id:sessionRow.booking_id,provider_type:sessionRow.provider_type,
+          pandit_profile_id:sessionRow.pandit_profile_id,pandit_user_id:sessionRow.pandit_user_id,
+          pandit_status:sessionRow.pandit_status,jyotishi_profile_id:sessionRow.jyotishi_profile_id,
+          jyotishi_user_id:sessionRow.jyotishi_user_id,jyotishi_status:sessionRow.jyotishi_status,
+        }):null;
+        if (sessionRow && provider?.providerType==="pandit") {
           if (event.type === "peer.join.success") {
             await client.query(
               `INSERT INTO consultation_100ms_participants(session_id,provider_peer_id,provider_user_id,presence_status,joined_at,left_at,updated_at)
@@ -87,7 +121,7 @@ export class OneHundredMsWebhookService {
                SET provider_user_id=COALESCE(EXCLUDED.provider_user_id,consultation_100ms_participants.provider_user_id),
                    presence_status='joined',joined_at=COALESCE(consultation_100ms_participants.joined_at,now()),
                    left_at=NULL,updated_at=now()`,
-              [session.rows[0].id, peerId, providerUserId],
+              [sessionRow.id, peerId, providerUserId],
             );
           } else {
             await client.query(
@@ -104,16 +138,37 @@ export class OneHundredMsWebhookService {
 
       // A peer leaving is not a consultation end: the other participant may still be present
       // or the departing peer may reconnect. Only definitive session/room end events close it.
-      if (roomId && (event.type === "session.close.success" || event.type === "room.end.success")) {
-        const ended = await client.query<{ booking_id: string; id: string }>(
-          `UPDATE consultation_coin_sessions
-           SET status='ended',ended_at=COALESCE(ended_at,now()),
-               version=version+1,updated_at=now()
-           WHERE provider='100ms' AND provider_room_id=$1 AND status='active'
-           RETURNING id,booking_id`,
-          [roomId],
+      if (roomId && providerSessionId && (event.type === "session.close.success" || event.type === "room.end.success")) {
+        const active = await client.query<{
+          id:string;booking_id:string;provider_type:"pandit"|"jyotishi"|null;
+          pandit_profile_id:string|null;pandit_user_id:string|null;pandit_status:string|null;
+          jyotishi_profile_id:string|null;jyotishi_user_id:string|null;jyotishi_status:string|null;
+        }>(
+          `SELECT s.id,b.id AS booking_id,b.provider_type,b.pandit_profile_id,
+             pp.user_id AS pandit_user_id,pp.verification_status AS pandit_status,
+             b.jyotishi_profile_id,jp.user_id AS jyotishi_user_id,jp.verification_status AS jyotishi_status
+           FROM consultation_coin_sessions s JOIN bookings b ON b.id=s.booking_id
+           LEFT JOIN pandit_profiles pp ON pp.id=b.pandit_profile_id
+           LEFT JOIN jyotishi_profiles jp ON jp.id=b.jyotishi_profile_id
+           WHERE s.provider='100ms' AND s.provider_room_id=$1 AND s.provider_session_id=$2 AND s.status='active'
+           FOR UPDATE OF s,b`,
+          [roomId, providerSessionId],
         );
-        for (const session of ended.rows) {
+        for (const session of active.rows) {
+          const provider=resolveBookingProvider({
+            booking_id:session.booking_id,provider_type:session.provider_type,
+            pandit_profile_id:session.pandit_profile_id,pandit_user_id:session.pandit_user_id,
+            pandit_status:session.pandit_status,jyotishi_profile_id:session.jyotishi_profile_id,
+            jyotishi_user_id:session.jyotishi_user_id,jyotishi_status:session.jyotishi_status,
+          });
+          if(provider?.providerType!=="pandit")continue;
+          await client.query(
+            `UPDATE consultation_coin_sessions
+             SET status='ended',ended_at=COALESCE(ended_at,now()),
+                 version=version+1,updated_at=now()
+             WHERE id=$1 AND status='active'`,
+            [session.id],
+          );
           await client.query(
             "UPDATE bookings SET status='completed',updated_at=now() WHERE id=$1 AND status='in_progress'",
             [session.booking_id],

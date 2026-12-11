@@ -9,7 +9,10 @@ import { AdminAuthGuard } from "./admin-auth.guard";
 import { SuperAdminAuthGuard } from "./super-admin-auth.guard";
 import { PanditAuthGuard } from "./pandit-auth.guard";
 import { JyotishiAuthGuard } from "./jyotishi-auth.guard";
+import { CustomerAuthGuard } from "./customer-auth.guard";
 import { ProfessionalPermissionGuard } from "./professional-permission.guard";
+import { ProfessionalPortalAuthGuard } from "./professional-portal-auth.guard";
 import { SuperAdminGuard } from "./super-admin.guard";
-@Module({controllers:[AuthController,SuperAdminAuthController,PanditAuthController,JyotishiAuthController],providers:[AuthService,PanditOtpService,AdminAuthGuard,SuperAdminAuthGuard,PanditAuthGuard,JyotishiAuthGuard,ProfessionalPermissionGuard,SuperAdminGuard],exports:[AuthService,AdminAuthGuard,SuperAdminAuthGuard,PanditAuthGuard,JyotishiAuthGuard,ProfessionalPermissionGuard,SuperAdminGuard]})
+import { SecurityTransientDataCleanupWorker } from "./security-transient-data-cleanup.worker";
+@Module({controllers:[AuthController,SuperAdminAuthController,PanditAuthController,JyotishiAuthController],providers:[AuthService,PanditOtpService,SecurityTransientDataCleanupWorker,AdminAuthGuard,SuperAdminAuthGuard,PanditAuthGuard,JyotishiAuthGuard,CustomerAuthGuard,ProfessionalPermissionGuard,ProfessionalPortalAuthGuard,SuperAdminGuard],exports:[AuthService,AdminAuthGuard,SuperAdminAuthGuard,PanditAuthGuard,JyotishiAuthGuard,CustomerAuthGuard,ProfessionalPermissionGuard,ProfessionalPortalAuthGuard,SuperAdminGuard]})
 export class AuthModule {}

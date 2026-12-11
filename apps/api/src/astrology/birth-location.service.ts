@@ -58,7 +58,7 @@ export class BirthLocationService {
       query,
       results: result.rows.map((row) => ({
         ...row,
-        displayLabel: [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].join(", "),
+        displayLabel: Array.isArray(row.administrativeHierarchy) ? row.administrativeHierarchy.map((item: { name: string }) => item.name).join(", ") : [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].filter(Boolean).join(", "),
       })),
       requiresExplicitSelection: true,
     };
@@ -84,7 +84,7 @@ export class BirthLocationService {
     if (!place) throw new NotFoundException("Verified birth location was not found. Search and select another result.");
     return {
       ...place,
-      displayLabel: [place.localityName, place.subdistrictName, place.districtName, place.stateProvinceName, place.countryName].join(", "),
+      displayLabel: Array.isArray(place.administrativeHierarchy) ? place.administrativeHierarchy.map((item: { name: string }) => item.name).join(", ") : [place.localityName, place.subdistrictName, place.districtName, place.stateProvinceName, place.countryName].filter(Boolean).join(", "),
     };
   }
 }

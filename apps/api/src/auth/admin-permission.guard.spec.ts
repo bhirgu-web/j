@@ -34,3 +34,10 @@ test("admin permission guard rejects missing and temporary-password administrato
   await assert.rejects(createGuard({ permission: "dashboard:read", user: {} }).activate(), ForbiddenException);
   await assert.rejects(createGuard({ permission: "dashboard:read", user: { id: "admin-1", must_change_password: true } }).activate(), ForbiddenException);
 });
+
+
+test("Super Admin can use an ordinary Admin API when its explicit permission is granted", async () => {
+  const guard = createGuard({ permission: "finance:read", allowed: true, user: { id: "super-1", must_change_password: false } });
+  assert.equal(await guard.activate(), true);
+  assert.equal(guard.queries, 1);
+});

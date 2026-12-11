@@ -128,3 +128,45 @@ test("successful debit signals stop when the remaining balance cannot fund the n
   assert.equal(result.stopReason, "balance_insufficient_for_next_minute");
   assert.equal(fixture.getBalance(), 500);
 });
+
+
+test("verified late Cashfree capture credits a recharge after reconciliation marked the order failed", async () => {
+  const statements: string[] = [];
+  const client = {
+    async query(sql: string) {
+      statements.push(sql);
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [], rowCount: 0 };
+      if (sql.includes("FROM wallet_topup_orders WHERE id=$1")) {
+        return { rows: [{ id: "topup-1", customer_id: "customer-1", amount_paise: "5000", currency: "INR", status: "failed" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM inr_wallet_transactions") && sql.includes("topup_order_id=$1")) return { rows: [], rowCount: 0 };
+      if (sql.includes("FROM payments WHERE id=$1")) {
+        return { rows: [{ id: "payment-1", customer_id: "customer-1", wallet_topup_order_id: "topup-1", purpose: "wallet_topup", status: "captured", amount_paise: "5000", currency: "INR" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM payment_attempts")) {
+        return { rows: [{ id: "attempt-1", provider: "cashfree", status: "captured", provider_payment_id: "cf-123" }], rowCount: 1 };
+      }
+      if (sql.startsWith("INSERT INTO inr_wallets")) return { rows: [], rowCount: 1 };
+      if (sql.includes("FROM inr_wallets WHERE customer_id=$1")) {
+        return { rows: [{ id: "wallet-1", customer_id: "customer-1", balance_paise: "1000", version: "0" }], rowCount: 1 };
+      }
+      if (sql.startsWith("UPDATE inr_wallets SET balance_paise")) return { rows: [], rowCount: 1 };
+      if (sql.includes("INSERT INTO inr_wallet_transactions")) {
+        return { rows: [{ id: "tx-1", direction: "credit", reason: "recharge", amount_paise: "5000", balance_after_paise: "6000", idempotency_key: "late-capture-credit" }], rowCount: 1 };
+      }
+      if (sql.startsWith("UPDATE wallet_topup_orders SET status='paid'")) return { rows: [], rowCount: 1 };
+      throw new Error(`Unexpected SQL in late-capture test: ${sql}`);
+    },
+    release() {},
+  };
+  const database = { getPool: () => ({ connect: async () => client }) } as unknown as DatabaseService;
+  const service = new InrWalletService(database);
+  const result = await service.creditCapturedTopup({
+    customerId: "customer-1", topupOrderId: "topup-1", paymentId: "payment-1",
+    idempotencyKey: "late-capture-credit",
+  });
+  assert.equal(result.creditedPaise, 5000);
+  assert.equal(result.balanceAfterPaise, 6000);
+  assert.equal(result.duplicate, false);
+  assert.ok(statements.some((sql) => sql.startsWith("UPDATE wallet_topup_orders SET status='paid'")));
+});

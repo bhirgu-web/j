@@ -10,6 +10,18 @@ function validateEvidenceUrl(value: unknown): string {
   return url.toString();
 }
 
+function validateVerificationChecks(value: unknown): { sourceIdentity: true; administrativeHierarchy: true; coordinates: true; timeZone: true } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new BadRequestException("Explicit verification checks are required for source identity, administrative hierarchy, coordinates and timezone.");
+  }
+  const checks = value as Record<string, unknown>;
+  const required = ["sourceIdentity", "administrativeHierarchy", "coordinates", "timeZone"] as const;
+  if (required.some((key) => checks[key] !== true)) {
+    throw new BadRequestException("Reviewer must confirm source identity, administrative hierarchy, coordinates and timezone independently.");
+  }
+  return { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true };
+}
+
 function validateReviewNotes(value: unknown): string {
   if (typeof value !== "string" || value.trim().length < 20 || value.trim().length > 2000) {
     throw new BadRequestException("Verification notes must contain 20 to 2000 characters.");
@@ -29,7 +41,7 @@ export class BirthLocationAdminService {
               country_code AS "countryCode", latitude, longitude, elevation_meters AS "elevationMeters",
               time_zone AS "timeZone", source_provider AS "sourceProvider", source_place_id AS "sourcePlaceId",
               administrative_hierarchy AS "administrativeHierarchy", source_evidence_url AS "sourceEvidenceUrl",
-              created_at AS "createdAt"
+              submitted_by_user_id AS "submittedByUserId", created_at AS "createdAt"
          FROM birth_place_references
         WHERE verification_status IN ('pending','needs_review')
         ORDER BY created_at ASC
@@ -37,12 +49,18 @@ export class BirthLocationAdminService {
     );
     return result.rows.map((row) => ({
       ...row,
-      displayLabel: [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].join(", "),
+      displayLabel: Array.isArray(row.administrativeHierarchy) ? row.administrativeHierarchy.map((item: { name: string }) => item.name).join(", ") : [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].filter(Boolean).join(", "),
     }));
   }
 
   async submit(actorId: string, input: ResolvedBirthLocationInput & { sourceEvidenceUrl?: unknown }) {
-    const place = validateResolvedBirthLocation(input);
+    let place;
+    try {
+      place = validateResolvedBirthLocation(input);
+    } catch (error) {
+      if (error instanceof TypeError) throw new BadRequestException(error.message);
+      throw error;
+    }
     const sourceEvidenceUrl = validateEvidenceUrl(input.sourceEvidenceUrl);
     const client = await this.database.getPool().connect();
     try {
@@ -51,13 +69,13 @@ export class BirthLocationAdminService {
         `INSERT INTO birth_place_references
           (locality_name, locality_type, subdistrict_name, district_name, state_province_name,
            country_name, country_code, administrative_hierarchy, latitude, longitude, elevation_meters,
-           time_zone, source_provider, source_place_id, source_evidence_url, verification_status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,'pending')
+           time_zone, source_provider, source_place_id, source_evidence_url, submitted_by_user_id, verification_status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,'pending')
          RETURNING id`,
         [place.localityName, place.localityType, place.subdistrictName, place.districtName,
          place.stateProvinceName, place.countryName, place.countryCode,
          JSON.stringify(place.administrativeHierarchy), place.latitude, place.longitude,
-         place.elevationMeters, place.timeZone, place.sourceProvider, place.sourcePlaceId, sourceEvidenceUrl],
+         place.elevationMeters, place.timeZone, place.sourceProvider, place.sourcePlaceId, sourceEvidenceUrl, actorId],
       );
       const id = inserted.rows[0].id as string;
       await client.query(
@@ -77,33 +95,35 @@ export class BirthLocationAdminService {
     }
   }
 
-  async verify(actorId: string, id: string, input: { verificationNotes?: unknown }) {
+  async verify(actorId: string, id: string, input: { verificationNotes?: unknown; verificationChecks?: unknown }) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
       throw new BadRequestException("A valid birth location reference ID is required.");
     }
     const notes = validateReviewNotes(input.verificationNotes);
+    const verificationChecks = validateVerificationChecks(input.verificationChecks);
     const client = await this.database.getPool().connect();
     try {
       await client.query("BEGIN");
       const updated = await client.query(
         `UPDATE birth_place_references
             SET verification_status = 'verified', verified_by_user_id = $2,
-                verified_at = now(), verification_notes = $3, updated_at = now()
+                verified_at = now(), verification_notes = $3, verification_checklist = $4::jsonb, updated_at = now()
           WHERE id = $1 AND verification_status IN ('pending','needs_review')
-          RETURNING id, locality_name, subdistrict_name, district_name, state_province_name, country_name`,
-        [id, actorId, notes],
+            AND submitted_by_user_id IS DISTINCT FROM $2
+          RETURNING id, locality_name, subdistrict_name, district_name, state_province_name, country_name, administrative_hierarchy`,
+        [id, actorId, notes, JSON.stringify(verificationChecks)],
       );
-      if (!updated.rowCount) throw new NotFoundException("Pending birth location was not found or has already been reviewed.");
+      if (!updated.rowCount) throw new NotFoundException("Pending location not found, already reviewed, or cannot be verified by its submitter.");
       await client.query(
         "INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'location.birth_reference_verified','birth_place_reference',$2,$3)",
-        [actorId, id, JSON.stringify({ verificationNotes: notes })],
+        [actorId, id, JSON.stringify({ verificationNotes: notes, verificationChecks })],
       );
       await client.query("COMMIT");
       const row = updated.rows[0];
       return {
         id: row.id,
         verificationStatus: "verified",
-        displayLabel: [row.locality_name, row.subdistrict_name, row.district_name, row.state_province_name, row.country_name].join(", "),
+        displayLabel: Array.isArray(row.administrative_hierarchy) ? row.administrative_hierarchy.map((item: { name: string }) => item.name).join(", ") : [row.locality_name, row.subdistrict_name, row.district_name, row.state_province_name, row.country_name].filter(Boolean).join(", "),
       };
     } catch (error) {
       await client.query("ROLLBACK");

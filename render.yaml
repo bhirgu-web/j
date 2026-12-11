@@ -1,0 +1,126 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Karma Phal Jyotish - isolated temporary staging environment.
+# No production services or credentials are referenced here.
+projects:
+  - name: karma-phal-jyotish
+    environments:
+      - name: staging
+        services:
+          - type: web
+            name: kpfj-staging-api
+            runtime: node
+            plan: free
+            region: singapore
+            branch: feat/kundli-calculation-core
+            autoDeployTrigger: off
+            buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/api build
+            startCommand: pnpm --filter @karma-phal/api db:migrate && pnpm --filter @karma-phal/api start
+            healthCheckPath: /api/v1/health/live
+            envVars:
+              - key: NODE_VERSION
+                value: 22.13.0
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: kpfj-staging-db
+                  property: connectionString
+              - key: DATABASE_SSL
+                value: "false"
+              - key: DB_POOL_MAX
+                value: "3"
+              - key: AUTH_TOKEN_SECRET
+                generateValue: true
+              - key: OTP_HASH_SECRET
+                generateValue: true
+              - key: KUNDLI_RESEARCH_PREVIEW_ENABLED
+                value: "false"
+              - key: KPFJ_100MS_CALLS_ENABLED
+                value: "false"
+              - key: CONSULTATION_BILLING_WORKER_ENABLED
+                value: "false"
+              - key: CONSULTATION_SESSION_START_ENABLED
+                value: "false"
+              - key: KPFJ_REFUND_EXECUTION_ENABLED
+                value: "false"
+              - key: KPFJ_REFUND_LIVE_ENABLED
+                value: "false"
+              - key: SECURITY_TRANSIENT_DATA_CLEANUP_ENABLED
+                value: "false"
+          - type: web
+            name: kpfj-staging-web
+            runtime: node
+            plan: free
+            region: singapore
+            branch: feat/kundli-calculation-core
+            autoDeployTrigger: off
+            buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/web build
+            startCommand: bash scripts/start-staging-portal.sh @karma-phal/web
+            healthCheckPath: /
+            envVars:
+              - key: NODE_VERSION
+                value: 22.13.0
+              - key: API_ORIGIN
+                fromService:
+                  name: kpfj-staging-api
+                  type: web
+                  envVarKey: RENDER_EXTERNAL_URL
+          - type: web
+            name: kpfj-staging-pandit
+            runtime: node
+            plan: free
+            region: singapore
+            branch: feat/kundli-calculation-core
+            autoDeployTrigger: off
+            buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/pandit-web build
+            startCommand: bash scripts/start-staging-portal.sh @karma-phal/pandit-web
+            healthCheckPath: /
+            envVars:
+              - key: NODE_VERSION
+                value: 22.13.0
+              - key: API_ORIGIN
+                fromService:
+                  name: kpfj-staging-api
+                  type: web
+                  envVarKey: RENDER_EXTERNAL_URL
+          - type: web
+            name: kpfj-staging-admin
+            runtime: node
+            plan: free
+            region: singapore
+            branch: feat/kundli-calculation-core
+            autoDeployTrigger: off
+            buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/admin-web build
+            startCommand: bash scripts/start-staging-portal.sh @karma-phal/admin-web
+            healthCheckPath: /
+            envVars:
+              - key: NODE_VERSION
+                value: 22.13.0
+              - key: API_ORIGIN
+                fromService:
+                  name: kpfj-staging-api
+                  type: web
+                  envVarKey: RENDER_EXTERNAL_URL
+          - type: web
+            name: kpfj-staging-superadmin
+            runtime: node
+            plan: free
+            region: singapore
+            branch: feat/kundli-calculation-core
+            autoDeployTrigger: off
+            buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/superadmin-web build
+            startCommand: bash scripts/start-staging-portal.sh @karma-phal/superadmin-web
+            healthCheckPath: /
+            envVars:
+              - key: NODE_VERSION
+                value: 22.13.0
+              - key: API_ORIGIN
+                fromService:
+                  name: kpfj-staging-api
+                  type: web
+                  envVarKey: RENDER_EXTERNAL_URL
+        databases:
+          - name: kpfj-staging-db
+            databaseName: kpfj_staging
+            postgresMajorVersion: "16"
+            plan: free
+            region: singapore
+            ipAllowList: []

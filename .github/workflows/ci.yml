@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "feature/theme-cms-foundation"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core"]
   pull_request:
     branches: [main, "feature/theme-cms-foundation"]
 
@@ -61,7 +61,7 @@ jobs:
         run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/lib/customer-request-security.spec.ts
 
       - name: Test Admin and Super Admin request security
-        run: pnpm --filter @karma-phal/api exec tsx --test ../admin-web/src/app/api/admin/\[...path\]/route.spec.ts ../superadmin-web/src/app/api/admin/\[...path\]/route.spec.ts
+        run: pnpm --filter @karma-phal/api exec tsx --test ../admin-web/src/request-security.spec.ts
 
       - name: Build web
         run: pnpm build:web
@@ -77,3 +77,9 @@ jobs:
 
       - name: Build Pandit portal
         run: pnpm build:pandit-web
+
+      - name: Export customer mobile app
+        run: pnpm build:mobile
+
+      - name: Export Pandit mobile app
+        run: pnpm build:pandit-mobile

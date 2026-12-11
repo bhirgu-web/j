@@ -1,0 +1,125 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { calculateLocalSunrise } from "./local-sunrise";
+
+test("calculates a local Jaipur sunrise and returns UTC plus local wall time", () => {
+  const result = calculateLocalSunrise({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  });
+  assert.ok(result);
+  assert.equal(result.localDate, "2024-04-08");
+  assert.equal(result.timeZone, "Asia/Kolkata");
+  // Independent NOAA Meeus sunrise-equation reference for these coordinates:
+  // approximately 06:10 IST (00:40 UTC); allow 2 minutes for equation/model differences.
+  const expectedUtcMs = Date.parse("2024-04-08T00:40:00.000Z");
+  assert.ok(
+    Math.abs(Date.parse(result.utcInstant) - expectedUtcMs) <= 2 * 60_000,
+    `sunrise ${result.utcInstant} should be within 2 minutes of the NOAA reference`,
+  );
+  assert.match(result.localTime, /^06:/);
+  assert.equal(result.algorithm, "astronomy-engine-search-rise-set-v1");
+  assert.equal(result.convention, "apparent_sun_upper_limb_with_standard_refraction");
+});
+
+test("uses IANA timezone rules across a daylight-saving transition", () => {
+  const result = calculateLocalSunrise({
+    localDate: "2024-03-10",
+    timeZone: "America/New_York",
+    latitude: 40.7128,
+    longitude: -74.006,
+  });
+  assert.ok(result);
+  assert.equal(result.localDate, "2024-03-10");
+  assert.match(result.localTime, /^07:/);
+  assert.equal(new Date(result.utcInstant).toISOString(), result.utcInstant);
+});
+
+test("returns null when the Sun does not rise on the requested polar-day date", () => {
+  const result = calculateLocalSunrise({
+    localDate: "2024-06-21",
+    timeZone: "Europe/Oslo",
+    latitude: 69.6492,
+    longitude: 18.9553,
+  });
+  assert.equal(result, null);
+});
+
+test("rejects invalid dates, coordinates, elevations and IANA timezones", () => {
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-02-30", timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
+  }), /calendar date/);
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-04-08", timeZone: "Not/AZone", latitude: 26.9, longitude: 75.7,
+  }));
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-04-08", timeZone: "Asia/Kolkata", latitude: 91, longitude: 75.7,
+  }), /Latitude/);
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-04-08", timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
+    elevationMeters: 20000,
+  }), /Elevation/);
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-04-08", timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
+    heightAboveGroundMeters: -1,
+  }), /Height above ground/);
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-04-08", timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
+    elevationMeters: 0, heightAboveGroundMeters: 1500,
+  }), /local ground below -500 metres/);
+});
+
+
+test("returns null when the Sun does not rise on a polar-night date", () => {
+  const result = calculateLocalSunrise({
+    localDate: "2024-12-21",
+    timeZone: "Europe/Oslo",
+    latitude: 69.6492,
+    longitude: 18.9553,
+  });
+  assert.equal(result, null);
+});
+
+test("accounts for observer elevation when calculating sunrise", () => {
+  const seaLevel = calculateLocalSunrise({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    elevationMeters: 0,
+  });
+  const elevated = calculateLocalSunrise({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    elevationMeters: 1500,
+    heightAboveGroundMeters: 1500,
+  });
+  assert.ok(seaLevel);
+  assert.ok(elevated);
+  assert.ok(
+    Date.parse(elevated.utcInstant) < Date.parse(seaLevel.utcInstant),
+    "higher elevation should expose the Sun earlier",
+  );
+});
+
+test("rejects a nonexistent local midnight during a DST spring-forward transition", () => {
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2018-11-04",
+    timeZone: "America/Sao_Paulo",
+    latitude: -23.5505,
+    longitude: -46.6333,
+  }), /Local midnight does not exist/);
+});
+
+test("rejects an ambiguous local midnight during a DST fall-back transition", () => {
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2020-11-01",
+    timeZone: "America/Havana",
+    latitude: 23.1136,
+    longitude: -82.3666,
+  }), /Local midnight is ambiguous/);
+});

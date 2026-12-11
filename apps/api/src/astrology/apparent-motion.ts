@@ -12,6 +12,12 @@ export interface ApparentMotion {
 
 const STATION_THRESHOLD=0.0001;
 
+export function classifyApparentMotion(dailyMotionDegrees:number):ApparentMotionStatus {
+  if(!Number.isFinite(dailyMotionDegrees))throw new TypeError("Daily motion must be finite.");
+  return Math.abs(dailyMotionDegrees)<=STATION_THRESHOLD
+    ?"stationary":dailyMotionDegrees<0?"retrograde":"direct";
+}
+
 function signedAngularDifference(after:number,before:number):number {
   return ((after-before+540)%360)-180;
 }
@@ -27,8 +33,7 @@ export function calculateApparentMotion(body:EphemerisBody,instant:Date):Apparen
   const after=calculateGeocentricTropicalLongitude(body,new Date(instant.getTime()+halfDayMs));
   const dailyMotionDegrees=signedAngularDifference(after.longitudeDegrees,before.longitudeDegrees);
   if(!Number.isFinite(dailyMotionDegrees))throw new Error("Apparent motion could not be calculated.");
-  const status:ApparentMotionStatus=Math.abs(dailyMotionDegrees)<=STATION_THRESHOLD
-    ?"stationary":dailyMotionDegrees<0?"retrograde":"direct";
+  const status=classifyApparentMotion(dailyMotionDegrees);
   return {body,dailyMotionDegrees,status,sampleSpanDays:1,stationThresholdDegreesPerDay:STATION_THRESHOLD};
 }
 

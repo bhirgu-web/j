@@ -16,6 +16,13 @@
 - Admin and Super Admin credential recovery must use the separately approved, identity-verified operator procedure. Do not add a public unauthenticated password-reset endpoint or disclose whether a username exists.
 - If the password itself is lost, an authorized operator must follow the approved recovery process and record the action in the administrative audit trail. This repository change does not implement a password-reset workflow.
 
+## Transient security-state cleanup
+
+- An opt-in API worker can remove expired `auth_login_attempts` rows after the later of the 15-minute attempt window or lockout expiry, and expired `kundli_preview_rate_limits` rows only after their 15-minute quota window ends.
+- Each cleanup statement is bounded to 500 rows, uses `FOR UPDATE SKIP LOCKED`, and runs under a PostgreSQL advisory lock so multiple API instances do not perform the same cleanup cycle concurrently.
+- The worker is disabled unless `SECURITY_TRANSIENT_DATA_CLEANUP_ENABLED=true` is set in the API runtime. When enabled, it runs at startup and then hourly. It is best-effort housekeeping; the throttling logic remains correct even if a sleeping or unavailable instance delays cleanup.
+- `auth_login_events` is intentionally untouched. Its retention/archival period must be approved separately under the platform privacy and security policy.
+
 ## Production hardening still required
 
 - The current database-backed limit is per normalized username, not per source IP. Add a shared edge/IP limiter (or a centrally coordinated IP + username limiter) before public production traffic to mitigate password spraying and lockout abuse.

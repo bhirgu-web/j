@@ -17,16 +17,23 @@ const bookingId="11111111-1111-4111-8111-111111111111";
 const customerId="22222222-2222-4222-8222-222222222222";
 const panditUserId="33333333-3333-4333-8333-333333333333";
 const sessionId="55555555-5555-4555-8555-555555555555";
-function fixture(options:{status?:string;owner?:boolean;rate?:Record<string,unknown>|null;balance?:string;existing?:boolean;mode?:string}={}){
+function fixture(options:{status?:string;owner?:boolean;rate?:Record<string,unknown>|null;balance?:string;existing?:boolean;mode?:string;providerType?:"pandit"|"jyotishi"}={}){
  const statements:{sql:string;values:unknown[]}[]=[];
  const booking={
-  id:bookingId,customer_id:customerId,pandit_profile_id:"44444444-4444-4444-8444-444444444444",
-  pandit_user_id:panditUserId,pandit_status:"active",status:options.status??"accepted",
+  id:bookingId,customer_id:customerId,provider_type:options.providerType??"pandit",
+  pandit_profile_id:options.providerType==="jyotishi"?null:"44444444-4444-4444-8444-444444444444",
+  pandit_user_id:options.providerType==="jyotishi"?null:panditUserId,
+  pandit_status:options.providerType==="jyotishi"?null:"active",
+  jyotishi_profile_id:options.providerType==="jyotishi"?"66666666-6666-4666-8666-666666666666":null,
+  jyotishi_user_id:options.providerType==="jyotishi"?"77777777-7777-4777-8777-777777777777":null,
+  jyotishi_status:options.providerType==="jyotishi"?"active":null,
+  status:options.status??"accepted",
   consultation_mode:options.mode??"chat",inr_rate_snapshot:options.rate===undefined?{currency:"INR",pricePaise:1250,pricingMethod:"per_minute"}:options.rate
  };
  const client={async query(sql:string,values:unknown[]=[]){
   statements.push({sql,values});
   if(sql.includes("SELECT b.id,b.customer_id"))return {rows:options.owner===false?[]:[booking],rowCount:options.owner===false?0:1};
+  if(sql.includes("SELECT s.id,s.status,s.provider_room_id FROM consultation_coin_sessions"))return {rows:options.existing?[{id:sessionId,status:"active",provider_room_id:"room-1"}]:[],rowCount:options.existing?1:0};
   if(sql.includes("SELECT id,status FROM consultation_coin_sessions"))return {rows:options.existing?[{id:sessionId,status:"active"}]:[],rowCount:options.existing?1:0};
   if(sql.includes("FROM inr_wallets"))return {rows:options.balance==="0"?[]:[{id:"wallet-1",balance_paise:options.balance??"10000"}],rowCount:options.balance==="0"?0:1};
   if(sql.includes("INSERT INTO consultation_coin_sessions"))return {rows:[{id:sessionId,started_at:new Date()}],rowCount:1};
@@ -73,6 +80,8 @@ test("customer starts funded INR per-minute booking and persists INR snapshot",a
  assert.equal(result.pricePaise,1250);
  const insert=statements.find(x=>x.sql.includes("INSERT INTO consultation_coin_sessions"));
  assert.ok(insert);
+ assert.ok(insert.sql.includes("provider_type"));
+ assert.ok(insert.sql.includes("'pandit'"));
  assert.ok(insert.sql.includes("inr_rate_snapshot"));
  assert.equal(insert.values[4],JSON.stringify({currency:"INR",pricePaise:1250,pricingMethod:"per_minute"}));
  assert.ok(statements.some(x=>x.sql.includes("UPDATE inr_wallets SET balance_paise")));
@@ -80,6 +89,13 @@ test("customer starts funded INR per-minute booking and persists INR snapshot",a
  assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status='in_progress'")));
  assert.ok(statements.some(x=>x.sql==="COMMIT"));
 });
+test("Jyotishi-owned bookings fail closed until provider-aware session billing and transport are implemented",async()=>{
+ const {service,statements}=fixture({providerType:"jyotishi"});
+ await assert.rejects(()=>service.start({kind:"customer",userId:customerId},bookingId),/Jyotishi session billing and transport are not enabled/);
+ assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO consultation_coin_sessions")));
+ assert.ok(!statements.some(x=>x.sql.includes("UPDATE inr_wallets SET balance_paise")));
+});
+
 test("rejects start when INR wallet cannot fund one full minute",async()=>{
  const {service,statements}=fixture({balance:"0"});
  await assert.rejects(()=>service.start({kind:"customer",userId:customerId},bookingId),/insufficient for the first consultation minute/);
@@ -113,4 +129,41 @@ test("invalid booking IDs are rejected before database access",async()=>{
  const {service,statements}=fixture();
  await assert.rejects(()=>service.start({kind:"customer",userId:customerId},"bad"),/Invalid booking ID/);
  assert.equal(statements.length,0);
+});
+
+test("customer can interrupt their active consultation with outbox, notifications and audit but no automatic refund",async()=>{
+ const {service,statements}=fixture({status:"in_progress",existing:true});
+ const result=await service.interrupt({kind:"customer",userId:customerId},bookingId);
+ assert.equal(result.status,"interrupted");
+ assert.equal(result.stopReason,"customer_ended");
+ assert.ok(statements.some(x=>x.sql.includes("SET status='interrupted'")&&x.values.includes("customer_ended")));
+ assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status='completed'")));
+ assert.ok(statements.some(x=>x.sql.includes("'session_interrupted'")));
+ const notice=statements.find(x=>x.sql.includes("INSERT INTO consultation_booking_notifications"));
+ assert.ok(notice);
+ assert.ok(notice.sql.includes("'consultation_interrupted'"));
+ assert.ok(statements.some(x=>x.sql.includes("consultation.session_interrupted")));
+ assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO inr_wallet_transactions")));
+ assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+test("assigned Pandit can interrupt own active consultation",async()=>{
+ const {service,statements}=fixture({status:"in_progress",existing:true});
+ const result=await service.interrupt({kind:"pandit",userId:panditUserId},bookingId);
+ assert.equal(result.stopReason,"pandit_ended");
+ assert.ok(statements.some(x=>x.sql.includes("SET status='interrupted'")&&x.values.includes("pandit_ended")));
+});
+test("another Pandit cannot interrupt a consultation they do not own",async()=>{
+ const {service,statements}=fixture({status:"in_progress",existing:true});
+ await assert.rejects(()=>service.interrupt({kind:"pandit",userId:"88888888-8888-4888-8888-888888888888"},bookingId),/not assigned to your Pandit account/);
+ assert.ok(!statements.some(x=>x.sql.includes("SET status='interrupted'")));
+});
+test("interruption requires an active session and is not repeatable",async()=>{
+ const {service,statements}=fixture({status:"in_progress",existing:false});
+ await assert.rejects(()=>service.interrupt({kind:"customer",userId:customerId},bookingId),/active consultation session was not found/);
+ assert.ok(!statements.some(x=>x.sql.includes("SET status='interrupted'")));
+});
+test("another customer cannot interrupt a consultation",async()=>{
+ const {service,statements}=fixture({status:"in_progress",existing:true});
+ await assert.rejects(()=>service.interrupt({kind:"customer",userId:"88888888-8888-4888-8888-888888888888"},bookingId),/does not belong to your account/);
+ assert.ok(!statements.some(x=>x.sql.includes("SET status='interrupted'")));
 });

@@ -57,3 +57,20 @@ test("professional permission guard rejects missing identity id and temporary pa
 test("professional permission guard rejects an actor without the explicit database permission", async () => {
   await assert.rejects(makeGuard([{ id: "j1", session_audience: "jyotishi" }], false).run(), ForbiddenException);
 });
+
+
+test("professional permission guard rejects blank permission metadata without querying permissions", async () => {
+  for (const metadata of ["", "   "]) {
+    const guard = makeGuard([{ id: "p1", session_audience: "pandit", must_change_password: false }], true, metadata);
+    await assert.rejects(guard.run(), ForbiddenException);
+    assert.equal(guard.calls(), 0);
+  }
+});
+
+test("professional permission guard rejects an identity placed in the wrong request audience slot", async () => {
+  const guard = makeGuard([], true, "kundli:compare", {
+    panditUser: { id: "p1", session_audience: "admin", must_change_password: false },
+  });
+  await assert.rejects(guard.run(), ForbiddenException);
+  assert.equal(guard.calls(), 0);
+});

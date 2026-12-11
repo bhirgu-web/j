@@ -9,7 +9,7 @@
 A city, town or village name is never a unique location identifier. Every selectable result must show and persist its full administrative identity:
 
 1. Village / town / city / locality name and locality type.
-2. Tehsil / taluka / sub-district (or the corresponding local administrative level).
+2. Country-specific second-level administrative area: tehsil / taluka / sub-district in India, or the actual equivalent level where applicable. This level is optional only where the country's official hierarchy has no corresponding level.
 3. District (or equivalent administrative area).
 4. State / province / region.
 5. Country and ISO 3166-1 alpha-2 country code.
@@ -32,11 +32,14 @@ For India, locality, tehsil/sub-district, district and state are mandatory. For 
 
 ## Implementation and release gates
 
-- API validation rejects a location missing the locality, subdistrict, district, state/province, country, coordinates, timezone, provider ID or administrative hierarchy.
+- API validation requires locality, district/equivalent, state/province/region, country, coordinates, timezone, provider ID and full hierarchy. India additionally requires a tehsil/sub-district; international records must use the actual administrative levels and must not fabricate a subdistrict.
 - Database catalog stores source identity, hierarchy, coordinates, timezone and verification state.
 - The API now exposes `GET /api/v1/locations/birth/search?q=...` and `GET /api/v1/locations/birth/:id`. These are read-only catalog endpoints and return only records already marked verified; each result includes the full hierarchy and canonical database ID. Search never auto-selects a result.
 - The current search API is not a geocoder and does not ingest new places. Until a contracted provider and reviewed dataset are configured, an empty result is expected for places not yet in the verified catalog.
 - A production geocoder/provider integration, result ranking, authoritative Indian administrative boundary dataset, source-ingestion and verification workflow, and full user-facing search UI remain separate follow-up work.
 - Public catalog endpoints expose only verified geographic reference data, not personal birth details. Add edge/API rate limiting before broad public traffic.
 - No production migration or deployment is implied by adding this migration to source control.
+- Independent verification records explicit reviewer attestations for source identity, administrative hierarchy, coordinates and IANA timezone, alongside review notes. These attestations are human review evidence, not an automated point-in-polygon or timezone-boundary computation.
+- Until authoritative country boundary/gazetteer data and a timezone polygon dataset are integrated and tested, coordinate-to-locality and coordinate-to-timezone consistency must not be described as machine-verified. Keep the catalog restricted to independently reviewed records and keep Kundli calculations marked research-only.
+
 - Location identity must be selected and validated before resolving the local birth time to UTC and before any Kundli calculation.

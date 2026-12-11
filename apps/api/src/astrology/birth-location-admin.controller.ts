@@ -23,7 +23,7 @@ export class BirthLocationAdminController {
 
   @Post("references/:id/verify")
   @SetMetadata(ADMIN_PERMISSION_KEY, "locations:verify")
-  verify(@Req() request: { adminUser: { id: string } }, @Param("id") id: string, @Body() body: { verificationNotes?: unknown }) {
+  verify(@Req() request: { adminUser: { id: string } }, @Param("id") id: string, @Body() body: { verificationNotes?: unknown; verificationChecks?: unknown }) {
     return this.locations.verify(request.adminUser.id, id, body);
   }
 }

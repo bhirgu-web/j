@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { ServiceUnavailableException } from "@nestjs/common";
-import { canSignInAsCustomer, CustomerOtpService } from "./customer-otp.service";
+import { canSignInAsCustomer, CustomerOtpService, isOtpVerificationRateLimited } from "./customer-otp.service";
 
 test("normalizes Indian mobile numbers to +91 E.164", () => {
   const service = new CustomerOtpService({} as never, {} as never);
@@ -95,4 +95,11 @@ test("MSG91 delivery fails closed when credentials are missing or provider rejec
     if (oldAuth === undefined) delete process.env.MSG91_AUTH_KEY; else process.env.MSG91_AUTH_KEY = oldAuth;
     if (oldTemplate === undefined) delete process.env.MSG91_OTP_TEMPLATE_ID; else process.env.MSG91_OTP_TEMPLATE_ID = oldTemplate;
   }
+});
+
+test("customer OTP verification is capped at five failed attempts per phone in a rolling hour", () => {
+  const now = Date.now();
+  assert.equal(isOtpVerificationRateLimited(new Date(now - 30 * 60 * 1000), 5, now), true);
+  assert.equal(isOtpVerificationRateLimited(new Date(now - 30 * 60 * 1000), 4, now), false);
+  assert.equal(isOtpVerificationRateLimited(new Date(now - 61 * 60 * 1000), 5, now), false);
 });

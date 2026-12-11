@@ -209,7 +209,7 @@ export class InrWalletService {
           duplicate: true,
         };
       }
-      if (!["pending", "needs_reconciliation"].includes(order.status)) {
+      if (!["pending", "needs_reconciliation", "failed"].includes(order.status)) {
         throw new ConflictException("INR recharge order is not payable or reconcilable.");
       }
 

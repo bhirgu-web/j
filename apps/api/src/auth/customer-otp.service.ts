@@ -10,6 +10,10 @@ export function canSignInAsCustomer(status: string, roles: string[]): boolean {
   return status === "active" && roles.length === 1 && roles[0] === "customer";
 }
 
+export function isOtpVerificationRateLimited(windowStartedAt: Date, attempts: number, now = Date.now()): boolean {
+  return Number(attempts) >= 5 && new Date(windowStartedAt).getTime() > now - 60 * 60 * 1000;
+}
+
 @Injectable()
 export class CustomerOtpService {
   constructor(private readonly database: DatabaseService, private readonly auth: AuthService) {}
@@ -68,15 +72,12 @@ export class CustomerOtpService {
     const client = await this.database.getPool().connect();
     let challengeId: string | undefined;
     let lockAcquired = false;
+    let transactionOpen = false;
     try {
-      // Opportunistically prune stale authentication metadata on OTP traffic.
-      // Keep a 24-hour grace period for operational troubleshooting while ensuring
-      // expired challenges and rate-limit keys do not accumulate indefinitely.
-      await client.query("DELETE FROM customer_otp_challenges WHERE created_at < now() - interval '24 hours'");
-      await client.query("DELETE FROM customer_otp_rate_limits WHERE updated_at < now() - interval '24 hours'");
       await client.query("SELECT pg_advisory_lock(hashtext($1))", [`customer-otp:${phone}`]);
       lockAcquired = true;
       await client.query("BEGIN");
+      transactionOpen = true;
       const latest = await client.query<{ resend_after: Date }>(
         "SELECT resend_after FROM customer_otp_challenges WHERE phone_e164=$1 ORDER BY created_at DESC LIMIT 1",
         [phone],
@@ -105,10 +106,11 @@ export class CustomerOtpService {
       );
       challengeId = inserted.rows[0].id;
       await client.query("COMMIT");
+      transactionOpen = false;
       await this.sendWithMsg91(phone, otp);
       return { success: true, message: "If this number can receive SMS, an OTP has been sent.", expiresInSeconds: 300, resendAfterSeconds: 60 };
     } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
+      if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
       if (challengeId) await this.database.query("DELETE FROM customer_otp_challenges WHERE id=$1 AND consumed_at IS NULL", [challengeId]).catch(() => undefined);
       throw error;
     } finally {
@@ -122,8 +124,23 @@ export class CustomerOtpService {
     if (typeof otpInput !== "string" || !/^\d{6}$/.test(otpInput)) throw new BadRequestException("Enter the 6-digit OTP.");
     const client = await this.database.getPool().connect();
     let userId: string | undefined;
+    let lockAcquired = false;
+    let transactionOpen = false;
     try {
+      // Serialize verification with OTP issuance for this phone number. If a
+      // resend is in flight, verification must inspect the newest committed challenge.
+      await client.query("SELECT pg_advisory_lock(hashtext($1))", [`customer-otp:${phone}`]);
+      lockAcquired = true;
       await client.query("BEGIN");
+      transactionOpen = true;
+      const verificationRateKey = this.keyedHash(`verify:${phone}`);
+      const verificationRate = await client.query<{ window_started_at: Date; request_count: number }>(
+        "SELECT window_started_at,request_count FROM customer_otp_rate_limits WHERE rate_key=$1 FOR UPDATE",
+        [verificationRateKey],
+      );
+      if (verificationRate.rows[0] && isOtpVerificationRateLimited(verificationRate.rows[0].window_started_at, verificationRate.rows[0].request_count)) {
+        throw new UnauthorizedException("Too many incorrect OTP attempts. Try again after one hour.");
+      }
       const challenge = await client.query<{ id: string; otp_hash: string; expires_at: Date; attempts: number }>(
         `SELECT id,otp_hash,expires_at,attempts FROM customer_otp_challenges
          WHERE phone_e164=$1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
@@ -136,11 +153,22 @@ export class CustomerOtpService {
       const expected = Buffer.from(row.otp_hash, "hex");
       const actual = Buffer.from(this.keyedHash(`${phone}:${otpInput}`), "hex");
       if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+        await client.query(
+          `INSERT INTO customer_otp_rate_limits(rate_key,window_started_at,request_count,updated_at)
+           VALUES($1,now(),1,now())
+           ON CONFLICT(rate_key) DO UPDATE SET
+             request_count=CASE WHEN customer_otp_rate_limits.window_started_at < now()-interval '1 hour' THEN 1 ELSE customer_otp_rate_limits.request_count+1 END,
+             window_started_at=CASE WHEN customer_otp_rate_limits.window_started_at < now()-interval '1 hour' THEN now() ELSE customer_otp_rate_limits.window_started_at END,
+             updated_at=now()`,
+          [verificationRateKey],
+        );
         await client.query("UPDATE customer_otp_challenges SET attempts=attempts+1 WHERE id=$1", [row.id]);
         await client.query("COMMIT");
+        transactionOpen = false;
         throw new UnauthorizedException("OTP is incorrect.");
       }
       await client.query("UPDATE customer_otp_challenges SET consumed_at=now() WHERE id=$1", [row.id]);
+      await client.query("DELETE FROM customer_otp_rate_limits WHERE rate_key=$1", [verificationRateKey]);
       const existingUser = await client.query<{ id: string; status: string }>(
         "SELECT id,status FROM users WHERE phone_e164=$1 FOR UPDATE",
         [phone],
@@ -175,10 +203,12 @@ export class CustomerOtpService {
         [userId, userId],
       );
       await client.query("COMMIT");
+      transactionOpen = false;
     } catch (error) {
-      await client.query("ROLLBACK");
+      if (transactionOpen) await client.query("ROLLBACK");
       throw error;
     } finally {
+      if (lockAcquired) await client.query("SELECT pg_advisory_unlock(hashtext($1))", [`customer-otp:${phone}`]).catch(() => undefined);
       client.release();
     }
     if (!userId) throw new UnauthorizedException("Customer sign-in could not be completed.");

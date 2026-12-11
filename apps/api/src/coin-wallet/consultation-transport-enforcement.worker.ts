@@ -2,7 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { createHmac, randomUUID } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
 
-type ClaimedEvent={id:string;session_id:string};
+type ClaimedEvent={id:string;session_id:string;event_type:string};
 function b64(value:Buffer|string){return Buffer.from(value).toString("base64url");}
 function managementToken(accessKey:string,secret:string){
   const now=Math.floor(Date.now()/1000);
@@ -37,14 +37,14 @@ export class ConsultationTransportEnforcementWorker implements OnModuleInit,OnMo
       const claimed=await client.query<ClaimedEvent>(
         `WITH due AS (
           SELECT id FROM consultation_session_events
-          WHERE event_type IN ('balance_exhausted','billing_error') AND (delivery_status='pending' OR (delivery_status='failed' AND (next_attempt_at IS NULL OR next_attempt_at<=now())) OR (delivery_status='processing' AND processing_started_at < now() - interval '2 minutes'))
+          WHERE event_type IN ('balance_exhausted','billing_error','session_interrupted') AND (delivery_status='pending' OR (delivery_status='failed' AND (next_attempt_at IS NULL OR next_attempt_at<=now())) OR (delivery_status='processing' AND processing_started_at < now() - interval '2 minutes'))
           ORDER BY created_at
           FOR UPDATE SKIP LOCKED LIMIT 25
         )
         UPDATE consultation_session_events e
         SET delivery_status='processing',processing_started_at=now(),delivery_attempts=delivery_attempts+1,last_delivery_error=NULL
         FROM due WHERE e.id=due.id
-        RETURNING e.id,e.session_id`);
+        RETURNING e.id,e.session_id,e.event_type`);
       events=claimed.rows;
       await client.query("COMMIT");
     }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
@@ -60,7 +60,7 @@ export class ConsultationTransportEnforcementWorker implements OnModuleInit,OnMo
           const response=await fetch("https://api.100ms.live/v2/active-rooms/"+encodeURIComponent(roomId)+"/end-room",{
             method:"POST",
             headers:{Authorization:"Bearer "+managementToken(accessKey,secret),"Content-Type":"application/json"},
-            body:JSON.stringify({reason:"Consultation wallet balance exhausted",lock:true}),
+            body:JSON.stringify({reason:event.event_type==="session_interrupted"?"Consultation ended by a participant":"Consultation wallet balance exhausted",lock:true}),
             signal:AbortSignal.timeout(10000),
           });
           // A room with no active session is already disconnected; 404 is therefore reconciled as stopped.

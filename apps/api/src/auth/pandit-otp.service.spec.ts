@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { ServiceUnavailableException } from "@nestjs/common";
-import { canSignInAsPandit, PanditOtpService } from "./pandit-otp.service";
+import { canSignInAsPandit, isOtpVerificationRateLimited, PanditOtpService } from "./pandit-otp.service";
 
 test("normalizes Indian Pandit mobile numbers to +91 E.164",()=>{
  const service=new PanditOtpService({} as never,{} as never);
@@ -42,4 +42,11 @@ test("verifyOtp accepts only exactly six decimal digits before touching the data
  const reached={getPool(){return {connect:async()=>{throw new Error("database reached");}};}} as never;
  const validService=new PanditOtpService(reached,{} as never);
  await assert.rejects(()=>validService.verifyOtp("9876543210","123456"),/database reached/);
+});
+
+test("Pandit OTP verification is capped at five failed attempts per phone in a rolling hour",()=>{
+ const now=Date.now();
+ assert.equal(isOtpVerificationRateLimited(new Date(now-30*60*1000),5,now),true);
+ assert.equal(isOtpVerificationRateLimited(new Date(now-30*60*1000),4,now),false);
+ assert.equal(isOtpVerificationRateLimited(new Date(now-61*60*1000),5,now),false);
 });

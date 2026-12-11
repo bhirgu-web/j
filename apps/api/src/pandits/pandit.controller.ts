@@ -18,8 +18,10 @@ export class PanditController {
  }
  @Get("bookings") getBookings(@Req() req:{panditUser:{id:string}}){return this.pandits.listMyConsultationBookings(req.panditUser.id);}
  @Post("bookings/:bookingId/respond") respondToBooking(@Req() req:{panditUser:{id:string}},@Param("bookingId") bookingId:string,@Body() body:{decision?:unknown;reason?:unknown}){return this.pandits.respondToConsultationBooking(req.panditUser.id,bookingId,body);}
+ @Post("bookings/reschedule-requests/:requestId/respond") respondToReschedule(@Req() req:{panditUser:{id:string}},@Param("requestId") requestId:string,@Body() body:{decision?:unknown;reason?:unknown}){return this.pandits.respondToRescheduleRequest(req.panditUser.id,requestId,body);}
+ @Post("bookings/:bookingId/cancel") cancelBooking(@Req() req:{panditUser:{id:string}},@Param("bookingId") bookingId:string,@Body() body:{reason?:unknown}){return this.pandits.cancelAcceptedConsultationBooking(req.panditUser.id,bookingId,body);}
  @Get("availability") getAvailability(@Req() req:{panditUser:{id:string}}){return this.pandits.getMyAvailability(req.panditUser.id);}
- @Put("availability") saveAvailability(@Req() req:{panditUser:{id:string}},@Body() body:{items?:unknown}){return this.pandits.replaceMyAvailability(req.panditUser.id,body.items);}
+ @Put("availability") saveAvailability(@Req() req:{panditUser:{id:string}},@Body() body:{items?:unknown;timezone?:unknown}){return this.pandits.replaceMyAvailability(req.panditUser.id,body.items,body.timezone);}
 }
 
 @Controller("admin/pandits")
@@ -32,6 +34,12 @@ export class AdminPanditsController {
  @Get(":id")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  get(@Param("id") id:string){return this.pandits.getApplication(id);}
+ @Get(":id/consultation-bookings")
+ @SetMetadata(ADMIN_PERMISSION_KEY,"bookings:manage")
+ listConsultationBookings(@Req() req:{adminUser:{id:string}},@Param("id") id:string){return this.pandits.listAdminConsultationBookings(req.adminUser.id,id);}
+ @Get(":id/availability")
+ @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
+ getAvailability(@Req() req:{adminUser:{id:string}},@Param("id") id:string){return this.pandits.getAdminAvailability(req.adminUser.id,id);}
  @Get(":id/external-document-requests")
  @SetMetadata(ADMIN_PERMISSION_KEY,"pandits:manage")
  listExternalDocumentRequests(@Param("id") id:string){return this.pandits.listExternalDocumentRequests(id);}

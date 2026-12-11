@@ -1,4 +1,4 @@
-import { BadRequestException,ForbiddenException,Injectable,NotFoundException } from "@nestjs/common";
+import { BadRequestException,ConflictException,ForbiddenException,Injectable,NotFoundException } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 
 type ApplicationInput={publicName?:unknown;legalName?:unknown;phoneE164?:unknown;email?:unknown;bio?:unknown;experienceYears?:unknown;qualifications?:unknown;sampradaya?:unknown;languages?:unknown;address?:unknown;serviceAreas?:unknown};
@@ -98,7 +98,11 @@ export class PanditService {
   const client=await this.db.getPool().connect();
   try{
    await client.query("BEGIN");
-   const found=await client.query<{id:string;verification_status:string;user_id:string}>( "SELECT id,verification_status,user_id FROM pandit_profiles WHERE id=$1 FOR UPDATE",[profileId]);
+   const owner=await client.query<{user_id:string}>("SELECT user_id FROM pandit_profiles WHERE id=$1",[profileId]);
+   if(!owner.rows[0])throw new NotFoundException("Pandit application not found.");
+   // Match the user -> profile lock order used by OTP session issuance.
+   await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[owner.rows[0].user_id]);
+   const found=await client.query<{id:string;verification_status:string;user_id:string}>("SELECT id,verification_status,user_id FROM pandit_profiles WHERE id=$1 FOR UPDATE",[profileId]);
    const p=found.rows[0];if(!p)throw new NotFoundException("Pandit application not found.");
    if(!(graph[p.verification_status]??[]).includes(next))throw new BadRequestException(`Transition from ${p.verification_status} to ${next} is not allowed.`);
    if(next==="verified"||next==="active"){
@@ -108,7 +112,10 @@ export class PanditService {
    }
    if(next==="rejected"&&!reason)throw new BadRequestException("A rejection reason is required.");
    await client.query("UPDATE pandit_profiles SET verification_status=$1,verified_at=CASE WHEN $1='verified' THEN now() ELSE verified_at END,verified_by=CASE WHEN $1='verified' THEN $2 ELSE verified_by END,rejection_reason=CASE WHEN $1='rejected' THEN $3 ELSE NULL END,updated_at=now() WHERE id=$4",[next,actorId,reason||null,profileId]);
-   if(next==="suspended")await client.query("UPDATE pandit_availability_rules SET is_active=false WHERE pandit_profile_id=$1",[profileId]);
+   if(next==="suspended"){
+    await client.query("UPDATE pandit_availability_rules SET is_active=false WHERE pandit_profile_id=$1",[profileId]);
+    await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[p.user_id]);
+   }
    await client.query("INSERT INTO pandit_verification_events(pandit_profile_id,actor_user_id,from_status,to_status,reason) VALUES($1,$2,$3,$4,$5)",[profileId,actorId,p.verification_status,next,reason||null]);
    await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.verification_status_changed','pandit_profile',$2,$3)",[actorId,profileId,JSON.stringify({from:p.verification_status,to:next,reason})]);
    await client.query("COMMIT");
@@ -146,7 +153,10 @@ export class PanditService {
   const result=await this.db.query("SELECT id,weekday,start_time::text,end_time::text,timezone,is_active FROM pandit_availability_rules WHERE pandit_profile_id=$1 ORDER BY weekday,start_time",[profile.rows[0].id]);
   return {items:result.rows};
  }
- async replaceMyAvailability(userId:string,input:unknown){
+ async replaceMyAvailability(userId:string,input:unknown,timezoneInput:unknown){
+  const timezone=typeof timezoneInput==="string"?timezoneInput.trim():"";
+  try{if(!timezone||timezone.length>80)throw new Error("invalid");new Intl.DateTimeFormat("en-US",{timeZone:timezone}).format(new Date());}
+  catch{throw new BadRequestException("Provide a valid IANA timezone, for example Asia/Kolkata.");}
   if(!Array.isArray(input)||input.length>42)throw new BadRequestException("Provide at most 42 weekly availability slots.");
   const slots=input.map((value)=>{
    if(!value||typeof value!=="object"||Array.isArray(value))throw new BadRequestException("Invalid availability slot.");
@@ -169,10 +179,10 @@ export class PanditService {
    if(profile.rows[0].verification_status!=="active")throw new ForbiddenException("Availability can be published only after Admin activates your Pandit profile.");
    const profileId=profile.rows[0].id;
    await client.query("DELETE FROM pandit_availability_rules WHERE pandit_profile_id=$1",[profileId]);
-   for(const slot of slots)await client.query("INSERT INTO pandit_availability_rules(pandit_profile_id,weekday,start_time,end_time,timezone,is_active) VALUES($1,$2,$3::time,$4::time,'Asia/Kolkata',true)",[profileId,slot.weekday,slot.start,slot.end]);
-   await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.availability_updated','pandit_profile',$2,$3)",[userId,profileId,JSON.stringify({slotCount:slots.length})]);
+   for(const slot of slots)await client.query("INSERT INTO pandit_availability_rules(pandit_profile_id,weekday,start_time,end_time,timezone,is_active) VALUES($1,$2,$3::time,$4::time,$5,true)",[profileId,slot.weekday,slot.start,slot.end,timezone]);
+   await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'pandit.availability_updated','pandit_profile',$2,$3)",[userId,profileId,JSON.stringify({slotCount:slots.length,timezone})]);
    await client.query("COMMIT");
-   return {success:true,slotCount:slots.length,timezone:"Asia/Kolkata"};
+   return {success:true,slotCount:slots.length,timezone};
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
 
@@ -230,6 +240,30 @@ export class PanditService {
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
 
+async listAdminConsultationBookings(actorId:string,profileId:string){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(profileId))throw new BadRequestException("Invalid Pandit profile ID.");
+  const profile=await this.db.query<{id:string}>("SELECT id FROM pandit_profiles WHERE id=$1",[profileId]);
+  if(!profile.rowCount)throw new NotFoundException("Pandit profile not found.");
+  const result=await this.db.query(
+   `SELECT b.id,b.booking_number,b.status,b.service_id,s.name AS service_name,
+     b.customer_id,u.display_name AS customer_name,b.consultation_mode,
+     b.currency,b.scheduled_at,b.customer_timezone,b.created_at
+    FROM bookings b JOIN services s ON s.id=b.service_id
+    JOIN users u ON u.id=b.customer_id
+    WHERE b.pandit_profile_id=$1 AND b.consultation_mode IS NOT NULL
+    ORDER BY b.created_at DESC LIMIT 200`,[profileId]);
+  await this.db.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'admin.pandit_consultation_bookings_viewed','pandit_profile',$2,'{}'::jsonb)",[actorId,profileId]);
+  return {items:result.rows};
+ }
+ async getAdminAvailability(actorId:string,profileId:string){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(profileId))throw new BadRequestException("Invalid Pandit profile ID.");
+  const profile=await this.db.query<{id:string}>("SELECT id FROM pandit_profiles WHERE id=$1",[profileId]);
+  if(!profile.rowCount)throw new NotFoundException("Pandit profile not found.");
+  const result=await this.db.query("SELECT id,weekday,start_time::text,end_time::text,timezone,is_active FROM pandit_availability_rules WHERE pandit_profile_id=$1 ORDER BY weekday,start_time",[profileId]);
+  await this.db.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'admin.pandit_availability_viewed','pandit_profile',$2,'{}'::jsonb)",[actorId,profileId]);
+  return {items:result.rows};
+ }
+
 async listMyConsultationBookings(userId:string){
   const result=await this.db.query(
    `SELECT b.id,b.booking_number,b.status,b.service_id,s.name AS service_name,
@@ -254,21 +288,147 @@ async listMyConsultationBookings(userId:string){
   const client=await this.db.getPool().connect();
   try{
    await client.query("BEGIN");
-   const found=await client.query<{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string}>(
-    `SELECT b.id,b.status,b.booking_number,b.customer_id,b.pandit_profile_id,p.verification_status
+   const found=await client.query<{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string;scheduled_at:Date|null;slot_duration_minutes:number|null}>(
+    `SELECT b.id,b.status,b.booking_number,b.customer_id,b.pandit_profile_id,p.verification_status,b.scheduled_at,b.slot_duration_minutes
      FROM bookings b JOIN pandit_profiles p ON p.id=b.pandit_profile_id
-     WHERE b.id=$1 AND p.user_id=$2 FOR UPDATE OF b,p`,[bookingId,userId]);
+     WHERE b.id=$1 AND b.provider_type='pandit' AND b.jyotishi_profile_id IS NULL AND p.user_id=$2
+     FOR UPDATE OF b,p`,[bookingId,userId]);
    const booking=found.rows[0];
    if(!booking)throw new NotFoundException("Consultation booking not found.");
    if(booking.verification_status!=="active")throw new ForbiddenException("Only an active Pandit can respond to consultation bookings.");
    if(booking.status!=="requested")throw new BadRequestException("Only requested bookings can be accepted or declined.");
+   let providerTimezone:string|null=null;
+   if(decision==="accept"&&booking.scheduled_at){
+    if(new Date(booking.scheduled_at).getTime()<=Date.now())
+      throw new ConflictException("The scheduled consultation time has passed. Ask the customer to request a new time.");
+    if(!Number.isSafeInteger(booking.slot_duration_minutes)||!booking.slot_duration_minutes||booking.slot_duration_minutes<1||booking.slot_duration_minutes>1440)
+      throw new ConflictException("This scheduled booking has no valid duration snapshot. Admin must resolve it before acceptance.");
+    const tz=await client.query<{timezone:string}>("SELECT DISTINCT timezone FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true",[booking.pandit_profile_id]);
+    if(tz.rows.length!==1||!tz.rows[0].timezone)throw new ConflictException("Pandit must publish availability in exactly one timezone before accepting a scheduled booking.");
+    providerTimezone=tz.rows[0].timezone;
+    try{new Intl.DateTimeFormat("en-US",{timeZone:providerTimezone}).format(new Date());}catch{throw new ConflictException("Pandit's configured availability timezone is invalid.");}
+    const available=await client.query(
+     `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true AND timezone=$4
+      AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE $4)::int
+      AND $2::timestamptz >= ((($2::timestamptz AT TIME ZONE $4)::date + start_time) AT TIME ZONE $4)
+      AND $2::timestamptz + ($3::int * interval '1 minute') <= ((($2::timestamptz AT TIME ZONE $4)::date + end_time) AT TIME ZONE $4)
+      LIMIT 1`,
+     [booking.pandit_profile_id,booking.scheduled_at,booking.slot_duration_minutes,providerTimezone]);
+    if(!available.rowCount)throw new ConflictException("The complete consultation duration does not fit inside the Pandit's current availability.");
+    const conflict=await client.query(
+     `SELECT id FROM bookings WHERE provider_type='pandit' AND pandit_profile_id=$1
+      AND scheduled_at IS NOT NULL AND status IN ('accepted','scheduled','in_progress') AND id<>$2
+      AND (slot_duration_minutes IS NULL OR
+       (scheduled_at < $3::timestamptz + ($4::int * interval '1 minute')
+        AND scheduled_at + (slot_duration_minutes * interval '1 minute') > $3::timestamptz))
+      LIMIT 1`,
+     [booking.pandit_profile_id,bookingId,booking.scheduled_at,booking.slot_duration_minutes]);
+    if(conflict.rowCount)throw new ConflictException("This booking overlaps another reserved provider slot or an older booking with unknown duration.");
+   }
    const next=decision==="accept"?"accepted":"cancelled";
-   await client.query("UPDATE bookings SET status=$1,updated_at=now() WHERE id=$2",[next,bookingId]);
+   await client.query("UPDATE bookings SET status=$1,provider_timezone=COALESCE($2,provider_timezone),updated_at=now() WHERE id=$3",[next,providerTimezone,bookingId]);
+   await client.query(
+    `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
+     VALUES($1,$2,$3,$4::jsonb)
+     ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
+    [bookingId,booking.customer_id,decision==="accept"?"booking_accepted":"booking_declined",
+      JSON.stringify({bookingNumber:booking.booking_number,reason:reason||null,slotDurationMinutes:booking.slot_duration_minutes,providerTimezone})]);
    await client.query(
     "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'booking',$3,$4)",
-    [userId,decision==="accept"?"consultation.booking_accepted":"consultation.booking_declined",bookingId,JSON.stringify({bookingNumber:booking.booking_number,customerId:booking.customer_id,reason:reason||null})]);
+    [userId,decision==="accept"?"consultation.booking_accepted":"consultation.booking_declined",bookingId,JSON.stringify({bookingNumber:booking.booking_number,customerId:booking.customer_id,reason:reason||null,slotDurationMinutes:booking.slot_duration_minutes,providerTimezone})]);
    await client.query("COMMIT");
    return {success:true,bookingId,status:next,message:decision==="accept"?"Booking स्वीकार हुई। Consultation अभी शुरू नहीं हुई है।":"Booking decline कर दी गई।"};
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }
+ async cancelAcceptedConsultationBooking(userId:string,bookingId:string,input:{reason?:unknown}){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId))throw new BadRequestException("Invalid booking ID.");
+  const reason=textValue(input.reason,500);
+  if(reason.length<5)throw new BadRequestException("Please provide a cancellation reason of at least 5 characters.");
+  const client=await this.db.getPool().connect();
+  try{
+   await client.query("BEGIN");
+   const found=await client.query<{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string}>(
+    `SELECT b.id,b.status,b.booking_number,b.customer_id,b.pandit_profile_id,p.verification_status
+     FROM bookings b JOIN pandit_profiles p ON p.id=b.pandit_profile_id
+     WHERE b.id=$1 AND b.provider_type='pandit' AND b.jyotishi_profile_id IS NULL AND p.user_id=$2
+     FOR UPDATE OF b,p`,[bookingId,userId]);
+   const booking=found.rows[0];
+   if(!booking)throw new NotFoundException("Consultation booking not found.");
+   if(booking.verification_status!=="active")throw new ForbiddenException("Only an active Pandit can cancel an accepted consultation.");
+   if(booking.status!=="accepted")throw new BadRequestException("Only accepted consultations can be cancelled here. Requested bookings must be declined; started consultations need the formal interruption/refund workflow.");
+   const session=await client.query<{id:string}>(
+    "SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[bookingId]);
+   if(session.rowCount)throw new ConflictException("A consultation session has already been created. Use the formal interruption and refund workflow; this cancellation was not applied.");
+   await client.query("UPDATE bookings SET status='cancelled',updated_at=now() WHERE id=$1 AND status='accepted'",[bookingId]);
+   await client.query(
+    `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
+     VALUES($1,$2,'booking_cancelled_by_pandit',$3::jsonb)
+     ON CONFLICT(booking_id,recipient_user_id,event_type) DO NOTHING`,
+    [bookingId,booking.customer_id,JSON.stringify({bookingNumber:booking.booking_number,reason})]);
+   await client.query(
+    "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'consultation.booking_cancelled_by_pandit','booking',$2,$3)",
+    [userId,bookingId,JSON.stringify({bookingNumber:booking.booking_number,customerId:booking.customer_id,reason,sessionStarted:false})]);
+   await client.query("COMMIT");
+   return {success:true,bookingId,status:"cancelled",message:"Accepted booking cancelled before session start. No consultation-minute debit was made."};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ }
+
+ async respondToRescheduleRequest(userId:string,requestId:string,input:{decision?:unknown;reason?:unknown}){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))throw new BadRequestException("Invalid reschedule request ID.");
+  const decision=typeof input.decision==="string"?input.decision:"";
+  if(!["accept","decline"].includes(decision))throw new BadRequestException("Choose accept or decline.");
+  const reason=textValue(input.reason,500);
+  const client=await this.db.getPool().connect();
+  try{
+   await client.query("BEGIN");
+   const found=await client.query<{id:string;booking_id:string;status:string;proposed_scheduled_at:Date;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string;slot_duration_minutes:number|null}>(
+    `SELECT r.id,r.booking_id,r.status,r.proposed_scheduled_at,b.booking_number,b.customer_id,b.pandit_profile_id,p.verification_status,b.slot_duration_minutes
+     FROM consultation_reschedule_requests r JOIN bookings b ON b.id=r.booking_id
+     JOIN pandit_profiles p ON p.id=b.pandit_profile_id
+     WHERE r.id=$1 AND p.user_id=$2 AND b.provider_type='pandit' FOR UPDATE OF r,b,p`,[requestId,userId]);
+   const r=found.rows[0];
+   if(!r)throw new NotFoundException("Reschedule request not found.");
+   if(r.verification_status!=="active")throw new ForbiddenException("Only an active Pandit can respond to reschedule requests.");
+   if(r.status!=="pending")throw new BadRequestException("This reschedule request has already been processed.");
+   const session=await client.query("SELECT id FROM consultation_coin_sessions WHERE booking_id=$1 FOR UPDATE",[r.booking_id]);
+   if(session.rowCount)throw new ConflictException("The consultation has already started and cannot be rescheduled.");
+   if(decision==="accept"){
+    if(new Date(r.proposed_scheduled_at).getTime()<=Date.now())throw new ConflictException("The proposed consultation time has passed. Ask the customer to submit a new time.");
+    if(!Number.isSafeInteger(r.slot_duration_minutes)||!r.slot_duration_minutes||r.slot_duration_minutes<1||r.slot_duration_minutes>1440)
+      throw new ConflictException("This booking has no valid duration snapshot. Admin must resolve it before rescheduling.");
+    await client.query("SELECT id FROM pandit_profiles WHERE id=$1 FOR UPDATE",[r.pandit_profile_id]);
+    const tz=await client.query<{timezone:string}>(`SELECT DISTINCT timezone FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true`,[r.pandit_profile_id]);
+    if(tz.rows.length!==1||!tz.rows[0].timezone)throw new ConflictException("Pandit must publish availability in exactly one valid timezone before rescheduling.");
+    const timezone=tz.rows[0].timezone;
+    try{new Intl.DateTimeFormat("en-US",{timeZone:timezone}).format(new Date());}catch{throw new ConflictException("Pandit's configured availability timezone is invalid.");}
+    const available=await client.query(
+     `SELECT 1 FROM pandit_availability_rules WHERE pandit_profile_id=$1 AND is_active=true AND timezone=$4
+      AND weekday=EXTRACT(DOW FROM $2::timestamptz AT TIME ZONE $4)::int
+      AND $2::timestamptz >= ((($2::timestamptz AT TIME ZONE $4)::date + start_time) AT TIME ZONE $4)
+      AND $2::timestamptz + ($3::int * interval '1 minute') <= ((($2::timestamptz AT TIME ZONE $4)::date + end_time) AT TIME ZONE $4) LIMIT 1`,
+     [r.pandit_profile_id,r.proposed_scheduled_at,r.slot_duration_minutes,timezone]);
+    if(!available.rowCount)throw new ConflictException("The complete consultation duration does not fit inside the Pandit's published availability.");
+    const conflict=await client.query(
+     `SELECT id FROM bookings WHERE provider_type='pandit' AND pandit_profile_id=$1
+      AND scheduled_at IS NOT NULL AND status IN ('accepted','scheduled','in_progress') AND id<>$3
+      AND (slot_duration_minutes IS NULL OR
+        (scheduled_at < $2::timestamptz + ($4::int * interval '1 minute')
+         AND scheduled_at + (slot_duration_minutes * interval '1 minute') > $2::timestamptz))
+      LIMIT 1`,
+     [r.pandit_profile_id,r.proposed_scheduled_at,r.booking_id,r.slot_duration_minutes]);
+    if(conflict.rowCount)throw new ConflictException("The proposed consultation overlaps another reserved provider slot or an older booking with unknown duration.");
+    const moved=await client.query("UPDATE bookings SET scheduled_at=$1,provider_timezone=$2,updated_at=now() WHERE id=$3 AND status='accepted'",[r.proposed_scheduled_at,timezone,r.booking_id]);
+    if(!moved.rowCount)throw new ConflictException("Booking is no longer in an accepted state; rescheduling was not applied.");
+   }
+   await client.query("UPDATE consultation_reschedule_requests SET status=$1,responded_by_user_id=$2,response_reason=$3,responded_at=now() WHERE id=$4",[decision==="accept"?"accepted":"declined",userId,reason||null,requestId]);
+   await client.query(
+    `INSERT INTO consultation_booking_notifications(booking_id,recipient_user_id,event_type,payload)
+     VALUES($1,$2,$3,$4::jsonb) ON CONFLICT DO NOTHING`,
+    [r.booking_id,r.customer_id,decision==="accept"?"reschedule_accepted":"reschedule_declined",JSON.stringify({requestId,bookingNumber:r.booking_number,proposedScheduledAt:r.proposed_scheduled_at,reason:reason||null})]);
+   await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'booking',$3,$4)",[userId,"consultation.reschedule_"+(decision==="accept"?"accepted":"declined"),r.booking_id,JSON.stringify({requestId,customerId:r.customer_id,reason:reason||null})]);
+   await client.query("COMMIT");
+   return {success:true,requestId,status:decision==="accept"?"accepted":"declined",bookingId:r.booking_id};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+ }
+
 }

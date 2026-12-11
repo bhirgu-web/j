@@ -3,7 +3,7 @@ import { FormEvent,useCallback,useEffect,useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Option={id:string;name?:string;publicName?:string;slug?:string;isPublished?:boolean;status?:string};
-type Rate={id:string;serviceId:string;panditProfileId:string|null;consultationMode:"video"|"audio"|"chat";pricingMethod:"per_minute"|"fixed_duration";pricePaise:number;priceRupees:number;fixedDurationMinutes:number|null;isActive:boolean};
+type Rate={id:string;serviceId:string;panditProfileId:string|null;consultationMode:"video"|"audio"|"chat";pricingMethod:"per_minute"|"fixed_duration";pricePaise:number;priceRupees:number;fixedDurationMinutes:number|null;maxSlotDurationMinutes:number|null;isActive:boolean};
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(paise/100);
 
 export default function ConsultationRatesPage(){
@@ -16,7 +16,8 @@ export default function ConsultationRatesPage(){
  const [mode,setMode]=useState<"video"|"audio"|"chat">("video");
  const [method,setMethod]=useState<"per_minute"|"fixed_duration">("per_minute");
  const [price,setPrice]=useState("");
- const [duration,setDuration]=useState("30");
+ const [duration,setDuration]=useState("");
+ const [maxSlotDuration,setMaxSlotDuration]=useState("");
  const [active,setActive]=useState(false);
  const [editing,setEditing]=useState("");
  const [loading,setLoading]=useState(true);
@@ -45,15 +46,18 @@ export default function ConsultationRatesPage(){
  },[api,router]);
  useEffect(()=>{void load();},[load]);
 
- function reset(){setEditing("");setServiceId("");setPanditProfileId("");setMode("video");setMethod("per_minute");setPrice("");setDuration("30");setActive(false);}
- function edit(r:Rate){setEditing(r.id);setServiceId(r.serviceId);setPanditProfileId(r.panditProfileId??"");setMode(r.consultationMode);setMethod(r.pricingMethod);setPrice(r.priceRupees.toFixed(2));setDuration(String(r.fixedDurationMinutes??30));setActive(r.isActive);}
+ function reset(){setEditing("");setServiceId("");setPanditProfileId("");setMode("video");setMethod("per_minute");setPrice("");setDuration("");setMaxSlotDuration("");setActive(false);}
+ function edit(r:Rate){setEditing(r.id);setServiceId(r.serviceId);setPanditProfileId(r.panditProfileId??"");setMode(r.consultationMode);setMethod(r.pricingMethod);setPrice(r.priceRupees.toFixed(2));setDuration(r.fixedDurationMinutes===null?"":String(r.fixedDurationMinutes));setMaxSlotDuration(r.maxSlotDurationMinutes===null?"":String(r.maxSlotDurationMinutes));setActive(r.isActive);}
 
  async function save(e:FormEvent<HTMLFormElement>){
   e.preventDefault();setWorking("save");setError("");setNotice("");
   try{
    const rupees=Number(price);
    if(!Number.isFinite(rupees)||rupees<=0||!Number.isSafeInteger(Math.round(rupees*100)))throw new Error("सही INR price दर्ज करें।");
-   const body={serviceId,panditProfileId:panditProfileId||null,consultationMode:mode,pricingMethod:method,pricePaise:Math.round(rupees*100),fixedDurationMinutes:method==="fixed_duration"?Number(duration):null,...(editing?{}:{isActive:active})};
+   const maxMinutes=maxSlotDuration.trim()===""?null:Number(maxSlotDuration);
+   if(method==="per_minute"&&maxMinutes!==null&&(!Number.isSafeInteger(maxMinutes)||maxMinutes<1||maxMinutes>1440))throw new Error("Maximum slot duration 1 से 1440 whole minutes के बीच होनी चाहिए।");
+   if(method==="per_minute"&&active&&maxMinutes===null)throw new Error("Active scheduled per-minute rate के लिए maximum slot duration आवश्यक है।");
+   const body={serviceId,panditProfileId:panditProfileId||null,consultationMode:mode,pricingMethod:method,pricePaise:Math.round(rupees*100),fixedDurationMinutes:method==="fixed_duration"?Number(duration):null,maxSlotDurationMinutes:method==="per_minute"?maxMinutes:null,isActive:active};
    await api(editing?"/consultation-inr-rates/"+editing:"/consultation-inr-rates",{method:editing?"PATCH":"POST",body:JSON.stringify(body)});
    setNotice(editing?"Consultation price अपडेट हुई।":"Consultation price बनाई गई।");reset();await load();
   }catch(e){setError(e instanceof Error?e.message:"Price सेव नहीं हुई।");}
@@ -61,7 +65,7 @@ export default function ConsultationRatesPage(){
  }
  async function toggle(r:Rate){
   setWorking(r.id);setError("");setNotice("");
-  try{await api("/consultation-inr-rates/"+r.id,{method:"PATCH",body:JSON.stringify({isActive:!r.isActive})});setNotice(r.isActive?"Rate inactive की गई।":"Rate active की गई।");await load();}
+  try{await api("/consultation-inr-rates/"+r.id,{method:"PATCH",body:JSON.stringify({isActive:!r.isActive,maxSlotDurationMinutes:r.maxSlotDurationMinutes})});setNotice(r.isActive?"Rate inactive की गई।":"Rate active की गई।");await load();}
   catch(e){setError(e instanceof Error?e.message:"Rate status अपडेट नहीं हुआ।");}
   finally{setWorking("");}
  }
@@ -85,6 +89,7 @@ export default function ConsultationRatesPage(){
     <label style={{display:"grid",gap:6}}>Consultation mode<select value={mode} onChange={e=>setMode(e.target.value as typeof mode)}><option value="video">Video</option><option value="audio">Audio</option><option value="chat">Chat</option></select></label>
     <label style={{display:"grid",gap:6}}>Pricing method<select value={method} onChange={e=>setMethod(e.target.value as typeof method)}><option value="per_minute">Per minute</option><option value="fixed_duration">Fixed price + duration</option></select></label>
     <label style={{display:"grid",gap:6}}>{method==="per_minute"?"Price per minute (₹)":"Fixed consultation price (₹)"}<input type="number" min="0.01" step="0.01" inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)} required/></label>
+    {method==="per_minute"&&<label style={{display:"grid",gap:6}}>Maximum reserved slot (minutes)<input type="number" min="1" max="1440" step="1" value={maxSlotDuration} onChange={e=>setMaxSlotDuration(e.target.value)} placeholder="Admin must configure"/><small>Scheduled booking के लिए जरूरी। खाली रखने पर rate active नहीं किया जा सकता।</small></label>}
     {method==="fixed_duration"&&<label style={{display:"grid",gap:6}}>Duration (minutes)<input type="number" min="1" max="1440" step="1" value={duration} onChange={e=>setDuration(e.target.value)} required/></label>}
     {!editing&&<label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/> Create as active</label>}
     <div style={{display:"flex",gap:8,alignItems:"center"}}><button disabled={working==="save"||services.length===0}>{working==="save"?"Saving…":editing?"Save changes":"＋ Create price"}</button>{editing&&<button type="button" onClick={reset}>Cancel</button>}</div>
@@ -94,7 +99,7 @@ export default function ConsultationRatesPage(){
    <h2 style={{marginTop:0}}>Configured prices</h2>
    {loading?<p>Loading…</p>:rates.length===0?<p>अभी कोई INR consultation price configured नहीं है।</p>:<div style={{display:"grid",gap:10}}>
     {rates.map(r=><article key={r.id} style={{display:"flex",gap:14,alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",border:"1px solid #eee",borderRadius:10,padding:14}}>
-     <div><strong>{serviceName(r.serviceId)}</strong><div style={{fontSize:13,color:"#756b75"}}>{r.consultationMode.toUpperCase()} · {panditName(r.panditProfileId)}</div><div>{r.pricingMethod==="per_minute"?money(r.pricePaise)+" / minute":money(r.pricePaise)+" / "+r.fixedDurationMinutes+" minutes"}</div></div>
+     <div><strong>{serviceName(r.serviceId)}</strong><div style={{fontSize:13,color:"#756b75"}}>{r.consultationMode.toUpperCase()} · {panditName(r.panditProfileId)}</div><div>{r.pricingMethod==="per_minute"?money(r.pricePaise)+" / minute · max slot "+(r.maxSlotDurationMinutes??"not configured")+" min":money(r.pricePaise)+" / "+r.fixedDurationMinutes+" minutes"}</div></div>
      <span style={{color:r.isActive?"#236b35":"#8b5c25"}}>{r.isActive?"Active":"Inactive"}</span>
      <div style={{display:"flex",gap:8}}><button type="button" onClick={()=>edit(r)}>Edit</button><button type="button" disabled={!!working} onClick={()=>void toggle(r)}>{working===r.id?"Saving…":r.isActive?"Deactivate":"Activate"}</button></div>
     </article>)}

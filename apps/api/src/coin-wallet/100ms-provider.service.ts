@@ -1,9 +1,10 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { createHmac, randomUUID } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
+import { resolveBookingProvider } from "./booking-provider-identity.service";
 
 type Actor={kind:"customer"|"pandit";userId:string};
-type SessionRow={id:string;booking_id:string;customer_id:string;pandit_user_id:string;consultation_mode:"video"|"audio"|"chat";status:string;provider_room_id:string|null;provider_room_name:string|null};
+type SessionRow={id:string;booking_id:string;customer_id:string;provider_type:"pandit"|"jyotishi"|null;pandit_profile_id:string|null;pandit_user_id:string|null;pandit_status:string|null;jyotishi_profile_id:string|null;jyotishi_user_id:string|null;jyotishi_status:string|null;consultation_mode:"video"|"audio"|"chat";status:string;provider_room_id:string|null;provider_room_name:string|null};
 
 function base64url(value:Buffer|string){return Buffer.from(value).toString("base64url");}
 function signJwt(payload:Record<string,unknown>,secret:string){
@@ -52,18 +53,30 @@ export class OneHundredMsProviderService {
     try{
       await client.query("BEGIN");
       const result=await client.query<SessionRow>(
-        `SELECT s.id,s.booking_id,s.customer_id,p.user_id AS pandit_user_id,
+        `SELECT s.id,s.booking_id,s.customer_id,b.provider_type,b.pandit_profile_id,
+          pp.user_id AS pandit_user_id,pp.verification_status AS pandit_status,
+          b.jyotishi_profile_id,jp.user_id AS jyotishi_user_id,jp.verification_status AS jyotishi_status,
           s.consultation_mode,s.status,s.provider_room_id,s.provider_room_name
          FROM consultation_coin_sessions s
          JOIN bookings b ON b.id=s.booking_id
-         JOIN pandit_profiles p ON p.id=s.pandit_profile_id
+         LEFT JOIN pandit_profiles pp ON pp.id=b.pandit_profile_id
+         LEFT JOIN jyotishi_profiles jp ON jp.id=b.jyotishi_profile_id
          WHERE s.booking_id=$1 AND b.status='in_progress'
-         FOR UPDATE OF s,b,p`,[bookingId]);
+         FOR UPDATE OF s,b`,[bookingId]);
       const session=result.rows[0];
       if(!session)throw new NotFoundException("Active consultation session not found.");
       if(session.status!=="active")throw new ConflictException("Consultation session has ended.");
       if(actor.kind==="customer"&&session.customer_id!==actor.userId)throw new ForbiddenException("This consultation does not belong to your account.");
-      if(actor.kind==="pandit"&&session.pandit_user_id!==actor.userId)throw new ForbiddenException("This consultation is not assigned to your Pandit account.");
+      const provider=resolveBookingProvider({
+        booking_id:session.booking_id,provider_type:session.provider_type,
+        pandit_profile_id:session.pandit_profile_id,pandit_user_id:session.pandit_user_id,
+        pandit_status:session.pandit_status,jyotishi_profile_id:session.jyotishi_profile_id,
+        jyotishi_user_id:session.jyotishi_user_id,jyotishi_status:session.jyotishi_status,
+      });
+      if(!provider)throw new ConflictException("A consultation session requires an explicitly assigned professional.");
+      if(provider.providerType!=="pandit")throw new ConflictException("Jyotishi video/audio sessions are not enabled until provider-aware session billing and transport are implemented.");
+      if(provider.status!=="active")throw new ForbiddenException("The assigned Pandit is not active.");
+      if(actor.kind==="pandit"&&provider.userId!==actor.userId)throw new ForbiddenException("This consultation is not assigned to your Pandit account.");
       if(session.consultation_mode==="chat")throw new ConflictException("This booking is text-chat only and has no video/audio room.");
       const roleKey=`KPFJ_100MS_${actor.kind.toUpperCase()}_${session.consultation_mode.toUpperCase()}_ROLE`;
       const role=process.env[roleKey];
