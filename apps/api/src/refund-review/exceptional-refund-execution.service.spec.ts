@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BadRequestException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ServiceUnavailableException } from "@nestjs/common";
 import { createHash, createHmac } from "node:crypto";
 import { ExceptionalRefundExecutionService } from "./exceptional-refund-execution.service";
 
@@ -359,4 +359,49 @@ test("concurrent first-time refund creation re-reads the unique-index winner aft
   assert.equal(rereadCalls,1);
   assert.ok(clientCalls.includes("ROLLBACK"));
   assert.ok(!clientCalls.some(sql=>sql.includes("INSERT INTO audit_logs")));
+});
+
+
+test("concurrent deliveries of the same in-flight webhook grant exactly one processing lease",async()=>{
+  const rawBody=Buffer.from(JSON.stringify({event:"refund.processed",id:"same-event"}));
+  const hash=createHash("sha256").update(rawBody).digest("hex");
+  let updateClaims=0;
+  const db={query:async(sql:string)=>{
+    if(sql.includes("INSERT INTO payment_webhook_events"))return {rowCount:0,rows:[]};
+    if(sql.includes("SELECT id,payload_sha256,processing_status FROM payment_webhook_events"))
+      return {rowCount:1,rows:[{id:"webhook-concurrent",payload_sha256:hash,processing_status:"received"}]};
+    if(sql.includes("UPDATE payment_webhook_events SET processing_status='processing'")){
+      updateClaims++;
+      // Simulate PostgreSQL's conditional UPDATE: only the first contender
+      // can change the row from received to processing.
+      return {rowCount:updateClaims===1?1:0,rows:updateClaims===1?[{id:"webhook-concurrent"}]:[]};
+    }
+    throw new Error("Unexpected webhook claim query");
+  }};
+  const service=new ExceptionalRefundExecutionService(db as never);
+  const claim=(service as unknown as {claimWebhookEvent(provider:"cashfree"|"razorpay",eventKey:string,body:Buffer):Promise<{id:string;claimed:boolean}>})
+    .claimWebhookEvent.bind(service);
+  const results=await Promise.all([
+    claim("razorpay","same-provider-event",rawBody),
+    claim("razorpay","same-provider-event",rawBody),
+  ]);
+  assert.deepEqual(results.map(result=>result.claimed).sort(),[false,true]);
+  assert.equal(updateClaims,2);
+  assert.equal(results.every(result=>result.id==="webhook-concurrent"),true);
+});
+
+test("webhook claim rejects reuse of a provider event identifier with a different payload",async()=>{
+  const rawBody=Buffer.from(JSON.stringify({event:"refund.processed",id:"original"}));
+  const db={query:async(sql:string)=>{
+    if(sql.includes("INSERT INTO payment_webhook_events"))return {rowCount:0,rows:[]};
+    if(sql.includes("SELECT id,payload_sha256,processing_status FROM payment_webhook_events"))
+      return {rowCount:1,rows:[{id:"webhook-conflict",payload_sha256:"0".repeat(64),processing_status:"received"}]};
+    throw new Error("A conflicting payload must not attempt to claim the event.");
+  }};
+  const service=new ExceptionalRefundExecutionService(db as never);
+  await assert.rejects(
+    (service as unknown as {claimWebhookEvent(provider:"cashfree"|"razorpay",eventKey:string,body:Buffer):Promise<unknown>})
+      .claimWebhookEvent("cashfree","reused-event-id",rawBody),
+    ConflictException,
+  );
 });
