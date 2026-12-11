@@ -341,7 +341,7 @@ export class AdminMfaService {
   }
 
   private assertFreshSuperAdmin(user: PublicUser) {
-    if (!user.roles.includes("super_admin")) {
+    if (!Array.isArray(user.roles) || user.roles.length !== 1 || user.roles[0] !== "super_admin") {
       throw new ForbiddenException("Super Admin role required for key rotation.");
     }
     const verifiedAt = user.adminMfaVerifiedAt ? new Date(user.adminMfaVerifiedAt).getTime() : Number.NaN;
@@ -355,73 +355,77 @@ export class AdminMfaService {
   async rotateEncryptionKeys(user: PublicUser) {
     this.assertFreshSuperAdmin(user);
     const { key: activeKey, version: activeVersion, keys } = this.encryptionConfig();
-    const result = await this.database.query<CredentialRow & { user_id: string }>(
-      `SELECT id, user_id, secret_ciphertext, secret_iv, secret_auth_tag,
-              encryption_key_version, confirmed_at, enrollment_expires_at
-       FROM admin_mfa_credentials
-       ORDER BY user_id`,
-    );
-    const pending: Array<{
-      credential: CredentialRow & { user_id: string };
-      encrypted: ReturnType<typeof encryptTotpSecret>;
-    }> = [];
-    let unchanged = 0;
-    // Validate and decrypt every old credential before writing any new ciphertext.
-    // A missing key or authentication failure therefore cannot leave a half-started rotation.
-    for (const credential of result.rows) {
-      if (credential.encryption_key_version === activeVersion) {
-        unchanged += 1;
-        continue;
-      }
-      const oldKey = keys[credential.encryption_key_version];
-      if (!oldKey) {
-        throw new HttpException(
-          "Rotation stopped: an existing MFA encryption key is missing from the keyring.",
-          HttpStatus.SERVICE_UNAVAILABLE,
-        );
-      }
-      const plaintext = decryptTotpSecret({
-        ciphertext: credential.secret_ciphertext,
-        iv: credential.secret_iv,
-        authTag: credential.secret_auth_tag,
-      }, oldKey, this.associatedData(credential.user_id));
-      pending.push({
-        credential,
-        encrypted: encryptTotpSecret(plaintext, activeKey, this.associatedData(credential.user_id)),
-      });
-    }
-    let rotated = 0;
-    for (const item of pending) {
-      const updated = await this.database.query(
-        `UPDATE admin_mfa_credentials
-         SET secret_ciphertext = $2, secret_iv = $3, secret_auth_tag = $4,
-             encryption_key_version = $5, updated_at = now()
-         WHERE id = $1 AND encryption_key_version = $6`,
-        [item.credential.id, item.encrypted.ciphertext, item.encrypted.iv, item.encrypted.authTag,
-          activeVersion, item.credential.encryption_key_version],
+
+    return this.database.withTransaction(async (client) => {
+      // Prevent concurrent enrollment/insertion while taking the credential snapshot.
+      await client.query("LOCK TABLE admin_mfa_credentials IN SHARE ROW EXCLUSIVE MODE");
+      // Lock every existing credential so concurrent row changes wait for this transaction.
+      const result = await client.query<CredentialRow & { user_id: string }>(
+        `SELECT id, user_id, secret_ciphertext, secret_iv, secret_auth_tag,
+                encryption_key_version, confirmed_at, enrollment_expires_at
+         FROM admin_mfa_credentials
+         ORDER BY user_id
+         FOR UPDATE`,
       );
-      if (updated.rowCount === 1) {
-        rotated += 1;
-      } else {
-        const current = await this.database.query<{ encryption_key_version: string }>(
-          "SELECT encryption_key_version FROM admin_mfa_credentials WHERE id = $1",
-          [item.credential.id],
+      const pending: Array<{
+        credential: CredentialRow & { user_id: string };
+        encrypted: ReturnType<typeof encryptTotpSecret>;
+      }> = [];
+      let unchanged = 0;
+
+      // Authenticate/decrypt all credentials before the first write.
+      for (const credential of result.rows) {
+        if (credential.encryption_key_version === activeVersion) {
+          unchanged += 1;
+          continue;
+        }
+        const oldKey = keys[credential.encryption_key_version];
+        if (!oldKey) {
+          throw new HttpException(
+            "Rotation stopped: an existing MFA encryption key is missing from the keyring.",
+            HttpStatus.SERVICE_UNAVAILABLE,
+          );
+        }
+        const plaintext = decryptTotpSecret({
+          ciphertext: credential.secret_ciphertext,
+          iv: credential.secret_iv,
+          authTag: credential.secret_auth_tag,
+        }, oldKey, this.associatedData(credential.user_id));
+        pending.push({
+          credential,
+          encrypted: encryptTotpSecret(plaintext, activeKey, this.associatedData(credential.user_id)),
+        });
+      }
+
+      for (const item of pending) {
+        const updated = await client.query(
+          `UPDATE admin_mfa_credentials
+           SET secret_ciphertext = $2, secret_iv = $3, secret_auth_tag = $4,
+               encryption_key_version = $5, updated_at = now()
+           WHERE id = $1 AND encryption_key_version = $6`,
+          [item.credential.id, item.encrypted.ciphertext, item.encrypted.iv, item.encrypted.authTag,
+            activeVersion, item.credential.encryption_key_version],
         );
-        if (!current.rows[0] || current.rows[0].encryption_key_version !== activeVersion) {
+        if (updated.rowCount !== 1) {
           throw new ConflictException("An MFA credential changed during key rotation. Keep all keys and retry.");
         }
-        unchanged += 1;
       }
-    }
-    await this.database.query(
-      `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
-       VALUES ($1, $1, 'admin.mfa.encryption_keys_rotated', 'admin_mfa_credentials', $1,
-               'admin.mfa.encryption_keys_rotated', jsonb_build_object(
-                 'active_key_version', $2, 'rotated_credentials', $3, 'unchanged_credentials', $4
-               ))`,
-      [user.id, activeVersion, rotated, unchanged],
-    );
-    return { rotatedCredentials: rotated, unchangedCredentials: unchanged, activeKeyVersion: activeVersion };
+
+      // The audit event commits with the ciphertext changes or neither is committed.
+      await client.query(
+        `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
+         VALUES ($1, $1, 'admin.mfa.encryption_keys_rotated', 'admin_mfa_credentials', $1,
+                 'admin.mfa.encryption_keys_rotated', jsonb_build_object(
+                   'active_key_version', $2, 'rotated_credentials', $3, 'unchanged_credentials', $4
+                 ))`,
+        [user.id, activeVersion, pending.length, unchanged],
+      );
+      return {
+        rotatedCredentials: pending.length,
+        unchangedCredentials: unchanged,
+        activeKeyVersion: activeVersion,
+      };
+    });
   }
 
 }

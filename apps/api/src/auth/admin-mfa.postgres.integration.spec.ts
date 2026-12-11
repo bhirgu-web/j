@@ -83,7 +83,7 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
       email: "admin@example.test",
       status: "active",
       emailVerified: true,
-      roles: ["admin", "super_admin"],
+      roles: ["super_admin"],
     };
     await pool.query("INSERT INTO users (id, email, status) VALUES ($1, $2, 'active')", [userId, user.email]);
 
@@ -99,6 +99,20 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
 
     const database = {
       query: (sql: string, values?: unknown[]) => pool.query(sql, values as never[] | undefined),
+      withTransaction: async <T>(work: (client: import("pg").PoolClient) => Promise<T>) => {
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          const result = await work(client);
+          await client.query("COMMIT");
+          return result;
+        } catch (error) {
+          await client.query("ROLLBACK");
+          throw error;
+        } finally {
+          client.release();
+        }
+      },
     } as unknown as DatabaseService;
     const service = new AdminMfaService(database);
 
@@ -125,6 +139,33 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
       "integration-test-v2": keyV2,
     });
     process.env.ADMIN_MFA_KEY_VERSION = "integration-test-v2";
+    // Force the audit insert to fail after UPDATE; transaction must roll back both.
+    await pool.query(`
+      CREATE FUNCTION reject_mfa_rotation_audit() RETURNS trigger AS $func$
+      BEGIN
+        IF NEW.event_type = 'admin.mfa.encryption_keys_rotated' THEN
+          RAISE EXCEPTION 'simulated audit storage failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $func$ LANGUAGE plpgsql;
+      CREATE TRIGGER reject_mfa_rotation_audit
+      BEFORE INSERT ON audit_logs
+      FOR EACH ROW EXECUTE FUNCTION reject_mfa_rotation_audit();
+    `);
+    await assert.rejects(() => service.rotateEncryptionKeys({
+      ...user,
+      adminMfaVerifiedAt: new Date().toISOString(),
+    }));
+    const rolledBackCredential = await pool.query(
+      "SELECT encryption_key_version FROM admin_mfa_credentials WHERE user_id = $1",
+      [userId],
+    );
+    assert.equal(rolledBackCredential.rows[0].encryption_key_version, "integration-test-v1");
+    await pool.query(`
+      DROP TRIGGER reject_mfa_rotation_audit ON audit_logs;
+      DROP FUNCTION reject_mfa_rotation_audit();
+    `);
     const rotation = await service.rotateEncryptionKeys({
       ...user,
       adminMfaVerifiedAt: new Date().toISOString(),

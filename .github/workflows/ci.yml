@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/atomic-admin-mfa-key-rotation"]
   pull_request:
     branches: [main]
 
@@ -31,6 +31,9 @@ jobs:
 
       - name: Typecheck workspaces
         run: pnpm typecheck
+
+      - name: Run API unit tests
+        run: pnpm --filter @karma-phal/api test
 
       - name: Build web
         run: pnpm build:web
