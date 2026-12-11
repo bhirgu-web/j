@@ -191,6 +191,13 @@ test("matches independent Swiss Ephemeris sunrise and Panchang fixtures across r
     assert.equal(result.releaseStatus, "research_only");
     assert.equal(result.algorithm, "geocentric-sun-moon-elongation-at-local-sunrise-v4");
     const actualSunriseMs = Date.parse(result.sunrise.utcInstant);
+    assert.ok(result.tithiBoundaries, fixture.localDate);
+    const tithiStartMs = Date.parse(result.tithiBoundaries.tithiStart.utcInstant);
+    const tithiEndMs = Date.parse(result.tithiBoundaries.tithiEnd.utcInstant);
+    assert.ok(tithiStartMs < actualSunriseMs, fixture.localDate);
+    assert.ok(actualSunriseMs < tithiEndMs, fixture.localDate);
+    assert.ok(result.tithiBoundaries.durationMinutes > 0, fixture.localDate);
+    assert.ok(result.tithiBoundaries.durationMinutes < 48 * 60, fixture.localDate);
     const expectedSunriseMs = Date.parse(fixture.sunriseUtc);
     assert.ok(
       Math.abs(actualSunriseMs - expectedSunriseMs) <= 3 * 60_000,
