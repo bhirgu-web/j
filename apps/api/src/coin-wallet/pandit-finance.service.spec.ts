@@ -24,7 +24,7 @@ function fixture() {
           return {
             async query(sql: string, values: unknown[] = []) {
               queries.push({ sql, values });
-              if (sql.includes("SELECT id, prepared_by, approved_by, status")) return { rows: [{ id: batchId, prepared_by: "admin-maker", status: "pending_review" }], rowCount: 1 };
+              if (sql.includes("SELECT id, prepared_by, status")) return { rows: [{ id: batchId, prepared_by: "admin-maker", status: "pending_review" }], rowCount: 1 };
               return { rows: [], rowCount: 0 };
             },
             release() {},
@@ -236,7 +236,7 @@ test("settlement approval rechecks every earning line before commit", async () =
 
 test("external payment recording atomically settles every line and records the reference", async () => {
   const { service, queries } = transactionService((sql) => {
-    if (sql.includes("SELECT id, prepared_by, status")) return {
+    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
       rows: [{ id: batchId, prepared_by: "maker", approved_by: "reviewer", status: "approved" }],
     };
     if (sql.includes("SELECT earning_entry_id, amount_paise")) return {
