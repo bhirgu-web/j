@@ -13,7 +13,7 @@ projects:
             region: singapore
             branch: feat/kundli-calculation-core
             autoDeployTrigger: off
-            buildCommand: corepack enable && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/api build
+            buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/api build
             startCommand: pnpm --filter @karma-phal/api db:migrate && pnpm --filter @karma-phal/api start
             healthCheckPath: /api/v1/health/live
             envVars:
@@ -52,7 +52,7 @@ projects:
             region: singapore
             branch: feat/kundli-calculation-core
             autoDeployTrigger: off
-            buildCommand: corepack enable && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/web build
+            buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/web build
             startCommand: bash scripts/start-staging-portal.sh @karma-phal/web
             healthCheckPath: /
             envVars:
@@ -70,7 +70,7 @@ projects:
             region: singapore
             branch: feat/kundli-calculation-core
             autoDeployTrigger: off
-            buildCommand: corepack enable && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/pandit-web build
+            buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/pandit-web build
             startCommand: bash scripts/start-staging-portal.sh @karma-phal/pandit-web
             healthCheckPath: /
             envVars:
@@ -88,7 +88,7 @@ projects:
             region: singapore
             branch: feat/kundli-calculation-core
             autoDeployTrigger: off
-            buildCommand: corepack enable && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/admin-web build
+            buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/admin-web build
             startCommand: bash scripts/start-staging-portal.sh @karma-phal/admin-web
             healthCheckPath: /
             envVars:
@@ -106,7 +106,7 @@ projects:
             region: singapore
             branch: feat/kundli-calculation-core
             autoDeployTrigger: off
-            buildCommand: corepack enable && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/superadmin-web build
+            buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/superadmin-web build
             startCommand: bash scripts/start-staging-portal.sh @karma-phal/superadmin-web
             healthCheckPath: /
             envVars:
