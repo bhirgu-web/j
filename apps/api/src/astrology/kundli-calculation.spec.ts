@@ -99,9 +99,9 @@ test("ephemeris adapter declares a consistent geocentric true-ecliptic-of-date f
     assert.ok(Number.isFinite(result.longitudeDegrees));
     assert.ok(result.longitudeDegrees >= 0 && result.longitudeDegrees < 360);
     assert.ok(Number.isFinite(result.latitudeDegrees));
-    // Astronomy Engine's lunar spherical routine does not expose the same
-    // optional aberration switch as GeoVector/SunPosition.
-    assert.equal(result.aberrationCorrected, body !== "moon");
+    // All supported bodies are normalized to the apparent geocentric
+    // convention used by the adapter, including the Moon via GeoVector.
+    assert.equal(result.aberrationCorrected, true);
   }
 });
 
