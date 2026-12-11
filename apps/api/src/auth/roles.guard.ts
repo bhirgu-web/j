@@ -35,7 +35,7 @@ export class RolesGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (!request.user) throw new UnauthorizedException("Authentication required.");
 
-    if (requiredRoles.includes("super_admin") && !hasExactSuperAdminRole(request.user.roles)) {
+    if (requiredRoles.length === 1 && requiredRoles[0] === "super_admin" && !hasExactSuperAdminRole(request.user.roles)) {
       throw new ForbiddenException("Super Admin routes require the exact Super Admin role.");
     }
 
