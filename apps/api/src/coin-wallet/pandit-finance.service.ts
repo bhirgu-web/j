@@ -260,7 +260,7 @@ export class PanditFinanceService {
     try {
       await client.query("BEGIN");
       const locked = await client.query(
-        "SELECT id, prepared_by, status FROM pandit_settlement_batches WHERE id=$1 FOR UPDATE", [batchId]);
+        "SELECT id, prepared_by, approved_by, status FROM pandit_settlement_batches WHERE id=$1 FOR UPDATE", [batchId]);
       const batch = locked.rows[0];
       if (!batch) throw new NotFoundException("Settlement not found.");
       if (batch.prepared_by === actor.id) throw new ForbiddenException("The settlement preparer cannot approve their own batch.");
@@ -311,6 +311,7 @@ export class PanditFinanceService {
       const batch = locked.rows[0];
       if (!batch) throw new NotFoundException("Settlement not found.");
       if (batch.prepared_by === actor.id) throw new ForbiddenException("The settlement preparer cannot record payment for their own batch.");
+      if (batch.approved_by === actor.id) throw new ForbiddenException("The settlement approver cannot record payment for the same batch.");
       if (batch.status !== "approved") throw new ConflictException("Only an approved settlement can be marked paid.");
       const lines = await client.query(
         "SELECT earning_entry_id, amount_paise FROM pandit_settlement_lines WHERE settlement_batch_id=$1 ORDER BY earning_entry_id FOR UPDATE", [batchId]);
