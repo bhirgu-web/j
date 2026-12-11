@@ -97,7 +97,23 @@ export class AuthService {
       const authorized=audience==="super_admin"||audience==="pandit"||audience==="jyotishi"
         ? user.roles.length===1&&user.roles[0]===audience
         : user.roles.some(role=>PORTAL_ROLES[audience].includes(role));
-      if(!authorized)throw new ForbiddenException("This account is not authorized for this portal.");
+      if(!authorized) {
+        // A valid password for the wrong portal must be indistinguishable from an invalid password.
+        // Count it as a failed attempt so portal probing cannot bypass the shared username throttle.
+        await client.query(
+          `INSERT INTO auth_login_attempts (identifier_hash,failed_attempts,window_started_at,locked_until,updated_at)
+           VALUES ($1,1,now(),NULL,now())
+           ON CONFLICT (identifier_hash) DO UPDATE SET
+             failed_attempts=CASE WHEN auth_login_attempts.window_started_at<=now()-interval '15 minutes' THEN 1 ELSE auth_login_attempts.failed_attempts+1 END,
+             window_started_at=CASE WHEN auth_login_attempts.window_started_at<=now()-interval '15 minutes' THEN now() ELSE auth_login_attempts.window_started_at END,
+             locked_until=CASE WHEN (CASE WHEN auth_login_attempts.window_started_at<=now()-interval '15 minutes' THEN 1 ELSE auth_login_attempts.failed_attempts+1 END)>=8 THEN now()+interval '15 minutes' ELSE NULL END,
+             updated_at=now()`,
+          [loginKey]);
+        await client.query("INSERT INTO auth_login_events (identifier_hash,audience,outcome) VALUES ($1,$2,'failure')",[loginKey,audience]);
+        await client.query("COMMIT");
+        transactionOpen=false;
+        throw new UnauthorizedException("Username or password is incorrect.");
+      }
       const expiresAt=new Date(Date.now()+SESSION_TTL_MS);
       const accessToken=this.sign({sub:user.id,exp:expiresAt.getTime(),aud:audience});
       await client.query("INSERT INTO auth_sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)",[user.id,hashSessionToken(accessToken),expiresAt]);
