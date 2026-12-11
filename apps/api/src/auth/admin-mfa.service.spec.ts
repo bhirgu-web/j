@@ -60,6 +60,7 @@ test("MFA key rotation fails closed before writing when an old key is missing", 
   const client = {
     query: async (sql: string) => {
       statements.push(sql);
+      if (sql.includes("LOCK TABLE admin_mfa_credentials")) return { rows: [], rowCount: 0 };
       if (sql.includes("SELECT id, user_id")) {
         return {
           rows: [{
