@@ -9,7 +9,7 @@ export function assertMigrationChecksum(
   storedChecksum: string | null,
   currentChecksum: string,
 ): void {
-  if (storedChecksum && storedChecksum !== currentChecksum) {
+  if (storedChecksum !== null && storedChecksum !== currentChecksum) {
     throw new Error(
       `Migration drift detected for ${name}: the applied SQL no longer matches its recorded SHA-256 checksum.`,
     );
