@@ -17,7 +17,7 @@ const customer: PublicUser = {
 };
 const admin: PublicUser = { ...customer, roles: ["admin"], adminMfaVerifiedAt: new Date().toISOString() };
 
-function context(request: Partial<Request>, handler = () => undefined): ExecutionContext {
+function context(request: Partial<Request> & { user?: PublicUser }, handler = () => undefined): ExecutionContext {
   return {
     getHandler: () => handler,
     getClass: () => class TestController {},
