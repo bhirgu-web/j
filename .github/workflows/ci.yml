@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "feature/theme-cms-foundation"]
+    branches: [main, "feature/theme-cms-foundation", "fix/refund-execution-atomicity"]
   pull_request:
     branches: [main, "feature/theme-cms-foundation"]
 

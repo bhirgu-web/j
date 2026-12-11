@@ -84,8 +84,42 @@ export class ExceptionalRefundExecutionService {
         [actorId,inserted.rows[0].id,row.id,row.original_provider,row.approved_amount_paise,idempotencyKey]);
       await client.query("COMMIT");
       return inserted.rows[0];
-    } catch(e) { await client.query("ROLLBACK"); throw e; }
+    } catch(e) {
+      await client.query("ROLLBACK");
+      const pgError=e as {code?:string;constraint?:string};
+      // The unique index arbitrates concurrent first-time requests. After the
+      // losing transaction rolls back, re-read the winner and continue safely.
+      if(pgError.code==="23505"&&pgError.constraint==="payment_refunds_exceptional_case_unique_idx") {
+        const existing=await this.db.query<RefundRow>(
+          `SELECT r.id,r.payment_id,r.payment_attempt_id,r.provider,r.provider_refund_id,
+            r.amount_paise,r.status,r.idempotency_key,r.original_provider_order_id,
+            r.original_provider_payment_id,r.exceptional_case_id
+           FROM payment_refunds r WHERE r.exceptional_case_id=$1`,
+          [caseId],
+        );
+        if(existing.rows[0]) return existing.rows[0];
+      }
+      throw e;
+    }
     finally { client.release(); }
+  }
+
+  /**
+   * Atomically claim the one permitted provider-create attempt.
+   * The conditional UPDATE is the cross-process mutex: only one request can
+   * move a refund from created to pending. Pending is deliberately durable
+   * before network I/O so a timeout or process crash can only be reconciled,
+   * never blindly submitted a second time.
+   */
+  private async claimExecution(refundId:string):Promise<boolean> {
+    const claimed=await this.db.query<{id:string}>(
+      `UPDATE payment_refunds
+       SET status='pending',updated_at=now()
+       WHERE id=$1 AND status='created'
+       RETURNING id`,
+      [refundId],
+    );
+    return claimed.rowCount===1;
   }
 
   async execute(caseId:string,actorId:string) {
@@ -105,6 +139,16 @@ export class ExceptionalRefundExecutionService {
     const headers:Record<string,string>={...cfg.headers,"Content-Type":"application/json"};
     if(refund.provider==="cashfree") headers["x-idempotency-key"]=refund.idempotency_key;
     else headers["X-Refund-Idempotency"]=refund.idempotency_key;
+
+    // Claim after credentials/configuration validation but before any provider
+    // request. A competing request sees pending and must reconcile, not POST.
+    if(!await this.claimExecution(refund.id)) {
+      const current=await this.db.query<{status:string}>(
+        "SELECT status FROM payment_refunds WHERE id=$1",[refund.id]);
+      return {refundId:refund.id,status:current.rows[0]?.status??"unknown",
+        message:"Another request already claimed this refund. Reconcile the original provider request; no second request was sent."};
+    }
+
     let response:Response, payload:Record<string,unknown>;
     try {
       response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
@@ -211,11 +255,69 @@ export class ExceptionalRefundExecutionService {
 
 
 
+  /**
+   * Cross-process webhook mutex. The conditional UPDATE is the only operation
+   * that grants ownership; PostgreSQL row locking ensures concurrent deliveries
+   * cannot both claim the same provider event. A crashed worker's lease expires
+   * after five minutes, allowing a provider retry to recover processing.
+   */
+  private async claimWebhookEvent(provider:Provider,eventKey:string,rawBody:Buffer):Promise<{id:string;claimed:boolean}> {
+    const hash=createHash("sha256").update(rawBody).digest("hex");
+    const inserted=await this.db.query<{id:string}>(
+      `INSERT INTO payment_webhook_events(provider,provider_event_id,payload_sha256,payload)
+       VALUES($1,$2,$3,$4::jsonb) ON CONFLICT(provider,provider_event_id) DO NOTHING
+       RETURNING id`,
+      [provider,eventKey,hash,rawBody.toString("utf8")],
+    );
+    if(inserted.rows[0]) {
+      const claim=await this.db.query<{id:string}>(
+        `UPDATE payment_webhook_events SET processing_status='processing',
+           processing_started_at=now(),processing_error_code=NULL
+         WHERE id=$1 AND processing_status='received'
+         RETURNING id`,
+        [inserted.rows[0].id],
+      );
+      return {id:inserted.rows[0].id,claimed:claim.rowCount===1};
+    }
+
+    const existing=await this.db.query<{id:string;payload_sha256:string;processing_status:string}>(
+      `SELECT id,payload_sha256,processing_status FROM payment_webhook_events
+       WHERE provider=$1 AND provider_event_id=$2`,
+      [provider,eventKey],
+    );
+    const prior=existing.rows[0];
+    if(!prior||prior.payload_sha256!==hash)
+      throw new ConflictException(`Conflicting duplicate ${provider} refund webhook event.`);
+    if(prior.processing_status==="processed"||prior.processing_status==="ignored")
+      return {id:prior.id,claimed:false};
+
+    const reclaimed=await this.db.query<{id:string}>(
+      `UPDATE payment_webhook_events SET processing_status='processing',
+         processing_started_at=now(),processing_error_code=NULL
+       WHERE id=$1 AND (
+         processing_status IN ('received','failed')
+         OR (processing_status='processing'
+           AND processing_started_at < now() - interval '5 minutes')
+       )
+       RETURNING id`,
+      [prior.id],
+    );
+    return {id:prior.id,claimed:reclaimed.rowCount===1};
+  }
+
   async handleCashfreeRefundWebhook(input:{rawBody:Buffer;signature:string;timestamp:string;eventId:string}) {
     const secret=process.env.CASHFREE_WEBHOOK_SECRET;
     if(!secret) throw new ServiceUnavailableException("Cashfree webhook secret is not configured.");
     if(!input.timestamp||!input.signature||!/^[A-Za-z0-9+/]+={0,2}$/.test(input.signature))
       throw new BadRequestException("Cashfree refund webhook signature headers are missing or malformed.");
+    // Cashfree timestamps are Unix epoch milliseconds. Reject stale/future
+    // signed deliveries as well as invalid signatures to limit replay windows.
+    const timestampMs=Number(input.timestamp);
+    const toleranceMs=Number(process.env.CASHFREE_WEBHOOK_TOLERANCE_MS??300000);
+    if(!Number.isSafeInteger(timestampMs)||timestampMs<=0
+      ||!Number.isSafeInteger(toleranceMs)||toleranceMs<1000||toleranceMs>3600000
+      ||Math.abs(Date.now()-timestampMs)>toleranceMs)
+      throw new BadRequestException("Cashfree refund webhook timestamp is outside the allowed replay window.");
     const expected=createHmac("sha256",secret).update(input.timestamp+input.rawBody.toString("utf8")).digest();
     const received=Buffer.from(input.signature,"base64");
     if(received.length!==expected.length||!timingSafeEqual(received,expected))
@@ -231,22 +333,8 @@ export class ExceptionalRefundExecutionService {
       throw new BadRequestException("Cashfree refund webhook is missing required refund/payment lineage.");
     const refundReference=String(refund.refund_id);
     const eventKey=input.eventId||createHash("sha256").update(input.rawBody).digest("hex");
-    const hash=createHash("sha256").update(input.rawBody).digest("hex");
-    const inserted=await this.db.query<{id:string;payload_sha256:string;processing_status:string}>(
-      `INSERT INTO payment_webhook_events(provider,provider_event_id,payload_sha256,payload)
-       VALUES('cashfree',$1,$2,$3::jsonb) ON CONFLICT(provider,provider_event_id) DO NOTHING
-       RETURNING id,payload_sha256,processing_status`,
-      [eventKey,hash,input.rawBody.toString("utf8")]);
-    let webhook=inserted.rows[0];
-    if(!webhook){
-      const prior=await this.db.query<{id:string;payload_sha256:string;processing_status:string}>(
-        "SELECT id,payload_sha256,processing_status FROM payment_webhook_events WHERE provider='cashfree' AND provider_event_id=$1",
-        [eventKey]);
-      webhook=prior.rows[0];
-      if(!webhook||webhook.payload_sha256!==hash)
-        throw new ConflictException("Conflicting duplicate Cashfree refund webhook event.");
-      if(webhook.processing_status==="processed") return {received:true,duplicate:true};
-    }
+    const webhook=await this.claimWebhookEvent("cashfree",eventKey,input.rawBody);
+    if(!webhook.claimed) return {received:true,duplicate:true};
     const found=await this.db.query<RefundRow>(
       `SELECT r.id,r.payment_id,r.payment_attempt_id,r.provider,r.provider_refund_id,r.amount_paise,r.status,
         r.idempotency_key,r.original_provider_order_id,r.original_provider_payment_id,r.exceptional_case_id
@@ -270,7 +358,7 @@ export class ExceptionalRefundExecutionService {
     if(!status) throw new ConflictException("Unknown Cashfree refund status; keep the reservation for manual reconciliation.");
     await this.persistProviderResponse(row.id,refundReference,status,refund);
     await this.db.query(
-      "UPDATE payment_webhook_events SET processing_status='processed',processed_at=now() WHERE id=$1",
+      "UPDATE payment_webhook_events SET processing_status='processed',processed_at=now(),processing_started_at=NULL,processing_error_code=NULL WHERE id=$1",
       [webhook.id]);
     return {received:true,refundId:row.id,status};
   }
@@ -293,22 +381,8 @@ export class ExceptionalRefundExecutionService {
     if(!refundEntity?.id||!refundEntity.payment_id||!paymentEntity?.id)
       throw new BadRequestException("Razorpay refund webhook is missing refund/payment identifiers.");
     const eventKey=input.eventId||createHash("sha256").update(input.rawBody).digest("hex");
-    const hash=createHash("sha256").update(input.rawBody).digest("hex");
-    const inserted=await this.db.query<{id:string;payload_sha256:string;processing_status:string}>(
-      `INSERT INTO payment_webhook_events(provider,provider_event_id,payload_sha256,payload)
-       VALUES('razorpay',$1,$2,$3::jsonb) ON CONFLICT(provider,provider_event_id) DO NOTHING
-       RETURNING id,payload_sha256,processing_status`,
-      [eventKey,hash,input.rawBody.toString("utf8")]);
-    let webhook=inserted.rows[0];
-    if(!webhook){
-      const prior=await this.db.query<{id:string;payload_sha256:string;processing_status:string}>(
-        "SELECT id,payload_sha256,processing_status FROM payment_webhook_events WHERE provider='razorpay' AND provider_event_id=$1",
-        [eventKey]);
-      webhook=prior.rows[0];
-      if(!webhook||webhook.payload_sha256!==hash)
-        throw new ConflictException("Conflicting duplicate Razorpay refund webhook event.");
-      if(webhook.processing_status==="processed") return {received:true,duplicate:true};
-    }
+    const webhook=await this.claimWebhookEvent("razorpay",eventKey,input.rawBody);
+    if(!webhook.claimed) return {received:true,duplicate:true};
     const internalReference=refundEntity.notes?.refund_reference;
     const found=await this.db.query<RefundRow>(
       `SELECT r.id,r.payment_id,r.payment_attempt_id,r.provider,r.provider_refund_id,r.amount_paise,r.status,
@@ -330,7 +404,7 @@ export class ExceptionalRefundExecutionService {
     const status=event==="refund.processed"?"processed":event==="refund.failed"?"failed":"pending";
     await this.persistProviderResponse(row.id,String(refundEntity.id),status,refundEntity);
     await this.db.query(
-      "UPDATE payment_webhook_events SET processing_status='processed',processed_at=now() WHERE id=$1",
+      "UPDATE payment_webhook_events SET processing_status='processed',processed_at=now(),processing_started_at=NULL,processing_error_code=NULL WHERE id=$1",
       [webhook.id]);
     return {received:true,refundId:row.id,status};
   }
