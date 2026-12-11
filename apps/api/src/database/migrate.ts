@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { createHash } from "node:crypto";
+import { assertMigrationChecksum, calculateMigrationChecksum } from "./migration-checksum";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Pool } from "pg";
@@ -32,7 +32,7 @@ async function migrate() {
 
     for (const name of migrations) {
       const sql = readFileSync(join(directory, name), "utf8");
-      const checksum = createHash("sha256").update(sql, "utf8").digest("hex");
+      const checksum = calculateMigrationChecksum(sql);
       const existing = await client.query<{ checksum_sha256: string | null }>(
         "SELECT checksum_sha256 FROM schema_migrations WHERE name = $1",
         [name],
@@ -40,11 +40,7 @@ async function migrate() {
 
       if (existing.rowCount) {
         const storedChecksum = existing.rows[0].checksum_sha256;
-        if (storedChecksum && storedChecksum !== checksum) {
-          throw new Error(
-            `Migration drift detected for ${name}: the applied SQL no longer matches its recorded SHA-256 checksum.`,
-          );
-        }
+        assertMigrationChecksum(name, storedChecksum, checksum);
 
         // Legacy rows predate checksums. Record a one-time baseline so future
         // edits to this migration are detected. This cannot prove its old
