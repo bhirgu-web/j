@@ -144,7 +144,7 @@ test("matches independent Swiss Ephemeris sunrise and Panchang fixtures across r
       timeZone: "Australia/Sydney",
       latitude: -33.8688,
       longitude: 151.2093,
-      sunriseUtc: "2024-12-21T18:41:22.040Z",
+      sunriseUtc: "2024-12-20T18:41:22.040Z",
       paksha: "Krishna",
       tithiNumber: 7,
       tithiName: "Saptami",
