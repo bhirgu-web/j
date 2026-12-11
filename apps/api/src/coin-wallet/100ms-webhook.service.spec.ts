@@ -70,7 +70,8 @@ test("session close ends only the matching active session and booking", async ()
   assert.ok(!closeSql.includes("technical_failure"), "a normal provider close must not be mislabeled as a technical failure");
   const closeLocks = f.calls.find((call) => call.sql.includes("FOR UPDATE OF b,s"))?.sql ?? "";
   assert.ok(closeLocks.includes("JOIN bookings b"));
-  assert.ok(closeLocks.indexOf("ORDER BY b.id") < closeLocks.indexOf("FOR UPDATE OF b,s"));
+  assert.ok(closeLocks.includes("ORDER BY b.id,s.id"));
+  assert.ok(closeLocks.indexOf("ORDER BY b.id,s.id") < closeLocks.indexOf("FOR UPDATE OF b,s"));
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE consultation_coin_sessions SET status='ended'")));
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE bookings SET status='completed'")));
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE consultation_100ms_participants")));
