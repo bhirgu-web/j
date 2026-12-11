@@ -31,11 +31,6 @@ projects:
                 generateValue: true
               - key: OTP_HASH_SECRET
                 generateValue: true
-              - key: WEB_ORIGIN
-                fromService:
-                  name: kpfj-staging-web
-                  type: web
-                  envVarKey: RENDER_EXTERNAL_URL
               - key: KUNDLI_RESEARCH_PREVIEW_ENABLED
                 value: "false"
               - key: KPFJ_100MS_CALLS_ENABLED
