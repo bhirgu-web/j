@@ -84,7 +84,23 @@ export class ExceptionalRefundExecutionService {
         [actorId,inserted.rows[0].id,row.id,row.original_provider,row.approved_amount_paise,idempotencyKey]);
       await client.query("COMMIT");
       return inserted.rows[0];
-    } catch(e) { await client.query("ROLLBACK"); throw e; }
+    } catch(e) {
+      await client.query("ROLLBACK");
+      const pgError=e as {code?:string;constraint?:string};
+      // The unique index arbitrates concurrent first-time requests. After the
+      // losing transaction rolls back, re-read the winner and continue safely.
+      if(pgError.code==="23505"&&pgError.constraint==="payment_refunds_exceptional_case_unique_idx") {
+        const existing=await this.db.query<RefundRow>(
+          `SELECT r.id,r.payment_id,r.payment_attempt_id,r.provider,r.provider_refund_id,
+            r.amount_paise,r.status,r.idempotency_key,r.original_provider_order_id,
+            r.original_provider_payment_id,r.exceptional_case_id
+           FROM payment_refunds r WHERE r.exceptional_case_id=$1`,
+          [caseId],
+        );
+        if(existing.rows[0]) return existing.rows[0];
+      }
+      throw e;
+    }
     finally { client.release(); }
   }
 
