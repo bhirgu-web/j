@@ -102,3 +102,103 @@ test("keeps sunrise Panchang outputs internally consistent across timezones and 
     assert.ok(result.nakshatraAtSunrise.pada >= 1 && result.nakshatraAtSunrise.pada <= 4);
   }
 });
+
+
+test("matches independent Swiss Ephemeris sunrise and Panchang fixtures across regions", () => {
+  // Independent references: Swiss Ephemeris 2.10.03, rise_trans with the
+  // Moshier ephemeris at standard refraction, then calc_ut apparent geocentric
+  // Sun/Moon positions and the declared linearized mean Lahiri model.
+  // Sunrise is allowed a 3-minute cross-engine envelope; discrete Panchang
+  // classifications are checked separately. This is not practitioner approval.
+  const fixtures = [
+    {
+      localDate: "2024-04-08",
+      timeZone: "Asia/Kolkata",
+      latitude: 26.9124,
+      longitude: 75.7873,
+      sunriseUtc: "2024-04-08T00:39:59.860Z",
+      paksha: "Krishna",
+      tithiNumber: 15,
+      tithiName: "Amavasya",
+      karana: "Chatushpada",
+      yoga: "Indra",
+      nakshatra: "Uttara Bhadrapada",
+      pada: 4,
+    },
+    {
+      localDate: "2024-03-10",
+      timeZone: "America/New_York",
+      latitude: 40.7128,
+      longitude: -74.006,
+      sunriseUtc: "2024-03-10T11:14:55.930Z",
+      paksha: "Shukla",
+      tithiNumber: 1,
+      tithiName: "Pratipada",
+      karana: "Kimstughna",
+      yoga: "Shubha",
+      nakshatra: "Purva Bhadrapada",
+      pada: 3,
+    },
+    {
+      localDate: "2024-12-21",
+      timeZone: "Australia/Sydney",
+      latitude: -33.8688,
+      longitude: 151.2093,
+      sunriseUtc: "2024-12-21T18:41:22.040Z",
+      paksha: "Krishna",
+      tithiNumber: 7,
+      tithiName: "Saptami",
+      karana: "Vishti",
+      yoga: "Ayushman",
+      nakshatra: "Purva Phalguni",
+      pada: 4,
+    },
+    {
+      localDate: "2024-10-02",
+      timeZone: "Asia/Kolkata",
+      latitude: 25.3176,
+      longitude: 82.9739,
+      sunriseUtc: "2024-10-02T00:20:45.720Z",
+      paksha: "Krishna",
+      tithiNumber: 15,
+      tithiName: "Amavasya",
+      karana: "Chatushpada",
+      yoga: "Brahma",
+      nakshatra: "Uttara Phalguni",
+      pada: 4,
+    },
+    {
+      localDate: "2025-03-14",
+      timeZone: "Asia/Kolkata",
+      latitude: 23.1765,
+      longitude: 75.7885,
+      sunriseUtc: "2025-03-14T01:06:45.470Z",
+      paksha: "Shukla",
+      tithiNumber: 15,
+      tithiName: "Purnima",
+      karana: "Bava",
+      yoga: "Shula",
+      nakshatra: "Uttara Phalguni",
+      pada: 1,
+    },
+  ] as const;
+
+  for (const fixture of fixtures) {
+    const result = calculatePanchangAtLocalSunrise(fixture);
+    assert.ok(result.sunrise, fixture.localDate);
+    assert.equal(result.releaseStatus, "research_only");
+    const actualSunriseMs = Date.parse(result.sunrise.utcInstant);
+    const expectedSunriseMs = Date.parse(fixture.sunriseUtc);
+    assert.ok(
+      Math.abs(actualSunriseMs - expectedSunriseMs) <= 3 * 60_000,
+      `sunrise mismatch for ${fixture.localDate}: ${result.sunrise.utcInstant}`,
+    );
+    assert.equal(result.tithiAtSunrise?.paksha, fixture.paksha, fixture.localDate);
+    assert.equal(result.tithiAtSunrise?.number, fixture.tithiNumber, fixture.localDate);
+    assert.equal(result.tithiAtSunrise?.name, fixture.tithiName, fixture.localDate);
+    assert.equal(result.karanaAtSunrise?.name, fixture.karana, fixture.localDate);
+    assert.equal(result.yogaAtSunrise?.name, fixture.yoga, fixture.localDate);
+    assert.equal(result.nakshatraAtSunrise?.nakshatra, fixture.nakshatra, fixture.localDate);
+    assert.equal(result.nakshatraAtSunrise?.pada, fixture.pada, fixture.localDate);
+  }
+});
