@@ -63,10 +63,53 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
         <button className="astrology-submit" type="submit" disabled={loading || !place}>{loading ? "गणना हो रही है…" : mode==="kundli"?"कुंडली preview बनाएँ":"पंचांग देखें"}</button>
       </form>
       {error && <p className="astrology-error" role="alert">{error}</p>}
-      {result!==null && <section className="astrology-result">
+      {result!==null && <section className="astrology-result" aria-live="polite">
         <h2>गणना परिणाम</h2>
         <p className="astrology-research-label">Research-only preview · प्रमाणित ज्योतिषीय रिपोर्ट नहीं</p>
-        <pre>{JSON.stringify(result,null,2)}</pre>
+        {mode === "panchang" ? (() => {
+          const data = result as {
+            sunrise?: { localTime?: string; utcInstant?: string } | null;
+            tithiAtSunrise?: { paksha?: string; number?: number; name?: string } | null;
+            tithiBoundaries?: { tithiStart?: { localDateTime?: string }; tithiEnd?: { localDateTime?: string }; durationMinutes?: number } | null;
+            karanaAtSunrise?: { name?: string; ordinal?: number } | null;
+            yogaAtSunrise?: { name?: string; ordinal?: number } | null;
+            nakshatraAtSunrise?: { nakshatra?: string; pada?: number; sign?: { nameHi?: string } } | null;
+            limitations?: string[];
+          };
+          return <div className="astrology-result-grid">
+            <article className="astrology-result-tile"><span>सूर्योदय</span><strong>{data.sunrise?.localTime || "उपलब्ध नहीं"}</strong></article>
+            <article className="astrology-result-tile"><span>तिथि</span><strong>{data.tithiAtSunrise ? `${data.tithiAtSunrise.paksha} ${data.tithiAtSunrise.name}` : "उपलब्ध नहीं"}</strong></article>
+            <article className="astrology-result-tile"><span>करण</span><strong>{data.karanaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
+            <article className="astrology-result-tile"><span>नित्य योग</span><strong>{data.yogaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
+            <article className="astrology-result-tile"><span>नक्षत्र</span><strong>{data.nakshatraAtSunrise ? `${data.nakshatraAtSunrise.nakshatra} · पद ${data.nakshatraAtSunrise.pada}` : "उपलब्ध नहीं"}</strong></article>
+            <article className="astrology-result-tile"><span>तिथि प्रारंभ</span><strong>{data.tithiBoundaries?.tithiStart?.localDateTime || "—"}</strong></article>
+            <article className="astrology-result-tile"><span>तिथि समाप्त</span><strong>{data.tithiBoundaries?.tithiEnd?.localDateTime || "—"}</strong></article>
+          </div>;
+        })() : (() => {
+          const data = result as {
+            birth?: { localDate?: string; localTime?: string; timeZone?: string; place?: { displayLabel?: string } };
+            kundli?: {
+              ascendant?: { sign?: { nameHi?: string; nameEn?: string }; degreesInSign?: number; nakshatra?: string; pada?: number };
+              planets?: Array<{ body?: string; sign?: { nameHi?: string; nameEn?: string }; degreesInSign?: number; nakshatra?: string; pada?: number; wholeSignHouse?: number; motion?: string }>;
+              tithi?: { paksha?: string; name?: string; number?: number };
+              settings?: { ayanamsha?: string; houseSystem?: string };
+            };
+          };
+          const k = data.kundli;
+          return <div className="astrology-kundli-results">
+            <p className="astrology-selected">{data.birth?.localDate} · {data.birth?.localTime} · {data.birth?.place?.displayLabel} ({data.birth?.timeZone})</p>
+            <article className="astrology-result-tile astrology-lagna"><span>लग्न</span><strong>{k?.ascendant?.sign?.nameHi || "—"}</strong><small>{k?.ascendant?.nakshatra || "—"} · पद {k?.ascendant?.pada ?? "—"}</small></article>
+            <article className="astrology-result-tile"><span>जन्म तिथि</span><strong>{k?.tithi ? `${k.tithi.paksha} ${k.tithi.name}` : "—"}</strong></article>
+            <h3>ग्रह स्थिति · राशि और भाव</h3>
+            <div className="astrology-planet-table">
+              <div className="astrology-planet-row astrology-planet-head"><span>ग्रह</span><span>राशि</span><span>अंश</span><span>भाव</span></div>
+              {k?.planets?.map((planet,index)=><div className="astrology-planet-row" key={planet.body || index}>
+                <span>{planet.body}</span><span>{planet.sign?.nameHi || "—"}</span><span>{typeof planet.degreesInSign==="number"?planet.degreesInSign.toFixed(2)+"°":"—"}</span><span>{planet.wholeSignHouse ?? "—"}</span>
+              </div>)}
+            </div>
+            <p className="astrology-selected">अयनांश: {k?.settings?.ayanamsha || "—"} · भाव पद्धति: {k?.settings?.houseSystem || "—"}</p>
+          </div>;
+        })()}
       </section>}
       <p className="astrology-disclaimer">यह staging research preview है। परिणामों को production prediction या भुगतान वाली ज्योतिषीय रिपोर्ट के रूप में उपयोग न करें। Kundli preview के लिए ग्राहक लॉगिन आवश्यक है।</p>
       <a href="/" className="astrology-back">← मुख्य वेबसाइट</a>
