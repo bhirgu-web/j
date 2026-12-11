@@ -14,6 +14,7 @@ test("astronomical provider returns finite geocentric tropical positions for sup
     assert.equal(result.frame, "geocentric_true_ecliptic_of_date");
     assert.equal(result.zodiac, "tropical");
     assert.equal(result.provider, "astronomy-engine");
+    assert.equal(result.aberrationCorrected, true);
   }
 });
 

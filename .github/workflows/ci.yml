@@ -3,14 +3,52 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db"]
   pull_request:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db"]
 
 permissions:
   contents: read
 
 jobs:
+  generate-lockfile:
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/integration/foundation-kundli-panchang-db') || (github.event_name == 'pull_request' && github.head_ref == 'integration/foundation-kundli-panchang-db')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+        with:
+          ref: integration/foundation-kundli-panchang-db
+          fetch-depth: 0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.6.5
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - name: Generate and verify workspace lockfile
+        run: |
+          pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+          test -s pnpm-lock.yaml
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Commit lockfile on isolated integration branch
+        run: |
+          if [ -z "$(git status --short -- pnpm-lock.yaml)" ]; then
+            echo "Workspace lockfile is already tracked and current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          git commit -m "chore(deps): generate pnpm workspace lockfile"
+          git fetch origin integration/foundation-kundli-panchang-db
+          git rebase origin/integration/foundation-kundli-panchang-db
+          git push origin HEAD:integration/foundation-kundli-panchang-db
+
   validate:
     runs-on: ubuntu-latest
     services:
@@ -47,13 +85,30 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Typecheck workspaces
         run: pnpm typecheck
 
       - name: Apply all database migrations to disposable PostgreSQL
         run: pnpm --filter @karma-phal/api db:migrate
+
+      - name: Verify migration runner is idempotent and checksums are recorded
+        run: |
+          pnpm --filter @karma-phal/api db:migrate
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF EXISTS (
+              SELECT 1
+              FROM schema_migrations
+              WHERE checksum_sha256 IS NULL
+                 OR checksum_sha256 !~ '^[0-9a-f]{64}$'
+            ) THEN
+              RAISE EXCEPTION 'migration checksum missing or malformed';
+            END IF;
+          END $$;
+          SQL
 
       - name: Test API
         run: pnpm --filter @karma-phal/api test

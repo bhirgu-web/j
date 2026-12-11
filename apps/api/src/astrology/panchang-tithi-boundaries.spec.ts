@@ -55,3 +55,72 @@ test("rejects invalid instants and timezones", () => {
     () => calculateTithiBoundaries(new Date("2024-04-08T00:36:00.000Z"), "Not/A_Timezone"),
   );
 });
+
+
+test("matches independent Swiss Ephemeris Moshier tithi boundary references across lunar phases", () => {
+  // Reference roots independently solved with Swiss Ephemeris 2.10.03,
+  // Moshier fallback, geocentric apparent tropical Moon-Sun elongation.
+  // The test uses a five-minute cross-engine envelope; it is not a precision
+  // certification of Astronomy Engine or a regional Panchang convention.
+  const fixtures = [
+    {
+      anchor: "2024-03-10T11:00:00.000Z",
+      start: "2024-03-10T09:00:26.000Z",
+      end: "2024-03-11T05:15:29.000Z",
+      startDegrees: 0,
+      endDegrees: 12,
+    },
+    {
+      anchor: "2024-12-20T18:40:00.000Z",
+      start: "2024-12-20T05:19:22.000Z",
+      end: "2024-12-21T06:51:46.000Z",
+      startDegrees: 240,
+      endDegrees: 252,
+    },
+    {
+      anchor: "2024-10-02T00:30:00.000Z",
+      start: "2024-10-01T16:09:49.000Z",
+      end: "2024-10-02T18:49:17.000Z",
+      startDegrees: 348,
+      endDegrees: 0,
+    },
+    {
+      anchor: "2025-03-14T00:30:00.000Z",
+      start: "2025-03-13T05:06:24.000Z",
+      end: "2025-03-14T06:54:41.000Z",
+      startDegrees: 168,
+      endDegrees: 180,
+    },
+    {
+      anchor: "2025-01-15T06:30:00.000Z",
+      start: "2025-01-14T21:51:41.000Z",
+      end: "2025-01-15T21:53:43.000Z",
+      startDegrees: 192,
+      endDegrees: 204,
+    },
+    {
+      anchor: "2026-06-21T12:00:00.000Z",
+      start: "2026-06-21T09:51:08.000Z",
+      end: "2026-06-22T10:10:28.000Z",
+      startDegrees: 84,
+      endDegrees: 96,
+    },
+  ] as const;
+
+  for (const fixture of fixtures) {
+    const result = calculateTithiBoundaries(new Date(fixture.anchor), "UTC");
+    assertNear(
+      new Date(result.tithiStart.utcInstant).getTime(),
+      new Date(fixture.start).getTime(),
+      5 * MINUTE,
+    );
+    assertNear(
+      new Date(result.tithiEnd.utcInstant).getTime(),
+      new Date(fixture.end).getTime(),
+      5 * MINUTE,
+    );
+    assert.equal(result.tithiStart.boundaryElongationDegrees, fixture.startDegrees);
+    assert.equal(result.tithiEnd.boundaryElongationDegrees, fixture.endDegrees);
+    assert.ok(result.durationMinutes > 0 && result.durationMinutes < 48 * 60);
+  }
+});

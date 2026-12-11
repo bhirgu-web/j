@@ -72,9 +72,15 @@ export function calculateVimshottariMahadashaPreview(input: {
 
   const yearLengthDays = resolveVimshottariYearLengthDays(input.yearLengthDays);
   const longitude = ((input.siderealMoonLongitudeDegrees % 360) + 360) % 360;
-  const nakshatraIndex = Math.min(26, Math.floor((longitude + 1e-12) / NAKSHATRA_SPAN_DEGREES));
-  const positionInNakshatra = longitude - nakshatraIndex * NAKSHATRA_SPAN_DEGREES;
-  const nakshatraProgress = positionInNakshatra / NAKSHATRA_SPAN_DEGREES;
+  // Keep the Nakshatra decision identical to Kundli's 108-Pada classifier.
+  // A separate degree-space epsilon here can select the next Dasha lord while
+  // Kundli still reports the previous Nakshatra at floating-point boundaries.
+  const padaSegmentIndex = Math.min(107, Math.floor((longitude * 108 + 1e-10) / 360));
+  const nakshatraIndex = Math.floor(padaSegmentIndex / 4);
+  const rawProgress = (longitude - nakshatraIndex * NAKSHATRA_SPAN_DEGREES) / NAKSHATRA_SPAN_DEGREES;
+  // The classifier's tiny boundary guard can place a value infinitesimally
+  // before the boundary into the next Nakshatra; treat that as its boundary.
+  const nakshatraProgress = Math.max(0, Math.min(1, rawProgress));
   const startingLordIndex = nakshatraIndex % DASHA_LORDS.length;
   const startingLord = DASHA_LORDS[startingLordIndex];
   const firstFullDurationDays = startingLord.years * yearLengthDays;
