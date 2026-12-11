@@ -196,3 +196,96 @@ test("keeps exact-boundary results ordered for Yoga and Nakshatra", () => {
   }
 });
 
+test("matches independent multi-date Yoga and Nakshatra transition roots", () => {
+  const fixtures = [
+    {
+      limb: "yoga" as const,
+      anchor: "2024-04-08T00:36:00.000Z",
+      previous: "2024-04-07T16:47:03.000Z",
+      next: "2024-04-08T12:44:00.000Z",
+      previousDegrees: 25 * (360 / 27),
+      nextDegrees: 26 * (360 / 27),
+    },
+    {
+      limb: "yoga" as const,
+      anchor: "2024-10-02T00:30:00.000Z",
+      previous: "2024-10-01T20:47:32.000Z",
+      next: "2024-10-02T21:51:10.000Z",
+      previousDegrees: 24 * (360 / 27),
+      nextDegrees: 25 * (360 / 27),
+    },
+    {
+      limb: "yoga" as const,
+      anchor: "2025-03-14T00:30:00.000Z",
+      previous: "2025-03-13T07:32:40.000Z",
+      next: "2025-03-14T07:53:28.000Z",
+      previousDegrees: 8 * (360 / 27),
+      nextDegrees: 9 * (360 / 27),
+    },
+    {
+      limb: "yoga" as const,
+      anchor: "2026-06-21T12:00:00.000Z",
+      previous: "2026-06-21T05:51:06.000Z",
+      next: "2026-06-22T05:00:42.000Z",
+      previousDegrees: 16 * (360 / 27),
+      nextDegrees: 17 * (360 / 27),
+    },
+    {
+      limb: "nakshatra" as const,
+      anchor: "2024-04-08T00:36:00.000Z",
+      previous: "2024-04-07T07:28:39.000Z",
+      next: "2024-04-08T04:42:54.000Z",
+      previousDegrees: 25 * (360 / 27),
+      nextDegrees: 26 * (360 / 27),
+    },
+    {
+      limb: "nakshatra" as const,
+      anchor: "2024-10-02T00:30:00.000Z",
+      previous: "2024-10-01T03:46:15.000Z",
+      next: "2024-10-02T06:53:01.000Z",
+      previousDegrees: 11 * (360 / 27),
+      nextDegrees: 12 * (360 / 27),
+    },
+    {
+      limb: "nakshatra" as const,
+      anchor: "2025-03-14T00:30:00.000Z",
+      previous: "2025-03-12T22:35:39.000Z",
+      next: "2025-03-14T00:49:38.000Z",
+      previousDegrees: 10 * (360 / 27),
+      nextDegrees: 11 * (360 / 27),
+    },
+    {
+      limb: "nakshatra" as const,
+      anchor: "2026-06-21T12:00:00.000Z",
+      previous: "2026-06-21T04:01:20.000Z",
+      next: "2026-06-22T04:52:16.000Z",
+      previousDegrees: 11 * (360 / 27),
+      nextDegrees: 12 * (360 / 27),
+    },
+  ];
+
+  // Independent roots computed with Swiss Ephemeris 2.10.03 Moshier and
+  // SciPy brentq, using the exact project linearized Lahiri formula with TT.
+  // The five-minute envelope is a cross-engine comparison gate, not a
+  // precision certification of the Astronomy Engine runtime.
+  for (const fixture of fixtures) {
+    const result = calculatePanchangLimbBoundaries(
+      fixture.limb,
+      new Date(fixture.anchor),
+      "UTC",
+    );
+    assertNear(
+      new Date(result.previous.utcInstant).getTime(),
+      new Date(fixture.previous).getTime(),
+      5 * MINUTE,
+    );
+    assertNear(
+      new Date(result.next.utcInstant).getTime(),
+      new Date(fixture.next).getTime(),
+      5 * MINUTE,
+    );
+    assertNear(result.previous.boundaryDegrees, fixture.previousDegrees, 1e-9);
+    assertNear(result.next.boundaryDegrees, fixture.nextDegrees, 1e-9);
+  }
+});
+
