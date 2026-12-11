@@ -12,7 +12,13 @@ BEGIN
   ) THEN
     ALTER TABLE birth_place_references
       ADD CONSTRAINT birth_place_india_requires_subdistrict
-      CHECK (country_code <> 'IN' OR length(btrim(subdistrict_name)) BETWEEN 2 AND 120)
+      CHECK (
+        country_code <> 'IN'
+        OR (
+          subdistrict_name IS NOT NULL
+          AND length(btrim(subdistrict_name)) BETWEEN 2 AND 120
+        )
+      )
       NOT VALID;
   END IF;
 END $$;
