@@ -1,0 +1,75 @@
+"use client";
+import { FormEvent, useState } from "react";
+
+type Mode = "kundli" | "panchang";
+type Place = { id: string; displayLabel: string; timeZone: string; countryCode: string };
+export function AstrologyPreview({ mode }: { mode: Mode }) {
+  const [query, setQuery] = useState("");
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [place, setPlace] = useState<Place | null>(null);
+  const [date, setDate] = useState("1990-05-20");
+  const [time, setTime] = useState("12:00");
+  const [loadingPlaces, setLoadingPlaces] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<unknown>(null);
+
+  async function searchPlaces() {
+    setLoadingPlaces(true); setError(""); setPlaces([]); setPlace(null);
+    try {
+      const response = await fetch(`/api/birth-locations/search?q=${encodeURIComponent(query)}&countryCode=IN&limit=10`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "जन्म स्थान खोजा नहीं जा सका।");
+      setPlaces(Array.isArray(data.results) ? data.results : []);
+      if (!data.results?.length) setError("कोई सत्यापित स्थान नहीं मिला। दूसरा नाम लिखें।");
+    } catch (e) { setError(e instanceof Error ? e.message : "स्थान खोजने में समस्या हुई।"); }
+    finally { setLoadingPlaces(false); }
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setLoading(true); setError(""); setResult(null);
+    try {
+      if (!place) throw new Error("पहले सूची से सत्यापित जन्म स्थान चुनें।");
+      const response = mode === "kundli"
+        ? await fetch("/api/customer/kundli/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ birthPlaceId: place.id, localDate: date, localTime: time }) })
+        : await fetch(`/api/panchang/preview?birthPlaceId=${encodeURIComponent(place.id)}&localDate=${encodeURIComponent(date)}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "गणना preview उपलब्ध नहीं है।");
+      setResult(data);
+    } catch (e) { setError(e instanceof Error ? e.message : "गणना नहीं हो सकी।"); }
+    finally { setLoading(false); }
+  }
+
+  const title = mode === "kundli" ? "जन्म कुंडली preview" : "दैनिक पंचांग preview";
+  return <main className="astrology-page">
+    <section className="astrology-card">
+      <p className="astrology-eyebrow">कर्म फल ज्योतिष • गणना प्रयोगशाला</p>
+      <h1>{title}</h1>
+      <p className="astrology-intro">{mode === "kundli" ? "जन्म तिथि, सही स्थानीय समय और सत्यापित जन्म स्थान चुनें।" : "दिनांक और सत्यापित स्थान चुनकर स्थानीय सूर्योदय के अनुसार पंचांग देखें।"}</p>
+      <form onSubmit={submit} className="astrology-form">
+        <label htmlFor={`${mode}-place`}>जन्म स्थान / शहर</label>
+        <div className="astrology-search-row">
+          <input id={`${mode}-place`} value={query} onChange={e=>setQuery(e.target.value)} placeholder="जैसे Jaipur, Varanasi, Delhi" minLength={2} required />
+          <button type="button" onClick={searchPlaces} disabled={loadingPlaces || query.trim().length<2}>{loadingPlaces ? "खोज रहे हैं…" : "खोजें"}</button>
+        </div>
+        {places.length>0 && <div className="astrology-place-list" role="listbox" aria-label="सत्यापित स्थान">
+          {places.map(item=><button type="button" key={item.id} className={place?.id===item.id?"selected":""} onClick={()=>{setPlace(item);setPlaces([]);setQuery(item.displayLabel);}}>{item.displayLabel}<small>{item.timeZone}</small></button>)}
+        </div>}
+        {place && <p className="astrology-selected">चुना गया स्थान: {place.displayLabel} · {place.timeZone}</p>}
+        <div className="astrology-fields">
+          <div><label htmlFor={`${mode}-date`}>{mode==="kundli"?"जन्म तिथि":"पंचांग दिनांक"}</label><input id={`${mode}-date`} type="date" value={date} onChange={e=>setDate(e.target.value)} required /></div>
+          {mode==="kundli" && <div><label htmlFor="kundli-time">जन्म का स्थानीय समय</label><input id="kundli-time" type="time" value={time} onChange={e=>setTime(e.target.value)} required /></div>}
+        </div>
+        <button className="astrology-submit" type="submit" disabled={loading || !place}>{loading ? "गणना हो रही है…" : mode==="kundli"?"कुंडली preview बनाएँ":"पंचांग देखें"}</button>
+      </form>
+      {error && <p className="astrology-error" role="alert">{error}</p>}
+      {result!==null && <section className="astrology-result">
+        <h2>गणना परिणाम</h2>
+        <p className="astrology-research-label">Research-only preview · प्रमाणित ज्योतिषीय रिपोर्ट नहीं</p>
+        <pre>{JSON.stringify(result,null,2)}</pre>
+      </section>}
+      <p className="astrology-disclaimer">यह staging research preview है। परिणामों को production prediction या भुगतान वाली ज्योतिषीय रिपोर्ट के रूप में उपयोग न करें। Kundli preview के लिए ग्राहक लॉगिन आवश्यक है।</p>
+      <a href="/" className="astrology-back">← मुख्य वेबसाइट</a>
+    </section>
+  </main>;
+}
