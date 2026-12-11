@@ -18,10 +18,13 @@ function fixture(options: { duplicate?: boolean; sessionFound?: boolean } = {}) 
       if (sql.includes("INSERT INTO consultation_100ms_webhook_events")) {
         return { rows: options.duplicate ? [] : [{ id: "event-row-1" }], rowCount: options.duplicate ? 0 : 1 };
       }
+      if (sql.includes("SELECT s.id,s.booking_id") && sql.includes("FOR UPDATE OF b,s")) {
+        return { rows: [{ id: sessionId, booking_id: bookingId }], rowCount: 1 };
+      }
       if (sql.includes("SELECT id FROM consultation_coin_sessions")) {
         return { rows: options.sessionFound === false ? [] : [{ id: sessionId }], rowCount: options.sessionFound === false ? 0 : 1 };
       }
-      if (sql.includes("UPDATE consultation_coin_sessions") && sql.includes("RETURNING id,booking_id")) {
+      if (sql.includes("UPDATE consultation_coin_sessions") && sql.includes("SET status='ended'")) {
         return { rows: [{ id: sessionId, booking_id: bookingId }], rowCount: 1 };
       }
       return { rows: [], rowCount: 1 };
@@ -65,6 +68,10 @@ test("session close ends only the matching active session and booking", async ()
   assert.ok(f.calls.some((call) => call.sql.includes("provider_room_id=$1") && call.sql.includes("status='active'")));
   const closeSql = f.calls.find((call) => call.sql.includes("RETURNING id,booking_id"))?.sql ?? "";
   assert.ok(!closeSql.includes("technical_failure"), "a normal provider close must not be mislabeled as a technical failure");
+  const closeLocks = f.calls.find((call) => call.sql.includes("FOR UPDATE OF b,s"))?.sql ?? "";
+  assert.ok(closeLocks.includes("JOIN bookings b"));
+  assert.ok(closeLocks.indexOf("ORDER BY b.id") < closeLocks.indexOf("FOR UPDATE OF b,s"));
+  assert.ok(f.calls.some((call) => call.sql.includes("UPDATE consultation_coin_sessions SET status='ended'")));
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE bookings SET status='completed'")));
   assert.ok(f.calls.some((call) => call.sql.includes("UPDATE consultation_100ms_participants")));
 });
