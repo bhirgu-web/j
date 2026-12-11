@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculatePanchangAtLocalSunrise } from "./panchang-sunrise";
+import type { PanchangLimbTransitionSequence } from "./panchang-limb-boundaries";
 
 test("calculates Jaipur tithi, boundaries, karana, yoga and nakshatra at local sunrise", () => {
   const result = calculatePanchangAtLocalSunrise({
@@ -34,6 +35,19 @@ test("calculates Jaipur tithi, boundaries, karana, yoga and nakshatra at local s
   assert.ok(result.nakshatraAtSunrise);
   assert.ok(result.nakshatraAtSunrise.nakshatra.length > 0);
   assert.ok(result.nakshatraAtSunrise.pada >= 1 && result.nakshatraAtSunrise.pada <= 4);
+  assert.ok(result.nextSunrise);
+  assert.ok(result.limbTransitions);
+  for (const limb of ["karana", "yoga", "nakshatra"] as const) {
+    const sequence: PanchangLimbTransitionSequence = result.limbTransitions[limb];
+    assert.equal(sequence.limb, limb);
+    assert.equal(sequence.startUtc, result.sunrise.utcInstant);
+    assert.equal(sequence.endUtc, result.nextSunrise.utcInstant);
+    assert.ok(sequence.transitions.every((event, index, events) =>
+      Date.parse(event.utcInstant) >= Date.parse(sequence.startUtc) &&
+      Date.parse(event.utcInstant) < Date.parse(sequence.endUtc) &&
+      (index === 0 || Date.parse(events[index - 1].utcInstant) < Date.parse(event.utcInstant)),
+    ));
+  }
   assert.ok(result.limitations.some((item) => item.includes("preliminary linearized Lahiri")));
 });
 
@@ -51,6 +65,8 @@ test("returns explicit unavailable Panchang values when sunrise does not occur",
   assert.equal(result.karanaAtSunrise, null);
   assert.equal(result.yogaAtSunrise, null);
   assert.equal(result.nakshatraAtSunrise, null);
+  assert.equal(result.nextSunrise, null);
+  assert.equal(result.limbTransitions, null);
   assert.equal(result.sunLongitudeDegrees, null);
   assert.equal(result.moonLongitudeDegrees, null);
   assert.equal(result.releaseStatus, "research_only");
@@ -100,6 +116,17 @@ test("keeps sunrise Panchang outputs internally consistent across timezones and 
     assert.ok(result.karanaAtSunrise.ordinal >= 1 && result.karanaAtSunrise.ordinal <= 60);
     assert.ok(result.yogaAtSunrise.ordinal >= 1 && result.yogaAtSunrise.ordinal <= 27);
     assert.ok(result.nakshatraAtSunrise.pada >= 1 && result.nakshatraAtSunrise.pada <= 4);
+    assert.ok(result.nextSunrise, fixture.localDate);
+    assert.ok(result.limbTransitions, fixture.localDate);
+    for (const limb of ["karana", "yoga", "nakshatra"] as const) {
+      const sequence: PanchangLimbTransitionSequence = result.limbTransitions[limb];
+      assert.equal(sequence.startUtc, result.sunrise.utcInstant, fixture.localDate);
+      assert.equal(sequence.endUtc, result.nextSunrise.utcInstant, fixture.localDate);
+      assert.ok(sequence.transitions.every((event) =>
+        Date.parse(event.utcInstant) >= Date.parse(sequence.startUtc) &&
+        Date.parse(event.utcInstant) < Date.parse(sequence.endUtc),
+      ), fixture.localDate);
+    }
   }
 });
 
@@ -249,4 +276,57 @@ test("matches an official Rashtriya Panchang Central Station daily reference", (
     Math.abs(actualTithiEndMs - expectedTithiEndMs) <= 3 * 60_000,
     `Dvitiya ending mismatch: ${result.tithiBoundaries.tithiEnd.utcInstant}`,
   );
+});
+
+test("keeps local sunrise-day transition intervals correct across 23-hour and 25-hour DST days", () => {
+  const fixtures = [
+    {
+      localDate: "2024-03-09",
+      expectedSunriseHour: "06",
+      expectedNextSunriseHour: "07",
+      label: "New York spring-forward civil day",
+    },
+    {
+      localDate: "2024-11-02",
+      expectedSunriseHour: "07",
+      expectedNextSunriseHour: "06",
+      label: "New York fall-back civil day",
+    },
+  ] as const;
+
+  for (const fixture of fixtures) {
+    const result = calculatePanchangAtLocalSunrise({
+      localDate: fixture.localDate,
+      timeZone: "America/New_York",
+      latitude: 40.7128,
+      longitude: -74.006,
+    });
+    assert.ok(result.sunrise, fixture.label);
+    assert.ok(result.nextSunrise, fixture.label);
+    assert.ok(result.limbTransitions, fixture.label);
+
+    const elapsedHours = (
+      Date.parse(result.nextSunrise.utcInstant) -
+      Date.parse(result.sunrise.utcInstant)
+    ) / 3_600_000;
+    assert.ok(
+      Math.abs(elapsedHours - 24) < 0.25,
+      fixture.label + " sunrise-to-sunrise interval should remain close to 24 elapsed hours; got " + elapsedHours,
+    );
+    assert.match(result.sunrise.localTime, new RegExp("^" + fixture.expectedSunriseHour + ":"));
+    assert.match(result.nextSunrise.localTime, new RegExp("^" + fixture.expectedNextSunriseHour + ":"));
+
+    for (const limb of ["karana", "yoga", "nakshatra"] as const) {
+      const sequence: PanchangLimbTransitionSequence = result.limbTransitions[limb];
+      assert.equal(sequence.startUtc, result.sunrise.utcInstant, fixture.label);
+      assert.equal(sequence.endUtc, result.nextSunrise.utcInstant, fixture.label);
+      assert.ok(
+        sequence.transitions.every((event) =>
+          Date.parse(event.utcInstant) >= Date.parse(sequence.startUtc) &&
+          Date.parse(event.utcInstant) < Date.parse(sequence.endUtc),
+        ),
+        fixture.label,
+      );
+    }
+  }
 });

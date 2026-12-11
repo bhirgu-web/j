@@ -3,6 +3,10 @@ import { calculateLocalSunrise, LocalSunriseInput, LocalSunriseResult } from "./
 import { calculateLinearizedLahiriAyanamsha, classifySiderealCoordinate, classifyTithi } from "./kundli-calculation";
 import { calculateTithiBoundaries, TithiBoundaryResult } from "./panchang-tithi-boundaries";
 import {
+  calculatePanchangLimbTransitionsBetween,
+  PanchangLimbTransitionSequence,
+} from "./panchang-limb-boundaries";
+import {
   classifyKarana,
   classifyNityaYoga,
   KaranaClassification,
@@ -17,6 +21,7 @@ export interface PanchangSunrisePreview {
   localDate: string;
   timeZone: string;
   sunrise: LocalSunriseResult | null;
+  nextSunrise: LocalSunriseResult | null;
   sunLongitudeDegrees: number | null;
   moonLongitudeDegrees: number | null;
   tithiAtSunrise: ReturnType<typeof classifyTithi> | null;
@@ -24,7 +29,34 @@ export interface PanchangSunrisePreview {
   karanaAtSunrise: KaranaClassification | null;
   yogaAtSunrise: YogaClassification | null;
   nakshatraAtSunrise: ReturnType<typeof classifySiderealCoordinate> | null;
+  limbTransitions: {
+    karana: PanchangLimbTransitionSequence;
+    yoga: PanchangLimbTransitionSequence;
+    nakshatra: PanchangLimbTransitionSequence;
+  } | null;
   limitations: string[];
+}
+
+function nextGregorianDate(localDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(localDate);
+  if (!match) throw new TypeError("localDate must use YYYY-MM-DD format.");
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const current = new Date(Date.UTC(year, month - 1, day));
+  if (
+    current.getUTCFullYear() !== year ||
+    current.getUTCMonth() !== month - 1 ||
+    current.getUTCDate() !== day
+  ) {
+    throw new TypeError("localDate is not a valid calendar date.");
+  }
+  current.setUTCDate(current.getUTCDate() + 1);
+  return [
+    String(current.getUTCFullYear()).padStart(4, "0"),
+    String(current.getUTCMonth() + 1).padStart(2, "0"),
+    String(current.getUTCDate()).padStart(2, "0"),
+  ].join("-");
 }
 
 /**
@@ -46,6 +78,7 @@ export function calculatePanchangAtLocalSunrise(
       localDate: input.localDate,
       timeZone: input.timeZone,
       sunrise: null,
+      nextSunrise: null,
       sunLongitudeDegrees: null,
       moonLongitudeDegrees: null,
       tithiAtSunrise: null,
@@ -53,6 +86,7 @@ export function calculatePanchangAtLocalSunrise(
       karanaAtSunrise: null,
       yogaAtSunrise: null,
       nakshatraAtSunrise: null,
+      limbTransitions: null,
       limitations: [
         "No local sunrise occurs on the requested civil date at this location.",
         "Research preview only; not enabled for customer-facing Panchang.",
@@ -60,6 +94,8 @@ export function calculatePanchangAtLocalSunrise(
     };
   }
 
+  const nextDate = nextGregorianDate(input.localDate);
+  const nextSunrise = calculateLocalSunrise({ ...input, localDate: nextDate });
   const instant = new Date(sunrise.utcInstant);
   const sun = calculateGeocentricTropicalLongitude("sun", instant);
   const moon = calculateGeocentricTropicalLongitude("moon", instant);
@@ -71,12 +107,40 @@ export function calculatePanchangAtLocalSunrise(
   const ayanamshaDegrees = calculateLinearizedLahiriAyanamsha(instant);
   const nakshatraAtSunrise = classifySiderealCoordinate(moon.longitudeDegrees - ayanamshaDegrees);
 
+  const limbTransitions = nextSunrise
+    ? {
+        karana: calculatePanchangLimbTransitionsBetween(
+          "karana", instant, new Date(nextSunrise.utcInstant), input.timeZone,
+        ),
+        yoga: calculatePanchangLimbTransitionsBetween(
+          "yoga", instant, new Date(nextSunrise.utcInstant), input.timeZone,
+        ),
+        nakshatra: calculatePanchangLimbTransitionsBetween(
+          "nakshatra", instant, new Date(nextSunrise.utcInstant), input.timeZone,
+        ),
+      }
+    : null;
+
+  const limitations = [
+    "Tithi and Karana use geocentric apparent ecliptic Moon-Sun elongation at calculated local sunrise.",
+    "Tithi transition instants are numerically bracketed and bisected in UTC; independent ephemeris fixtures are required for accuracy qualification.",
+    "Nitya Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent traditional Panchang fixture validation.",
+    "Nakshatra-at-sunrise uses the preliminary linearized Lahiri ayanamsha; independent ephemeris fixtures and traditional Panchang validation are required.",
+    "Research preview only; not enabled for customer-facing Panchang.",
+  ];
+  if (!nextSunrise) {
+    limitations.push(
+      "The following local sunrise does not occur; Karana, Yoga and Nakshatra day-interval transitions are unavailable for this local date.",
+    );
+  }
+
   return {
     releaseStatus: "research_only",
     algorithm: PANCHANG_SUNRISE_ALGORITHM,
     localDate: input.localDate,
     timeZone: input.timeZone,
     sunrise,
+    nextSunrise,
     sunLongitudeDegrees: sun.longitudeDegrees,
     moonLongitudeDegrees: moon.longitudeDegrees,
     tithiAtSunrise,
@@ -84,12 +148,7 @@ export function calculatePanchangAtLocalSunrise(
     karanaAtSunrise,
     yogaAtSunrise,
     nakshatraAtSunrise,
-    limitations: [
-      "Tithi and Karana use geocentric apparent ecliptic Moon-Sun elongation at calculated local sunrise.",
-      "Tithi transition instants are numerically bracketed and bisected in UTC; independent ephemeris fixtures are required for accuracy qualification.",
-      "Nitya Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent traditional Panchang fixture validation.",
-      "Nakshatra-at-sunrise uses the preliminary linearized Lahiri ayanamsha; independent ephemeris fixtures and traditional Panchang validation are required.",
-      "Research preview only; not enabled for customer-facing Panchang.",
-    ],
+    limbTransitions,
+    limitations,
   };
 }
