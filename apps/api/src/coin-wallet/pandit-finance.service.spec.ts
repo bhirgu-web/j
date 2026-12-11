@@ -280,7 +280,7 @@ test("settlement checker audit is read-only and returns only minimal duplicate-a
   assert.equal(result.itemsTruncated, true);
   assert.equal(result.items[0].batchNumber, "KPFJ-SET-001");
   assert.ok(statements.length === 2);
-  assert.ok(statements.every((sql) => /^\\s*SELECT/i.test(sql)));
+  assert.ok(statements.every((sql) => /^\s*SELECT/i.test(sql)));
   assert.ok(statements.every((sql) => sql.includes("approved_by = paid_recorded_by")));
-  assert.ok(statements.every((sql) => !/\\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\\b/i.test(sql)));
+  assert.ok(statements.every((sql) => !/\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\b/i.test(sql)));
 });
