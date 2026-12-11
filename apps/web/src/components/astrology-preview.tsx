@@ -7,7 +7,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
   const [place, setPlace] = useState<Place | null>(null);
-  const [date, setDate] = useState("1990-05-20");
+  const [date, setDate] = useState(() => { const today = new Date(); return `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`; });
   const [time, setTime] = useState("12:00");
   const [loadingPlaces, setLoadingPlaces] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -49,7 +49,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
       <form onSubmit={submit} className="astrology-form">
         <label htmlFor={`${mode}-place`}>जन्म स्थान / शहर</label>
         <div className="astrology-search-row">
-          <input id={`${mode}-place`} value={query} onChange={e=>setQuery(e.target.value)} placeholder="जैसे Jaipur, Varanasi, Delhi" minLength={2} required />
+          <input id={`${mode}-place`} value={query} onChange={e=>{setQuery(e.target.value);setPlace(null);setResult(null);}} placeholder="जैसे Jaipur, Varanasi, Delhi" minLength={2} required />
           <button type="button" onClick={searchPlaces} disabled={loadingPlaces || query.trim().length<2}>{loadingPlaces ? "खोज रहे हैं…" : "खोजें"}</button>
         </div>
         {places.length>0 && <div className="astrology-place-list" role="listbox" aria-label="सत्यापित स्थान">
