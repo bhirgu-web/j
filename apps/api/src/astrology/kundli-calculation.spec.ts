@@ -656,3 +656,16 @@ test("birth coordinates accept documented geographic extremes and reject non-fin
     /Longitude/,
   );
 });
+
+test("Kundli research preview includes D9 Navamsa for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  assert.equal(result.divisionalCharts.navamsa.algorithm, "parashari-navamsa-ninefold-sign-start-v1");
+  assert.equal(result.divisionalCharts.navamsa.planets.length, 9);
+  assert.ok(result.ascendant.navamsa.navamsaSignIndex >= 0 && result.ascendant.navamsa.navamsaSignIndex < 12);
+  assert.deepEqual(
+    result.divisionalCharts.navamsa.planets.map((planet) => planet.signIndex),
+    result.planets.map((planet) => planet.navamsa.navamsaSignIndex),
+  );
+  assert.ok(result.planets.every((planet) => planet.navamsa.navamsaPart >= 1 && planet.navamsa.navamsaPart <= 9));
+  assert.ok(result.planets.every((planet) => planet.navamsa.degreesInNavamsaSign >= 0 && planet.navamsa.degreesInNavamsaSign < 30));
+});
