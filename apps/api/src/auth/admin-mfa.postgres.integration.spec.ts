@@ -83,7 +83,7 @@ test("Admin MFA persists enrollment, consumes TOTP counters and recovery codes i
       email: "admin@example.test",
       status: "active",
       emailVerified: true,
-      roles: ["admin", "super_admin"],
+      roles: ["super_admin"],
     };
     await pool.query("INSERT INTO users (id, email, status) VALUES ($1, $2, 'active')", [userId, user.email]);
 
