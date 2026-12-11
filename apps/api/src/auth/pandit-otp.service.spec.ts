@@ -50,3 +50,28 @@ test("Pandit OTP verification is capped at five failed attempts per phone in a r
  assert.equal(isOtpVerificationRateLimited(new Date(now-30*60*1000),4,now),false);
  assert.equal(isOtpVerificationRateLimited(new Date(now-61*60*1000),5,now),false);
 });
+
+test("Pandit development OTP is enabled only for the exact staging API environment", () => {
+  const service = new PanditOtpService({} as never, {} as never);
+  const enabled = (service as unknown as { devOtpEnabled(): boolean }).devOtpEnabled.bind(service);
+  const keys = ["APP_ENV", "OTP_DEV_MODE", "RENDER_SERVICE_NAME"] as const;
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  try {
+    process.env.APP_ENV = "staging";
+    process.env.OTP_DEV_MODE = "true";
+    process.env.RENDER_SERVICE_NAME = "kpfj-staging-api-qxli";
+    assert.equal(enabled(), true);
+    for (const [key, value] of [["APP_ENV", "production"], ["APP_ENV", "development"], ["OTP_DEV_MODE", "false"], ["RENDER_SERVICE_NAME", "another-service"]] as const) {
+      process.env.APP_ENV = "staging";
+      process.env.OTP_DEV_MODE = "true";
+      process.env.RENDER_SERVICE_NAME = "kpfj-staging-api-qxli";
+      process.env[key] = value;
+      assert.equal(enabled(), false, `must reject ${key}=${value}`);
+    }
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key]!;
+    }
+  }
+});
