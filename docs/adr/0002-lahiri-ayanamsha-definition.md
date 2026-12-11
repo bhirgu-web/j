@@ -29,7 +29,7 @@ The selected code and version must be stored in every calculation run. The Admin
 - Do not use a simple fixed annual-rate approximation as the production algorithm.
 - Implement the published precession polynomial and nutation treatment only after the exact epoch/time-scale conventions are documented and tested.
 - Keep all source/epoch constants and algorithm versions explicit in code.
-- Do not enable customer calculations until the results pass independent fixtures against published Indian Astronomical Ephemeris values and a second implementation/reference.
+- Do not enable customer calculations until the results pass independent fixtures against published Indian Astronomical Ephemeris values and a second implementation.
 
 ## Required fixtures
 
@@ -45,15 +45,15 @@ The selected code and version must be stored in every calculation run. The Admin
 - Swiss Ephemeris documentation, section on the Spica/Citra tradition and Lahiri ayanamsha: https://www.astro.com/swisseph/swisseph.htm
 - Swiss Ephemeris PDF, historical ICRC definition and 1985 revision: https://www.astro.com/swisseph-download/doc/swisseph.pdf
 - Swiss Ephemeris documentation, sidereal position conversion and precession formula discussion: https://www.astro.com/swisseph/swisseph.pdf
+- Official India Meteorological Department / Positional Astronomy Centre description of the Indian Astronomical Ephemeris: https://mausam.imd.gov.in/imd_latest/contents/indian_astronomical_ephemeris.php
 
 ## Release gate
 
 This ADR selects a proposed default identifier, not a verified calculation implementation. Until the fixtures are reviewed and pass, no output may be labelled "Lahiri verified" and no customer Kundli calculation may be enabled.
 
-
 ## Research clarification — convention must be selected before implementation
 
-The reference epoch and offset alone do not fully specify a reproducible IAE 1985 calculation. The published Swiss Ephemeris documentation describes the post-1985 IAE true ayanamsha values as based on IAU 1976 precession and IAU 1980 nutation, while also recording unresolved questions in IAE publications about the exact precession model and initial value. It notes that IAE's stated “mean ayanamsha” terminology is not consistently aligned with the true values printed in the yearly ephemerides.
+The published Swiss Ephemeris documentation describes the post-1985 IAE true ayanamsha values as based on IAU 1976 precession and IAU 1980 nutation, while also recording unresolved questions in IAE publications about the exact precession model and initial value. It notes that IAE's stated "mean ayanamsha" terminology is not consistently aligned with the true values printed in the yearly ephemerides.
 
 The implementation must therefore keep these two distinct goals separate:
 
@@ -61,6 +61,12 @@ The implementation must therefore keep these two distinct goals separate:
 2. **Modern frame-consistent sidereal coordinates:** define a modern ecliptic-of-date transformation and a compatible ayanamsha in that same frame. This is a separate, explicitly versioned convention; it must not be silently labelled IAE 1985 Lahiri merely because it uses the same reference epoch or anchor value.
 
 Swiss Ephemeris documentation also explains that traditional sidereal conversion and a fully frame-consistent ecliptic-of-date conversion are not identical procedures. Their differences are small for contemporary dates but grow over long intervals. The chosen method must be recorded as part of the calculation settings and golden fixtures.
+
+### Official IAE source availability and limits
+
+The Government of India's India Meteorological Department identifies the Indian Astronomical Ephemeris as an annual publication of the Positional Astronomy Centre, Kolkata, intended for observational astronomers and users including Panchang makers. The official description says the publication includes time, Sun/Moon/planet data, stars, sunrise/sunset and moonrise/moonset tables, eclipses, astronomical phenomena, and an Indian Calendar section. It states that the standard reference-system epoch is J2000.5 and the ephemeris argument is Terrestrial Time.
+
+This official catalogue description establishes the authoritative publication and its broad astronomical framework; it does **not**, by itself, resolve the specific IAE 1985 Lahiri initial-value/precession-model ambiguity. The linked IAE 2019 archive is a ZIP and was not independently parsed in this research pass. Do not infer the ayanamsha formula from the catalogue metadata.
 
 ### Required research gate
 
@@ -73,8 +79,3 @@ Swiss Ephemeris documentation also explains that traditional sidereal conversion
 ### Current implementation status
 
 The current `lahiri-linearized-mean-j2000-tt-v2` implementation is a research approximation. Its tests show agreement with selected published mean reference values, but that does not make it an implementation of `lahiri_iae_1985_true`. It must remain research-only and must not be relabelled as verified Lahiri or used for customer-facing calculations.
-
-### Research references
-
-- Swiss Ephemeris documentation, Appendix E (IAE comparison) and Appendix G (precession/ecliptic reference-frame discussion): https://www.astro.com/swisseph/swisseph3.htm
-- Swiss Ephemeris documentation, Spica/Citra and Lahiri definitions: https://www.astro.com/swisseph/swisseph.htm
