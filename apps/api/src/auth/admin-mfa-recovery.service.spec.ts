@@ -27,6 +27,29 @@ test("MFA recovery request rejects self-recovery", async () => {
   );
 });
 
+test("MFA recovery rejects mixed-role Super Admin identities before database access", async () => {
+  let transactionCalls = 0;
+  let queryCalls = 0;
+  const database = {
+    withTransaction: async () => { transactionCalls += 1; },
+    query: async () => { queryCalls += 1; return { rows: [] }; },
+  } as unknown as DatabaseService;
+  const service = new AdminMfaRecoveryService(database);
+  const mixedRoleUser = { ...first, roles: ["super_admin", "admin"] };
+
+  await assert.rejects(
+    () => service.request(mixedRoleUser, second.id, "Emergency recovery after administrator device loss."),
+    ForbiddenException,
+  );
+  await assert.rejects(() => service.listPending(mixedRoleUser), ForbiddenException);
+  await assert.rejects(
+    () => service.decide(mixedRoleUser, "33333333-3333-4333-8333-333333333333", "approve"),
+    ForbiddenException,
+  );
+  assert.equal(transactionCalls, 0);
+  assert.equal(queryCalls, 0);
+});
+
 test("MFA recovery approval requires a different Super Admin", async () => {
   const database = {
     withTransaction: async <T>(work: (client: any) => Promise<T>) => work({
