@@ -101,34 +101,43 @@ export class PanditFinanceService {
   }
 
   async auditSettlementCheckerSeparation() {
-    const duplicateActorPredicate = `approved_by IS NOT NULL
-          AND paid_recorded_by IS NOT NULL
-          AND approved_by = paid_recorded_by`;
-    const [countResult, itemsResult] = await Promise.all([
-      this.db.query<{ count: string }>(
-        `SELECT count(*)::text AS count
-           FROM pandit_settlement_batches
-          WHERE ${duplicateActorPredicate}`,
-      ),
-      this.db.query<{
+    const result = await this.db.query<{
+      duplicateActorCount: string;
+      items: Array<{
         id: string;
         batchNumber: string;
         status: string;
         createdAt: Date;
-      }>(
-        `SELECT id, batch_number AS "batchNumber", status, created_at AS "createdAt"
+      }>;
+      itemsTruncated: boolean;
+    }>(
+      `WITH matches AS MATERIALIZED (
+         SELECT id, batch_number AS "batchNumber", status, created_at AS "createdAt"
            FROM pandit_settlement_batches
-          WHERE ${duplicateActorPredicate}
-          ORDER BY created_at DESC, id
-          LIMIT 100`,
-      ),
-    ]);
-    const total = Number(countResult.rows[0]?.count ?? "0");
+          WHERE approved_by IS NOT NULL
+            AND paid_recorded_by IS NOT NULL
+            AND approved_by = paid_recorded_by
+       ),
+       summary AS (
+         SELECT count(*)::text AS total FROM matches
+       ),
+       limited AS (
+         SELECT id, "batchNumber", status, "createdAt"
+           FROM matches
+          ORDER BY "createdAt" DESC, id
+          LIMIT 100
+       )
+       SELECT summary.total AS "duplicateActorCount",
+              COALESCE((SELECT json_agg(limited) FROM limited), '[]'::json) AS items,
+              summary.total::bigint > 100 AS "itemsTruncated"
+         FROM summary`,
+    );
+    const row = result.rows[0];
     return {
       auditedAt: new Date().toISOString(),
-      duplicateActorCount: total,
-      items: itemsResult.rows,
-      itemsTruncated: total > itemsResult.rows.length,
+      duplicateActorCount: Number(row?.duplicateActorCount ?? "0"),
+      items: row?.items ?? [],
+      itemsTruncated: row?.itemsTruncated ?? false,
     };
   }
 
