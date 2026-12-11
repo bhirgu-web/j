@@ -109,7 +109,9 @@ test("Cashfree refund webhook verifies signature, original payment lineage and I
   const db={query:async(sql:string)=>{
     calls.push(sql);
     if(sql.includes("INSERT INTO payment_webhook_events"))
-      return {rowCount:1,rows:[{id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",payload_sha256:"hash",processing_status:"received"}]};
+      return {rowCount:1,rows:[{id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}]};
+    if(sql.includes("UPDATE payment_webhook_events SET processing_status='processing'"))
+      return {rowCount:1,rows:[{id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}]};
     if(sql.includes("FROM payment_refunds r"))
       return {rowCount:1,rows:[refundRow]};
     return {rowCount:1,rows:[]};
@@ -118,7 +120,7 @@ test("Cashfree refund webhook verifies signature, original payment lineage and I
     const service=new ExceptionalRefundExecutionService(db as never);
     const result=await service.handleCashfreeRefundWebhook({rawBody,signature,timestamp,eventId:"cashfree-event-verified"});
     assert.deepEqual(result,{received:true,refundId:refundRow.id,status:"processed"});
-    assert.equal(calls.length,4);
+    assert.equal(calls.length,5);
     assert.ok(calls.some(sql=>sql.includes("UPDATE payment_refunds")));
     assert.ok(calls.some(sql=>sql.includes("UPDATE payment_webhook_events")));
   }finally{
