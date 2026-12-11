@@ -186,6 +186,8 @@ test("matches independent Swiss Ephemeris sunrise and Panchang fixtures across r
   for (const fixture of fixtures) {
     const result = calculatePanchangAtLocalSunrise(fixture);
     assert.ok(result.sunrise, fixture.localDate);
+    assert.equal(result.sunrise.localDate, fixture.localDate);
+    assert.equal(result.sunrise.timeZone, fixture.timeZone);
     assert.equal(result.releaseStatus, "research_only");
     const actualSunriseMs = Date.parse(result.sunrise.utcInstant);
     const expectedSunriseMs = Date.parse(fixture.sunriseUtc);
