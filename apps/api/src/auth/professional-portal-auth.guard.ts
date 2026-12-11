@@ -20,7 +20,7 @@ export class ProfessionalPortalAuthGuard implements CanActivate {
       request.jyotishiUser=user; return true;
     }
     if(user.session_audience==="admin") {
-      if(!user.roles.some(role=>["admin","support","finance","reviewer"].includes(role))) throw new ForbiddenException("Administrator portal access required.");
+      if(user.roles.includes("super_admin")||!user.roles.some(role=>["admin","support","finance","reviewer"].includes(role))) throw new ForbiddenException("Administrator portal access required.");
       request.adminUser=user; return true;
     }
     if(user.session_audience==="super_admin") {
