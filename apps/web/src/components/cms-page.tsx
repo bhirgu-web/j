@@ -41,6 +41,8 @@ export async function CmsPageView({ page }: { page: CmsPageData }) {
         </a>
         <nav aria-label="मुख्य नेविगेशन">
           {menuItems.length ? menuItems.filter(item => !item.parentId).map(item => <div className="cms-nav-item" key={item.id}><a href={safeHref(item.href)}>{item.label}</a>{menuItems.some(child => child.parentId === item.id) ? <div className="cms-submenu">{menuItems.filter(child => child.parentId === item.id).map(child => <a key={child.id} href={safeHref(child.href)}>{child.label}</a>)}</div> : null}</div>) : <><a href="/">होम</a><a href="/login">ग्राहक लॉगिन</a></>}
+          {!menuItems.some(item => item.href === "/kundli") ? <a href="/kundli">जन्म कुंडली</a> : null}
+          {!menuItems.some(item => item.href === "/panchang") ? <a href="/panchang">दैनिक पंचांग</a> : null}
         </nav>
       </header>
       <article className="cms-page-content">
