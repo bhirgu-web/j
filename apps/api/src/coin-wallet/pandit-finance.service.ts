@@ -100,6 +100,38 @@ export class PanditFinanceService {
     };
   }
 
+  async auditSettlementCheckerSeparation() {
+    const duplicateActorPredicate = `approved_by IS NOT NULL
+          AND paid_recorded_by IS NOT NULL
+          AND approved_by = paid_recorded_by`;
+    const [countResult, itemsResult] = await Promise.all([
+      this.db.query<{ count: string }>(
+        `SELECT count(*)::text AS count
+           FROM pandit_settlement_batches
+          WHERE ${duplicateActorPredicate}`,
+      ),
+      this.db.query<{
+        id: string;
+        batchNumber: string;
+        status: string;
+        createdAt: Date;
+      }>(
+        `SELECT id, batch_number AS "batchNumber", status, created_at AS "createdAt"
+           FROM pandit_settlement_batches
+          WHERE ${duplicateActorPredicate}
+          ORDER BY created_at DESC, id
+          LIMIT 100`,
+      ),
+    ]);
+    const total = Number(countResult.rows[0]?.count ?? "0");
+    return {
+      auditedAt: new Date().toISOString(),
+      duplicateActorCount: total,
+      items: itemsResult.rows,
+      itemsTruncated: total > itemsResult.rows.length,
+    };
+  }
+
   async listMyFinance(userId: string) {
     const profile = await this.db.query<{ id: string }>(
       "SELECT id FROM pandit_profiles WHERE user_id = $1", [userId]);
