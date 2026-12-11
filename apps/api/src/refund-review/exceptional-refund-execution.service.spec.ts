@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BadRequestException, ServiceUnavailableException } from "@nestjs/common";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { ExceptionalRefundExecutionService } from "./exceptional-refund-execution.service";
 
 const caseId="55555555-5555-4555-8555-555555555555";
@@ -245,4 +245,55 @@ test("a competing execution loses the atomic claim and cannot send another provi
   const service=new ExceptionalRefundExecutionService(db as never);
   const claimed=await (service as unknown as {claimExecution(id:string):Promise<boolean>}).claimExecution("refund-claim-1");
   assert.equal(claimed,false);
+});
+
+
+test("Cashfree refund webhook replay with the same event ID and payload is acknowledged without reprocessing",async()=>{
+  const prior=process.env.CASHFREE_WEBHOOK_SECRET;
+  process.env.CASHFREE_WEBHOOK_SECRET="cashfree-webhook-test-secret";
+  const rawBody=Buffer.from(JSON.stringify({type:"REFUND_STATUS_WEBHOOK",data:{refund:{refund_id:"KPFJ-1"}}}));
+  const timestamp="1760000000000";
+  const signature=createHmac("sha256",process.env.CASHFREE_WEBHOOK_SECRET)
+    .update(timestamp+rawBody.toString("utf8")).digest("base64");
+  const calls:string[]=[];
+  const db={query:async(sql:string)=>{
+    calls.push(sql);
+    if(sql.includes("INSERT INTO payment_webhook_events"))return {rowCount:0,rows:[]};
+    if(sql.includes("SELECT id,payload_sha256,processing_status FROM payment_webhook_events"))
+      return {rowCount:1,rows:[{id:"webhook-1",payload_sha256:createHash("sha256").update(rawBody).digest("hex"),processing_status:"processed"}]};
+    throw new Error("A processed duplicate must not reach refund lookup or persistence.");
+  }};
+  try{
+    const service=new ExceptionalRefundExecutionService(db as never);
+    const result=await service.handleCashfreeRefundWebhook({rawBody,signature,timestamp,eventId:"cashfree-event-duplicate"});
+    assert.deepEqual(result,{received:true,duplicate:true});
+    assert.equal(calls.length,2);
+  }finally{
+    if(prior===undefined)delete process.env.CASHFREE_WEBHOOK_SECRET;
+    else process.env.CASHFREE_WEBHOOK_SECRET=prior;
+  }
+});
+
+test("Razorpay refund webhook replay with the same event ID and payload is acknowledged without reprocessing",async()=>{
+  const prior=process.env.RAZORPAY_WEBHOOK_SECRET;
+  process.env.RAZORPAY_WEBHOOK_SECRET="razorpay-webhook-test-secret";
+  const rawBody=Buffer.from(JSON.stringify({event:"refund.processed"}));
+  const signature=createHmac("sha256",process.env.RAZORPAY_WEBHOOK_SECRET).update(rawBody).digest("hex");
+  const calls:string[]=[];
+  const db={query:async(sql:string)=>{
+    calls.push(sql);
+    if(sql.includes("INSERT INTO payment_webhook_events"))return {rowCount:0,rows:[]};
+    if(sql.includes("SELECT id,payload_sha256,processing_status FROM payment_webhook_events"))
+      return {rowCount:1,rows:[{id:"webhook-2",payload_sha256:createHash("sha256").update(rawBody).digest("hex"),processing_status:"processed"}]};
+    throw new Error("A processed duplicate must not reach refund lookup or persistence.");
+  }};
+  try{
+    const service=new ExceptionalRefundExecutionService(db as never);
+    const result=await service.handleRazorpayRefundWebhook({rawBody,signature,eventId:"razorpay-event-duplicate"});
+    assert.deepEqual(result,{received:true,duplicate:true});
+    assert.equal(calls.length,2);
+  }finally{
+    if(prior===undefined)delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    else process.env.RAZORPAY_WEBHOOK_SECRET=prior;
+  }
 });
