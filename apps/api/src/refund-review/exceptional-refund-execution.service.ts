@@ -88,6 +88,24 @@ export class ExceptionalRefundExecutionService {
     finally { client.release(); }
   }
 
+  /**
+   * Atomically claim the one permitted provider-create attempt.
+   * The conditional UPDATE is the cross-process mutex: only one request can
+   * move a refund from created to pending. Pending is deliberately durable
+   * before network I/O so a timeout or process crash can only be reconciled,
+   * never blindly submitted a second time.
+   */
+  private async claimExecution(refundId:string):Promise<boolean> {
+    const claimed=await this.db.query<{id:string}>(
+      `UPDATE payment_refunds
+       SET status='pending',updated_at=now()
+       WHERE id=$1 AND status='created'
+       RETURNING id`,
+      [refundId],
+    );
+    return claimed.rowCount===1;
+  }
+
   async execute(caseId:string,actorId:string) {
     this.enabled();
     const refund=await this.loadOrCreate(caseId,actorId);
@@ -105,6 +123,16 @@ export class ExceptionalRefundExecutionService {
     const headers:Record<string,string>={...cfg.headers,"Content-Type":"application/json"};
     if(refund.provider==="cashfree") headers["x-idempotency-key"]=refund.idempotency_key;
     else headers["X-Refund-Idempotency"]=refund.idempotency_key;
+
+    // Claim after credentials/configuration validation but before any provider
+    // request. A competing request sees pending and must reconcile, not POST.
+    if(!await this.claimExecution(refund.id)) {
+      const current=await this.db.query<{status:string}>(
+        "SELECT status FROM payment_refunds WHERE id=$1",[refund.id]);
+      return {refundId:refund.id,status:current.rows[0]?.status??"unknown",
+        message:"Another request already claimed this refund. Reconcile the original provider request; no second request was sent."};
+    }
+
     let response:Response, payload:Record<string,unknown>;
     try {
       response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
