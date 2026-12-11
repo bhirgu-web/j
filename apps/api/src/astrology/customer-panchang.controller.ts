@@ -25,7 +25,7 @@ export class CustomerPanchangController {
     if (typeof birthPlaceId !== "string" || !birthPlaceId.trim()) {
       throw new BadRequestException("Select a verified location.");
     }
-    if (typeof localDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(localDate)) {
+    if (typeof localDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
       throw new BadRequestException("localDate must use YYYY-MM-DD format.");
     }
     const date = new Date(`${localDate}T00:00:00.000Z`);
