@@ -320,3 +320,41 @@ test("Cashfree refund webhook rejects a validly signed stale timestamp before da
     else process.env.CASHFREE_WEBHOOK_SECRET=prior;
   }
 });
+
+test("concurrent first-time refund creation re-reads the unique-index winner after rollback",async()=>{
+  const existing={id:"refund-winner",payment_id:"payment-1",payment_attempt_id:"attempt-1",
+    provider:"cashfree" as const,provider_refund_id:"KPFJ-1",amount_paise:"1234",status:"created",
+    idempotency_key:"stable-key",original_provider_order_id:"order-1",
+    original_provider_payment_id:"payment-ref-1",exceptional_case_id:caseId};
+  const clientCalls:string[]=[];
+  const client={query:async(sql:string)=>{
+    clientCalls.push(sql);
+    if(sql==="BEGIN"||sql==="ROLLBACK")return {rowCount:0,rows:[]};
+    if(sql.includes("FROM payment_refunds r WHERE r.exceptional_case_id"))return {rowCount:0,rows:[]};
+    if(sql.includes("FROM exceptional_consultation_refund_cases"))return {rowCount:1,rows:[{
+      id:caseId,status:"approved",payment_id:"payment-1",payment_attempt_id:"attempt-1",
+      original_provider:"cashfree",original_provider_order_id:"order-1",
+      original_provider_payment_id:"payment-ref-1",approved_amount_paise:"1234",
+      captured_amount_snapshot_paise:"5000",review_reason:"Approved test refund"}]};
+    if(sql.includes("INSERT INTO payment_refunds")) {
+      const error=Object.assign(new Error("duplicate exceptional case refund"),{
+        code:"23505",constraint:"payment_refunds_exceptional_case_unique_idx"});
+      throw error;
+    }
+    throw new Error("Unexpected transaction query");
+  },release:()=>{}};
+  let rereadCalls=0;
+  const db={getPool:()=>({connect:async()=>client}),query:async(sql:string,values:string[])=>{
+    rereadCalls++;
+    assert.match(sql,/WHERE r\.exceptional_case_id=\$1/);
+    assert.deepEqual(values,[caseId]);
+    return {rowCount:1,rows:[existing]};
+  }};
+  const service=new ExceptionalRefundExecutionService(db as never);
+  const result=await (service as unknown as {loadOrCreate(id:string,actor:string):Promise<typeof existing>})
+    .loadOrCreate(caseId,"11111111-1111-4111-8111-111111111111");
+  assert.equal(result.id,existing.id);
+  assert.equal(rereadCalls,1);
+  assert.ok(clientCalls.includes("ROLLBACK"));
+  assert.ok(!clientCalls.some(sql=>sql.includes("INSERT INTO audit_logs")));
+});
