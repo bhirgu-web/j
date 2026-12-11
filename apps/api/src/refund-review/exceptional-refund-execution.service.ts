@@ -404,7 +404,7 @@ export class ExceptionalRefundExecutionService {
     const status=event==="refund.processed"?"processed":event==="refund.failed"?"failed":"pending";
     await this.persistProviderResponse(row.id,String(refundEntity.id),status,refundEntity);
     await this.db.query(
-      "UPDATE payment_webhook_events SET processing_status='processed',processed_at=now() WHERE id=$1",
+      "UPDATE payment_webhook_events SET processing_status='processed',processed_at=now(),processing_started_at=NULL,processing_error_code=NULL WHERE id=$1",
       [webhook.id]);
     return {received:true,refundId:row.id,status};
   }
