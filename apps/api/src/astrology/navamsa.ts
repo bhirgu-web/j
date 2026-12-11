@@ -42,6 +42,6 @@ export function calculateNavamsaCoordinate(siderealLongitudeDegrees: number): Na
     rashiSignIndex,
     navamsaPart: navamsaPartIndex + 1,
     navamsaSignIndex: (startSignIndex + navamsaPartIndex) % 12,
-    degreesInNavamsaSign: (scaledPart - navamsaPartIndex) * 30,
+    degreesInNavamsaSign: Math.max(0, (scaledPart - navamsaPartIndex) * 30),
   };
 }
