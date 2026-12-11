@@ -45,6 +45,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add pnpm-lock.yaml
           git commit -m "chore(deps): generate pnpm workspace lockfile"
+          git fetch origin integration/foundation-kundli-panchang-db
+          git rebase origin/integration/foundation-kundli-panchang-db
           git push origin HEAD:integration/foundation-kundli-panchang-db
 
   validate:
@@ -83,7 +85,7 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Typecheck workspaces
         run: pnpm typecheck
