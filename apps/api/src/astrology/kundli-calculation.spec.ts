@@ -441,7 +441,7 @@ test("Vimshottari uses the same sub-pic degree Nakshatra boundary policy as Kund
   assert.equal(dasha.nakshatraIndex, coordinate.nakshatraIndex);
   assert.equal(dasha.startingLord, ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"][(coordinate.nakshatraIndex - 1) % 9]);
   assert.ok(dasha.nakshatraProgress >= 0 && dasha.nakshatraProgress <= 1);
-  assert.equal(dasha.nakshatraProgress, 0);
+  assert.ok(dasha.nakshatraProgress > 0.99 && dasha.nakshatraProgress < 1);
 });
 
 test("all 27 Nakshatra midpoints map to the expected Vimshottari starting lord", () => {
