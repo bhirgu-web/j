@@ -33,7 +33,7 @@ export class CustomerOtpService {
   }
 
   private devOtpEnabled(): boolean {
-    return process.env.APP_ENV === "staging" && process.env.OTP_DEV_MODE === "true";
+    return process.env.APP_ENV === "staging" && process.env.OTP_DEV_MODE === "true" && process.env.RENDER_SERVICE_NAME === "kpfj-staging-api-qxli";
   }
 
   private async sendWithMsg91(phone: string, otp: string): Promise<boolean> {
