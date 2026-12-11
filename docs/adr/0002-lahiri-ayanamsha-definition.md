@@ -49,3 +49,32 @@ The selected code and version must be stored in every calculation run. The Admin
 ## Release gate
 
 This ADR selects a proposed default identifier, not a verified calculation implementation. Until the fixtures are reviewed and pass, no output may be labelled "Lahiri verified" and no customer Kundli calculation may be enabled.
+
+
+## Research clarification — convention must be selected before implementation
+
+The reference epoch and offset alone do not fully specify a reproducible IAE 1985 calculation. The published Swiss Ephemeris documentation describes the post-1985 IAE true ayanamsha values as based on IAU 1976 precession and IAU 1980 nutation, while also recording unresolved questions in IAE publications about the exact precession model and initial value. It notes that IAE's stated “mean ayanamsha” terminology is not consistently aligned with the true values printed in the yearly ephemerides.
+
+The implementation must therefore keep these two distinct goals separate:
+
+1. **IAE-convention reproduction:** reproduce the historical IAE 1985 convention and its documented precession/nutation treatment as closely as the primary IAE references permit. This is the appropriate target when claiming agreement with IAE/Rashtriya Panchang publications.
+2. **Modern frame-consistent sidereal coordinates:** define a modern ecliptic-of-date transformation and a compatible ayanamsha in that same frame. This is a separate, explicitly versioned convention; it must not be silently labelled IAE 1985 Lahiri merely because it uses the same reference epoch or anchor value.
+
+Swiss Ephemeris documentation also explains that traditional sidereal conversion and a fully frame-consistent ecliptic-of-date conversion are not identical procedures. Their differences are small for contemporary dates but grow over long intervals. The chosen method must be recorded as part of the calculation settings and golden fixtures.
+
+### Required research gate
+
+- Obtain and archive the relevant primary IAE 1985/1989 and 2019 pages or official PAC clarification. Record page numbers, publication edition, time scale, precession model, nutation model, and whether the tabulated value is mean or true.
+- Build independent fixtures at the 21 March 1956 reference epoch, J2000, 2019/2020, multiple dates before 1985, and modern dates.
+- Compare the selected implementation against the primary IAE values and a second implementation configured to the same convention. A comparison against a differently configured modern ephemeris is not an apples-to-apples test.
+- Explicitly test true/mean equinox handling, nutation inclusion, epoch/time-scale conversion, 0°/360° normalization, and the historical ICRC versus IAE 1985 definitions.
+- Do not change the current calculation algorithm identifier or existing golden assertions until the convention decision and replacement fixtures are reviewed.
+
+### Current implementation status
+
+The current `lahiri-linearized-mean-j2000-tt-v2` implementation is a research approximation. Its tests show agreement with selected published mean reference values, but that does not make it an implementation of `lahiri_iae_1985_true`. It must remain research-only and must not be relabelled as verified Lahiri or used for customer-facing calculations.
+
+### Research references
+
+- Swiss Ephemeris documentation, Appendix E (IAE comparison) and Appendix G (precession/ecliptic reference-frame discussion): https://www.astro.com/swisseph/swisseph3.htm
+- Swiss Ephemeris documentation, Spica/Citra and Lahiri definitions: https://www.astro.com/swisseph/swisseph.htm
