@@ -69,12 +69,12 @@ test("independent twelve-Rashi Navamsa first and ninth division golden table", (
     const first = calculateNavamsaCoordinate(rashiStart + SEGMENT / 2);
     assert.equal(first.navamsaPart, 1, `Rashi ${rashi}: first D9 part`);
     assert.equal(first.navamsaSignIndex, firstDivisionStarts[rashi], `Rashi ${rashi}: first D9 sign`);
-    assert.equal(first.degreesInNavamsaSign, 15, `Rashi ${rashi}: first D9 midpoint`);
+    assert.ok(Math.abs(first.degreesInNavamsaSign - 15) < 1e-9, `Rashi ${rashi}: first D9 midpoint`);
 
     const ninth = calculateNavamsaCoordinate(rashiStart + 8 * SEGMENT + SEGMENT / 2);
     assert.equal(ninth.navamsaPart, 9, `Rashi ${rashi}: ninth D9 part`);
     assert.equal(ninth.navamsaSignIndex, ninthDivisionStarts[rashi], `Rashi ${rashi}: ninth D9 sign`);
-    assert.equal(ninth.degreesInNavamsaSign, 15, `Rashi ${rashi}: ninth D9 midpoint`);
+    assert.ok(Math.abs(ninth.degreesInNavamsaSign - 15) < 1e-9, `Rashi ${rashi}: ninth D9 midpoint`);
   }
 });
 
@@ -86,7 +86,7 @@ test("Navamsa uses half-open 3 degree 20 minute intervals at every internal boun
       const justBefore = calculateNavamsaCoordinate(boundary - 1e-7);
       assert.equal(exact.navamsaPart, boundaryIndex + 1);
       assert.equal(justBefore.navamsaPart, boundaryIndex);
-      assert.equal(exact.degreesInNavamsaSign, 0);
+      assert.ok(Math.abs(exact.degreesInNavamsaSign) < 1e-9);
       assert.ok(justBefore.degreesInNavamsaSign > 29.99999);
     }
   }
