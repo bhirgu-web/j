@@ -257,3 +257,34 @@ test("external payment recording atomically settles every line and records the r
   assert.ok(queries.some((q) => q.sql.includes("SET status='paid'")));
   assert.ok(queries.some((q) => q.sql === "COMMIT"));
 });
+
+
+test("settlement checker audit uses one read-only snapshot and caps returned rows", async () => {
+  const statements: string[] = [];
+  const database = {
+    async query(sql: string) {
+      statements.push(sql);
+      return {
+        rows: [{
+          duplicateActorCount: "125",
+          items: [
+            { id: batchId, batchNumber: "KPFJ-SET-001", status: "paid", createdAt: new Date("2026-01-01T00:00:00Z") },
+          ],
+          itemsTruncated: true,
+        }],
+        rowCount: 1,
+      };
+    },
+  };
+  const service = new PanditFinanceService(database as unknown as DatabaseService);
+  const result = await service.auditSettlementCheckerSeparation();
+  assert.equal(result.duplicateActorCount, 125);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.itemsTruncated, true);
+  assert.equal(result.items[0].batchNumber, "KPFJ-SET-001");
+  assert.equal(statements.length, 1);
+  assert.ok(/^\s*WITH/i.test(statements[0]));
+  assert.ok(statements[0].includes("approved_by = paid_recorded_by"));
+  assert.ok(statements[0].includes("LIMIT 100"));
+  assert.ok(!/\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\b/i.test(statements[0]));
+});

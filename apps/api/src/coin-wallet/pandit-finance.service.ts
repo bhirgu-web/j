@@ -100,6 +100,47 @@ export class PanditFinanceService {
     };
   }
 
+  async auditSettlementCheckerSeparation() {
+    const result = await this.db.query<{
+      duplicateActorCount: string;
+      items: Array<{
+        id: string;
+        batchNumber: string;
+        status: string;
+        createdAt: Date;
+      }>;
+      itemsTruncated: boolean;
+    }>(
+      `WITH matches AS MATERIALIZED (
+         SELECT id, batch_number AS "batchNumber", status, created_at AS "createdAt"
+           FROM pandit_settlement_batches
+          WHERE approved_by IS NOT NULL
+            AND paid_recorded_by IS NOT NULL
+            AND approved_by = paid_recorded_by
+       ),
+       summary AS (
+         SELECT count(*)::text AS total FROM matches
+       ),
+       limited AS (
+         SELECT id, "batchNumber", status, "createdAt"
+           FROM matches
+          ORDER BY "createdAt" DESC, id
+          LIMIT 100
+       )
+       SELECT summary.total AS "duplicateActorCount",
+              COALESCE((SELECT json_agg(limited) FROM limited), '[]'::json) AS items,
+              summary.total::bigint > 100 AS "itemsTruncated"
+         FROM summary`,
+    );
+    const row = result.rows[0];
+    return {
+      auditedAt: new Date().toISOString(),
+      duplicateActorCount: Number(row?.duplicateActorCount ?? "0"),
+      items: row?.items ?? [],
+      itemsTruncated: row?.itemsTruncated ?? false,
+    };
+  }
+
   async listMyFinance(userId: string) {
     const profile = await this.db.query<{ id: string }>(
       "SELECT id FROM pandit_profiles WHERE user_id = $1", [userId]);

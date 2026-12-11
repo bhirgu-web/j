@@ -50,7 +50,7 @@ export default function FinanceAdminPage(){
   setSelected([]);
  }
  return <main style={{maxWidth:1180,margin:"0 auto",padding:"28px 18px",color:"#29232b"}}>
-  <header style={{display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}><div><div style={{letterSpacing:2,fontSize:12,color:"#8a6a35"}}>KARMA PHAL JYOTISH · ADMIN</div><h1 style={{margin:"6px 0"}}>Pandit Finance</h1></div><a href="/" style={{marginLeft:"auto"}}>← Dashboard</a><button onClick={()=>void load()} disabled={busy}>Refresh</button></header>
+  <header style={{display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}><div><div style={{letterSpacing:2,fontSize:12,color:"#8a6a35"}}>KARMA PHAL JYOTISH · ADMIN</div><h1 style={{margin:"6px 0"}}>Pandit Finance</h1></div><a href="/finance/checker-audit">Settlement checker audit →</a><a href="/" style={{marginLeft:"auto"}}>← Dashboard</a><button onClick={()=>void load()} disabled={busy}>Refresh</button></header>
   <p style={{color:"#756b75"}}>Finance records, maker-checker approval और externally completed payment recording. यह module कोई bank transfer execute नहीं करता।</p>
   {error&&<p role="alert" style={{padding:12,background:"#fff0ef",color:"#9c2929"}}>{error}</p>}{notice&&<p role="status" style={{padding:12,background:"#edf8ef",color:"#236b35"}}>{notice}</p>}
   <section style={{border:"1px solid #e8dfd4",borderRadius:12,padding:16,marginTop:20}}>

@@ -27,6 +27,12 @@ export class AdminPanditFinanceController {
     return this.finance.listAdminSettlements(status);
   }
 
+  @Get("settlements/checker-separation-audit")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "finance:read")
+  auditSettlementCheckerSeparation() {
+    return this.finance.auditSettlementCheckerSeparation();
+  }
+
   @Post("settlements")
   @SetMetadata(ADMIN_PERMISSION_KEY, "finance:prepare")
   createDraft(@Req() req: { adminUser: { id: string } }, @Body() body: { panditProfileId?: unknown; earningEntryIds?: unknown }) {
