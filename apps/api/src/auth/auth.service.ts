@@ -141,6 +141,32 @@ export class AuthService {
     await this.database.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id) VALUES ($1,'auth.password_changed','user',$2)",[userId,userId]);
     return {success:true,message:"Password changed. Please sign in again."};
   }
+  async listProvisionedStaffAccounts() {
+    const result = await this.database.query<{
+      id: string;
+      username: string;
+      display_name: string;
+      status: string;
+      must_change_password: boolean;
+      created_at: Date;
+      roles: string[];
+    }>(
+      `SELECT u.id, u.username, u.display_name, u.status, u.must_change_password, u.created_at,
+              COALESCE(array_agg(r.code ORDER BY r.code) FILTER (WHERE r.code IS NOT NULL), '{}') AS roles
+         FROM users u
+         JOIN user_roles ur ON ur.user_id = u.id
+         JOIN roles r ON r.id = ur.role_id
+        WHERE r.code IN ('admin', 'support', 'finance', 'reviewer', 'super_admin', 'jyotishi', 'pandit')
+        GROUP BY u.id
+        ORDER BY u.created_at DESC, u.username ASC`,
+    );
+    return {
+      auditedAt: new Date().toISOString(),
+      accountCount: result.rows.length,
+      accounts: result.rows,
+    };
+  }
+
   async listAdministrators() {
     const result=await this.database.query(
       `SELECT u.id,u.username,u.display_name,u.status,u.created_at,
