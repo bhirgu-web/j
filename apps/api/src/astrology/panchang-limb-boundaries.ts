@@ -80,7 +80,7 @@ function segmentName(limb: PanchangLimb, instant: Date): { ordinal: number; name
   }
   const ayanamsha = calculateLinearizedLahiriAyanamsha(instant);
   const value = classifySiderealCoordinate(moon - ayanamsha);
-  return { ordinal: value.nakshatraNumber, name: value.nakshatraName };
+  return { ordinal: value.nakshatraIndex, name: value.nakshatra };
 }
 
 /**
@@ -177,7 +177,8 @@ export function calculatePanchangLimbBoundaries(
   const size = segmentSize(limb);
   const coordinate = (value: Date) => coordinateAt(limb, value);
   const anchorCoordinate = coordinate(instant);
-  const segmentIndex = Math.min(59, Math.floor((anchorCoordinate + 1e-12) / size));
+  const segmentCount = Math.round(360 / size);
+  const segmentIndex = Math.min(segmentCount - 1, Math.floor((anchorCoordinate + 1e-12) / size));
   const startDegrees = normalizeDegrees(segmentIndex * size);
   const endDegrees = normalizeDegrees((segmentIndex + 1) * size);
   const startOffset = signedAngularDifference(startDegrees, anchorCoordinate);
