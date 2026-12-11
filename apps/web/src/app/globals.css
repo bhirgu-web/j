@@ -312,3 +312,7 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .astrology-planet-row:last-child { border-bottom:0; }
 .astrology-planet-head { background:rgba(0,0,0,.045); font-weight:700; }
 @media(max-width:420px) { .astrology-result-grid { grid-template-columns:1fr; } }
+
+.astrology-d9-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; min-width:280px; padding:10px 12px; border-bottom:1px solid var(--line); font-size:13px; }
+.astrology-d9-row:last-child { border-bottom:0; }
+.astrology-d9-table { margin-top:12px; }
