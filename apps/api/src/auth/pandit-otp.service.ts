@@ -23,7 +23,11 @@ export class PanditOtpService {
     return `+91${national}`;
   }
   private hash(value:string):string{return createHmac("sha256",this.secret).update(value).digest("hex");}
-  private async send(phone:string,otp:string):Promise<void>{
+  private devOtpEnabled():boolean {
+    return process.env.APP_ENV==="staging" && process.env.OTP_DEV_MODE==="true";
+  }
+  private async send(phone:string,otp:string):Promise<boolean>{
+    if(this.devOtpEnabled())return true;
     const authKey=process.env.MSG91_AUTH_KEY,templateId=process.env.MSG91_OTP_TEMPLATE_ID;
     if(!authKey||!templateId)throw new ServiceUnavailableException("OTP delivery is not configured yet. Please try again later.");
     const url=new URL("https://control.msg91.com/api/v5/otp");
@@ -56,8 +60,8 @@ export class PanditOtpService {
       const inserted=await client.query<{id:string}>(`INSERT INTO pandit_otp_challenges(phone_e164,otp_hash,expires_at,resend_after,request_ip_hash)
         VALUES($1,$2,now()+interval '5 minutes',now()+interval '60 seconds',$3) RETURNING id`,[phone,this.hash(`${phone}:${otp}`),this.hash(ipValue)]);
       challengeId=inserted.rows[0].id;await client.query("COMMIT");
-      await this.send(phone,otp);
-      return {success:true,message:"If this number can receive SMS, an OTP has been sent.",expiresInSeconds:300,resendAfterSeconds:60};
+      const devOtp=await this.send(phone,otp);
+      return {success:true,message:devOtp?"Staging development OTP generated.":"If this number can receive SMS, an OTP has been sent.",expiresInSeconds:300,resendAfterSeconds:60,...(devOtp?{devOtp:otp}:{})};
     }catch(error){
       await client.query("ROLLBACK").catch(()=>undefined);
       if(challengeId)await this.db.query("DELETE FROM pandit_otp_challenges WHERE id=$1 AND consumed_at IS NULL",[challengeId]).catch(()=>undefined);
