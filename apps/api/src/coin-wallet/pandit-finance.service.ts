@@ -108,21 +108,27 @@ export class PanditFinanceService {
         batchNumber: string;
         status: string;
         createdAt: Date;
+        violationTypes: string[];
       }>;
       itemsTruncated: boolean;
     }>(
       `WITH matches AS MATERIALIZED (
-         SELECT id, batch_number AS "batchNumber", status, created_at AS "createdAt"
+         SELECT id, batch_number AS "batchNumber", status, created_at AS "createdAt",
+                array_remove(ARRAY[
+                  CASE WHEN prepared_by = approved_by THEN 'preparer_approver' END,
+                  CASE WHEN prepared_by = paid_recorded_by THEN 'preparer_payment_recorder' END,
+                  CASE WHEN approved_by = paid_recorded_by THEN 'approver_payment_recorder' END
+                ]::text[], NULL) AS "violationTypes"
            FROM pandit_settlement_batches
-          WHERE approved_by IS NOT NULL
-            AND paid_recorded_by IS NOT NULL
-            AND approved_by = paid_recorded_by
+          WHERE prepared_by = approved_by
+             OR prepared_by = paid_recorded_by
+             OR approved_by = paid_recorded_by
        ),
        summary AS (
          SELECT count(*)::text AS total FROM matches
        ),
        limited AS (
-         SELECT id, "batchNumber", status, "createdAt"
+         SELECT id, "batchNumber", status, "createdAt", "violationTypes"
            FROM matches
           ORDER BY "createdAt" DESC, id
           LIMIT 100
