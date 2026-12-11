@@ -283,8 +283,8 @@ test("settlement checker audit uses one read-only snapshot and caps returned row
   assert.equal(result.itemsTruncated, true);
   assert.equal(result.items[0].batchNumber, "KPFJ-SET-001");
   assert.equal(statements.length, 1);
-  assert.ok(/^\\s*WITH/i.test(statements[0]));
+  assert.ok(/^\s*WITH/i.test(statements[0]));
   assert.ok(statements[0].includes("approved_by = paid_recorded_by"));
   assert.ok(statements[0].includes("LIMIT 100"));
-  assert.ok(!/\\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\\b/i.test(statements[0]));
+  assert.ok(!/\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\b/i.test(statements[0]));
 });
