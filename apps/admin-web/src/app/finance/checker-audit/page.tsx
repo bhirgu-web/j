@@ -67,7 +67,7 @@ export default function SettlementCheckerAuditPage() {
           <p><strong>Audit time:</strong> {new Date(report.auditedAt).toLocaleString("en-IN")}</p>
           <p><strong>Duplicate-actor batches:</strong> {report.duplicateActorCount}</p>
           {report.duplicateActorCount === 0 ? (
-            <p role="status">कोई duplicate approver/payment-recorder batch नहीं मिला।</p>
+            <p role="status">कोई duplicate actor batch नहीं मिला।</p>
           ) : (
             <>
               <p role="alert">Legacy records की manual review और remediation आवश्यक है।</p>
