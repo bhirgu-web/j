@@ -22,7 +22,7 @@ export class AdminMfaRecoveryService {
   constructor(private readonly database: DatabaseService) {}
 
   private assertFreshSuperAdmin(user: PublicUser) {
-    if (!user.roles.includes("super_admin")) {
+    if (!Array.isArray(user.roles) || user.roles.length !== 1 || user.roles[0] !== "super_admin") {
       throw new ForbiddenException("Super Admin role required.");
     }
     if (!hasRecentAdminMfa(user.adminMfaVerifiedAt)) {
