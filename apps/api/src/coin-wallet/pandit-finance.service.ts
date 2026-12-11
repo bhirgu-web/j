@@ -307,7 +307,7 @@ export class PanditFinanceService {
     try {
       await client.query("BEGIN");
       const locked = await client.query(
-        "SELECT id, prepared_by, status FROM pandit_settlement_batches WHERE id=$1 FOR UPDATE", [batchId]);
+        "SELECT id, prepared_by, approved_by, status FROM pandit_settlement_batches WHERE id=$1 FOR UPDATE", [batchId]);
       const batch = locked.rows[0];
       if (!batch) throw new NotFoundException("Settlement not found.");
       if (batch.prepared_by === actor.id) throw new ForbiddenException("The settlement preparer cannot record payment for their own batch.");
