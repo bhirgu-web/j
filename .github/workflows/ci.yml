@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "fix/apparent-geocentric-moon-position"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core"]
   pull_request:
     branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core"]
 
