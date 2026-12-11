@@ -385,5 +385,5 @@ test("provisioned staff account audit is read-only and excludes credential and c
   assert.equal(statements[0].trimStart().startsWith("SELECT"), true);
   assert.match(statements[0], /'super_admin'.*'jyotishi'.*'pandit'/);
   assert.doesNotMatch(statements[0], /password_hash|email|phone_e164/i);
-  assert.doesNotMatch(statements[0], /\\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\\b/i);
+  assert.doesNotMatch(statements[0], /\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\b/i);
 });
