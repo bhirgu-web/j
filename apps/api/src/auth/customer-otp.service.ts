@@ -63,6 +63,7 @@ export class CustomerOtpService {
     if (!response.ok || payload.type !== "success") {
       throw new ServiceUnavailableException("OTP could not be delivered. Please try again later.");
     }
+    return false;
   }
 
   async requestOtp(phoneInput: unknown, ip: string): Promise<{ success: true; message: string; expiresInSeconds: number; resendAfterSeconds: number; devOtp?: string }> {
