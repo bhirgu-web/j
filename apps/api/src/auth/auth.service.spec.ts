@@ -387,3 +387,33 @@ test("provisioned staff account audit is read-only and excludes credential and c
   assert.doesNotMatch(statements[0], /password_hash|email|phone_e164/i);
   assert.doesNotMatch(statements[0], /\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\b/i);
 });
+
+
+test("valid password on the wrong portal returns the same generic failure and increments throttling", async () => {
+  process.env.AUTH_TOKEN_SECRET = "ci-only-auth-token-secret-32-characters-minimum";
+  const passwordHash = await hashPassword("valid-account-password-123");
+  const calls: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      const normalized = sql.trim().replace(/\\s+/g, " ");
+      calls.push(normalized);
+      if (normalized.includes("SELECT locked_until FROM auth_login_attempts")) return { rows: [], rowCount: 0 };
+      if (normalized.startsWith("SELECT id FROM users WHERE lower(username)")) return { rows: [{ id: "staff-1" }], rowCount: 1 };
+      if (normalized.includes("FROM users u LEFT JOIN user_roles")) {
+        return { rows: [{ id: "staff-1", username: "staff", display_name: "Staff", password_hash: passwordHash, must_change_password: false, roles: ["admin"] }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => calls.push("RELEASE"),
+  };
+  const auth = new AuthService({ getPool: () => ({ connect: async () => client }) } as never);
+  await assert.rejects(
+    auth.login("staff", "valid-account-password-123", "customer"),
+    (error: unknown) => error instanceof UnauthorizedException && error.message === "Username or password is incorrect.",
+  );
+  assert.equal(calls.some((sql) => sql.startsWith("INSERT INTO auth_login_attempts")), true);
+  assert.equal(calls.some((sql) => sql.includes("outcome) VALUES") && sql.includes("'failure'")), true);
+  assert.equal(calls.some((sql) => sql.startsWith("INSERT INTO auth_sessions")), false);
+  assert.equal(calls.includes("COMMIT"), true);
+  assert.equal(calls.includes("ROLLBACK"), false);
+});
