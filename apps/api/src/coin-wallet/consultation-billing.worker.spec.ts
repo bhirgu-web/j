@@ -49,6 +49,9 @@ test("stops and marks booking complete when wallet cannot fund the next minute",
  assert.ok(statements.some(x=>x.sql.includes("SET status='ended'")&&x.values.includes("balance_exhausted")));
  assert.ok(statements.some(x=>x.values.includes("balance_exhausted")));
  assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status='completed'")));
+ const bookingLockIndex=statements.findIndex(x=>x.sql.includes("SELECT id FROM bookings WHERE id=$1 FOR UPDATE"));
+ const sessionEndIndex=statements.findIndex(x=>x.sql.includes("UPDATE consultation_coin_sessions")&&x.sql.includes("SET status='ended'"));
+ assert.ok(bookingLockIndex>=0&&sessionEndIndex>bookingLockIndex,"stop path must lock booking before ending session");
 });
 test("invalid or fixed-duration snapshot is stopped as technical failure without coin debit",async()=>{
  const {worker,calls,statements}=fixture({snapshot:{currency:"INR",pricingMethod:"fixed_duration",pricePaise:49900,fixedDurationMinutes:30}});
