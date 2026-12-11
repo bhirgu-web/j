@@ -1,0 +1,41 @@
+name: Generate pnpm lockfile
+
+on:
+  push:
+    branches:
+      - chore/generate-pnpm-lockfile
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated lockfile branch
+        uses: actions/checkout@v4
+        with:
+          ref: chore/generate-pnpm-lockfile
+          fetch-depth: 0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.6.5
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - name: Resolve workspace and generate lockfile
+        run: pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+      - name: Commit generated lockfile
+        run: |
+          if git diff --quiet -- pnpm-lock.yaml; then
+            echo "Lockfile is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          git commit -m "chore(deps): generate pnpm workspace lockfile"
+          git push origin HEAD:chore/generate-pnpm-lockfile
