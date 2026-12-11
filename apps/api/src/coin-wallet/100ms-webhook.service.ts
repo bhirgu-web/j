@@ -105,15 +105,22 @@ export class OneHundredMsWebhookService {
       // A peer leaving is not a consultation end: the other participant may still be present
       // or the departing peer may reconnect. Only definitive session/room end events close it.
       if (roomId && (event.type === "session.close.success" || event.type === "room.end.success")) {
-        const ended = await client.query<{ booking_id: string; id: string }>(
-          `UPDATE consultation_coin_sessions
-           SET status='ended',ended_at=COALESCE(ended_at,now()),
-               version=version+1,updated_at=now()
-           WHERE provider='100ms' AND provider_room_id=$1 AND status='active'
-           RETURNING id,booking_id`,
+        // Lock booking first and session second, matching wallet debit and
+        // billing-stop transactions. This prevents close-vs-debit deadlocks.
+        const targets = await client.query<{ booking_id: string; id: string }>(
+          `SELECT s.id,s.booking_id
+           FROM consultation_coin_sessions s
+           JOIN bookings b ON b.id=s.booking_id
+           WHERE s.provider='100ms' AND s.provider_room_id=$1 AND s.status='active'
+           ORDER BY b.id
+           FOR UPDATE OF b,s`,
           [roomId],
         );
-        for (const session of ended.rows) {
+        for (const session of targets.rows) {
+          await client.query(
+            "UPDATE consultation_coin_sessions SET status='ended',ended_at=COALESCE(ended_at,now()),version=version+1,updated_at=now() WHERE id=$1 AND status='active'",
+            [session.id],
+          );
           await client.query(
             "UPDATE bookings SET status='completed',updated_at=now() WHERE id=$1 AND status='in_progress'",
             [session.booking_id],
