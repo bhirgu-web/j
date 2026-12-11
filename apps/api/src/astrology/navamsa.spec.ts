@@ -57,3 +57,37 @@ test("Navamsa rejects non-finite longitudes", () => {
     assert.throws(() => calculateNavamsaCoordinate(value), /finite/);
   }
 });
+
+test("independent twelve-Rashi Navamsa first and ninth division golden table", () => {
+  // Sign indices: Aries=0 through Pisces=11. Expected D9 starts are fixed
+  // from the classical movable/fixed/dual sign-start rule, not derived by
+  // calling the implementation under test.
+  const firstDivisionStarts = [0, 9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3];
+  const ninthDivisionStarts = [8, 5, 2, 11, 8, 5, 2, 11, 8, 5, 2, 11];
+  for (let rashi = 0; rashi < 12; rashi++) {
+    const rashiStart = rashi * 30;
+    const first = calculateNavamsaCoordinate(rashiStart + SEGMENT / 2);
+    assert.equal(first.navamsaPart, 1, `Rashi ${rashi}: first D9 part`);
+    assert.equal(first.navamsaSignIndex, firstDivisionStarts[rashi], `Rashi ${rashi}: first D9 sign`);
+    assert.equal(first.degreesInNavamsaSign, 15, `Rashi ${rashi}: first D9 midpoint`);
+
+    const ninth = calculateNavamsaCoordinate(rashiStart + 8 * SEGMENT + SEGMENT / 2);
+    assert.equal(ninth.navamsaPart, 9, `Rashi ${rashi}: ninth D9 part`);
+    assert.equal(ninth.navamsaSignIndex, ninthDivisionStarts[rashi], `Rashi ${rashi}: ninth D9 sign`);
+    assert.equal(ninth.degreesInNavamsaSign, 15, `Rashi ${rashi}: ninth D9 midpoint`);
+  }
+});
+
+test("Navamsa uses half-open 3 degree 20 minute intervals at every internal boundary", () => {
+  for (let rashi = 0; rashi < 12; rashi++) {
+    for (let boundaryIndex = 1; boundaryIndex < 9; boundaryIndex++) {
+      const boundary = rashi * 30 + boundaryIndex * SEGMENT;
+      const exact = calculateNavamsaCoordinate(boundary);
+      const justBefore = calculateNavamsaCoordinate(boundary - 1e-7);
+      assert.equal(exact.navamsaPart, boundaryIndex + 1);
+      assert.equal(justBefore.navamsaPart, boundaryIndex);
+      assert.equal(exact.degreesInNavamsaSign, 0);
+      assert.ok(justBefore.degreesInNavamsaSign > 29.99999);
+    }
+  }
+});
