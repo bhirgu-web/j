@@ -94,7 +94,7 @@ test("Cashfree refund webhook rejects an invalid signature before database acces
 test("Cashfree refund webhook verifies signature, original payment lineage and INR paise amount",async()=>{
   const prior=process.env.CASHFREE_WEBHOOK_SECRET;
   process.env.CASHFREE_WEBHOOK_SECRET="cashfree-test-secret";
-  const timestamp="1700000000";
+  const timestamp=String(Date.now());
   const rawBody=Buffer.from(JSON.stringify({type:"REFUND_STATUS_WEBHOOK",data:{refund:{
     refund_id:"KPFJREFUND001",order_id:"cf-order-001",cf_payment_id:"cf-payment-001",
     refund_amount:12.34,refund_currency:"INR",refund_status:"SUCCESS"
@@ -277,7 +277,7 @@ test("Cashfree refund webhook replay with the same event ID and payload is ackno
 test("Razorpay refund webhook replay with the same event ID and payload is acknowledged without reprocessing",async()=>{
   const prior=process.env.RAZORPAY_WEBHOOK_SECRET;
   process.env.RAZORPAY_WEBHOOK_SECRET="razorpay-webhook-test-secret";
-  const rawBody=Buffer.from(JSON.stringify({event:"refund.processed"}));
+  const rawBody=Buffer.from(JSON.stringify({event:"refund.processed",payload:{refund:{entity:{id:"rfnd-duplicate-1",payment_id:"pay-duplicate-1",amount:100,currency:"INR",notes:{refund_reference:"77777777-7777-4777-8777-777777777777"}}},payment:{entity:{id:"pay-duplicate-1"}}}}));
   const signature=createHmac("sha256",process.env.RAZORPAY_WEBHOOK_SECRET).update(rawBody).digest("hex");
   const calls:string[]=[];
   const db={query:async(sql:string)=>{
