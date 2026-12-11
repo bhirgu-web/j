@@ -244,6 +244,9 @@ export function calculatePanchangLimbTransitionsBetween(
   end: Date,
   timeZone: string,
 ): PanchangLimbTransitionSequence {
+  if (limb !== "karana" && limb !== "yoga" && limb !== "nakshatra") {
+    throw new TypeError("Unsupported Panchang limb.");
+  }
   if (!(start instanceof Date) || !Number.isFinite(start.getTime()) ||
       !(end instanceof Date) || !Number.isFinite(end.getTime())) {
     throw new TypeError("Valid UTC start and end instants are required.");
@@ -287,7 +290,7 @@ export function calculatePanchangLimbTransitionsBetween(
   if (transitions.length === maxTransitions) {
     throw new RangeError("Panchang limb transition count exceeded the supported safety limit.");
   }
-  const finalInstant = new Date(Math.max(start.getTime(), end.getTime() - 2000));
+  const finalInstant = new Date(Math.max(start.getTime(), end.getTime() - 1));
   const final = segmentName(limb, finalInstant);
   return {
     algorithm: PANCHANG_LIMB_BOUNDARY_ALGORITHM,
