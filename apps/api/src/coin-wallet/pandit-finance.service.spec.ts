@@ -24,7 +24,7 @@ function fixture() {
           return {
             async query(sql: string, values: unknown[] = []) {
               queries.push({ sql, values });
-              if (sql.includes("SELECT id, prepared_by, approved_by, status")) return { rows: [{ id: batchId, prepared_by: "admin-maker", status: "pending_review" }], rowCount: 1 };
+              if (sql.includes("SELECT id, prepared_by, approved_by, status") || sql.includes("SELECT id, prepared_by, status")) return { rows: [{ id: batchId, prepared_by: "admin-maker", status: "pending_review" }], rowCount: 1 };
               return { rows: [], rowCount: 0 };
             },
             release() {},
