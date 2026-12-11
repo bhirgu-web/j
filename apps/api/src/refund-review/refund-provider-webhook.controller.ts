@@ -10,12 +10,13 @@ export class RefundProviderWebhookController {
     @Req() request:{rawBody?:Buffer},
     @Headers("x-webhook-signature") signature:string,
     @Headers("x-webhook-timestamp") timestamp:string,
-    @Headers("x-idempotency-key") eventId:string,
   ) {
     if(!Buffer.isBuffer(request.rawBody))
       throw new BadRequestException("Raw webhook body is unavailable; signature cannot be verified.");
+    // Cashfree documents signature and timestamp headers, not a webhook event ID.
+    // The service therefore deduplicates deliveries by the verified raw payload hash.
     return this.execution.handleCashfreeRefundWebhook({
-      rawBody:request.rawBody,signature:signature??"",timestamp:timestamp??"",eventId:eventId??""
+      rawBody:request.rawBody,signature:signature??"",timestamp:timestamp??"",eventId:""
     });
   }
 
