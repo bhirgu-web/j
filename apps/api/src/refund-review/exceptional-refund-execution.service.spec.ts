@@ -252,7 +252,7 @@ test("Cashfree refund webhook replay with the same event ID and payload is ackno
   const prior=process.env.CASHFREE_WEBHOOK_SECRET;
   process.env.CASHFREE_WEBHOOK_SECRET="cashfree-webhook-test-secret";
   const rawBody=Buffer.from(JSON.stringify({type:"REFUND_STATUS_WEBHOOK",data:{refund:{refund_id:"KPFJ-1",order_id:"order-1",cf_payment_id:"payment-1",refund_amount:1,refund_currency:"INR",refund_status:"SUCCESS"}}}));
-  const timestamp="1760000000000";
+  const timestamp=String(Date.now());
   const signature=createHmac("sha256",process.env.CASHFREE_WEBHOOK_SECRET)
     .update(timestamp+rawBody.toString("utf8")).digest("base64");
   const calls:string[]=[];
@@ -295,5 +295,28 @@ test("Razorpay refund webhook replay with the same event ID and payload is ackno
   }finally{
     if(prior===undefined)delete process.env.RAZORPAY_WEBHOOK_SECRET;
     else process.env.RAZORPAY_WEBHOOK_SECRET=prior;
+  }
+});
+
+
+test("Cashfree refund webhook rejects a validly signed stale timestamp before database access",async()=>{
+  const prior=process.env.CASHFREE_WEBHOOK_SECRET;
+  process.env.CASHFREE_WEBHOOK_SECRET="cashfree-webhook-test-secret";
+  const rawBody=Buffer.from(JSON.stringify({type:"REFUND_STATUS_WEBHOOK"}));
+  const timestamp=String(Date.now()-10*60*1000);
+  const signature=createHmac("sha256",process.env.CASHFREE_WEBHOOK_SECRET)
+    .update(timestamp+rawBody.toString("utf8")).digest("base64");
+  let dbCalls=0;
+  const db={query:async()=>{dbCalls++;return {rowCount:0,rows:[]};}};
+  try{
+    const service=new ExceptionalRefundExecutionService(db as never);
+    await assert.rejects(
+      service.handleCashfreeRefundWebhook({rawBody,signature,timestamp,eventId:"stale-signed-event"}),
+      BadRequestException,
+    );
+    assert.equal(dbCalls,0);
+  }finally{
+    if(prior===undefined)delete process.env.CASHFREE_WEBHOOK_SECRET;
+    else process.env.CASHFREE_WEBHOOK_SECRET=prior;
   }
 });
