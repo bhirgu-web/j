@@ -257,3 +257,30 @@ test("external payment recording atomically settles every line and records the r
   assert.ok(queries.some((q) => q.sql.includes("SET status='paid'")));
   assert.ok(queries.some((q) => q.sql === "COMMIT"));
 });
+
+
+test("settlement checker audit is read-only and returns only minimal duplicate-actor details", async () => {
+  const statements: string[] = [];
+  const database = {
+    async query(sql: string) {
+      statements.push(sql);
+      if (sql.includes("count(*)::text")) return { rows: [{ count: "2" }], rowCount: 1 };
+      if (sql.includes("FROM pandit_settlement_batches") && sql.includes("LIMIT 100")) {
+        return { rows: [
+          { id: batchId, batchNumber: "KPFJ-SET-001", status: "paid", createdAt: new Date("2026-01-01T00:00:00Z") },
+        ], rowCount: 1 };
+      }
+      throw new Error("Unexpected SQL: " + sql);
+    },
+  };
+  const service = new PanditFinanceService(database as unknown as DatabaseService);
+  const result = await service.auditSettlementCheckerSeparation();
+  assert.equal(result.duplicateActorCount, 2);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.itemsTruncated, true);
+  assert.equal(result.items[0].batchNumber, "KPFJ-SET-001");
+  assert.ok(statements.length === 2);
+  assert.ok(statements.every((sql) => /^\\s*SELECT/i.test(sql)));
+  assert.ok(statements.every((sql) => sql.includes("approved_by = paid_recorded_by")));
+  assert.ok(statements.every((sql) => !/\\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\\b/i.test(sql)));
+});
