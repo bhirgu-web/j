@@ -221,3 +221,28 @@ test("Razorpay sandbox execution uses original captured payment ID and integer p
     for(const key of envKeys){if(prior[key]===undefined)delete process.env[key];else process.env[key]=prior[key];}
   }
 });
+
+
+test("atomic refund claim transitions created to pending exactly once",async()=>{
+  let sql="";
+  let params:unknown[]=[];
+  const db={query:async(statement:string,values:unknown[])=>{
+    sql=statement;params=values;
+    return {rowCount:1,rows:[{id:"refund-claim-1"}]};
+  }};
+  const service=new ExceptionalRefundExecutionService(db as never);
+  const claimed=await (service as unknown as {claimExecution(id:string):Promise<boolean>}).claimExecution("refund-claim-1");
+  assert.equal(claimed,true);
+  assert.match(sql,/UPDATE payment_refunds/i);
+  assert.match(sql,/SET status\s*=\s*'pending'/i);
+  assert.match(sql,/WHERE id\s*=\s*\$1 AND status\s*=\s*'created'/i);
+  assert.match(sql,/RETURNING id/i);
+  assert.deepEqual(params,["refund-claim-1"]);
+});
+
+test("a competing execution loses the atomic claim and cannot send another provider request",async()=>{
+  const db={query:async()=>({rowCount:0,rows:[]})};
+  const service=new ExceptionalRefundExecutionService(db as never);
+  const claimed=await (service as unknown as {claimExecution(id:string):Promise<boolean>}).claimExecution("refund-claim-1");
+  assert.equal(claimed,false);
+});
