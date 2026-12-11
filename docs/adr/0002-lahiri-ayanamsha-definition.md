@@ -46,6 +46,8 @@ The selected code and version must be stored in every calculation run. The Admin
 - Swiss Ephemeris PDF, historical ICRC definition and 1985 revision: https://www.astro.com/swisseph-download/doc/swisseph.pdf
 - Swiss Ephemeris documentation, sidereal position conversion and precession formula discussion: https://www.astro.com/swisseph/swisseph.pdf
 - Official India Meteorological Department / Positional Astronomy Centre description of the Indian Astronomical Ephemeris: https://mausam.imd.gov.in/imd_latest/contents/indian_astronomical_ephemeris.php
+- Official Rashtriya Panchang 2026–27 preface and calculation explanation: https://packolkata.imd.gov.in/panchang/en/preface
+- Official IMD astronomical data request form (PAC Kolkata supply): https://dsp.imdpune.gov.in/data_request_form_astro.php
 
 ## Release gate
 
@@ -62,15 +64,25 @@ The implementation must therefore keep these two distinct goals separate:
 
 Swiss Ephemeris documentation also explains that traditional sidereal conversion and a fully frame-consistent ecliptic-of-date conversion are not identical procedures. Their differences are small for contemporary dates but grow over long intervals. The chosen method must be recorded as part of the calculation settings and golden fixtures.
 
-### Official IAE source availability and limits
+### Official Rashtriya Panchang convention evidence (2026–27)
 
-The Government of India's India Meteorological Department identifies the Indian Astronomical Ephemeris as an annual publication of the Positional Astronomy Centre, Kolkata, intended for observational astronomers and users including Panchang makers. The official description says the publication includes time, Sun/Moon/planet data, stars, sunrise/sunset and moonrise/moonset tables, eclipses, astronomical phenomena, and an Indian Calendar section. It states that the standard reference-system epoch is J2000.5 and the ephemeris argument is Terrestrial Time.
+The official IMD/PAC Rashtriya Panchang explanation adds important primary-source detail:
 
-This official catalogue description establishes the authoritative publication and its broad astronomical framework; it does **not**, by itself, resolve the specific IAE 1985 Lahiri initial-value/precession-model ambiguity. The linked IAE 2019 archive is a ZIP and was not independently parsed in this research pass. Do not infer the ayanamsha formula from the catalogue metadata.
+- It says the Panchang uses a **variable/increasing ayanamsha** for Nakshatra and Yoga calculations.
+- It separately says a **fixed 23°15′** ayanamsha is used for solar-month calculations.
+- It describes the adopted fixed origin as a point on the ecliptic associated with the vernal-equinox day of 285 CE, and gives its tropical longitude as 23°15′00″ at 0h on 21 March 1956.
+- It states that Tithi, Nakshatra, Yoga and Karana timings are geocentric ending moments expressed in IST, applicable across locations in India.
+- Its sunrise/sunset convention includes atmospheric refraction and the Sun's upper limb; the stated horizontal refraction is 31′ and solar semi-diameter is 16′.
+- The daily Panchang uses an adopted Central Station at 82°30′ E, 23°11′ N for some items; other items use local meridians. Its four-city tables do not provide a Jaipur-specific sunrise series.
+
+This is valuable official publication evidence and provides a reproducible **Rashtriya Panchang benchmark target**. It must not be silently treated as proof of the proposed `lahiri_iae_1985_true` value: the publication's 23°15′00″ fixed solar-month convention is not the same stated anchor value as 23°15′00.658″, and its variable ayanamsha for Nakshatra/Yoga is a distinct detail. The official explanation does not, by itself, fully specify the historical 1985 true-equinoctial precession/nutation implementation or its TT conversion.
+
+The IMD Data Services Portal lists separate astronomical data products for Ayanamsha, Nirayana planetary longitudes, Tithi, Nakshatra, Yoga, Karana, sunrise/sunset and daily ascendant tables. It says astronomical data is supplied online by PAC Kolkata and that account enrolment is required for procurement. No request has been submitted and no paid data has been obtained.
 
 ### Required research gate
 
 - Obtain and archive the relevant primary IAE 1985/1989 and 2019 pages or official PAC clarification. Record page numbers, publication edition, time scale, precession model, nutation model, and whether the tabulated value is mean or true.
+- Obtain official PAC/Rashtriya Panchang data for selected modern test dates and, if available, date-specific Ayanamsha and Nirayana longitude values. Keep these benchmarks separate from the IAE 1985 true-Lahiri target until their exact convention is resolved.
 - Build independent fixtures at the 21 March 1956 reference epoch, J2000, 2019/2020, multiple dates before 1985, and modern dates.
 - Compare the selected implementation against the primary IAE values and a second implementation configured to the same convention. A comparison against a differently configured modern ephemeris is not an apples-to-apples test.
 - Explicitly test true/mean equinox handling, nutation inclusion, epoch/time-scale conversion, 0°/360° normalization, and the historical ICRC versus IAE 1985 definitions.
