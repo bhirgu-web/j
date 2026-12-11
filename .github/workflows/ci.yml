@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/super-admin-role-change-safeguards"]
   pull_request:
 
 permissions:
