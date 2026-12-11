@@ -141,3 +141,55 @@ test("rejects invalid sunrise-to-sunrise sequence intervals", () => {
     /no longer than 48 hours/,
   );
 });
+
+test("handles the Karana 0/360-degree wrap and re-evaluates exact boundary instants", () => {
+  // Independent Swiss Ephemeris Moshier root for the Amavasya 0-degree
+  // elongation crossing on 2024-10-02. The runtime may differ slightly, so
+  // the assertion checks the wrapped boundary rather than asserting its time.
+  const anchor = new Date("2024-10-02T18:49:17.000Z");
+  const result = calculatePanchangLimbBoundaries("karana", anchor, "UTC");
+  const wrapped = [result.previous, result.next].find((boundary) => boundary.boundaryDegrees === 0);
+  assert.ok(wrapped, "expected one adjacent Karana boundary at the 0/360-degree wrap");
+
+  // The returned root is rounded to the nearest second. Re-running at that
+  // instant must still identify the same transition as one of its neighbours,
+  // regardless of which side the rounded instant falls on.
+  const atBoundary = calculatePanchangLimbBoundaries(
+    "karana",
+    new Date(wrapped.utcInstant),
+    "UTC",
+  );
+  const originalMs = new Date(wrapped.utcInstant).getTime();
+  const adjacentMs = [
+    new Date(atBoundary.previous.utcInstant).getTime(),
+    new Date(atBoundary.next.utcInstant).getTime(),
+  ];
+  assert.ok(
+    adjacentMs.some((value) => Math.abs(value - originalMs) <= 2_000),
+    "re-evaluation should retain the same boundary within two seconds",
+  );
+  assert.equal(atBoundary.previous.boundaryDegrees, 0);
+  assert.ok(atBoundary.durationMinutes > 0 && atBoundary.durationMinutes < 48 * 60);
+});
+
+test("keeps exact-boundary results ordered for Yoga and Nakshatra", () => {
+  const anchor = new Date("2025-01-15T06:30:00.000Z");
+  for (const limb of ["yoga", "nakshatra"] as const) {
+    const first = calculatePanchangLimbBoundaries(limb, anchor, "UTC");
+    for (const boundary of [first.previous, first.next]) {
+      const instant = new Date(boundary.utcInstant);
+      const repeated = calculatePanchangLimbBoundaries(limb, instant, "UTC");
+      const root = instant.getTime();
+      const neighbours = [
+        new Date(repeated.previous.utcInstant).getTime(),
+        new Date(repeated.next.utcInstant).getTime(),
+      ];
+      assert.ok(
+        neighbours.some((value) => Math.abs(value - root) <= 2_000),
+        `${limb} should retain a boundary when queried at its rounded root`,
+      );
+      assert.ok(repeated.previous.utcInstant <= repeated.next.utcInstant);
+    }
+  }
+});
+
