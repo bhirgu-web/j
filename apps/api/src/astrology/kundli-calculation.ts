@@ -4,6 +4,7 @@ import {
   EphemerisBody,
 } from "./astronomy-engine.provider";
 import { calculateApparentMotion } from "./apparent-motion";
+import { calculateNavamsaCoordinate, NAVAMSA_ALGORITHM, type NavamsaCoordinate } from "./navamsa";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
 export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
@@ -60,6 +61,7 @@ type KundliPlanet = SiderealCoordinate & {
   motion: "direct" | "retrograde" | "stationary" | "node";
   dailyMotionDegrees?: number;
   wholeSignHouse: number;
+  navamsa: NavamsaCoordinate;
 };
 
 export interface KundliResearchPreview {
@@ -78,7 +80,8 @@ export interface KundliResearchPreview {
     positionOrigin: "geocentric";
   };
   ayanamshaDegrees: number;
-  ascendant: SiderealCoordinate & { wholeSignHouse: 1 };
+  ascendant: SiderealCoordinate & { wholeSignHouse: 1; navamsa: NavamsaCoordinate };
+  divisionalCharts: { navamsa: { algorithm: typeof NAVAMSA_ALGORITHM; ascendantSignIndex: number; planets: Array<{ body: EphemerisBody | "rahu" | "ketu"; signIndex: number; part: number; degreesInSign: number }> } };
   planets: KundliPlanet[];
   tithi: {
     paksha: "Shukla" | "Krishna";
@@ -256,6 +259,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       motion: motion.status,
       ...(motion.dailyMotionDegrees === undefined ? {} : { dailyMotionDegrees: motion.dailyMotionDegrees }),
       wholeSignHouse: calculateWholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
+      navamsa: calculateNavamsaCoordinate(position.longitudeDegrees),
     };
   });
 
@@ -268,6 +272,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       body,
       motion: "node",
       wholeSignHouse: calculateWholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
+      navamsa: calculateNavamsaCoordinate(position.longitudeDegrees),
     });
   }
 
@@ -297,8 +302,20 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       positionOrigin: "geocentric",
     },
     ayanamshaDegrees,
-    ascendant: { ...ascendant, wholeSignHouse: 1 },
+    ascendant: { ...ascendant, wholeSignHouse: 1, navamsa: calculateNavamsaCoordinate(ascendant.longitudeDegrees) },
     planets,
+    divisionalCharts: {
+      navamsa: {
+        algorithm: NAVAMSA_ALGORITHM,
+        ascendantSignIndex: calculateNavamsaCoordinate(ascendant.longitudeDegrees).navamsaSignIndex,
+        planets: planets.map((planet) => ({
+          body: planet.body,
+          signIndex: planet.navamsa.navamsaSignIndex,
+          part: planet.navamsa.navamsaPart,
+          degreesInSign: planet.navamsa.degreesInNavamsaSign,
+        })),
+      },
+    },
     tithi,
     limitations: [
       "Research preview only; not enabled for customer-facing Kundli reports.",
@@ -306,7 +323,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       "Mean lunar nodes are used; true-node output is not implemented.",
       "Whole-sign houses are explicit; other bhava systems are not implemented.",
       "Nakshatra, pada, Lagna and planetary boundaries require independent golden-fixture review.",
-      "Dasha, aspects, yogas, divisional charts and system-specific interpretations are not implemented.",
+      "Navamsa (D9) sign mapping is included as a research-only Parashari convention; other divisional charts, aspects, yogas and system-specific interpretations are not implemented.",
       "Astronomical provider output requires cross-checking against independent ephemeris references.",
     ],
   };
