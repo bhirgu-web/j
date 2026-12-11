@@ -45,7 +45,7 @@ test("Razorpay refund webhook rejects invalid signatures before database access"
   try{
     const service=new ExceptionalRefundExecutionService(db as never);
     await assert.rejects(()=>service.handleRazorpayRefundWebhook({
-      rawBody:Buffer.from(JSON.stringify({event:"refund.processed"})),
+      rawBody:Buffer.from(JSON.stringify({event:"refund.processed",payload:{refund:{entity:{id:"rfnd-1",payment_id:"pay-1",currency:"INR",amount:100}},payment:{entity:{id:"pay-1"}}}})),
       signature:"00".repeat(32),eventId:"event-test-1"
     }),BadRequestException);
     assert.equal(calls,0);
@@ -251,7 +251,7 @@ test("a competing execution loses the atomic claim and cannot send another provi
 test("Cashfree refund webhook replay with the same event ID and payload is acknowledged without reprocessing",async()=>{
   const prior=process.env.CASHFREE_WEBHOOK_SECRET;
   process.env.CASHFREE_WEBHOOK_SECRET="cashfree-webhook-test-secret";
-  const rawBody=Buffer.from(JSON.stringify({type:"REFUND_STATUS_WEBHOOK",data:{refund:{refund_id:"KPFJ-1"}}}));
+  const rawBody=Buffer.from(JSON.stringify({type:"REFUND_STATUS_WEBHOOK",data:{refund:{refund_id:"KPFJ-1",order_id:"order-1",cf_payment_id:"payment-1",refund_amount:1,refund_currency:"INR",refund_status:"SUCCESS"}}}));
   const timestamp="1760000000000";
   const signature=createHmac("sha256",process.env.CASHFREE_WEBHOOK_SECRET)
     .update(timestamp+rawBody.toString("utf8")).digest("base64");
