@@ -6,6 +6,10 @@ import { REQUIRED_ROLES_KEY } from "./roles.decorator";
 
 type AuthenticatedRequest = Request & { user?: PublicUser };
 
+export function hasExactSuperAdminRole(roles: string[]): boolean {
+  return Array.isArray(roles) && roles.length === 1 && roles[0] === "super_admin";
+}
+
 export function hasRecentAdminMfa(verifiedAt: string | null | undefined, nowMs = Date.now()): boolean {
   if (!verifiedAt) return false;
   const timestamp = new Date(verifiedAt).getTime();
@@ -30,6 +34,10 @@ export class RolesGuard implements CanActivate {
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (!request.user) throw new UnauthorizedException("Authentication required.");
+
+    if (requiredRoles.length === 1 && requiredRoles[0] === "super_admin" && !hasExactSuperAdminRole(request.user.roles)) {
+      throw new ForbiddenException("Super Admin routes require the exact Super Admin role.");
+    }
 
     const allowed = requiredRoles.some((role) => request.user?.roles.includes(role));
     if (!allowed) throw new ForbiddenException("You do not have permission to access this resource.");
