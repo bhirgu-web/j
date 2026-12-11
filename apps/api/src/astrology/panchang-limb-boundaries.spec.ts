@@ -53,6 +53,35 @@ test("returns adjacent Yoga and Nakshatra boundaries with valid segment ordinals
     assert.ok(result.durationMinutes > 0 && result.durationMinutes < 48 * 60);
     assert.match(result.previous.localDateTime, /GMT\+5:30$/);
     assert.match(result.next.localDateTime, /GMT\+5:30$/);
+
+    // Independent Swiss Ephemeris 2.10.03 Moshier roots at this anchor,
+    // using the exact project linearized Lahiri formula for sidereal limbs.
+    // The five-minute envelope allows for cross-engine ephemeris differences.
+    const expected = limb === "yoga"
+      ? {
+          previous: "2025-01-14T21:28:12.598Z",
+          next: "2025-01-15T20:16:23.962Z",
+          previousDegrees: 360 / 27,
+          nextDegrees: 2 * (360 / 27),
+        }
+      : {
+          previous: "2025-01-15T04:58:06.884Z",
+          next: "2025-01-16T05:46:38.715Z",
+          previousDegrees: 8 * (360 / 27),
+          nextDegrees: 9 * (360 / 27),
+        };
+    assertNear(
+      new Date(result.previous.utcInstant).getTime(),
+      new Date(expected.previous).getTime(),
+      5 * MINUTE,
+    );
+    assertNear(
+      new Date(result.next.utcInstant).getTime(),
+      new Date(expected.next).getTime(),
+      5 * MINUTE,
+    );
+    assertNear(result.previous.boundaryDegrees, expected.previousDegrees, 1e-9);
+    assertNear(result.next.boundaryDegrees, expected.nextDegrees, 1e-9);
   }
 });
 
