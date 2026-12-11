@@ -12,6 +12,7 @@ export default function CustomerLoginPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [devOtp, setDevOtp] = useState("");
   useEffect(() => {
     const timer = window.setInterval(() => {
       setResendSeconds(value => Math.max(0, value - 1));
@@ -27,7 +28,7 @@ export default function CustomerLoginPage() {
   }, []);
 
   async function sendOtp(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    event.preventDefault(); setBusy(true); setError(""); setMessage(""); setDevOtp("");
     try {
       const response = await fetch("/api/customer/auth/send-otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phoneNumber: phone }) });
       const data = await response.json();
@@ -35,7 +36,8 @@ export default function CustomerLoginPage() {
       setOtp(""); setStep("otp");
       setResendSeconds(Number(data.resendAfterSeconds) || 60);
       setOtpExpiresSeconds(Number(data.expiresInSeconds) || 300);
-      setMessage("यदि इस नंबर पर SMS सेवा उपलब्ध है, तो OTP भेज दिया गया है।");
+      setDevOtp(typeof data.devOtp === "string" ? data.devOtp : "");
+      setMessage(typeof data.devOtp === "string" ? "Staging development OTP नीचे दिया गया है।" : "यदि इस नंबर पर SMS सेवा उपलब्ध है, तो OTP भेज दिया गया है।");
     } catch (e) { setError(e instanceof Error ? e.message : "कृपया पुनः प्रयास करें।"); }
     finally { setBusy(false); }
   }
@@ -66,7 +68,7 @@ export default function CustomerLoginPage() {
           </form>
         ) : (
           <form onSubmit={verifyOtp} className="customer-auth-form">
-            <div className="customer-phone-summary">+91 {phone} <button type="button" onClick={() => { setStep("phone"); setOtp(""); setError(""); }}>बदलें</button></div>
+            <div className="customer-phone-summary">+91 {phone} <button type="button" onClick={() => { setStep("phone"); setOtp(""); setDevOtp(""); setError(""); }}>बदलें</button></div>
             <label htmlFor="customer-otp">6 अंकों का OTP</label>
             <input id="customer-otp" className="customer-otp-input" autoComplete="one-time-code" inputMode="numeric" maxLength={6} placeholder="••••••" value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0,6))} required />
             <button disabled={busy || otp.length !== 6}>{busy ? "सत्यापन हो रहा है…" : "लॉगिन करें"}</button>
@@ -75,6 +77,7 @@ export default function CustomerLoginPage() {
           </form>
         )}
         {message && <p className="customer-auth-success" role="status">{message}</p>}
+        {devOtp && <p className="customer-auth-success" role="status">Staging Dev OTP: <strong>{devOtp}</strong></p>}
         {error && <p className="customer-auth-error" role="alert">{error}</p>}
         <p className="customer-auth-footnote">लॉगिन जारी रखकर आप हमारी सेवा शर्तों और गोपनीयता नीति से सहमत होते हैं। OTP किसी के साथ साझा न करें।</p>
         <a href="/" className="customer-back-link">← मुख्य वेबसाइट पर वापस जाएँ</a>
