@@ -30,6 +30,9 @@ export class ConsultationBillingWorker implements OnModuleInit,OnModuleDestroy {
     const client=await this.db.getPool().connect();
     try{
       await client.query("BEGIN");
+      // Match the billing debit lock order (booking -> session) to avoid
+      // deadlocks with a concurrent provider-close webhook.
+      await client.query("SELECT id FROM bookings WHERE id=$1 FOR UPDATE",[session.booking_id]);
       const ended=await client.query<{id:string;booking_id:string;customer_id:string}>(
         `UPDATE consultation_coin_sessions
          SET status='ended',ended_at=COALESCE(ended_at,now()),stop_reason=$2,
