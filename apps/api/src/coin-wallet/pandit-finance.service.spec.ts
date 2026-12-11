@@ -236,8 +236,8 @@ test("settlement approval rechecks every earning line before commit", async () =
 
 test("external payment recording atomically settles every line and records the reference", async () => {
   const { service, queries } = transactionService((sql) => {
-    if (sql.includes("SELECT id, prepared_by, status")) return {
-      rows: [{ id: batchId, prepared_by: "maker", status: "approved" }],
+    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
+      rows: [{ id: batchId, prepared_by: "maker", approved_by: "reviewer", status: "approved" }],
     };
     if (sql.includes("SELECT earning_entry_id, amount_paise")) return {
       rows: [
@@ -256,4 +256,21 @@ test("external payment recording atomically settles every line and records the r
   assert.ok(queries.some((q) => q.sql.includes("SET status='settled'")));
   assert.ok(queries.some((q) => q.sql.includes("SET status='paid'")));
   assert.ok(queries.some((q) => q.sql === "COMMIT"));
+});
+
+
+test("settlement approver cannot also record the external payment", async () => {
+  const { service, queries } = transactionService((sql) => {
+    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
+      rows: [{ id: batchId, prepared_by: "maker", approved_by: "reviewer", status: "approved" }],
+    };
+    return {};
+  });
+  await assert.rejects(
+    () => service.recordPayment({ id: "reviewer" }, batchId, { paymentReference: "BANK-REF-2026-02" }),
+    /approver cannot record payment/,
+  );
+  assert.ok(queries.some((q) => q.sql === "ROLLBACK"));
+  assert.ok(!queries.some((q) => q.sql.includes("UPDATE pandit_earning_entries")));
+  assert.ok(!queries.some((q) => q.sql.includes("SET status='paid'")));
 });
