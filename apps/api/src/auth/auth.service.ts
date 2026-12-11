@@ -69,7 +69,7 @@ export class AuthService {
         [loginKey,audience]);
       throw new UnauthorizedException("Username or password is incorrect.");
     }
-    const authorized=audience==="pandit"||audience==="jyotishi"
+    const authorized=audience==="super_admin"||audience==="pandit"||audience==="jyotishi"
       ? user.roles.length===1&&user.roles[0]===audience
       : user.roles.some(role=>PORTAL_ROLES[audience].includes(role));
     if(!authorized)throw new ForbiddenException("This account is not authorized for this portal.");
