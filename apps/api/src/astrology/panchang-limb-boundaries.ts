@@ -208,3 +208,96 @@ export function calculatePanchangLimbBoundaries(
     durationMinutes,
   };
 }
+
+
+export interface PanchangLimbTransition {
+  utcInstant: string;
+  localDateTime: string;
+  boundaryDegrees: number;
+  fromOrdinal: number;
+  fromName: string;
+  toOrdinal: number;
+  toName: string;
+}
+
+export interface PanchangLimbTransitionSequence {
+  algorithm: typeof PANCHANG_LIMB_BOUNDARY_ALGORITHM;
+  limb: PanchangLimb;
+  startUtc: string;
+  endUtc: string;
+  initialOrdinal: number;
+  initialName: string;
+  transitions: PanchangLimbTransition[];
+  finalOrdinal: number;
+  finalName: string;
+}
+
+/**
+ * Enumerates every limb change in the half-open UTC interval [start, end).
+ * Use local sunrise and the following local sunrise as the interval for a
+ * local Hindu day. An event exactly at sunrise is reflected in the initial
+ * classification, not duplicated as an in-day transition.
+ */
+export function calculatePanchangLimbTransitionsBetween(
+  limb: PanchangLimb,
+  start: Date,
+  end: Date,
+  timeZone: string,
+): PanchangLimbTransitionSequence {
+  if (!(start instanceof Date) || !Number.isFinite(start.getTime()) ||
+      !(end instanceof Date) || !Number.isFinite(end.getTime())) {
+    throw new TypeError("Valid UTC start and end instants are required.");
+  }
+  const intervalMs = end.getTime() - start.getTime();
+  if (!(intervalMs > 0 && intervalMs <= 48 * 60 * 60 * 1000)) {
+    throw new RangeError("Panchang limb sequence interval must be greater than zero and no longer than 48 hours.");
+  }
+  if (typeof timeZone !== "string" || !timeZone.trim()) {
+    throw new TypeError("An IANA timezone is required for Panchang limb transition display.");
+  }
+  new Intl.DateTimeFormat("en", { timeZone }).format(start);
+
+  const initial = segmentName(limb, start);
+  const transitions: PanchangLimbTransition[] = [];
+  let cursor = new Date(start);
+  const maxTransitions = 20;
+
+  while (transitions.length < maxTransitions) {
+    const adjacent = calculatePanchangLimbBoundaries(limb, cursor, timeZone);
+    const boundaryMs = new Date(adjacent.next.utcInstant).getTime();
+    if (boundaryMs >= end.getTime()) break;
+    if (!(boundaryMs > cursor.getTime())) {
+      throw new Error("Panchang limb boundary iteration did not advance.");
+    }
+
+    const before = segmentName(limb, new Date(boundaryMs - 2000));
+    const after = segmentName(limb, new Date(boundaryMs + 2000));
+    transitions.push({
+      utcInstant: adjacent.next.utcInstant,
+      localDateTime: adjacent.next.localDateTime,
+      boundaryDegrees: adjacent.next.boundaryDegrees,
+      fromOrdinal: before.ordinal,
+      fromName: before.name,
+      toOrdinal: after.ordinal,
+      toName: after.name,
+    });
+    cursor = new Date(boundaryMs + 2000);
+  }
+
+  if (transitions.length === maxTransitions) {
+    throw new RangeError("Panchang limb transition count exceeded the supported safety limit.");
+  }
+  const finalInstant = new Date(Math.max(start.getTime(), end.getTime() - 2000));
+  const final = segmentName(limb, finalInstant);
+  return {
+    algorithm: PANCHANG_LIMB_BOUNDARY_ALGORITHM,
+    limb,
+    startUtc: start.toISOString(),
+    endUtc: end.toISOString(),
+    initialOrdinal: initial.ordinal,
+    initialName: initial.name,
+    transitions,
+    finalOrdinal: final.ordinal,
+    finalName: final.name,
+  };
+}
