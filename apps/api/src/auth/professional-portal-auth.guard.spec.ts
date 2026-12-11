@@ -26,7 +26,8 @@ test("Customer and malformed portal-role combinations are rejected",async()=>{
   for(const user of [
     {id:"c1",session_audience:"customer",roles:["customer"],must_change_password:false},
     {id:"p2",session_audience:"pandit",roles:["pandit","admin"],must_change_password:false},
-    {id:"s2",session_audience:"super_admin",roles:["super_admin","admin"],must_change_password:false}
+    {id:"s2",session_audience:"super_admin",roles:["super_admin","admin"],must_change_password:false},
+    {id:"a2",session_audience:"admin",roles:["support","super_admin"],must_change_password:false}
   ]) await assert.rejects(makeGuard(user).run(),ForbiddenException);
 });
 test("temporary-password sessions cannot access professional operational routes",async()=>{
