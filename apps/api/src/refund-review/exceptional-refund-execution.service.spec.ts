@@ -276,6 +276,42 @@ test("Cashfree refund webhook replay with the same event ID and payload is ackno
   }
 });
 
+test("Razorpay webhook completion clears the processing lease and error marker",async()=>{
+  const prior=process.env.RAZORPAY_WEBHOOK_SECRET;
+  process.env.RAZORPAY_WEBHOOK_SECRET="razorpay-webhook-test-secret";
+  const rawBody=Buffer.from(JSON.stringify({event:"refund.processed",payload:{refund:{entity:{
+    id:"rfnd-complete-1",payment_id:"pay-complete-1",amount:1234,currency:"INR",
+    notes:{refund_reference:"77777777-7777-4777-8777-777777777777"}}},payment:{entity:{id:"pay-complete-1"}}}}));
+  const signature=createHmac("sha256",process.env.RAZORPAY_WEBHOOK_SECRET).update(rawBody).digest("hex");
+  const refund={id:"77777777-7777-4777-8777-777777777777",payment_id:"payment-internal-1",
+    payment_attempt_id:"attempt-1",provider:"razorpay" as const,provider_refund_id:null,
+    amount_paise:"1234",status:"pending",idempotency_key:"stable-key",
+    original_provider_order_id:"order-1",original_provider_payment_id:"pay-complete-1",
+    exceptional_case_id:caseId};
+  const calls:string[]=[];
+  const db={query:async(sql:string)=>{
+    calls.push(sql);
+    if(sql.includes("INSERT INTO payment_webhook_events"))return {rowCount:1,rows:[{id:"webhook-new"}]};
+    if(sql.includes("UPDATE payment_webhook_events SET processing_status='processing'"))return {rowCount:1,rows:[{id:"webhook-new"}]};
+    if(sql.includes("FROM payment_refunds r"))return {rowCount:1,rows:[refund]};
+    if(sql.includes("UPDATE payment_refunds SET provider_refund_id"))return {rowCount:1,rows:[]};
+    if(sql.includes("UPDATE payment_webhook_events SET processing_status='processed'"))return {rowCount:1,rows:[]};
+    throw new Error("Unexpected query: "+sql);
+  }};
+  try{
+    const service=new ExceptionalRefundExecutionService(db as never);
+    const result=await service.handleRazorpayRefundWebhook({rawBody,signature,eventId:"razorpay-event-complete"});
+    assert.equal(result.status,"processed");
+    const completion=calls.find(sql=>sql.includes("UPDATE payment_webhook_events SET processing_status='processed'"));
+    assert.ok(completion);
+    assert.match(completion!,/processing_started_at=NULL/);
+    assert.match(completion!,/processing_error_code=NULL/);
+  }finally{
+    if(prior===undefined)delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    else process.env.RAZORPAY_WEBHOOK_SECRET=prior;
+  }
+});
+
 test("Razorpay refund webhook replay with the same event ID and payload is acknowledged without reprocessing",async()=>{
   const prior=process.env.RAZORPAY_WEBHOOK_SECRET;
   process.env.RAZORPAY_WEBHOOK_SECRET="razorpay-webhook-test-secret";
