@@ -11,6 +11,7 @@ import type { Request } from "express";
 import { AuthGuard } from "../auth/auth.guard";
 import type { PublicUser } from "../auth/auth.service";
 import { PanditApplicationService } from "./pandit-application.service";
+import { isTrustedAuthOrigin } from "../auth/auth-origin";
 
 type AuthenticatedRequest = Request & { user?: PublicUser };
 
@@ -18,6 +19,13 @@ type AuthenticatedRequest = Request & { user?: PublicUser };
 @UseGuards(AuthGuard)
 export class PanditApplicationController {
   constructor(private readonly applications: PanditApplicationService) {}
+
+  private assertTrustedOrigin(request: Request) {
+    const configured = (process.env.WEB_ORIGIN ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+    if (!isTrustedAuthOrigin(request.headers.origin, configured, process.env.NODE_ENV)) {
+      throw new BadRequestException("Request origin is not allowed.");
+    }
+  }
 
   @Get("me")
   async getMine(@Req() request: AuthenticatedRequest) {
@@ -30,6 +38,7 @@ export class PanditApplicationController {
     @Body() body: Record<string, unknown>,
     @Req() request: AuthenticatedRequest,
   ) {
+    this.assertTrustedOrigin(request);
     const publicName = typeof body.publicName === "string" ? body.publicName.trim() : "";
     if (publicName.length < 2 || publicName.length > 120) {
       throw new BadRequestException("Public name must be between 2 and 120 characters.");
