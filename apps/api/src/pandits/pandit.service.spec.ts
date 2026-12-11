@@ -1,0 +1,389 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { BadRequestException } from "@nestjs/common";
+import { PanditService } from "./pandit.service";
+
+function makeService() {
+  const db = { getPool: () => { throw new Error("Database must not be reached for invalid input"); } };
+  return new PanditService(db as never);
+}
+
+test("rejects overlapping availability slots on the same weekday", async () => {
+  const service = makeService();
+  await assert.rejects(
+    service.replaceMyAvailability("pandit-user", [
+      { weekday: 1, startTime: "09:00", endTime: "12:00" },
+      { weekday: 1, startTime: "11:30", endTime: "13:00" },
+    ]),
+    BadRequestException,
+  );
+});
+
+test("rejects invalid weekdays and malformed time ranges", async () => {
+  const service = makeService();
+  await assert.rejects(
+    service.replaceMyAvailability("pandit-user", [{ weekday: 7, startTime: "09:00", endTime: "10:00" }]),
+    BadRequestException,
+  );
+  await assert.rejects(
+    service.replaceMyAvailability("pandit-user", [{ weekday: 2, startTime: "9:00", endTime: "10:00" }]),
+    BadRequestException,
+  );
+  await assert.rejects(
+    service.replaceMyAvailability("pandit-user", [{ weekday: 2, startTime: "12:00", endTime: "10:00" }]),
+    BadRequestException,
+  );
+});
+
+test("allows adjacent time slots through input validation", async () => {
+  const service = makeService();
+  await assert.rejects(
+    service.replaceMyAvailability("pandit-user", [
+      { weekday: 3, startTime: "09:00", endTime: "10:00" },
+      { weekday: 3, startTime: "10:00", endTime: "11:00" },
+    ]),
+    (error: unknown) => error instanceof Error && error.message.includes("Database must not be reached"),
+  );
+});
+
+test("rejects more than 42 weekly availability slots", async () => {
+  const service = makeService();
+  const slots = Array.from({ length: 43 }, () => ({ weekday: 0, startTime: "09:00", endTime: "10:00" }));
+  await assert.rejects(service.replaceMyAvailability("pandit-user", slots), BadRequestException);
+});
+
+
+function makeTransactionalService(profileId: string | null, document?: { id: string; document_type: string; review_status: string; scan_status: string; upload_status: string }, approvedDocumentTypes: string[] = [], currentStatus = "under_review") {
+  const statements: Array<{ sql: string; params?: unknown[] }> = [];
+  const client = {
+    query: async (sql: string, params?: unknown[]) => {
+      statements.push({ sql, params });
+      if (sql.includes("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE")) {
+        return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: currentStatus }] : [] };
+      }
+      if (sql.includes("SELECT id,verification_status,user_id FROM pandit_profiles")) {
+        return { rowCount: profileId ? 1 : 0, rows: profileId ? [{ id: profileId, verification_status: currentStatus, user_id: "pandit-user" }] : [] };
+      }
+      if (sql.includes("SELECT document_type FROM pandit_verification_documents")) {
+        return { rowCount: approvedDocumentTypes.length, rows: approvedDocumentTypes.map((document_type) => ({ document_type })) };
+      }
+      if (sql.includes("SELECT id,document_type,review_status,scan_status,upload_status")) {
+        return { rowCount: document ? 1 : 0, rows: document ? [document] : [] };
+      }
+      return { rowCount: 1, rows: [] };
+    },
+    release: () => undefined,
+  };
+  const db = { getPool: () => ({ connect: async () => client }) };
+  return { service: new PanditService(db as never), statements };
+}
+
+test("availability replacement is scoped to the authenticated Pandit profile and records an audit event", async () => {
+  const { service, statements } = makeTransactionalService("profile-123", undefined, [], "active");
+  const result = await service.replaceMyAvailability("user-456", [
+    { weekday: 1, startTime: "09:00", endTime: "10:00" },
+  ]);
+  assert.deepEqual(result, { success: true, slotCount: 1, timezone: "Asia/Kolkata" });
+  const ownerLock = statements.find((entry) => entry.sql.includes("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE"));
+  assert.deepEqual(ownerLock?.params, ["user-456"]);
+  assert.ok(statements.some((entry) => entry.sql.includes("DELETE FROM pandit_availability_rules WHERE pandit_profile_id=$1") && entry.params?.[0] === "profile-123"));
+  assert.ok(statements.some((entry) => entry.sql.includes("INSERT INTO pandit_availability_rules") && entry.params?.[0] === "profile-123"));
+  assert.ok(statements.some((entry) => entry.sql.includes("pandit.availability_updated")));
+  assert.ok(statements.some((entry) => entry.sql === "COMMIT"));
+});
+
+test("availability cannot be changed by a user without their own Pandit profile", async () => {
+  const { service, statements } = makeTransactionalService(null);
+  await assert.rejects(
+    service.replaceMyAvailability("unrelated-user", [{ weekday: 1, startTime: "09:00", endTime: "10:00" }]),
+    (error: unknown) => error instanceof Error && error.message.includes("Submit your Pandit application"),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("INSERT INTO pandit_availability_rules")));
+});
+
+test("resubmitting a rejected application invalidates previously approved documents", async () => {
+  const statements: Array<{sql:string;params?:unknown[]}> = [];
+  const client = {
+    query: async (sql:string,params?:unknown[]) => {
+      statements.push({sql,params});
+      if(sql.includes("SELECT phone_e164,phone_verified_at FROM users")) return {rowCount:1,rows:[{phone_e164:"+919876543210",phone_verified_at:new Date()}]};
+      if(sql.includes("SELECT id,verification_status FROM pandit_profiles")) return {rowCount:1,rows:[{id:"profile-rejected",verification_status:"rejected"}]};
+      return {rowCount:1,rows:[]};
+    },
+    release:()=>undefined,
+  };
+  const db = {getPool:()=>({connect:async()=>client})};
+  const service = new PanditService(db as never);
+  await service.submitApplication("pandit-user",{
+    publicName:"Pandit Ji",legalName:"Legal Name",phoneE164:"+919876543210",experienceYears:5,
+    qualifications:["Acharya"],languages:["hi"],address:{},serviceAreas:[],
+  });
+  const invalidation=statements.find(x=>x.sql.includes("UPDATE pandit_verification_documents"));
+  assert.deepEqual(invalidation?.params,["pandit-user","profile-rejected"]);
+  assert.ok(invalidation?.sql.includes("review_status<>'rejected'"));
+  assert.ok(statements.some(x=>x.sql.includes("pandit.documents_invalidated_on_resubmission")));
+  assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+
+test("document review rejects a document until malware scanning marks it clean", async () => {
+  const { service, statements } = makeTransactionalService(null, {
+    id: "document-1",
+    document_type: "identity",
+    review_status: "pending",
+    scan_status: "infected",
+    upload_status: "finalized",
+  });
+  await assert.rejects(
+    service.reviewDocument("admin-1", "profile-1", "document-1", { status: "approved" }),
+    (error: unknown) => error instanceof Error && error.message.includes("malware scan"),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_verification_documents")));
+});
+
+test("infected pending document can be rejected with a reason but never approved", async () => {
+  const { service, statements } = makeTransactionalService(null, {
+    id: "document-infected", document_type: "identity", review_status: "pending", scan_status: "infected",
+    upload_status: "finalized",
+  });
+  await assert.rejects(
+    service.reviewDocument("admin-1", "profile-1", "document-infected", { status: "approved" }),
+    (error: unknown) => error instanceof Error && error.message.includes("cannot be approved"),
+  );
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_verification_documents")));
+  const accepted = await service.reviewDocument("admin-1", "profile-1", "document-infected", { status: "rejected", reason: "Malware detected" });
+  assert.deepEqual(accepted, { success: true, documentId: "document-infected", reviewStatus: "rejected" });
+  assert.ok(statements.some((entry) => entry.sql.includes("INSERT INTO audit_logs") && entry.params?.[1] === "pandit.document_rejected"));
+});
+
+test("document review requires a reason when rejecting", async () => {
+  const service = makeService();
+  await assert.rejects(
+    service.reviewDocument("admin-1", "profile-1", "document-1", { status: "rejected", reason: " " }),
+    BadRequestException,
+  );
+});
+
+
+test("clean pending document can be approved and audit logged", async () => {
+  const { service, statements } = makeTransactionalService(null, {
+    id: "document-clean", document_type: "identity", review_status: "pending", scan_status: "clean",
+    upload_status: "finalized",
+  });
+  const result = await service.reviewDocument("admin-1", "profile-1", "document-clean", { status: "approved" });
+  assert.deepEqual(result, { success: true, documentId: "document-clean", reviewStatus: "approved" });
+  const update = statements.find((entry) => entry.sql.includes("UPDATE pandit_verification_documents"));
+  assert.deepEqual(update?.params, ["approved", "admin-1", null, "document-clean"]);
+  assert.ok(statements.some((entry) => entry.sql.includes("INSERT INTO audit_logs") && entry.params?.[1] === "pandit.document_approved"));
+  assert.ok(statements.some((entry) => entry.sql === "COMMIT"));
+});
+
+test("Phase 1 verification requires an approved qualification document, not identity documents", async () => {
+  const { service, statements } = makeTransactionalService("profile-1");
+  await assert.rejects(
+    service.transition("admin-1", "profile-1", { status: "verified" }),
+    (error: unknown) => error instanceof Error && error.message.includes("At least one approved qualification document"),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
+});
+
+test("Admin cannot activate a verified Pandit without a clean approved qualification document", async () => {
+  const { service, statements } = makeTransactionalService("profile-verified", undefined, [], "verified");
+  await assert.rejects(
+    service.transition("admin-1", "profile-verified", { status: "active" }),
+    (error: unknown) => error instanceof Error && error.message.includes("At least one approved qualification document"),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
+});
+
+test("Phase 1 allows verification with a clean approved qualification document alone", async () => {
+  const { service, statements } = makeTransactionalService("profile-1", undefined, ["qualification"]);
+  const result = await service.transition("admin-1", "profile-1", { status: "verified" });
+  assert.deepEqual(result, { success: true, profileId: "profile-1", verificationStatus: "verified" });
+  assert.ok(statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
+  assert.ok(statements.some((entry) => entry.sql === "COMMIT"));
+});
+
+
+test("Pandit status transition rejects an invalid jump and rolls back", async () => {
+  const { service, statements } = makeTransactionalService("profile-1");
+  await assert.rejects(
+    service.transition("admin-1", "profile-1", { status: "active" }),
+    (error: unknown) => error instanceof Error && error.message.includes("Transition from under_review to active is not allowed"),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
+});
+
+test("Pandit rejection transition requires a reason and does not change status", async () => {
+  const { service, statements } = makeTransactionalService("profile-1");
+  await assert.rejects(
+    service.transition("admin-1", "profile-1", { status: "rejected", reason: " " }),
+    (error: unknown) => error instanceof Error && error.message.includes("A rejection reason is required"),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_profiles")));
+});
+
+test("document review cannot access a document belonging to another or unknown profile", async () => {
+  const { service, statements } = makeTransactionalService(null);
+  await assert.rejects(
+    service.reviewDocument("admin-1", "profile-other", "document-unknown", { status: "approved" }),
+    (error: unknown) => error instanceof Error && error.message.includes("Verification document not found"),
+  );
+  const lookup = statements.find((entry) => entry.sql.includes("SELECT id,document_type,review_status,scan_status"));
+  assert.deepEqual(lookup?.params, ["document-unknown", "profile-other"]);
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.ok(!statements.some((entry) => entry.sql.includes("UPDATE pandit_verification_documents")));
+});
+test("application detail includes status and document review history scoped to the profile", async () => {
+  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const db = {
+    query: async (sql: string, params?: unknown[]) => {
+      calls.push({ sql, params });
+      if (sql.includes("SELECT p.*,u.display_name")) return { rowCount: 1, rows: [{ id: "profile-history", public_name: "Pandit Ji" }] };
+      if (sql.includes("FROM pandit_verification_events")) return { rowCount: 1, rows: [{ id: "event-1", event_type: "status", from_status: "applied", to_status: "under_review", reason: null }] };
+      throw new Error("Unexpected query");
+    },
+  };
+  const service = new PanditService(db as never);
+  const result = await service.getApplication("profile-history");
+  assert.equal((result as Record<string, unknown>).id, "profile-history");
+  assert.equal(result.history.length, 1);
+  assert.equal(result.history[0].event_type, "status");
+  const historyQuery = calls.find((entry) => entry.sql.includes("FROM pandit_verification_events"));
+  assert.deepEqual(historyQuery?.params, ["profile-history"]);
+  assert.ok(historyQuery?.sql.includes("pandit_verification_document"));
+  assert.ok(historyQuery?.sql.includes("LIMIT 100"));
+});
+
+test("external email requests reject sensitive identity and financial document categories before database access", async () => {
+  const service = new PanditService({ query: async () => { throw new Error("Database must not be reached"); } } as never);
+  await assert.rejects(
+    service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: "Aadhaar card copy" }),
+    (error: unknown) => error instanceof Error && error.message.includes("must not be requested through ordinary email"),
+  );
+  await assert.rejects(
+    service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: "Bank account details" }),
+    (error: unknown) => error instanceof Error && error.message.includes("must not be requested through ordinary email"),
+  );
+  await assert.rejects(
+    service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: "PAN card copy" }),
+    (error: unknown) => error instanceof Error && error.message.includes("must not be requested through ordinary email"),
+  );
+  await assert.rejects(
+    service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: "Driving licence copy" }),
+    (error: unknown) => error instanceof Error && error.message.includes("must not be requested through ordinary email"),
+  );
+});
+
+test("external email request requires a useful non-sensitive label", async () => {
+  const service = new PanditService({ query: async () => { throw new Error("Database must not be reached"); } } as never);
+  await assert.rejects(
+    service.createExternalDocumentRequest("admin-1", "profile-1", { documentLabel: " " }),
+    BadRequestException,
+  );
+});
+
+
+test("application cannot replace the OTP-verified mobile number", async () => {
+  const statements: Array<{sql:string;params?:unknown[]}> = [];
+  const client = {
+    query: async (sql:string,params?:unknown[]) => {
+      statements.push({sql,params});
+      if(sql.includes("SELECT phone_e164,phone_verified_at FROM users")) return {rowCount:1,rows:[{phone_e164:"+919876543210",phone_verified_at:new Date()}]};
+      return {rowCount:0,rows:[]};
+    },
+    release:()=>undefined,
+  };
+  const service = new PanditService({getPool:()=>({connect:async()=>client})} as never);
+  await assert.rejects(
+    service.submitApplication("pandit-user",{
+      publicName:"Pandit Ji",legalName:"Legal Name",phoneE164:"+918765432109",experienceYears:2,
+      qualifications:["Acharya"],languages:["hi"],address:{},serviceAreas:[],
+    }),
+    (error:unknown)=>error instanceof Error&&error.message.includes("must match the verified Pandit account number"),
+  );
+  assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
+  assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO pandit_profiles")));
+});
+
+
+test("Pandit with an applied or under-review profile cannot publish availability before activation", async () => {
+  const statements: Array<{sql:string;params?:unknown[]}> = [];
+  const client = {
+    query: async (sql:string,params?:unknown[]) => {
+      statements.push({sql,params});
+      if(sql.includes("SELECT id,verification_status FROM pandit_profiles WHERE user_id=$1 FOR UPDATE")) {
+        return {rowCount:1,rows:[{id:"profile-pending",verification_status:"applied"}]};
+      }
+      return {rowCount:1,rows:[]};
+    },
+    release:()=>undefined,
+  };
+  const service = new PanditService({getPool:()=>({connect:async()=>client})} as never);
+  await assert.rejects(
+    service.replaceMyAvailability("pandit-user",[{weekday:1,startTime:"09:00",endTime:"10:00"}]),
+    (error:unknown)=>error instanceof Error&&error.message.includes("only after Admin activates"),
+  );
+  assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
+  assert.ok(!statements.some(x=>x.sql.includes("INSERT INTO pandit_availability_rules")));
+});
+
+
+test("suspending an active Pandit immediately unpublishes all availability slots", async () => {
+  const {service,statements}=makeTransactionalService("profile-active",undefined,[],"active");
+  const result=await service.transition("admin-1","profile-active",{status:"suspended",reason:"Verification concern"});
+  assert.deepEqual(result,{success:true,profileId:"profile-active",verificationStatus:"suspended"});
+  assert.ok(statements.some(x=>x.sql==="UPDATE pandit_availability_rules SET is_active=false WHERE pandit_profile_id=$1"&&x.params?.[0]==="profile-active"));
+  assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+
+
+function makeBookingResponseService(options:{booking?:{id:string;status:string;booking_number:string;customer_id:string;pandit_profile_id:string;verification_status:string}|null}={}) {
+  const statements:Array<{sql:string;params?:unknown[]}>=[];
+  const client={
+    query:async(sql:string,params?:unknown[])=>{
+      statements.push({sql,params});
+      if(sql.includes("SELECT b.id,b.status,b.booking_number")) return {rowCount:options.booking?1:0,rows:options.booking?[options.booking]:[]};
+      return {rowCount:1,rows:[]};
+    },
+    release:()=>undefined,
+  };
+  const db={getPool:()=>({connect:async()=>client})};
+  return {service:new PanditService(db as never),statements};
+}
+test("active Pandit can accept only their own requested consultation booking",async()=>{
+  const booking={id:"booking-1",status:"requested",booking_number:"KPFJ-1",customer_id:"customer-1",pandit_profile_id:"profile-1",verification_status:"active"};
+  const {service,statements}=makeBookingResponseService({booking});
+  const result=await service.respondToConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{decision:"accept"});
+  assert.equal(result.status,"accepted");
+  assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")&&x.params?.[0]==="accepted"));
+  assert.ok(statements.some(x=>x.sql.includes("INSERT INTO audit_logs")&&x.params?.[1]==="consultation.booking_accepted"));
+  assert.ok(statements.some(x=>x.sql==="COMMIT"));
+});
+test("Pandit cannot respond to a booking outside their own profile",async()=>{
+  const {service,statements}=makeBookingResponseService({booking:null});
+  await assert.rejects(()=>service.respondToConsultationBooking("other-pandit","11111111-1111-4111-8111-111111111111",{decision:"accept"}));
+  assert.ok(statements.some(x=>x.sql==="ROLLBACK"));
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
+});
+test("declining a consultation booking requires a reason and records cancellation",async()=>{
+  const booking={id:"booking-1",status:"requested",booking_number:"KPFJ-1",customer_id:"customer-1",pandit_profile_id:"profile-1",verification_status:"active"};
+  const {service,statements}=makeBookingResponseService({booking});
+  await assert.rejects(()=>service.respondToConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{decision:"decline"}));
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
+  const result=await service.respondToConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{decision:"decline",reason:"Unavailable at requested time"});
+  assert.equal(result.status,"cancelled");
+  assert.ok(statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")&&x.params?.[0]==="cancelled"));
+  assert.ok(statements.some(x=>x.sql.includes("INSERT INTO audit_logs")&&x.params?.[1]==="consultation.booking_declined"));
+});
+test("suspended Pandit cannot accept consultation requests",async()=>{
+  const booking={id:"booking-1",status:"requested",booking_number:"KPFJ-1",customer_id:"customer-1",pandit_profile_id:"profile-1",verification_status:"suspended"};
+  const {service,statements}=makeBookingResponseService({booking});
+  await assert.rejects(()=>service.respondToConsultationBooking("pandit-user-1","11111111-1111-4111-8111-111111111111",{decision:"accept"}));
+  assert.ok(!statements.some(x=>x.sql.includes("UPDATE bookings SET status=$1")));
+});

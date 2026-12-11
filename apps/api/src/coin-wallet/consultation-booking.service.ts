@@ -1,0 +1,105 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { DatabaseService } from "../database/database.service";
+
+type CreateInput = { serviceId?: unknown; panditProfileId?: unknown; consultationMode?: unknown; customerNotes?: unknown; scheduledAt?: unknown; timezone?: unknown };
+type RateRow = {
+  id:string; pricing_method:"per_minute"|"fixed_duration"; price_paise:string;
+  fixed_duration_minutes:number|null; consultation_mode:string;
+};
+@Injectable()
+export class ConsultationBookingService {
+  constructor(private readonly db:DatabaseService) {}
+
+  async create(customerId:string,input:CreateInput) {
+    const serviceId=typeof input.serviceId==="string"?input.serviceId:"";
+    const panditId=typeof input.panditProfileId==="string"?input.panditProfileId:"";
+    const mode=typeof input.consultationMode==="string"?input.consultationMode:"";
+    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if(!uuid.test(serviceId)) throw new BadRequestException("A valid service is required.");
+    if(!uuid.test(panditId)) throw new BadRequestException("Choose a verified Pandit.");
+    if(!["video","audio","chat"].includes(mode)) throw new BadRequestException("Consultation mode must be video, audio or chat.");
+    const notes=typeof input.customerNotes==="string"?input.customerNotes.trim().slice(0,2000):"";
+    const timezone=typeof input.timezone==="string"&&input.timezone.length<=80?input.timezone:"Asia/Kolkata";
+    let scheduledAt:Date|null=null;
+    if(input.scheduledAt!==undefined&&input.scheduledAt!==null&&input.scheduledAt!==""){
+      if(typeof input.scheduledAt!=="string"||!Number.isFinite(Date.parse(input.scheduledAt))) throw new BadRequestException("Scheduled date and time is invalid.");
+      scheduledAt=new Date(input.scheduledAt);
+      if(scheduledAt.getTime()<=Date.now()) throw new BadRequestException("Choose a future consultation time.");
+    }
+
+    const client=await this.db.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const service=await client.query<{id:string;name:string}>(
+        `SELECT s.id,s.name
+         FROM services s
+         JOIN pandit_services ps ON ps.service_id=s.id AND ps.pandit_profile_id=$2 AND ps.is_active=true
+         JOIN pandit_profiles p ON p.id=ps.pandit_profile_id AND p.verification_status='active'
+         WHERE s.id=$1 AND s.is_published=true
+         FOR SHARE OF s,p`,[serviceId,panditId]);
+      if(!service.rows[0]) throw new NotFoundException("This published service is not currently offered by the selected active Pandit.");
+
+      const rate=await client.query<RateRow>(
+        `SELECT id,pricing_method,price_paise,fixed_duration_minutes,consultation_mode
+         FROM consultation_inr_rates
+         WHERE service_id=$1 AND consultation_mode=$2 AND is_active=true
+           AND (pandit_profile_id=$3 OR pandit_profile_id IS NULL)
+         ORDER BY (pandit_profile_id IS NOT NULL) DESC
+         LIMIT 1 FOR SHARE`,[serviceId,mode,panditId]);
+      const selected=rate.rows[0];
+      if(!selected) throw new ConflictException("इस सेवा और Pandit के लिए चुना गया consultation mode अभी उपलब्ध नहीं है।");
+      const pricePaise=Number(selected.price_paise);
+      if(!Number.isSafeInteger(pricePaise)||pricePaise<=0) throw new ConflictException("Configured INR consultation price is invalid.");
+      if(selected.pricing_method==="fixed_duration"&&(!Number.isSafeInteger(selected.fixed_duration_minutes)||!selected.fixed_duration_minutes||selected.fixed_duration_minutes<=0))
+        throw new ConflictException("Configured fixed consultation duration is invalid.");
+      if(selected.pricing_method==="fixed_duration")
+        throw new ConflictException("Fixed-duration consultation bookings are not available yet; upfront debit, unused-time refunds and disconnect rules need approval.");
+
+      const snapshot={
+        rateId:selected.id,currency:"INR",pricePaise,priceRupees:pricePaise/100,
+        pricingMethod:selected.pricing_method,fixedDurationMinutes:selected.fixed_duration_minutes,
+        consultationMode:mode,serviceId,panditProfileId:panditId,
+      };
+      const bookingNumber=`KPFJ-${new Date().toISOString().slice(0,10).replace(/-/g,"")}-${randomUUID().replace(/-/g,"").slice(0,10).toUpperCase()}`;
+      const created=await client.query<{
+        id:string;booking_number:string;status:string;service_id:string;pandit_profile_id:string;
+        consultation_mode:string;scheduled_at:Date|null;created_at:Date;
+      }>(
+        `INSERT INTO bookings(
+          booking_number,customer_id,pandit_profile_id,service_id,status,delivery_mode,
+          scheduled_at,customer_timezone,amount_paise,currency,customer_notes,
+          consultation_mode,inr_rate_id,inr_rate_snapshot,minimum_start_balance_coins,
+          coin_rate_id,coin_rate_snapshot
+        ) VALUES($1,$2,$3,$4,'requested','online',$5,$6,0,'INR',$7,$8,$9,$10::jsonb,NULL,NULL,NULL)
+        RETURNING id,booking_number,status,service_id,pandit_profile_id,consultation_mode,scheduled_at,created_at`,
+        [bookingNumber,customerId,panditId,serviceId,scheduledAt,timezone,notes||null,mode,selected.id,JSON.stringify(snapshot)]);
+      const row=created.rows[0];
+      await client.query(
+        "INSERT INTO audit_logs(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'consultation.booking_requested','booking',$2,$3)",
+        [customerId,row.id,JSON.stringify({serviceId,panditProfileId:panditId,consultationMode:mode,inrRateSnapshot:snapshot})]);
+      await client.query("COMMIT");
+      return {
+        id:row.id,bookingNumber:row.booking_number,status:row.status,serviceId:row.service_id,
+        panditProfileId:row.pandit_profile_id,consultationMode:row.consultation_mode,
+        currency:"INR",rateSnapshot:snapshot,scheduledAt:row.scheduled_at,createdAt:row.created_at,
+        message:"Consultation request submitted. The displayed INR price is saved with this booking; billing starts only after Pandit acceptance and a supported INR session is started.",
+      };
+    } catch(error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async list(customerId:string) {
+    const result=await this.db.query(
+      `SELECT b.id,b.booking_number,b.status,b.service_id,s.name AS service_name,
+        b.pandit_profile_id,p.public_name AS pandit_name,b.consultation_mode,
+        b.inr_rate_id,b.inr_rate_snapshot,b.currency,b.scheduled_at,b.created_at
+       FROM bookings b JOIN services s ON s.id=b.service_id
+       LEFT JOIN pandit_profiles p ON p.id=b.pandit_profile_id
+       WHERE b.customer_id=$1 AND b.consultation_mode IS NOT NULL
+       ORDER BY b.created_at DESC LIMIT 100`,[customerId]);
+    return result.rows.map((row)=>({...row,currency:"INR"}));
+  }
+}

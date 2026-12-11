@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy } from "@nestjs/common";
-import { Pool } from "pg";
+import { Pool, QueryResult, QueryResultRow } from "pg";
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
@@ -20,6 +20,16 @@ export class DatabaseService implements OnModuleDestroy {
 
   get configured(): boolean {
     return this.pool !== null;
+  }
+
+  getPool(): Pool {
+    if (!this.pool) throw new Error("Dedicated Karma Phal Jyotish DATABASE_URL is not configured.");
+    return this.pool;
+  }
+
+  async query<T extends QueryResultRow = QueryResultRow>(sql: string, values: unknown[] = []): Promise<QueryResult<T>> {
+    if (!this.pool) throw new Error("Dedicated Karma Phal Jyotish DATABASE_URL is not configured.");
+    return this.pool.query<T>(sql, values);
   }
 
   async checkConnection(): Promise<boolean> {

@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Karma Phal Jyotish",
+    "slug": "karma-phal-jyotish",
+    "scheme": "karmaphaljyotish",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.karmaphaljyotish.app",
+      "versionCode": 1
+    },
+    "ios": {
+      "bundleIdentifier": "com.karmaphaljyotish.app",
+      "supportsTablet": true
+    },
+    "extra": {
+      "apiBaseUrl": "http://localhost:4000/api/v1"
+    }
+  }
+}

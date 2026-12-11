@@ -1,0 +1,66 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { BadRequestException } from "@nestjs/common";
+import { BirthLocationAdminService } from "./birth-location-admin.service";
+
+const place = {
+  localityName: "Jaipur", localityType: "city", subdistrictName: "Sanganer",
+  districtName: "Jaipur", stateProvinceName: "Rajasthan", countryName: "India",
+  countryCode: "IN", latitude: 26.9124, longitude: 75.7873, elevationMeters: 430,
+  timeZone: "Asia/Kolkata", sourceProvider: "government_registry", sourcePlaceId: "lgd:jaipur:123",
+  administrativeHierarchy: [
+    { level: "locality", name: "Jaipur" }, { level: "subdistrict", name: "Sanganer" },
+    { level: "district", name: "Jaipur" }, { level: "state", name: "Rajasthan" },
+    { level: "country", name: "India", code: "IN" }
+  ],
+};
+
+function mockDatabase() {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const client = {
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      if (sql.includes("INSERT INTO birth_place_references")) return { rows: [{ id: "00000000-0000-4000-8000-000000000001" }], rowCount: 1 };
+      if (sql.includes("UPDATE birth_place_references")) return { rows: [{ id: values[0], locality_name: "Jaipur", subdistrict_name: "Sanganer", district_name: "Jaipur", state_province_name: "Rajasthan", country_name: "India" }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const database = { getPool: () => ({ connect: async () => client }) } as never;
+  return { database, calls };
+}
+
+test("submits complete sourced locations as pending and writes audit log", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  const result = await service.submit("admin-user-id", { ...place, sourceEvidenceUrl: "https://lgdirectory.gov.in/example" });
+  assert.equal(result.verificationStatus, "pending");
+  assert.equal(result.displayLabel, "Jaipur, Sanganer, Jaipur, Rajasthan, India");
+  assert.ok(mock.calls.some((call) => call.sql.includes("location.birth_reference_submitted")));
+  assert.ok(mock.calls.some((call) => call.sql.includes("verification_status")));
+});
+
+test("rejects non-HTTPS evidence before writing", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  await assert.rejects(() => service.submit("admin-user-id", { ...place, sourceEvidenceUrl: "http://example.com" }), BadRequestException);
+  assert.equal(mock.calls.length, 0);
+});
+
+test("verifies only a pending record and writes reviewer audit", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  const result = await service.verify("super-admin-id", "00000000-0000-4000-8000-000000000001", {
+    verificationNotes: "Cross-checked official administrative source and hierarchy.",
+  });
+  assert.equal(result.verificationStatus, "verified");
+  assert.equal(result.displayLabel, "Jaipur, Sanganer, Jaipur, Rajasthan, India");
+  assert.ok(mock.calls.some((call) => call.sql.includes("location.birth_reference_verified")));
+});
+
+test("rejects weak verification notes", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  await assert.rejects(() => service.verify("super-admin-id", "00000000-0000-4000-8000-000000000001", { verificationNotes: "looks fine" }), BadRequestException);
+  assert.equal(mock.calls.length, 0);
+});
