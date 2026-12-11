@@ -45,10 +45,14 @@ export function calculateGeocentricTropicalLongitude(body: EphemerisBody, instan
     longitudeDegrees = position.elon;
     latitudeDegrees = position.elat;
   } else if (body === "moon") {
-    aberrationCorrected = false;
-    const position = Astronomy.EclipticGeoMoon(instant);
-    longitudeDegrees = position.lon;
-    latitudeDegrees = position.lat;
+    // Use the same apparent geocentric convention as the Sun and planets.
+    // EclipticGeoMoon is a geometric lunar position; GeoVector(..., true)
+    // applies light-time and aberration corrections before conversion to
+    // the true ecliptic of date.
+    const vector = Astronomy.GeoVector(Astronomy.Body.Moon, instant, true);
+    const position = Astronomy.Ecliptic(vector);
+    longitudeDegrees = position.elon;
+    latitudeDegrees = position.elat;
   } else {
     const vector = Astronomy.GeoVector(PLANET_BODY[body], instant, true);
     const position = Astronomy.Ecliptic(vector);
