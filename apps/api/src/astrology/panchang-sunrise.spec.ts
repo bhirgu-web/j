@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculatePanchangAtLocalSunrise } from "./panchang-sunrise";
+import type { PanchangLimbTransitionSequence } from "./panchang-limb-boundaries";
 
 test("calculates Jaipur tithi, boundaries, karana, yoga and nakshatra at local sunrise", () => {
   const result = calculatePanchangAtLocalSunrise({
@@ -37,7 +38,7 @@ test("calculates Jaipur tithi, boundaries, karana, yoga and nakshatra at local s
   assert.ok(result.nextSunrise);
   assert.ok(result.limbTransitions);
   for (const limb of ["karana", "yoga", "nakshatra"] as const) {
-    const sequence = result.limbTransitions[limb];
+    const sequence: PanchangLimbTransitionSequence = result.limbTransitions[limb];
     assert.equal(sequence.limb, limb);
     assert.equal(sequence.startUtc, result.sunrise.utcInstant);
     assert.equal(sequence.endUtc, result.nextSunrise.utcInstant);
@@ -118,7 +119,7 @@ test("keeps sunrise Panchang outputs internally consistent across timezones and 
     assert.ok(result.nextSunrise, fixture.localDate);
     assert.ok(result.limbTransitions, fixture.localDate);
     for (const limb of ["karana", "yoga", "nakshatra"] as const) {
-      const sequence = result.limbTransitions[limb];
+      const sequence: PanchangLimbTransitionSequence = result.limbTransitions[limb];
       assert.equal(sequence.startUtc, result.sunrise.utcInstant, fixture.localDate);
       assert.equal(sequence.endUtc, result.nextSunrise.utcInstant, fixture.localDate);
       assert.ok(sequence.transitions.every((event) =>
