@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { assertMigrationChecksum, calculateMigrationChecksum } from "./migration-checksum";
+import { applyMigrationTransaction } from "./apply-migration-transaction";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Pool } from "pg";
@@ -59,19 +60,8 @@ async function migrate() {
         continue;
       }
 
-      await client.query("BEGIN");
-      try {
-        await client.query(sql);
-        await client.query(
-          "INSERT INTO schema_migrations (name, checksum_sha256) VALUES ($1, $2)",
-          [name, checksum],
-        );
-        await client.query("COMMIT");
-        console.log(`Applied migration: ${name}`);
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      }
+      await applyMigrationTransaction(client, name, sql, checksum);
+      console.log(`Applied migration: ${name}`);
     }
   } finally {
     try {
