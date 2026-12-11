@@ -55,6 +55,7 @@ test("matches the IMD Rashtriya Panchang daily fixture for 11 December 2026", ()
   const result = calculateRashtriyaPanchangAtCentralStation("2026-12-11");
   const calculation = result.calculation;
 
+  assert.equal(result.profile.id, "rashtriya-panchang-central-station-v1");
   assert.equal(calculation.tithiAtSunrise?.paksha, "Shukla");
   assert.equal(calculation.tithiAtSunrise?.name, "Dvitiya");
   assert.equal(calculation.nakshatraAtSunrise?.nakshatra, "Purva Ashadha");
