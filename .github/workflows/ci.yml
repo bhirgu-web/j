@@ -59,45 +59,17 @@ jobs:
         run: |
           pnpm --filter @karma-phal/api db:migrate
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           BEGIN
             IF EXISTS (
               SELECT 1
               FROM schema_migrations
               WHERE checksum_sha256 IS NULL
-                 OR checksum_sha256 !~ '^[0-9a-f]{64}        run: pnpm --filter @karma-phal/api test
-
-      - name: Test customer web request security
-        run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/lib/customer-request-security.spec.ts
-
-      - name: Test Admin and Super Admin request security
-        run: pnpm --filter @karma-phal/api exec tsx --test ../admin-web/src/request-security.spec.ts
-
-      - name: Build web
-        run: pnpm build:web
-
-      - name: Build API
-        run: pnpm build:api
-
-      - name: Build Admin portal
-        run: pnpm build:admin
-
-      - name: Build Super Admin portal
-        run: pnpm build:superadmin
-
-      - name: Build Pandit portal
-        run: pnpm build:pandit-web
-
-      - name: Export customer mobile app
-        run: pnpm build:mobile
-
-      - name: Export Pandit mobile app
-        run: pnpm build:pandit-mobile
-
+                 OR checksum_sha256 !~ '^[0-9a-f]{64}$'
             ) THEN
               RAISE EXCEPTION 'migration checksum missing or malformed';
             END IF;
-          END $;
+          END $$;
           SQL
 
       - name: Test API
