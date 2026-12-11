@@ -193,7 +193,7 @@ test("settlement draft locks eligible entries and commits one batch with lines",
 
 test("settlement draft submission transitions only a draft prepared by the actor", async () => {
   const { service, queries } = transactionService((sql) => {
-    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
+    if (sql.includes("SELECT id, prepared_by, status")) return {
       rows: [{ id: batchId, prepared_by: "maker", status: "draft", batchNumber: "KPFJ-SET-1", amountPaise: "600" }],
     };
     return {};
