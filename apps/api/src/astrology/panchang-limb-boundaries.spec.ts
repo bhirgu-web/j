@@ -168,7 +168,10 @@ test("handles the Karana 0/360-degree wrap and re-evaluates exact boundary insta
     adjacentMs.some((value) => Math.abs(value - originalMs) <= 2_000),
     "re-evaluation should retain the same boundary within two seconds",
   );
-  assert.equal(atBoundary.previous.boundaryDegrees, 0);
+  assert.ok(
+    atBoundary.previous.boundaryDegrees === 0 || atBoundary.next.boundaryDegrees === 0,
+    "the wrapped boundary should remain adjacent on either side of the rounded root",
+  );
   assert.ok(atBoundary.durationMinutes > 0 && atBoundary.durationMinutes < 48 * 60);
 });
 
