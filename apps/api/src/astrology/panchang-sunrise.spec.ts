@@ -212,3 +212,41 @@ test("matches independent Swiss Ephemeris sunrise and Panchang fixtures across r
     assert.equal(result.nakshatraAtSunrise?.pada, fixture.pada, fixture.localDate);
   }
 });
+
+test("matches an official Rashtriya Panchang Central Station daily reference", () => {
+  // Official IMD/PAC Rashtriya Panchang daily page for 11 Dec 2026:
+  // Tithi: Shukla Dvitiya ends at 11:24 IST; Central Station sunrise 06:31 IST.
+  // Independent astronomical cross-check: Swiss Ephemeris 2.10.03 Moshier,
+  // apparent geocentric Sun/Moon, PAC Central Station (82°30'E, 23°11'N).
+  // Sunrise: 2026-12-11T01:00:54Z; Dvitiya end: 2026-12-11T05:53:28Z.
+  // The official printed end time is minute-rounded (11:24 IST).
+  // This tests only the Central Station day-assignment reference, not the
+  // complete variable-ayanamsha Rashtriya Panchang profile.
+  const result = calculatePanchangAtLocalSunrise({
+    localDate: "2026-12-11",
+    timeZone: "Asia/Kolkata",
+    latitude: 23 + 11 / 60,
+    longitude: 82.5,
+  });
+
+  assert.ok(result.sunrise);
+  assert.equal(result.releaseStatus, "research_only");
+  assert.equal(result.tithiAtSunrise?.paksha, "Shukla");
+  assert.equal(result.tithiAtSunrise?.number, 2);
+  assert.equal(result.tithiAtSunrise?.name, "Dvitiya");
+  assert.ok(result.tithiBoundaries);
+
+  const expectedSunriseMs = Date.parse("2026-12-11T01:00:54.000Z");
+  const expectedTithiEndMs = Date.parse("2026-12-11T05:53:28.000Z");
+  const actualSunriseMs = Date.parse(result.sunrise.utcInstant);
+  const actualTithiEndMs = Date.parse(result.tithiBoundaries.tithiEnd.utcInstant);
+
+  assert.ok(
+    Math.abs(actualSunriseMs - expectedSunriseMs) <= 3 * 60_000,
+    `Central Station sunrise mismatch: ${result.sunrise.utcInstant}`,
+  );
+  assert.ok(
+    Math.abs(actualTithiEndMs - expectedTithiEndMs) <= 3 * 60_000,
+    `Dvitiya ending mismatch: ${result.tithiBoundaries.tithiEnd.utcInstant}`,
+  );
+});
