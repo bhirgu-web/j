@@ -156,7 +156,13 @@ export class AuthService {
          FROM users u
          JOIN user_roles ur ON ur.user_id = u.id
          JOIN roles r ON r.id = ur.role_id
-        WHERE r.code IN ('admin', 'support', 'finance', 'reviewer', 'super_admin', 'jyotishi', 'pandit')
+        WHERE EXISTS (
+          SELECT 1
+            FROM user_roles staff_ur
+            JOIN roles staff_r ON staff_r.id = staff_ur.role_id
+           WHERE staff_ur.user_id = u.id
+             AND staff_r.code IN ('admin', 'support', 'finance', 'reviewer', 'super_admin', 'jyotishi', 'pandit')
+        )
         GROUP BY u.id
         ORDER BY u.created_at DESC, u.username ASC`,
     );
