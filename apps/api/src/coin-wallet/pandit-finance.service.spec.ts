@@ -24,7 +24,7 @@ function fixture() {
           return {
             async query(sql: string, values: unknown[] = []) {
               queries.push({ sql, values });
-              if (sql.includes("SELECT id, prepared_by, status")) return { rows: [{ id: batchId, prepared_by: "admin-maker", status: "pending_review" }], rowCount: 1 };
+              if (sql.includes("SELECT id, prepared_by, approved_by, status")) return { rows: [{ id: batchId, prepared_by: "admin-maker", status: "pending_review" }], rowCount: 1 };
               return { rows: [], rowCount: 0 };
             },
             release() {},
@@ -193,7 +193,7 @@ test("settlement draft locks eligible entries and commits one batch with lines",
 
 test("settlement draft submission transitions only a draft prepared by the actor", async () => {
   const { service, queries } = transactionService((sql) => {
-    if (sql.includes("SELECT id, prepared_by, status")) return {
+    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
       rows: [{ id: batchId, prepared_by: "maker", status: "draft", batchNumber: "KPFJ-SET-1", amountPaise: "600" }],
     };
     return {};
@@ -206,7 +206,7 @@ test("settlement draft submission transitions only a draft prepared by the actor
 
 test("settlement rejection releases reserved earning lines", async () => {
   const { service, queries } = transactionService((sql) => {
-    if (sql.includes("SELECT id, prepared_by, status")) return {
+    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
       rows: [{ id: batchId, prepared_by: "maker", status: "pending_review" }],
     };
     return {};
@@ -219,7 +219,7 @@ test("settlement rejection releases reserved earning lines", async () => {
 
 test("settlement approval rechecks every earning line before commit", async () => {
   const { service, queries } = transactionService((sql) => {
-    if (sql.includes("SELECT id, prepared_by, status")) return {
+    if (sql.includes("SELECT id, prepared_by, approved_by, status")) return {
       rows: [{ id: batchId, prepared_by: "maker", status: "pending_review" }],
     };
     if (sql.includes("SELECT e.id FROM pandit_settlement_lines")) return {
