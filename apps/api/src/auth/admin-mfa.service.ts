@@ -341,8 +341,8 @@ export class AdminMfaService {
   }
 
   private assertFreshSuperAdmin(user: PublicUser) {
-    if (!user.roles.includes("super_admin")) {
-      throw new ForbiddenException("Super Admin role required for key rotation.");
+    if (!Array.isArray(user.roles) || user.roles.length !== 1 || user.roles[0] !== "super_admin") {
+      throw new ForbiddenException("The exact Super Admin role is required for key rotation.");
     }
     const verifiedAt = user.adminMfaVerifiedAt ? new Date(user.adminMfaVerifiedAt).getTime() : Number.NaN;
     if (!Number.isFinite(verifiedAt) ||
