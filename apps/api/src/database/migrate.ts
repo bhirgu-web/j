@@ -27,7 +27,7 @@ async function migrate() {
 
     const directory = join(__dirname, "../../database/migrations");
     const migrations = readdirSync(directory)
-      .filter((name) => /^\\d+_[a-z0-9_]+\\.sql$/.test(name))
+      .filter((name) => /^\d+_[a-z0-9_]+\.sql$/.test(name))
       .sort();
 
     for (const name of migrations) {
