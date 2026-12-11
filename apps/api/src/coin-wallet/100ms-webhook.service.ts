@@ -112,7 +112,7 @@ export class OneHundredMsWebhookService {
            FROM consultation_coin_sessions s
            JOIN bookings b ON b.id=s.booking_id
            WHERE s.provider='100ms' AND s.provider_room_id=$1 AND s.status='active'
-           ORDER BY b.id
+           ORDER BY b.id,s.id
            FOR UPDATE OF b,s`,
           [roomId],
         );
