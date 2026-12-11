@@ -656,3 +656,19 @@ test("birth coordinates accept documented geographic extremes and reject non-fin
     /Longitude/,
   );
 });
+
+test("Vimshottari uses the same sub-pic degree Nakshatra boundary policy as Kundli", () => {
+  const boundary = 360 / 27;
+  // This probe lies inside the tiny difference between the two former epsilon
+  // policies: Kundli must not report one Nakshatra while Dasha selects another.
+  const longitude = boundary - 9.5e-13;
+  const coordinate = classifySiderealCoordinate(longitude);
+  const dasha = calculateVimshottariMahadashaPreview({
+    birthUtc: instant,
+    siderealMoonLongitudeDegrees: longitude,
+  });
+  assert.equal(dasha.nakshatraIndex, coordinate.nakshatraIndex);
+  assert.equal(dasha.startingLord, ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"][(coordinate.nakshatraIndex - 1) % 9]);
+  assert.ok(dasha.nakshatraProgress >= 0 && dasha.nakshatraProgress <= 1);
+  assert.ok(dasha.nakshatraProgress > 0.99 && dasha.nakshatraProgress < 1);
+});
