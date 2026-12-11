@@ -244,6 +244,14 @@ export class ExceptionalRefundExecutionService {
     if(!secret) throw new ServiceUnavailableException("Cashfree webhook secret is not configured.");
     if(!input.timestamp||!input.signature||!/^[A-Za-z0-9+/]+={0,2}$/.test(input.signature))
       throw new BadRequestException("Cashfree refund webhook signature headers are missing or malformed.");
+    // Cashfree timestamps are Unix epoch milliseconds. Reject stale/future
+    // signed deliveries as well as invalid signatures to limit replay windows.
+    const timestampMs=Number(input.timestamp);
+    const toleranceMs=Number(process.env.CASHFREE_WEBHOOK_TOLERANCE_MS??300000);
+    if(!Number.isSafeInteger(timestampMs)||timestampMs<=0
+      ||!Number.isSafeInteger(toleranceMs)||toleranceMs<1000||toleranceMs>3600000
+      ||Math.abs(Date.now()-timestampMs)>toleranceMs)
+      throw new BadRequestException("Cashfree refund webhook timestamp is outside the allowed replay window.");
     const expected=createHmac("sha256",secret).update(input.timestamp+input.rawBody.toString("utf8")).digest();
     const received=Buffer.from(input.signature,"base64");
     if(received.length!==expected.length||!timingSafeEqual(received,expected))
