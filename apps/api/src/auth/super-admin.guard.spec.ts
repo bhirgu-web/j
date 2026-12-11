@@ -15,3 +15,20 @@ test("Super Admin temporary password does not allow nested routes under an allow
   const context = { switchToHttp: () => ({ getRequest: () => request }) };
   assert.throws(() => guard.canActivate(context as never));
 });
+
+
+test("Super Admin guard rejects mixed, non-Super-Admin, and empty role sets", () => {
+  const guard = new SuperAdminGuard();
+  for (const roles of [["super_admin", "admin"], ["admin"], []]) {
+    const request = { adminUser: { roles, must_change_password: false }, baseUrl: "", route: { path: "/api/v1/super-admin/auth/me" } };
+    const context = { switchToHttp: () => ({ getRequest: () => request }) };
+    assert.throws(() => guard.canActivate(context as never));
+  }
+});
+
+test("Super Admin guard accepts only the exclusive Super Admin role", () => {
+  const guard = new SuperAdminGuard();
+  const request = { adminUser: { roles: ["super_admin"], must_change_password: false }, baseUrl: "", route: { path: "/api/v1/super-admin/auth/me" } };
+  const context = { switchToHttp: () => ({ getRequest: () => request }) };
+  assert.equal(guard.canActivate(context as never), true);
+});
