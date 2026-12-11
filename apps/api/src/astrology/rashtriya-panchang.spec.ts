@@ -90,5 +90,6 @@ test("matches the IMD Rashtriya Panchang daily fixture for 12 December 2026", ()
   assert.equal(calculation.tithiAtSunrise?.name, "Tritiya");
   assert.equal(calculation.nakshatraAtSunrise?.nakshatra, "Uttara Ashadha");
   assert.equal(calculation.yogaAtSunrise?.name, "Vriddhi");
-  assert.equal(calculation.karanaAtSunrise?.name, "Gara");
+  // IMD abbreviates this Karana as "Gara"; the engine uses the full name "Garaja".
+  assert.equal(calculation.karanaAtSunrise?.name, "Garaja");
 });
