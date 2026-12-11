@@ -299,3 +299,16 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .astrology-disclaimer { margin-top:24px; color:var(--muted); font-size:12px; line-height:1.8; }
 .astrology-back { display:inline-block; margin-top:16px; color:var(--ink); }
 @media(max-width:600px) { .astrology-page { padding:20px 12px; } .astrology-card { padding:22px 17px; } .astrology-fields { grid-template-columns:1fr; } .astrology-search-row { flex-direction:column; } }
+
+.astrology-result-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:16px; }
+.astrology-result-tile { display:flex; flex-direction:column; gap:6px; min-width:0; padding:14px; border:1px solid var(--line); background:rgba(255,255,255,.65); }
+.astrology-result-tile span { color:var(--muted); font-size:12px; }
+.astrology-result-tile strong { font-size:16px; font-weight:650; overflow-wrap:anywhere; }
+.astrology-result-tile small { color:var(--muted); }
+.astrology-lagna { margin:14px 0; }
+.astrology-kundli-results h3 { margin:24px 0 10px; font-size:17px; }
+.astrology-planet-table { border:1px solid var(--line); overflow-x:auto; }
+.astrology-planet-row { display:grid; grid-template-columns:1.1fr 1fr .8fr .55fr; gap:8px; min-width:360px; padding:10px 12px; border-bottom:1px solid var(--line); font-size:13px; }
+.astrology-planet-row:last-child { border-bottom:0; }
+.astrology-planet-head { background:rgba(0,0,0,.045); font-weight:700; }
+@media(max-width:420px) { .astrology-result-grid { grid-template-columns:1fr; } }
