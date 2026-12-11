@@ -277,3 +277,52 @@ test("matches an official Rashtriya Panchang Central Station daily reference", (
     `Dvitiya ending mismatch: ${result.tithiBoundaries.tithiEnd.utcInstant}`,
   );
 });
+
+test("keeps local sunrise-day transition intervals correct across 23-hour and 25-hour DST days", () => {
+  const fixtures = [
+    {
+      localDate: "2024-03-09",
+      expectedHours: 23,
+      label: "New York spring-forward",
+    },
+    {
+      localDate: "2024-11-02",
+      expectedHours: 25,
+      label: "New York fall-back",
+    },
+  ] as const;
+
+  for (const fixture of fixtures) {
+    const result = calculatePanchangAtLocalSunrise({
+      localDate: fixture.localDate,
+      timeZone: "America/New_York",
+      latitude: 40.7128,
+      longitude: -74.006,
+    });
+    assert.ok(result.sunrise, fixture.label);
+    assert.ok(result.nextSunrise, fixture.label);
+    assert.ok(result.limbTransitions, fixture.label);
+
+    const elapsedHours = (
+      Date.parse(result.nextSunrise.utcInstant) -
+      Date.parse(result.sunrise.utcInstant)
+    ) / 3_600_000;
+    assert.ok(
+      Math.abs(elapsedHours - fixture.expectedHours) < 0.25,
+      `${fixture.label} sunrise interval should be close to ${fixture.expectedHours} hours; got ${elapsedHours}`,
+    );
+
+    for (const limb of ["karana", "yoga", "nakshatra"] as const) {
+      const sequence: PanchangLimbTransitionSequence = result.limbTransitions[limb];
+      assert.equal(sequence.startUtc, result.sunrise.utcInstant, fixture.label);
+      assert.equal(sequence.endUtc, result.nextSunrise.utcInstant, fixture.label);
+      assert.ok(
+        sequence.transitions.every((event) =>
+          Date.parse(event.utcInstant) >= Date.parse(sequence.startUtc) &&
+          Date.parse(event.utcInstant) < Date.parse(sequence.endUtc),
+        ),
+        fixture.label,
+      );
+    }
+  }
+});
