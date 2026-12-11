@@ -299,10 +299,10 @@ test("settlement checker audit detects every actor-pair violation in one read-on
   ]);
   assert.deepEqual(result.items[1].violationTypes, ["preparer_payment_recorder"]);
   assert.equal(statements.length, 1);
-  assert.ok(/^\\s*WITH/i.test(statements[0]));
+  assert.ok(statements[0].trimStart().startsWith("WITH"));
   assert.ok(statements[0].includes("prepared_by = approved_by"));
   assert.ok(statements[0].includes("prepared_by = paid_recorded_by"));
   assert.ok(statements[0].includes("approved_by = paid_recorded_by"));
   assert.ok(statements[0].includes("LIMIT 100"));
-  assert.ok(!/\\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\\b/i.test(statements[0]));
+  assert.ok(!["INSERT", "UPDATE", "DELETE", "ALTER", "DROP", "TRUNCATE"].some((keyword) => new RegExp("\\b" + keyword + "\\b", "i").test(statements[0])));
 });
