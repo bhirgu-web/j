@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   generate-lockfile:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/integration/foundation-kundli-panchang-db'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/integration/foundation-kundli-panchang-db') || (github.event_name == 'pull_request' && github.head_ref == 'integration/foundation-kundli-panchang-db')
     runs-on: ubuntu-latest
     permissions:
       contents: write
