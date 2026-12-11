@@ -41,3 +41,31 @@ test("central-station preview rejects impossible civil dates", () => {
     /valid calendar date/,
   );
 });
+
+/**
+ * Independent annual-edition fixture:
+ * IMD Positional Astronomy Centre, Rashtriya Panchang 1948 Saka (2026–27),
+ * daily page for 11 December 2026:
+ * https://packolkata.imd.gov.in/panchang/en
+ *
+ * IMD publishes times rounded to the nearest minute. Sunrise therefore uses
+ * a 3-minute cross-engine envelope; the five limbs are exact classifications.
+ */
+test("matches the IMD Rashtriya Panchang daily fixture for 11 December 2026", () => {
+  const result = calculateRashtriyaPanchangAtCentralStation("2026-12-11");
+  const calculation = result.calculation;
+
+  assert.equal(calculation.tithiAtSunrise?.paksha, "Shukla");
+  assert.equal(calculation.tithiAtSunrise?.name, "Dvitiya");
+  assert.equal(calculation.nakshatraAtSunrise?.nakshatra, "Purva Ashadha");
+  assert.equal(calculation.yogaAtSunrise?.name, "Ganda");
+  assert.equal(calculation.karanaAtSunrise?.name, "Kaulava");
+
+  assert.ok(calculation.sunrise);
+  const officialSunriseMs = Date.parse("2026-12-11T01:01:00.000Z");
+  const calculatedSunriseMs = Date.parse(calculation.sunrise.utcInstant);
+  assert.ok(
+    Math.abs(calculatedSunriseMs - officialSunriseMs) <= 3 * 60_000,
+    `sunrise differs from IMD published 06:31 IST: ${calculation.sunrise.utcInstant}`,
+  );
+});
