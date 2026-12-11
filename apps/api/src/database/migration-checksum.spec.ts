@@ -8,7 +8,7 @@ import {
 test("migration checksum is a stable SHA-256 hex digest", () => {
   assert.equal(
     calculateMigrationChecksum("SELECT 1;"),
-    "e6f1c9a9a9f4c8f3a8c2f4f0d8f6c8b4b3f5d8a8c0f6b3d9f2e4a1c7b8d6e5f4",
+    "17db4fd369edb9244b9f91d9aeed145c3d04ad8ba6e95d06247f07a63527d11a",
   );
 });
 
