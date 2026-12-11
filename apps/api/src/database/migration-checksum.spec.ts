@@ -21,6 +21,13 @@ test("legacy migration without checksum is accepted for one-time baseline", () =
   assert.doesNotThrow(() => assertMigrationChecksum("0001_test.sql", null, calculateMigrationChecksum("SELECT 1;")));
 });
 
+test("a non-null but empty stored checksum is rejected rather than treated as legacy", () => {
+  assert.throws(
+    () => assertMigrationChecksum("0001_test.sql", "", calculateMigrationChecksum("SELECT 1;")),
+    /Migration drift detected for 0001_test\\.sql/,
+  );
+});
+
 test("changed applied migration checksum is rejected", () => {
   const original = calculateMigrationChecksum("SELECT 1;");
   const changed = calculateMigrationChecksum("SELECT 2;");
