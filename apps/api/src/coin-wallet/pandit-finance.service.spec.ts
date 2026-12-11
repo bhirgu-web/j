@@ -259,18 +259,31 @@ test("external payment recording atomically settles every line and records the r
 });
 
 
-test("settlement checker audit uses one read-only snapshot and caps returned rows", async () => {
+test("settlement checker audit detects every actor-pair violation in one read-only snapshot", async () => {
   const statements: string[] = [];
   const database = {
     async query(sql: string) {
       statements.push(sql);
       return {
         rows: [{
-          duplicateActorCount: "125",
+          duplicateActorCount: "3",
           items: [
-            { id: batchId, batchNumber: "KPFJ-SET-001", status: "paid", createdAt: new Date("2026-01-01T00:00:00Z") },
+            {
+              id: batchId,
+              batchNumber: "KPFJ-SET-001",
+              status: "paid",
+              createdAt: new Date("2026-01-01T00:00:00Z"),
+              violationTypes: ["preparer_approver", "preparer_payment_recorder", "approver_payment_recorder"],
+            },
+            {
+              id: "33333333-3333-4333-8333-333333333333",
+              batchNumber: "KPFJ-SET-002",
+              status: "paid",
+              createdAt: new Date("2026-01-02T00:00:00Z"),
+              violationTypes: ["preparer_payment_recorder"],
+            },
           ],
-          itemsTruncated: true,
+          itemsTruncated: false,
         }],
         rowCount: 1,
       };
@@ -278,13 +291,18 @@ test("settlement checker audit uses one read-only snapshot and caps returned row
   };
   const service = new PanditFinanceService(database as unknown as DatabaseService);
   const result = await service.auditSettlementCheckerSeparation();
-  assert.equal(result.duplicateActorCount, 125);
-  assert.equal(result.items.length, 1);
-  assert.equal(result.itemsTruncated, true);
-  assert.equal(result.items[0].batchNumber, "KPFJ-SET-001");
+  assert.equal(result.duplicateActorCount, 3);
+  assert.equal(result.items.length, 2);
+  assert.equal(result.itemsTruncated, false);
+  assert.deepEqual(result.items[0].violationTypes, [
+    "preparer_approver", "preparer_payment_recorder", "approver_payment_recorder",
+  ]);
+  assert.deepEqual(result.items[1].violationTypes, ["preparer_payment_recorder"]);
   assert.equal(statements.length, 1);
-  assert.ok(/^\s*WITH/i.test(statements[0]));
+  assert.ok(/^\\s*WITH/i.test(statements[0]));
+  assert.ok(statements[0].includes("prepared_by = approved_by"));
+  assert.ok(statements[0].includes("prepared_by = paid_recorded_by"));
   assert.ok(statements[0].includes("approved_by = paid_recorded_by"));
   assert.ok(statements[0].includes("LIMIT 100"));
-  assert.ok(!/\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\b/i.test(statements[0]));
+  assert.ok(!/\\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\\b/i.test(statements[0]));
 });
