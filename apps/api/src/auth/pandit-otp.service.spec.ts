@@ -43,3 +43,28 @@ test("verifyOtp accepts only exactly six decimal digits before touching the data
  const validService=new PanditOtpService(reached,{} as never);
  await assert.rejects(()=>validService.verifyOtp("9876543210","123456"),/database reached/);
 });
+
+test("Pandit development OTP is enabled only for the exact staging API environment", () => {
+ const service = new PanditOtpService({} as never, {} as never);
+ const enabled = (service as unknown as { devOtpEnabled(): boolean }).devOtpEnabled.bind(service);
+ const keys = ["APP_ENV", "OTP_DEV_MODE", "RENDER_SERVICE_NAME"] as const;
+ const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+ try {
+  process.env.APP_ENV = "staging";
+  process.env.OTP_DEV_MODE = "true";
+  process.env.RENDER_SERVICE_NAME = "kpfj-staging-api-qxli";
+  assert.equal(enabled(), true);
+  for (const [key, value] of [["APP_ENV", "production"], ["APP_ENV", "development"], ["OTP_DEV_MODE", "false"], ["RENDER_SERVICE_NAME", "another-service"]] as const) {
+   process.env.APP_ENV = "staging";
+   process.env.OTP_DEV_MODE = "true";
+   process.env.RENDER_SERVICE_NAME = "kpfj-staging-api-qxli";
+   process.env[key] = value;
+   assert.equal(enabled(), false, `must reject ${key}=${value}`);
+  }
+ } finally {
+  for (const key of keys) {
+   if (previous[key] === undefined) delete process.env[key];
+   else process.env[key] = previous[key]!;
+  }
+ }
+});

@@ -32,7 +32,12 @@ export class CustomerOtpService {
     return createHmac("sha256", this.secret).update(value).digest("hex");
   }
 
-  private async sendWithMsg91(phone: string, otp: string): Promise<void> {
+  private devOtpEnabled(): boolean {
+    return process.env.APP_ENV === "staging" && process.env.OTP_DEV_MODE === "true" && process.env.RENDER_SERVICE_NAME === "kpfj-staging-api-qxli";
+  }
+
+  private async sendWithMsg91(phone: string, otp: string): Promise<boolean> {
+    if (this.devOtpEnabled()) return true;
     const authKey = process.env.MSG91_AUTH_KEY;
     const templateId = process.env.MSG91_OTP_TEMPLATE_ID;
     if (!authKey || !templateId) throw new ServiceUnavailableException("OTP delivery is not configured yet. Please try again later.");
@@ -58,9 +63,10 @@ export class CustomerOtpService {
     if (!response.ok || payload.type !== "success") {
       throw new ServiceUnavailableException("OTP could not be delivered. Please try again later.");
     }
+    return false;
   }
 
-  async requestOtp(phoneInput: unknown, ip: string): Promise<{ success: true; message: string; expiresInSeconds: number; resendAfterSeconds: number }> {
+  async requestOtp(phoneInput: unknown, ip: string): Promise<{ success: true; message: string; expiresInSeconds: number; resendAfterSeconds: number; devOtp?: string }> {
     const phone = this.normalizePhone(phoneInput);
     const ipHash = this.keyedHash(ip || "unknown");
     const phoneRateKey = this.keyedHash(`phone:${phone}`);
@@ -105,8 +111,8 @@ export class CustomerOtpService {
       );
       challengeId = inserted.rows[0].id;
       await client.query("COMMIT");
-      await this.sendWithMsg91(phone, otp);
-      return { success: true, message: "If this number can receive SMS, an OTP has been sent.", expiresInSeconds: 300, resendAfterSeconds: 60 };
+      const devOtp = await this.sendWithMsg91(phone, otp);
+      return { success: true, message: devOtp ? "Staging development OTP generated." : "If this number can receive SMS, an OTP has been sent.", expiresInSeconds: 300, resendAfterSeconds: 60, ...(devOtp ? { devOtp: otp } : {}) };
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       if (challengeId) await this.database.query("DELETE FROM customer_otp_challenges WHERE id=$1 AND consumed_at IS NULL", [challengeId]).catch(() => undefined);
