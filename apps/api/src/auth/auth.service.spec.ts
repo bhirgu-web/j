@@ -354,3 +354,36 @@ test("Super Admin Jyotishi provisioning creates a single-role temporary-password
   assert.equal(audit.params?.[0],"super-admin-1");
   assert.equal(calls.at(-1)?.sql,"COMMIT");
 });
+
+
+test("provisioned staff account audit is read-only and excludes credential and contact data", async () => {
+  const statements: string[] = [];
+  const database = {
+    query: async (sql: string) => {
+      statements.push(sql);
+      return {
+        rows: [{
+          id: "staff-1",
+          username: "pandit01",
+          display_name: "Pandit One",
+          status: "active",
+          must_change_password: true,
+          created_at: new Date("2026-01-01T00:00:00Z"),
+          roles: ["pandit"],
+        }],
+        rowCount: 1,
+      };
+    },
+  };
+  const auth = new AuthService(database as never);
+  const result = await auth.listProvisionedStaffAccounts();
+  assert.equal(result.accountCount, 1);
+  assert.equal(result.accounts[0].username, "pandit01");
+  assert.deepEqual(result.accounts[0].roles, ["pandit"]);
+  assert.equal(result.accounts[0].must_change_password, true);
+  assert.equal(statements.length, 1);
+  assert.equal(statements[0].trimStart().startsWith("SELECT"), true);
+  assert.match(statements[0], /'super_admin'.*'jyotishi'.*'pandit'/);
+  assert.doesNotMatch(statements[0], /password_hash|email|phone_e164/i);
+  assert.doesNotMatch(statements[0], /\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\b/i);
+});
