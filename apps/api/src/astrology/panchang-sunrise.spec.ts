@@ -34,6 +34,19 @@ test("calculates Jaipur tithi, boundaries, karana, yoga and nakshatra at local s
   assert.ok(result.nakshatraAtSunrise);
   assert.ok(result.nakshatraAtSunrise.nakshatra.length > 0);
   assert.ok(result.nakshatraAtSunrise.pada >= 1 && result.nakshatraAtSunrise.pada <= 4);
+  assert.ok(result.nextSunrise);
+  assert.ok(result.limbTransitions);
+  for (const limb of ["karana", "yoga", "nakshatra"] as const) {
+    const sequence = result.limbTransitions[limb];
+    assert.equal(sequence.limb, limb);
+    assert.equal(sequence.startUtc, result.sunrise.utcInstant);
+    assert.equal(sequence.endUtc, result.nextSunrise.utcInstant);
+    assert.ok(sequence.transitions.every((event, index, events) =>
+      Date.parse(event.utcInstant) >= Date.parse(sequence.startUtc) &&
+      Date.parse(event.utcInstant) < Date.parse(sequence.endUtc) &&
+      (index === 0 || Date.parse(events[index - 1].utcInstant) < Date.parse(event.utcInstant)),
+    ));
+  }
   assert.ok(result.limitations.some((item) => item.includes("preliminary linearized Lahiri")));
 });
 
@@ -51,6 +64,8 @@ test("returns explicit unavailable Panchang values when sunrise does not occur",
   assert.equal(result.karanaAtSunrise, null);
   assert.equal(result.yogaAtSunrise, null);
   assert.equal(result.nakshatraAtSunrise, null);
+  assert.equal(result.nextSunrise, null);
+  assert.equal(result.limbTransitions, null);
   assert.equal(result.sunLongitudeDegrees, null);
   assert.equal(result.moonLongitudeDegrees, null);
   assert.equal(result.releaseStatus, "research_only");
@@ -100,6 +115,17 @@ test("keeps sunrise Panchang outputs internally consistent across timezones and 
     assert.ok(result.karanaAtSunrise.ordinal >= 1 && result.karanaAtSunrise.ordinal <= 60);
     assert.ok(result.yogaAtSunrise.ordinal >= 1 && result.yogaAtSunrise.ordinal <= 27);
     assert.ok(result.nakshatraAtSunrise.pada >= 1 && result.nakshatraAtSunrise.pada <= 4);
+    assert.ok(result.nextSunrise, fixture.localDate);
+    assert.ok(result.limbTransitions, fixture.localDate);
+    for (const limb of ["karana", "yoga", "nakshatra"] as const) {
+      const sequence = result.limbTransitions[limb];
+      assert.equal(sequence.startUtc, result.sunrise.utcInstant, fixture.localDate);
+      assert.equal(sequence.endUtc, result.nextSunrise.utcInstant, fixture.localDate);
+      assert.ok(sequence.transitions.every((event) =>
+        Date.parse(event.utcInstant) >= Date.parse(sequence.startUtc) &&
+        Date.parse(event.utcInstant) < Date.parse(sequence.endUtc),
+      ), fixture.localDate);
+    }
   }
 });
 
