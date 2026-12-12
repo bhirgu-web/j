@@ -44,6 +44,9 @@ test("keeps every mapping blocked until source and practitioner approval exist",
     } else if (profile.division === 12) {
       assert.equal(profile.mappingStatus, "implemented");
       assert.equal(profile.mappingConventionId, "parashari-d12-same-sign-twelve-equal-parts-v1");
+    } else if (profile.division === 16) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1");
     } else {
       assert.equal(profile.mappingStatus, "not_implemented");
       assert.equal(profile.mappingConventionId, null);
