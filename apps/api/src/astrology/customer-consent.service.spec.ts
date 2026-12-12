@@ -138,3 +138,43 @@ test("practitioner access query requires an assignment that is already effective
   assert.equal(typeof query!.values?.[6], "string");
   assert.ok(Number.isFinite(Date.parse(query!.values?.[6] as string)));
 });
+
+test("rejects malformed resource IDs before opening a database transaction", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.createAssignment({
+    actor: { id: "admin-1", role: "admin" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    resourceId: { unexpected: "object" } as any, reason: "Approved assignment",
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
+
+test("rejects unsupported runtime resource and practitioner role values", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.createAssignment({
+    actor: { id: "admin-1", role: "admin" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "admin" as any, resourceType: "kundli",
+    reason: "Approved assignment",
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
+
+test("rejects blank or oversized purpose before creating consent", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.grantConsent({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    scopes: ["kundli:read"], purpose: "x".repeat(501),
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
+
+test("rejects malformed consent resource IDs before writing", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.grantConsent({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    resourceId: "" as any, scopes: ["kundli:read"], purpose: "Requested consultation",
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
