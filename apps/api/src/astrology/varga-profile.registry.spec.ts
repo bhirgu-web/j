@@ -107,7 +107,7 @@ test("looks up only supported integer division numbers", () => {
 });
 
 test("does not claim that a catalogue entry calculates a chart", () => {
-  const profile = getVargaProfile(40);
+  const profile = getVargaProfile(1);
   assert.ok(profile);
   assert.equal(profile.mappingStatus, "not_implemented");
   assert.ok(profile.limitations.some((item) => item.includes("No divisional longitude mapping")));
@@ -251,4 +251,17 @@ test("registers D40 and D45 research mappings without approval or activation", (
     assert.equal(isVargaMappingApproved(division), false);
     assert.ok(profile.limitations.some(item => item.includes("Source edition")));
   }
+});
+
+
+test("registers D60 as dual-convention research mapping without approval or activation", () => {
+  const profile = getVargaProfile(60);
+  assert.ok(profile);
+  assert.equal(profile.status, "research_only");
+  assert.equal(profile.mappingStatus, "implemented");
+  assert.equal(profile.mappingConventionId, "bphs-d60-dual-convention-explicit-research-v1");
+  assert.deepEqual(profile.sourceReferenceIds, []);
+  assert.equal(profile.reviewerId, null);
+  assert.equal(isVargaMappingApproved(60), false);
+  assert.ok(profile.limitations.some(item => item.includes("birth-time sensitive")));
 });
