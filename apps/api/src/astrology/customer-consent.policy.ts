@@ -19,6 +19,7 @@ export interface PractitionerAssignment {
   practitionerRole: "pandit" | "jyotishi";
   resourceType: AstrologyResourceType;
   resourceId: string | null;
+  assignedAtUtc: string;
   endedAtUtc: string | null;
 }
 export interface CustomerResourceAccessRequest {
@@ -34,7 +35,7 @@ export interface CustomerResourceAccessRequest {
   assignment?: PractitionerAssignment;
 }
 
-/** Customer owns their own resources; practitioners need matching, current, scoped consent AND assignment. */
+/** Customer owns their own resources; practitioners need matching, current, scoped consent AND effective assignment. */
 export function canAccessAstrologyCustomerResource(request: CustomerResourceAccessRequest): boolean {
   if (!request || !request.actorId || !request.customerId || !request.resourceId) return false;
   const expectedScope: Record<AstrologyResourceType, AstrologyResourceScope> = {
@@ -42,6 +43,8 @@ export function canAccessAstrologyCustomerResource(request: CustomerResourceAcce
     prediction: "prediction:read", remedy: "remedy:read",
   };
   if (request.requiredScope !== expectedScope[request.resourceType]) return false;
+  const now = new Date(request.nowUtc);
+  if (!Number.isFinite(now.getTime()) || now.toISOString() !== request.nowUtc) return false;
   if (request.actorRole === "customer") return request.actorId === request.customerId;
   if (request.actorRole !== "pandit" && request.actorRole !== "jyotishi") return false;
   if (request.practitionerRole !== request.actorRole) return false;
@@ -56,14 +59,14 @@ export function canAccessAstrologyCustomerResource(request: CustomerResourceAcce
       assignment.practitionerRole !== request.actorRole || assignment.resourceType !== request.resourceType ||
       (assignment.resourceId !== null && assignment.resourceId !== request.resourceId) ||
       assignment.endedAtUtc !== null) return false;
-  const now = new Date(request.nowUtc);
   const granted = new Date(consent.grantedAtUtc);
-  if (!Number.isFinite(now.getTime()) || now.toISOString() !== request.nowUtc ||
-      !Number.isFinite(granted.getTime()) || granted.toISOString() !== consent.grantedAtUtc) return false;
+  const assigned = new Date(assignment.assignedAtUtc);
+  if (!Number.isFinite(granted.getTime()) || granted.toISOString() !== consent.grantedAtUtc ||
+      !Number.isFinite(assigned.getTime()) || assigned.toISOString() !== assignment.assignedAtUtc) return false;
   if (consent.expiresAtUtc !== null) {
     const expiry = new Date(consent.expiresAtUtc);
     if (!Number.isFinite(expiry.getTime()) || expiry.toISOString() !== consent.expiresAtUtc || expiry <= now) return false;
   }
   if (consent.revokedAtUtc !== null) return false;
-  return granted <= now;
+  return granted <= now && assigned <= now;
 }
