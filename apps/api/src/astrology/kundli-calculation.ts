@@ -296,6 +296,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       saptamsa: calculateSaptamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       dasamsa: calculateDasamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       dwadasamsa: calculateDwadasamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
+      shodasamsa: calculateShodasamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       body,
       motion: "node",
       wholeSignHouse: calculateWholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
