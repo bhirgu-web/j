@@ -54,3 +54,12 @@ Pandit, Jyotishi, Admin and Super Admin can discover the complete method/remedy 
 
 ## Explicit non-goals at this stage
 No production feature activation, customer prediction enablement, paid remedy booking, payment activation, production deployment or destructive database changes. No claim of a complete/verified calculation solely because a UI option exists.
+
+
+## Interpretation knowledge and source provenance registry
+
+Interpretive rules are stored separately from astronomical calculations. Each source record captures a stable source ID, title, author/compiler where known, editor/translator, tradition, language, edition, publisher/year where known, source type, and a precise locator (chapter/verse, page, section, URL, or catalogue identifier). Each rule has its own stable ID and version, named tradition, domain, statement, source IDs, limitations, evidence status, and reviewer decision.
+
+Evidence states are explicit: proposed, needs_locator, partially_verified, reference_only, tradition_specific, verified, and deprecated. A rule may be marked verified only when its referenced source records exist, at least one has a precise locator, and an identified reviewer has approved it with a canonical UTC review timestamp. Structural validation is not scholarly verification. No rules are pre-seeded as verified; source editions and rule statements require actual inspection and subject-matter review.
+
+This registry is provenance metadata, not a prediction engine, a text database, a publication workflow, or an authorization system. Access control, persistence, source-content licensing, and practitioner governance remain separate implementation work.
