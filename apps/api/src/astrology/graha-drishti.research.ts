@@ -32,12 +32,13 @@ export function calculateGrahaDrishtiResearch(
   }
   const aspects: GrahaAspect[] = [];
   for (const source of placements) {
-    for (const house of ASPECT_HOUSES[source.planet]) {
+    const sourcePlanet = source.planet as DrishtiPlanet;
+    for (const house of ASPECT_HOUSES[sourcePlanet]) {
       const targetSignIndex = (source.signIndex + house - 1) % 12;
       for (const target of placements) {
         if (target.planet === source.planet || target.signIndex !== targetSignIndex) continue;
         aspects.push({
-          aspectingPlanet: source.planet,
+          aspectingPlanet: sourcePlanet,
           targetPlanet: target.planet,
           aspectHouseFromSource: house,
           targetSignIndex,
