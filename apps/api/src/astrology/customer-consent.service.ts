@@ -176,7 +176,7 @@ export class CustomerConsentService {
       throw new ForbiddenException("A matching authenticated practitioner session is required.");
     }
     const result = await this.database.query(
-      `SELECT DISTINCT a.customer_id, a.resource_type, a.resource_id,
+      `SELECT DISTINCT a.customer_id, a.resource_type, COALESCE(a.resource_id, c.resource_id) AS resource_id,
               a.assigned_at_utc, c.granted_at_utc AS consent_granted_at_utc,
               c.expires_at_utc AS consent_expires_at_utc
        FROM astrology_practitioner_assignments a
@@ -185,8 +185,7 @@ export class CustomerConsentService {
         AND c.practitioner_id = a.practitioner_id
         AND c.practitioner_role = a.practitioner_role
         AND c.resource_type = a.resource_type
-        AND (c.resource_id IS NULL OR c.resource_id = a.resource_id)
-        AND (a.resource_id IS NULL OR a.resource_id = c.resource_id)
+        AND (a.resource_id IS NULL OR c.resource_id IS NULL OR a.resource_id = c.resource_id)
        WHERE a.practitioner_id = $1
          AND a.practitioner_role = $2
          AND a.ended_at_utc IS NULL
