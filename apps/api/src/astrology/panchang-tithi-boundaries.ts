@@ -153,3 +153,79 @@ export function calculateTithiBoundaries(
     durationMinutes,
   };
 }
+
+
+export interface TithiTransition {
+  utcInstant: string;
+  localDateTime: string;
+  fromPaksha: "Shukla" | "Krishna";
+  fromNumber: number;
+  fromName: string;
+  toPaksha: "Shukla" | "Krishna";
+  toNumber: number;
+  toName: string;
+}
+
+export interface TithiTransitionSequence {
+  algorithm: typeof TITHI_BOUNDARY_ALGORITHM;
+  startUtc: string;
+  endUtc: string;
+  initial: ReturnType<typeof classifyTithi>;
+  transitions: TithiTransition[];
+  final: ReturnType<typeof classifyTithi>;
+}
+
+/** Enumerates every 12-degree Moon-Sun elongation transition in [start, end). */
+export function calculateTithiTransitionsBetween(
+  start: Date,
+  end: Date,
+  timeZone: string,
+): TithiTransitionSequence {
+  if (!(start instanceof Date) || !Number.isFinite(start.getTime()) ||
+      !(end instanceof Date) || !Number.isFinite(end.getTime())) {
+    throw new TypeError("Valid UTC start and end instants are required for tithi transitions.");
+  }
+  const intervalMs = end.getTime() - start.getTime();
+  if (!(intervalMs > 0 && intervalMs <= 48 * 60 * 60 * 1000)) {
+    throw new RangeError("Tithi transition interval must be greater than zero and no longer than 48 hours.");
+  }
+  new Intl.DateTimeFormat("en", { timeZone }).format(start);
+
+  const initial = classifyTithi(elongationAt(start));
+  const transitions: TithiTransition[] = [];
+  let cursor = new Date(start);
+  const maxTransitions = 6;
+  while (transitions.length < maxTransitions) {
+    const adjacent = calculateTithiBoundaries(cursor, timeZone);
+    const boundaryMs = new Date(adjacent.tithiEnd.utcInstant).getTime();
+    if (boundaryMs >= end.getTime()) break;
+    if (!(boundaryMs > cursor.getTime())) {
+      throw new Error("Tithi boundary iteration did not advance.");
+    }
+    const before = classifyTithi(elongationAt(new Date(boundaryMs - 2000)));
+    const after = classifyTithi(elongationAt(new Date(boundaryMs + 2000)));
+    transitions.push({
+      utcInstant: adjacent.tithiEnd.utcInstant,
+      localDateTime: adjacent.tithiEnd.localDateTime,
+      fromPaksha: before.paksha,
+      fromNumber: before.number,
+      fromName: before.name,
+      toPaksha: after.paksha,
+      toNumber: after.number,
+      toName: after.name,
+    });
+    cursor = new Date(boundaryMs + 2000);
+  }
+  if (transitions.length === maxTransitions) {
+    throw new RangeError("Tithi transition count exceeded the supported safety limit.");
+  }
+  const final = classifyTithi(elongationAt(new Date(end.getTime() - 1)));
+  return {
+    algorithm: TITHI_BOUNDARY_ALGORITHM,
+    startUtc: start.toISOString(),
+    endUtc: end.toISOString(),
+    initial,
+    transitions,
+    final,
+  };
+}
