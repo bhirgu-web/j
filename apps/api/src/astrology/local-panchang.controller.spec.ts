@@ -27,3 +27,12 @@ test("rejects out-of-range or non-finite coordinates", () => {
   assert.throws(() => validateLocalPanchangQuery({ ...valid, longitude: -181 }), /longitude/);
   assert.throws(() => validateLocalPanchangQuery({ ...valid, latitude: Number.NaN }), /latitude/);
 });
+
+test("rejects missing and blank coordinates instead of coercing them to zero", () => {
+  const { latitude: _latitude, ...withoutLatitude } = valid;
+  const { longitude: _longitude, ...withoutLongitude } = valid;
+  assert.throws(() => validateLocalPanchangQuery(withoutLatitude), /latitude is required/);
+  assert.throws(() => validateLocalPanchangQuery({ ...valid, latitude: "" }), /latitude is required/);
+  assert.throws(() => validateLocalPanchangQuery(withoutLongitude), /longitude is required/);
+  assert.throws(() => validateLocalPanchangQuery({ ...valid, longitude: " " }), /longitude is required/);
+});
