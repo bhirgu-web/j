@@ -62,3 +62,34 @@ test("audit event requires canonical timestamp and actor/target context", () => 
   assert.equal(validateKnowledgeAuditEvent(event), event);
   assert.throws(() => validateKnowledgeAuditEvent({ ...event, occurredAtUtc: "yesterday" }), /canonical UTC/);
 });
+
+test("private chart access requires ownership or assigned practitioner plus consent", async () => {
+  const { canAccessCustomerResource } = await import("./knowledge-access.policy");
+  const context = {
+    actorId: "pandit-1",
+    resourceOwnerId: "customer-1",
+    assignedPractitionerIds: ["pandit-1"],
+    customerConsent: true,
+    resourceIsPublic: false,
+  };
+  assert.equal(canAccessCustomerResource("pandit", context), true);
+  assert.equal(canAccessCustomerResource("pandit", { ...context, customerConsent: false }), false);
+  assert.equal(canAccessCustomerResource("pandit", { ...context, assignedPractitionerIds: [] }), false);
+  assert.equal(canAccessCustomerResource("customer", { ...context, actorId: "other-customer" }), false);
+});
+
+test("only enabled rules can execute and practitioner needs scoped access", async () => {
+  const { canExecuteKnowledgeRule } = await import("./knowledge-access.policy");
+  const context = {
+    actorId: "jyotishi-1",
+    resourceOwnerId: "customer-1",
+    assignedPractitionerIds: ["jyotishi-1"],
+    customerConsent: true,
+    resourceIsPublic: false,
+  };
+  assert.equal(canExecuteKnowledgeRule("jyotishi", "research_only", context), false);
+  assert.equal(canExecuteKnowledgeRule("jyotishi", "approved", context), false);
+  assert.equal(canExecuteKnowledgeRule("jyotishi", "enabled", context), true);
+  assert.equal(canExecuteKnowledgeRule("jyotishi", "enabled", { ...context, customerConsent: false }), false);
+  assert.equal(canExecuteKnowledgeRule("admin", "enabled"), true);
+});
