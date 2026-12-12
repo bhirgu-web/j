@@ -88,3 +88,12 @@ A route-by-route review found no dedicated knowledge-catalogue, prediction-rule,
 Existing ephemeris research routes remain under their established professional/admin permission guards. They are research comparison endpoints, not customer chart or knowledge-catalogue endpoints, and are intentionally not being wrapped in the new knowledge guard.
 
 Before saved Kundli, consultation, prediction, or remedy endpoints are introduced, implement service/database-level resource authorization: customer ownership; practitioner assignment plus explicit, scoped, revocable customer consent; and separately audited administrative access. Do not rely on controller-only checks or catalogue visibility. This inventory is based on the current branch source and does not constitute a live deployment security test.
+
+
+## Customer consent and practitioner assignment foundation
+
+Migration `0062_astrology_customer_consent.sql` introduces separate customer consent grants, practitioner assignments, and append-only consent audit events. Consent is practitioner-specific, role-specific, resource-type-specific, optionally resource-ID-specific, scope-limited, timestamped, and revocable/expirable. Assignment is a separate relationship and can be ended independently. The schema intentionally does not assume a particular user-table foreign-key design.
+
+The pure `customer-consent.policy.ts` access decision requires BOTH a matching active consent grant and a current assignment for Pandit/Jyotishi access. It checks customer, practitioner identity, practitioner role, resource type/ID, requested scope, grant time, expiry, revocation, and ended assignment. Customers can access only their own resource. Admin/Super Admin do not silently bypass this practitioner policy; any administrative access needs a separate audited administrative-access policy.
+
+Important remaining integration work: no API controller/service currently creates, revokes, or queries these grants/assignments; migration 0062 has not been run; the append-only audit table has no writer service yet; and no saved-chart endpoint currently calls this policy. The pure policy tests are authored but not executed. Until those integrations and database-backed tests exist, this is a foundation, not an active production privacy control.
