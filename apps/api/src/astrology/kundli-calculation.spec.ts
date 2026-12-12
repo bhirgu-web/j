@@ -14,6 +14,7 @@ import { calculateChaturthamsaResearch } from "./varga-chaturthamsa.research";
 import { calculateSaptamsaResearch } from "./varga-saptamsa.research";
 import { calculateDasamsaResearch } from "./varga-dasamsa.research";
 import { calculateDwadasamsaResearch } from "./varga-dwadasamsa.research";
+import { calculateVimsamsaResearch } from "./varga-vimsamsa.research";
 
 const instant = "1990-05-20T09:05:00.000Z";
 
@@ -765,5 +766,16 @@ test("integrates D16 Shodasamsa mapping for Lagna and all nine grahas", () => {
     assert.equal(coordinate.shodasamsa.rashiDegree, coordinate.degreesInSign);
     assert.equal(coordinate.shodasamsa.releaseStatus, "research_only");
     assert.equal(coordinate.shodasamsa.algorithm, "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1");
+  }
+});
+
+
+test("integrates D20 Vimsamsa mapping for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    const expected = calculateVimsamsaResearch(Math.floor(coordinate.longitudeDegrees / 30) + 1, coordinate.degreesInSign);
+    assert.deepEqual(coordinate.vimsamsa, expected);
+    assert.equal(coordinate.vimsamsa.releaseStatus, "research_only");
+    assert.equal(coordinate.vimsamsa.algorithm, "parashari-d20-movable-aries-fixed-sagittarius-dual-leo-twenty-equal-parts-v1");
   }
 });
