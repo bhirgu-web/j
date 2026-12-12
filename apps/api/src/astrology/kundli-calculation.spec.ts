@@ -17,6 +17,7 @@ import { calculateDwadasamsaResearch } from "./varga-dwadasamsa.research";
 import { calculateVimsamsaResearch } from "./varga-vimsamsa.research";
 import { calculateChaturvimsamsaResearch } from "./varga-chaturvimsamsa.research";
 import { calculateBhamsaResearch } from "./varga-bhamsa.research";
+import { calculateTrimsamsaResearch } from "./varga-trimsamsa.research";
 
 const instant = "1990-05-20T09:05:00.000Z";
 
@@ -801,5 +802,16 @@ test("integrates D27 Bhamsa mapping for Lagna and all nine grahas", () => {
     assert.deepEqual(coordinate.bhamsa, expected);
     assert.equal(coordinate.bhamsa.releaseStatus, "research_only");
     assert.equal(coordinate.bhamsa.algorithm, "parashari-d27-element-fire-aries-earth-cancer-air-libra-water-capricorn-27-equal-parts-v1");
+  }
+});
+
+
+test("integrates D30 Trimsamsa mapping for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    const expected = calculateTrimsamsaResearch(Math.floor(coordinate.longitudeDegrees / 30) + 1, coordinate.degreesInSign);
+    assert.deepEqual(coordinate.trimsamsa, expected);
+    assert.equal(coordinate.trimsamsa.releaseStatus, "research_only");
+    assert.equal(coordinate.trimsamsa.algorithm, "parashari-d30-odd-even-unequal-five-lord-segments-v1");
   }
 });
