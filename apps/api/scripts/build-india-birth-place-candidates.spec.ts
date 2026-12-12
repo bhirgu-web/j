@@ -6,7 +6,7 @@ const lgd=[{village_code:"LGD-V1",village_name:"Example",subdistrict_code:"LGD-S
 const geo=["12345\tExample\tExample\t\t26.9\t75.8\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t430\t\tAsia/Kolkata\t2026-01-01"].join("\n");
 
 test("creates pending candidate only when explicit reviewed LGD crosswalk matches",()=>{
- const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1"}]);
+ const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z"}]);
  assert.equal(result.candidates.length,1);
  assert.equal(result.candidates[0].verificationStatus,"pending");
  assert.equal(result.candidates[0].sourceProvider,"geonames");
@@ -22,7 +22,7 @@ test("rejects mismatched subdistrict and does not infer hierarchy",()=>{
 
 test("rejects unknown GeoNames IDs and invalid coordinate values",()=>{
  const badGeo=geo.replace("\t26.9\t75.8\t","\t999\t75.8\t");
- const result=buildCandidates(lgd,badGeo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1"},{geoname_id:"99999",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/2"}]);
+ const result=buildCandidates(lgd,badGeo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1"},{geoname_id:"99999",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/2",reviewer_id:"reviewer-2",reviewed_at:"2026-12-12T06:01:00Z"}]);
  assert.equal(result.candidates.length,0);
  assert.equal(result.rejected.length,2);
 });
