@@ -69,7 +69,7 @@ export default function PanchangPage() {
     <a href="/" style={{color:"inherit",textDecoration:"none",fontWeight:700}}>ॐ कर्म फल ज्योतिष</a>
     <p style={{marginTop:34,color:"#8a6736",letterSpacing:2,fontSize:12}}>दैनिक पंचांग</p>
     <h1 style={{fontSize:34,margin:"8px 0"}}>स्थानीय पंचांग</h1>
-    <p style={{color:"#766b61",lineHeight:1.7}}>अपनी तारीख और स्थान के निर्देशांक भरें। परिणाम चुने गए स्थान के स्थानीय समय के अनुसार होगा।</p>
+    <p style={{color:"#766b61",lineHeight:1.7}}>अपनी तारीख और सत्यापित स्थान चुनें। परिणाम चुने गए स्थान के स्थानीय समय के अनुसार होगा। राष्ट्रीय पंचांग एक अलग प्रोफ़ाइल है।</p><p><a href="/panchang/rashtriya" style={{color:"#6e4b2f",fontWeight:700}}>राष्ट्रीय पंचांग प्रोफ़ाइल देखें →</a></p>
     <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:22}}>
       <label>तारीख<input type="date" value={localDate} onChange={e=>{setLocalDate(e.target.value);setCalendarMonth(e.target.value.slice(0,7));}} style={field}/></label>
       <label>समय क्षेत्र (IANA)<input value={timeZone} readOnly placeholder="Asia/Kolkata" style={field}/></label>
