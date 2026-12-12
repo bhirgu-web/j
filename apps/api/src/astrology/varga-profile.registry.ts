@@ -2,7 +2,7 @@
  * Research-only catalogue for the sixteen requested Shodashavarga charts.
  *
  * Mapping implementation and tradition approval are tracked separately.
- * D2 and D9 research algorithms are registered but remain non-approved and disabled.
+ * D2, D3 and D9 research algorithms are registered but remain non-approved and disabled.
  */
 export const VARGA_PROFILE_REGISTRY_VERSION = "1.0.0-research";
 
@@ -48,14 +48,16 @@ const COMMON_LIMITATIONS = [
 const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isNavamsa = item.division === 9;
   const isHora = item.division === 2;
-  const isImplemented = isNavamsa || isHora;
+  const isDrekkana = item.division === 3;
+  const isImplemented = isNavamsa || isHora || isDrekkana;
   return {
     ...item,
     status: "research_only",
     mappingStatus: isImplemented ? "implemented" : "not_implemented",
     mappingConventionId: isNavamsa
       ? "parashari-navamsa-nine-equal-segments-v1"
-      : isHora ? "parashari-d2-odd-sun-even-moon-half-sign-v1" : null,
+      : isHora ? "parashari-d2-odd-sun-even-moon-half-sign-v1"
+      : isDrekkana ? "parashari-d3-same-fifth-ninth-equal-decans-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
@@ -64,7 +66,12 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
           "Not enabled for customer-facing charts or reports.",
           "Birth-time sensitivity and downstream planetary-position provenance must be preserved.",
         ]
-      : isHora
+      : isDrekkana
+        ? [
+            "Research-only Parashari D3 mapping: first decanate to same sign, second to fifth sign, third to ninth sign.",
+            "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isHora
         ? [
             "Research-only Parashari D2 Hora mapping; source edition and practitioner approval are not yet recorded.",
             "Odd signs map first half to Leo/Sun and second half to Cancer/Moon; even signs reverse the order.",
