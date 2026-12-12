@@ -93,3 +93,20 @@ test("only enabled rules can execute and practitioner needs scoped access", asyn
   assert.equal(canExecuteKnowledgeRule("jyotishi", "enabled", { ...context, customerConsent: false }), false);
   assert.equal(canExecuteKnowledgeRule("admin", "enabled"), true);
 });
+
+test("audit validation rejects unsupported actions and malformed target versions", () => {
+  const event = {
+    eventId: "evt-2",
+    occurredAtUtc: "2026-01-01T00:00:00.000Z",
+    actorId: "actor-1",
+    actorRole: "super_admin" as const,
+    action: "rule:approve" as const,
+    targetType: "rule" as const,
+    targetId: "rule-1",
+    outcome: "completed" as const,
+    reason: "Reviewed.",
+    correlationId: "request-2",
+  };
+  assert.throws(() => validateKnowledgeAuditEvent({ ...event, action: "delete:all" as never }), /action is invalid/);
+  assert.throws(() => validateKnowledgeAuditEvent({ ...event, targetVersion: "   " }), /target version is invalid/);
+});
