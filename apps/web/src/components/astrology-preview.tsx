@@ -75,15 +75,42 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
             yogaAtSunrise?: { name?: string; ordinal?: number } | null;
             nakshatraAtSunrise?: { nakshatra?: string; pada?: number; sign?: { nameHi?: string } } | null;
             limitations?: string[];
+            limbTransitions?: {
+              karana?: { initialName?: string; transitions?: Array<{ localDateTime?: string; fromName?: string; toName?: string }> };
+              yoga?: { initialName?: string; transitions?: Array<{ localDateTime?: string; fromName?: string; toName?: string }> };
+              nakshatra?: { initialName?: string; transitions?: Array<{ localDateTime?: string; fromName?: string; toName?: string }> };
+            } | null;
+            nextSunrise?: { localTime?: string } | null;
           };
-          return <div className="astrology-result-grid">
-            <article className="astrology-result-tile"><span>सूर्योदय</span><strong>{data.sunrise?.localTime || "उपलब्ध नहीं"}</strong></article>
-            <article className="astrology-result-tile"><span>तिथि</span><strong>{data.tithiAtSunrise ? `${data.tithiAtSunrise.paksha} ${data.tithiAtSunrise.name}` : "उपलब्ध नहीं"}</strong></article>
-            <article className="astrology-result-tile"><span>करण</span><strong>{data.karanaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
-            <article className="astrology-result-tile"><span>नित्य योग</span><strong>{data.yogaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
-            <article className="astrology-result-tile"><span>नक्षत्र</span><strong>{data.nakshatraAtSunrise ? `${data.nakshatraAtSunrise.nakshatra} · पद ${data.nakshatraAtSunrise.pada}` : "उपलब्ध नहीं"}</strong></article>
-            <article className="astrology-result-tile"><span>तिथि प्रारंभ</span><strong>{data.tithiBoundaries?.tithiStart?.localDateTime || "—"}</strong></article>
-            <article className="astrology-result-tile"><span>तिथि समाप्त</span><strong>{data.tithiBoundaries?.tithiEnd?.localDateTime || "—"}</strong></article>
+          const timelines = [
+            { key: "karana", label: "करण", data: data.limbTransitions?.karana },
+            { key: "yoga", label: "नित्य योग", data: data.limbTransitions?.yoga },
+            { key: "nakshatra", label: "नक्षत्र", data: data.limbTransitions?.nakshatra },
+          ] as const;
+          return <div className="astrology-panchang-results">
+            <div className="astrology-result-grid">
+              <article className="astrology-result-tile"><span>सूर्योदय</span><strong>{data.sunrise?.localTime || "उपलब्ध नहीं"}</strong></article>
+              <article className="astrology-result-tile"><span>अगला सूर्योदय</span><strong>{data.nextSunrise?.localTime || "—"}</strong></article>
+              <article className="astrology-result-tile"><span>तिथि</span><strong>{data.tithiAtSunrise ? `${data.tithiAtSunrise.paksha} ${data.tithiAtSunrise.name}` : "उपलब्ध नहीं"}</strong></article>
+              <article className="astrology-result-tile"><span>करण</span><strong>{data.karanaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
+              <article className="astrology-result-tile"><span>नित्य योग</span><strong>{data.yogaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
+              <article className="astrology-result-tile"><span>नक्षत्र</span><strong>{data.nakshatraAtSunrise ? `${data.nakshatraAtSunrise.nakshatra} · पद ${data.nakshatraAtSunrise.pada}` : "उपलब्ध नहीं"}</strong></article>
+              <article className="astrology-result-tile"><span>तिथि प्रारंभ</span><strong>{data.tithiBoundaries?.tithiStart?.localDateTime || "—"}</strong></article>
+              <article className="astrology-result-tile"><span>तिथि समाप्त</span><strong>{data.tithiBoundaries?.tithiEnd?.localDateTime || "—"}</strong></article>
+            </div>
+            {data.limbTransitions && <section className="astrology-limb-timelines">
+              <h3>सूर्योदय से अगले सूर्योदय तक परिवर्तन</h3>
+              {timelines.map(timeline => <article className="astrology-limb-timeline" key={timeline.key}>
+                <h4>{timeline.label}</h4>
+                <p>सूर्योदय पर: <strong>{timeline.data?.initialName || "—"}</strong></p>
+                {timeline.data?.transitions?.length ? <ol>
+                  {timeline.data.transitions.map((transition, index) => <li key={`${timeline.key}-${index}`}>
+                    <time>{transition.localDateTime || "समय अनुपलब्ध"}</time>
+                    <span>{transition.fromName || "—"} → {transition.toName || "—"}</span>
+                  </li>)}
+                </ol> : <p className="astrology-timeline-empty">इस अवधि में कोई परिवर्तन दर्ज नहीं है।</p>}
+              </article>)}
+            </section>}
           </div>;
         })() : (() => {
           const data = result as {
