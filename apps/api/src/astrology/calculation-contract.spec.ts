@@ -101,3 +101,14 @@ test("accepts a separately identified Rashtriya Panchang profile", () => {
   input.profile.panchangKind = "rashtriya_central_station";
   assert.equal(validateCalculationProvenance(input).profile.panchangKind, "rashtriya_central_station");
 });
+
+
+test("rejects a local civil time or offset inconsistent with the canonical UTC instant", () => {
+  const wrongWallClock = validPanchang();
+  wrongWallClock.localInput.time = "06:30:00";
+  assert.throws(() => validateCalculationProvenance(wrongWallClock), /does not match/);
+
+  const wrongOffset = validPanchang();
+  wrongOffset.localInput.utcOffsetSeconds = 0;
+  assert.throws(() => validateCalculationProvenance(wrongOffset), /offset does not match/);
+});
