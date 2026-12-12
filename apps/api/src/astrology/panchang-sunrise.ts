@@ -9,7 +9,7 @@ import {
   YogaClassification,
 } from "./panchang-classifiers";
 
-export const PANCHANG_SUNRISE_ALGORITHM = "geocentric-sun-moon-elongation-at-local-sunrise-v4";
+export const PANCHANG_SUNRISE_ALGORITHM = "geocentric-sun-moon-elongation-at-local-sunrise-v5";
 
 export interface PanchangSunrisePreview {
   releaseStatus: "research_only";
@@ -85,7 +85,7 @@ export function calculatePanchangAtLocalSunrise(
     yogaAtSunrise,
     nakshatraAtSunrise,
     limitations: [
-      "Tithi and Karana use geocentric apparent ecliptic Moon-Sun elongation at calculated local sunrise.",
+      "Vara is assigned from the local civil weekday on which sunrise occurs.",\n      "Tithi and Karana use geocentric apparent ecliptic Moon-Sun elongation at calculated local sunrise.",
       "Tithi transition instants are numerically bracketed and bisected in UTC; independent ephemeris fixtures are required for accuracy qualification.",
       "Nitya Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent traditional Panchang fixture validation.",
       "Nakshatra-at-sunrise uses the preliminary linearized Lahiri ayanamsha; independent ephemeris fixtures and traditional Panchang validation are required.",
