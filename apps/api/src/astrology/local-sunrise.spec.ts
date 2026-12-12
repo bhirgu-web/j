@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { calculateLocalSunrise } from "./local-sunrise";
+import { calculateLocalSunrise, calculateLocalSunset } from "./local-sunrise";
 
 test("calculates a local Jaipur sunrise and returns UTC plus local wall time", () => {
   const result = calculateLocalSunrise({
@@ -122,4 +122,50 @@ test("rejects an ambiguous local midnight during a DST fall-back transition", ()
     latitude: 23.1136,
     longitude: -82.3666,
   }), /Local midnight is ambiguous/);
+});
+
+
+test("calculates Jaipur apparent sunset and preserves local date and timezone", () => {
+  const result = calculateLocalSunset({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  });
+  assert.ok(result);
+  assert.equal(result.localDate, "2024-04-08");
+  assert.equal(result.timeZone, "Asia/Kolkata");
+  assert.match(result.localTime, /^18:/);
+  assert.equal(result.algorithm, "astronomy-engine-search-rise-set-v1");
+  assert.equal(result.convention, "apparent_sun_upper_limb_with_standard_refraction");
+  // Independent Swiss Ephemeris Moshier reference is approximately 12:47 UTC.
+  const expectedUtcMs = Date.parse("2024-04-08T12:47:00.000Z");
+  assert.ok(
+    Math.abs(Date.parse(result.utcInstant) - expectedUtcMs) <= 3 * 60_000,
+    `sunset ${result.utcInstant} should be within 3 minutes of the independent reference`,
+  );
+});
+
+test("returns null when no sunset occurs during polar day or polar night", () => {
+  assert.equal(calculateLocalSunset({
+    localDate: "2024-06-21",
+    timeZone: "Europe/Oslo",
+    latitude: 69.6492,
+    longitude: 18.9553,
+  }), null);
+  assert.equal(calculateLocalSunset({
+    localDate: "2024-12-21",
+    timeZone: "Europe/Oslo",
+    latitude: 69.6492,
+    longitude: 18.9553,
+  }), null);
+});
+
+test("rejects invalid sunset input using the shared solar-event validation", () => {
+  assert.throws(() => calculateLocalSunset({
+    localDate: "2024-02-30",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9,
+    longitude: 75.7,
+  }), /calendar date/);
 });
