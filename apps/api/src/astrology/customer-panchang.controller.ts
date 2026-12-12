@@ -5,6 +5,7 @@ import { BirthLocationService } from "./birth-location.service";
 import { calculatePanchangAtLocalSunrise } from "./panchang-sunrise";
 import { calculateLocalSunrise } from "./local-sunrise";
 import { calculatePanchangLimbTransitionsBetween } from "./panchang-limb-boundaries";
+import { calculateTithiTransitionsBetween } from "./panchang-tithi-boundaries";
 
 type VerifiedPanchangPlace = {
   timeZone: string;
@@ -104,6 +105,7 @@ export class CustomerPanchangController {
 
     const start = new Date(preview.sunrise.utcInstant);
     const end = new Date(nextSunrise.utcInstant);
+    const tithiTransitions = calculateTithiTransitionsBetween(start, end, place.timeZone);
     const limbTransitions = {
       karana: calculatePanchangLimbTransitionsBetween("karana", start, end, place.timeZone),
       yoga: calculatePanchangLimbTransitionsBetween("yoga", start, end, place.timeZone),
@@ -113,6 +115,7 @@ export class CustomerPanchangController {
     return {
       ...preview,
       nextSunrise,
+      tithiTransitions,
       limbTransitions,
       releaseStatus: "research_only" as const,
     };
