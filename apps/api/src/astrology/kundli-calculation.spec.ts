@@ -100,6 +100,8 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.planets.length, 9);
   assert.equal(result.ashtakavarga.releaseStatus, "research_only");
+  assert.equal(result.grahaDrishti.releaseStatus, "research_only");
+  assert.ok(result.grahaDrishti.aspects.every((aspect) => aspect.targetHouseFromLagna >= 1 && aspect.targetHouseFromLagna <= 12));
   assert.equal(result.chartLayouts.northIndian.style, "north_indian");
   assert.equal(result.chartLayouts.northIndian.cells.length, 12);
   assert.equal(result.chartLayouts.southIndian.style, "south_indian");
