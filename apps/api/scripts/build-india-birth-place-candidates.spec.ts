@@ -1,0 +1,51 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { buildCandidates } from "./build-india-birth-place-candidates";
+
+const lgd=[{village_code:"LGD-V1",village_name:"Example",subdistrict_code:"LGD-S1",subdistrict_name:"Tehsil A",district_code:"LGD-D1",district_name:"District A",state_code:"RJ",state_name:"Rajasthan"}];
+const geo=["12345\tExample\tExample\t\t26.9\t75.8\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t430\t\tAsia/Kolkata\t2026-01-01"].join("\n");
+
+test("creates pending candidate only when explicit reviewed LGD crosswalk matches",()=>{
+ const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.candidates[0].verificationStatus,"pending");
+ assert.equal(result.candidates[0].sourceProvider,"geonames");
+ assert.equal(result.candidates[0].timeZone,"Asia/Kolkata");
+ assert.equal(result.candidates[0].crosswalkReviewerId,"reviewer-1");
+ assert.equal(result.candidates[0].crosswalkReviewedAt,"2026-12-12T06:00:00Z");
+ assert.equal(result.candidates[0].elevationMeters,430);
+ assert.equal(result.candidates[0].administrativeHierarchy[2].code,"LGD-D1");
+});
+
+test("rejects mismatched subdistrict and does not infer hierarchy",()=>{
+ const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"WRONG",review_reference:"https://review.example/case/1"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/subdistrict/);
+});
+
+test("rejects unknown GeoNames IDs and invalid coordinate values",()=>{
+ const badGeo=geo.replace("\t26.9\t75.8\t","\t999\t75.8\t");
+ const result=buildCandidates(lgd,badGeo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1"},{geoname_id:"99999",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/2",reviewer_id:"reviewer-2",reviewed_at:"2026-12-12T06:01:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,0);
+ assert.equal(result.rejected.length,2);
+});
+
+test("does not invent zero elevation when GeoNames elevation is absent",()=>{
+ const noElevation=geo.replace("\t430\t", "\t\t");
+ const result=buildCandidates(lgd,noElevation,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.candidates[0].elevationMeters,undefined);
+});
+
+test("rejects urban locality types in the village-only pilot instead of assigning them to a village",()=>{
+ const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/3",reviewer_id:"reviewer-3",reviewed_at:"2026-12-12T06:02:00Z",locality_type:"city"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/village records only/);
+});
+
+test("rejects timezone labels that are not present in the runtime IANA database",()=>{
+ const invalidZone=geo.replace("Asia/Kolkata","Mars/Olympus");
+ const result=buildCandidates(lgd,invalidZone,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/4",reviewer_id:"reviewer-4",reviewed_at:"2026-12-12T06:03:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/IANA timezone database/);
+});

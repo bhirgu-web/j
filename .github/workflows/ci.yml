@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/india-birth-place-catalogue-pipeline"]
   pull_request:
     branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db"]
 
@@ -112,6 +112,8 @@ jobs:
 
       - name: Test API
         run: pnpm --filter @karma-phal/api test
+      - name: Test India birth-place candidate builder
+        run: pnpm --filter @karma-phal/api catalogue:test
 
       - name: Test customer web request security
         run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/lib/customer-request-security.spec.ts
