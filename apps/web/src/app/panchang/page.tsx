@@ -22,7 +22,7 @@ type Preview = {
 
 export default function PanchangPage() {
   const [placeQuery,setPlaceQuery]=useState(""); const [places,setPlaces]=useState<Place[]>([]); const [selectedPlace,setSelectedPlace]=useState<Place|null>(null);
-  const [localDate, setLocalDate] = useState("");
+  const [localDate, setLocalDate] = useState(""); const [calendarMonth,setCalendarMonth]=useState("");
   const [timeZone, setTimeZone] = useState("Asia/Kolkata");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -48,7 +48,7 @@ export default function PanchangPage() {
     } finally { setBusy(false); }
   }
 
-  const rows = preview ? [
+  const activeMonth=calendarMonth || localDate.slice(0,7) || new Date().toISOString().slice(0,7);\n  const [calendarYear,calendarMonthNumber]=activeMonth.split("-").map(Number);\n  const calendarOffset=new Date(Date.UTC(calendarYear,calendarMonthNumber-1,1)).getUTCDay();\n  const daysInMonth=new Date(Date.UTC(calendarYear,calendarMonthNumber,0)).getUTCDate();\n  const calendarCells=[...Array(calendarOffset).fill(0),...Array.from({length:daysInMonth},(_,i)=>i+1)];\n  const rows = preview ? [
     ["वार", preview.vara?.nameHi || preview.vara?.nameEn || "—"],
     ["तिथि", preview.tithi ? `${preview.tithi.paksha || ""} ${preview.tithi.name || ""}` : "—"],
     ["नक्षत्र", preview.nakshatraPada ? `${preview.nakshatraPada.name || ""} · पाद ${preview.nakshatraPada.pada ?? "—"}` : "—"],
@@ -66,7 +66,7 @@ export default function PanchangPage() {
     <h1 style={{fontSize:34,margin:"8px 0"}}>स्थानीय पंचांग</h1>
     <p style={{color:"#766b61",lineHeight:1.7}}>अपनी तारीख और स्थान के निर्देशांक भरें। परिणाम चुने गए स्थान के स्थानीय समय के अनुसार होगा।</p>
     <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:22}}>
-      <label>तारीख<input type="date" value={localDate} onChange={e=>setLocalDate(e.target.value)} style={field}/></label>
+      <label>तारीख<input type="date" value={localDate} onChange={e=>{setLocalDate(e.target.value);setCalendarMonth(e.target.value.slice(0,7));}} style={field}/></label>
       <label>समय क्षेत्र (IANA)<input value={timeZone} readOnly placeholder="Asia/Kolkata" style={field}/></label>
       <label>अक्षांश<input inputMode="decimal" value={latitude} readOnly placeholder="जैसे 26.9124" style={field}/></label>
       <label>देशांतर<input inputMode="decimal" value={longitude} readOnly placeholder="जैसे 75.7873" style={field}/></label>
