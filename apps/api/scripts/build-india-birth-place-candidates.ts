@@ -94,6 +94,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
       rejected.push({geonameId:id,reason:"reviewed subdistrict code does not match LGD village hierarchy"}); continue;
     }
     if (place.countryCode !== "IN") { rejected.push({geonameId:id,reason:"GeoNames country code is not IN"}); continue; }
+    if (place.featureClass !== "P") { rejected.push({geonameId:id,reason:"GeoNames feature is not a populated place"}); continue; }
     const latitude = Number(place.latitude), longitude = Number(place.longitude);
     if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
       rejected.push({geonameId:id,reason:"invalid WGS84 coordinates"}); continue;
