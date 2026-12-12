@@ -71,7 +71,7 @@ export class CustomerConsentService {
     status: "granted" | "revoked" | "expired"; granted_at_utc: string;
     expires_at_utc: string | null; revoked_at_utc: string | null; is_current: boolean;
   }>> {
-    if (!customerId?.trim()) throw new ForbiddenException("Authenticated customer identity is required.");
+    const authenticatedCustomerId = requiredText(customerId, "customerId");
     const result = await this.database.query(
       `SELECT consent_id, practitioner_id, practitioner_role, resource_type, resource_id,
               scopes, status, granted_at_utc, expires_at_utc, revoked_at_utc,
@@ -80,7 +80,7 @@ export class CustomerConsentService {
        FROM astrology_customer_consents
        WHERE customer_id = $1
        ORDER BY granted_at_utc DESC, consent_id DESC`,
-      [customerId],
+      [authenticatedCustomerId],
     );
     return result.rows as Array<{
       consent_id: string; practitioner_id: string; practitioner_role: PractitionerRole;
@@ -101,13 +101,18 @@ export class CustomerConsentService {
     requiredText(input.practitionerId, "practitionerId");
     requiredText(input.purpose, "purpose");
     validateResource(input.resourceType, input.practitionerRole);
-    optionalResourceId(input.resourceId);
+    const resourceId = optionalResourceId(input.resourceId);
     if (!Array.isArray(input.scopes) || input.scopes.length !== 1 ||
         input.scopes[0] !== SCOPE_BY_RESOURCE[input.resourceType])
       throw new ForbiddenException("Consent must contain the single read scope matching the resource type and a stated purpose.");
     const now = new Date();
-    const expires = input.expiresAtUtc ? new Date(input.expiresAtUtc) : null;
-    if (expires && (!Number.isFinite(expires.getTime()) || expires.toISOString() !== input.expiresAtUtc || expires <= now))
+    if (input.expiresAtUtc !== undefined && input.expiresAtUtc !== null && typeof input.expiresAtUtc !== "string")
+      throw new ForbiddenException("Consent expiry must be a canonical future UTC timestamp or null.");
+    const expires = input.expiresAtUtc === undefined || input.expiresAtUtc === null
+      ? null : new Date(input.expiresAtUtc);
+    if (input.expiresAtUtc !== undefined && input.expiresAtUtc !== null &&
+        (!input.expiresAtUtc || !Number.isFinite(expires!.getTime()) ||
+         expires!.toISOString() !== input.expiresAtUtc || expires! <= now))
       throw new ForbiddenException("Consent expiry must be a future timestamp.");
     const id = randomUUID(), correlationId = input.correlationId || randomUUID();
     await this.transaction(async client => {
@@ -117,10 +122,10 @@ export class CustomerConsentService {
           scopes, status, granted_at_utc, expires_at_utc, revoked_at_utc)
          VALUES ($1,$2,$3,$4,$5,$6,$7,'granted',$8,$9,NULL)`,
         [id, input.customerId, input.practitionerId, input.practitionerRole, input.resourceType,
-          input.resourceId ?? null, input.scopes, iso(now), expires ? iso(expires) : null],
+          resourceId, input.scopes, iso(now), expires ? iso(expires) : null],
       );
       await this.audit(client, input.actor, "consent_granted", input.customerId, input.practitionerId,
-        input.resourceType, input.resourceId ?? null, input.scopes[0], "completed",
+        input.resourceType, resourceId, input.scopes[0], "completed",
         input.purpose, correlationId);
     });
     return { consentId: id, status: "granted" };
@@ -156,7 +161,7 @@ export class CustomerConsentService {
     requiredText(input.practitionerId, "practitionerId");
     requiredText(input.reason, "reason");
     validateResource(input.resourceType, input.practitionerRole);
-    optionalResourceId(input.resourceId);
+    const resourceId = optionalResourceId(input.resourceId);
     const id = randomUUID();
     await this.transaction(async client => {
       await client.query(
@@ -164,7 +169,7 @@ export class CustomerConsentService {
          (assignment_id, customer_id, practitioner_id, practitioner_role, resource_type, resource_id, assigned_by, assigned_at_utc)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
         [id, input.customerId, input.practitionerId, input.practitionerRole, input.resourceType,
-          input.resourceId ?? null, input.actor.id, iso(new Date())],
+          resourceId, input.actor.id, iso(new Date())],
       );
       await this.audit(client, input.actor, "assignment_created", input.customerId, input.practitionerId,
         input.resourceType, input.resourceId ?? null, null, "completed", input.reason, input.correlationId || randomUUID());
