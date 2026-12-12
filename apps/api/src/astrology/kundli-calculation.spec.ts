@@ -756,3 +756,14 @@ test("integrates D12 Dwadasamsa mapping for Lagna and all nine grahas", () => {
     assert.equal(coordinate.dwadasamsa.algorithm, "parashari-d12-same-sign-twelve-equal-parts-v1");
   }
 });
+
+
+test("integrates D16 Shodasamsa mapping for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    assert.equal(coordinate.shodasamsa.rashiSign, Math.floor(coordinate.longitudeDegrees / 30) + 1);
+    assert.equal(coordinate.shodasamsa.rashiDegree, coordinate.degreesInSign);
+    assert.equal(coordinate.shodasamsa.releaseStatus, "research_only");
+    assert.equal(coordinate.shodasamsa.algorithm, "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1");
+  }
+});
