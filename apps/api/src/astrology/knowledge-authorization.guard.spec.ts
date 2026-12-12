@@ -22,7 +22,21 @@ test("guard derives actor role from authenticated session and audits allowed act
   assert.equal(await guard.canActivate(makeContext(request)), true);
   assert.equal(events.length, 1);
   assert.equal((events[0] as { actorRole: string }).actorRole, "customer");
+  assert.equal((events[0] as { targetType: string }).targetType, "rule");
   assert.equal((request as { knowledgeActor?: { id: string } }).knowledgeActor?.id, "customer-1");
+});
+
+test("guard derives source target type from the server-side action", async () => {
+  const events: unknown[] = [];
+  const guard = new KnowledgeAuthorizationGuard(
+    { getAllAndOverride: () => "source:view" } as never,
+    { authenticate: async () => ({ id: "pandit-1", roles: ["pandit"], session_audience: "pandit", must_change_password: false }) } as never,
+    { append: async (event: unknown) => { events.push(event); } } as never,
+  );
+  const request = { headers: { authorization: "Bearer valid", "x-correlation-id": "" }, params: {}, body: {}, baseUrl: "/knowledge", route: { path: "/sources" } };
+  assert.equal(await guard.canActivate(makeContext(request)), true);
+  assert.equal((events[0] as { targetType: string }).targetType, "source");
+  assert.ok((events[0] as { correlationId: string }).correlationId.length > 0);
 });
 
 test("guard audits and rejects a role-forbidden action", async () => {
