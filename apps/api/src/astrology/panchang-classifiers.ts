@@ -118,7 +118,7 @@ export interface VaraClassification {
  * called only after sunrise has been successfully calculated for that date.
  */
 export function classifyVara(localDate: string): VaraClassification {
-  if (typeof localDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(localDate)) {
+  if (typeof localDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
     throw new TypeError("A valid local calendar date in YYYY-MM-DD format is required for Vara.");
   }
   const instant = new Date(`${localDate}T00:00:00.000Z`);
