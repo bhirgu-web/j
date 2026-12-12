@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS astrology_customer_consents (
   practitioner_role text NOT NULL CHECK (practitioner_role IN ('pandit','jyotishi')),
   resource_type text NOT NULL CHECK (resource_type IN ('kundli','consultation','prediction','remedy')),
   resource_id text,
-  scopes text[] NOT NULL CHECK (cardinality(scopes) > 0),
+  scopes text[] NOT NULL CHECK (scopes = ARRAY[CASE resource_type\n    WHEN 'kundli' THEN 'kundli:read'\n    WHEN 'consultation' THEN 'consultation:read'\n    WHEN 'prediction' THEN 'prediction:read'\n    WHEN 'remedy' THEN 'remedy:read'\n  END]::text[]),
   status text NOT NULL CHECK (status IN ('granted','revoked','expired')),
   granted_at_utc timestamptz NOT NULL,
   expires_at_utc timestamptz,
