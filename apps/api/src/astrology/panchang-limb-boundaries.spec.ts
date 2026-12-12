@@ -336,3 +336,57 @@ test("matches official IMD PAC 11 December 2026 limb transition times at the cen
     tolerance,
   );
 });
+
+test("matches official IMD PAC 12 December 2026 sunrise-day limb transitions", () => {
+  // Official IMD/PAC 12 Dec 2026: Vriddhi ends 11:17 IST, Gara ends
+  // 14:07 IST then Vanij ends 27:28 IST, and Uttara Ashadha ends
+  // 30:12 IST. Independent roots: Swiss Ephemeris 2.10.03 Moshier
+  // with the exact project linearized mean-Lahiri formula.
+  const sunrise = new Date("2026-12-12T01:02:34.000Z");
+  const nextSunrise = new Date("2026-12-13T01:03:11.000Z");
+  const tolerance = 5 * MINUTE;
+
+  const karana = calculatePanchangLimbTransitionsBetween(
+    "karana", sunrise, nextSunrise, "Asia/Kolkata",
+  );
+  assert.equal(karana.initialName, "Gara");
+  assert.equal(karana.transitions.length, 2);
+  assert.equal(karana.transitions[0].fromName, "Gara");
+  assert.equal(karana.transitions[0].toName, "Vanija");
+  assertNear(
+    Date.parse(karana.transitions[0].utcInstant),
+    Date.parse("2026-12-12T08:36:49.000Z"),
+    tolerance,
+  );
+  assert.equal(karana.transitions[1].fromName, "Vanija");
+  assert.equal(karana.transitions[1].toName, "Vishti");
+  assertNear(
+    Date.parse(karana.transitions[1].utcInstant),
+    Date.parse("2026-12-12T21:58:21.000Z"),
+    tolerance,
+  );
+
+  const yoga = calculatePanchangLimbTransitionsBetween(
+    "yoga", sunrise, nextSunrise, "Asia/Kolkata",
+  );
+  assert.equal(yoga.initialName, "Vriddhi");
+  assert.equal(yoga.transitions.length, 1);
+  assert.equal(yoga.transitions[0].toName, "Dhruva");
+  assertNear(
+    Date.parse(yoga.transitions[0].utcInstant),
+    Date.parse("2026-12-12T05:46:28.000Z"),
+    tolerance,
+  );
+
+  const nakshatra = calculatePanchangLimbTransitionsBetween(
+    "nakshatra", sunrise, nextSunrise, "Asia/Kolkata",
+  );
+  assert.equal(nakshatra.initialName, "Uttara Ashadha");
+  assert.equal(nakshatra.transitions.length, 1);
+  assert.equal(nakshatra.transitions[0].toName, "Shravana");
+  assertNear(
+    Date.parse(nakshatra.transitions[0].utcInstant),
+    Date.parse("2026-12-13T00:42:09.000Z"),
+    tolerance,
+  );
+});
