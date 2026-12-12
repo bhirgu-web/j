@@ -56,6 +56,9 @@ test("keeps every mapping blocked until source and practitioner approval exist",
     } else if (profile.division === 27) {
       assert.equal(profile.mappingStatus, "implemented");
       assert.equal(profile.mappingConventionId, "parashari-d27-element-fire-aries-earth-cancer-air-libra-water-capricorn-27-equal-parts-v1");
+    } else if (profile.division === 30) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "parashari-d30-odd-even-unequal-five-lord-segments-v1");
     } else {
       assert.equal(profile.mappingStatus, "not_implemented");
       assert.equal(profile.mappingConventionId, null);
@@ -213,5 +216,18 @@ test("registers D27 research mapping without source approval or activation", () 
   assert.deepEqual(profile.sourceReferenceIds, []);
   assert.equal(profile.reviewerId, null);
   assert.equal(isVargaMappingApproved(27), false);
+  assert.ok(profile.limitations.some(item => item.includes("Source edition")));
+});
+
+
+test("registers D30 research mapping without source approval or activation", () => {
+  const profile = getVargaProfile(30);
+  assert.ok(profile);
+  assert.equal(profile.status, "research_only");
+  assert.equal(profile.mappingStatus, "implemented");
+  assert.equal(profile.mappingConventionId, "parashari-d30-odd-even-unequal-five-lord-segments-v1");
+  assert.deepEqual(profile.sourceReferenceIds, []);
+  assert.equal(profile.reviewerId, null);
+  assert.equal(isVargaMappingApproved(30), false);
   assert.ok(profile.limitations.some(item => item.includes("Source edition")));
 });
