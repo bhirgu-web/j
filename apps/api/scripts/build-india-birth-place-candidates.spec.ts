@@ -74,9 +74,9 @@ test("rejects duplicate LGD village codes instead of silently overwriting hierar
 
 
 test("rejects duplicate GeoNames IDs in the source extract instead of overwriting a place",()=>{
- assert.throws(()=>buildCandidates(lgd,geo+"\\n"+geo,[]),/duplicate place ID/);
+ assert.throws(()=>buildCandidates(lgd,geo+"\n"+geo,[]),/duplicate place ID/);
 });
 
 test("rejects malformed GeoNames rows instead of silently skipping source data",()=>{
- assert.throws(()=>buildCandidates(lgd,geo+"\\nbroken\\trow",[]),/expected 19/);
+ assert.throws(()=>buildCandidates(lgd,geo+"\nbroken\trow",[]),/expected 19/);
 });
