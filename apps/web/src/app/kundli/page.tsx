@@ -3,13 +3,14 @@
 import { useState } from "react";
 
 type Place = { id:string; displayLabel:string; localityName:string; districtName:string; stateProvinceName:string; countryName:string; timeZone:string };
-type SiderealPosition = { sign:{nameHi:string;nameEn:string}; degreesMinutesSeconds:{degrees:number;minutes:number;seconds:number}; nakshatra:string; pada:number; wholeSignHouse:number; navamsa?:{sign?:{nameHi?:string;nameEn?:string}} };
+type VargaPosition = { navamsa?:{navamsaSign:number}; hora?:{horaSign:number}; drekkana?:{drekkanaSign:number}; chaturthamsa?:{chaturthamsaSign:number}; saptamsa?:{saptamsaSign:number}; dasamsa?:{dasamsaSign:number}; dwadasamsa?:{dwadasamsaSign:number}; shodasamsa?:{shodasamsaSign:number}; vimsamsa?:{vimsamsaSign:number}; chaturvimsamsa?:{chaturvimsamsaSign:number}; bhamsa?:{bhamsaSign:number}; trimsamsa?:{trimsamsaSign:number}; khavedamsa?:{khavedamsaSign:number}; akshavedamsa?:{akshavedamsaSign:number}; shashtiamsa?:{bphsLiteralAriesSign:number;natalSignCountSign:number;birthTimeSensitivityWarning:string} };
+type SiderealPosition = VargaPosition & { sign:{nameHi:string;nameEn:string}; longitudeDegrees:number; degreesMinutesSeconds:{degrees:number;minutes:number;seconds:number}; nakshatra:string; pada:number; wholeSignHouse:number };
 type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planets?:Array<SiderealPosition & {body:string;motion:string;dignity?:{status?:string}}>; chartLayouts?:{northIndian?:unknown;southIndian?:unknown}; vimshottariBirthTimeline?:unknown; ashtakavarga?:unknown; limitations?:string[] };
 
 export default function KundliPage() {
   const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]);
   const [place,setPlace]=useState<Place|null>(null); const [localDate,setLocalDate]=useState(""); const [localTime,setLocalTime]=useState("");
-  const [result,setResult]=useState<KundliResult|null>(null); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+  const [result,setResult]=useState<KundliResult|null>(null); const [division,setDivision]=useState("1"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
 
   async function findPlaces() {
     setError(""); setPlace(null);
@@ -27,6 +28,19 @@ export default function KundliPage() {
       if (!d.kundli || !Array.isArray(d.kundli.planets)) throw new Error("Kundli response format अभी उपलब्ध नहीं है।");\n      setResult(d.kundli);
     } catch(e){setError(e instanceof Error?e.message:"Kundli सेवा उपलब्ध नहीं है。");}
     finally{setBusy(false);}
+  }
+
+  const signNames=["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुम्भ","मीन"];
+  function vargaSign(p:SiderealPosition) {
+    const d=Number(division);
+    if(d===1) return [Math.floor(p.longitudeDegrees/30)+1];
+    const key:Record<number,keyof VargaPosition>={2:"hora",3:"drekkana",4:"chaturthamsa",7:"saptamsa",9:"navamsa",10:"dasamsa",12:"dwadasamsa",16:"shodasamsa",20:"vimsamsa",24:"chaturvimsamsa",27:"bhamsa",30:"trimsamsa",40:"khavedamsa",45:"akshavedamsa",60:"shashtiamsa"};
+    const item=p[key[d]];
+    if(!item) return [];
+    if(d===60) { const v=item as NonNullable<SiderealPosition["shashtiamsa"]>; return [v.bphsLiteralAriesSign,v.natalSignCountSign]; }
+    const prop=Object.keys(item).find(k=>k.endsWith("Sign") && k!=="rashiSign");
+    const value=prop ? Number((item as Record<string,unknown>)[prop]) : NaN;
+    return Number.isInteger(value)&&value>=1&&value<=12?[value]:[];
   }
 
   return <main style={{maxWidth:980,margin:"0 auto",padding:"32px 18px",color:"#30251e"}}>
@@ -49,7 +63,14 @@ export default function KundliPage() {
     {result&&<section style={{marginTop:24,border:"1px solid #e7dccb",borderRadius:14,padding:18}}>
       <h2 style={{fontSize:24}}>कुंडली परिणाम</h2><p style={{fontSize:12,color:"#8a6736"}}>RESEARCH PREVIEW — प्रमाणित अंतिम फलादेश नहीं</p>
       <p><strong>लग्न:</strong> {result.ascendant?.sign?.nameHi} ({result.ascendant?.sign?.nameEn}) · नक्षत्र {result.ascendant?.nakshatra} · पाद {result.ascendant?.pada}</p>
-      <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{["ग्रह","राशि","अंश","नक्षत्र","पाद","भाव","नवांश","गति"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{result.planets?.map(p=><tr key={p.body}><td style={cell}>{p.body}</td><td style={cell}>{p.sign.nameHi}</td><td style={cell}>{p.degreesMinutesSeconds.degrees}° {p.degreesMinutesSeconds.minutes}′ {p.degreesMinutesSeconds.seconds}″</td><td style={cell}>{p.nakshatra}</td><td style={cell}>{p.pada}</td><td style={cell}>{p.wholeSignHouse}</td><td style={cell}>{p.navamsa?.sign?.nameHi || "—"}</td><td style={cell}>{p.motion}</td></tr>)}</tbody></table></div>
+      <label style={{display:"block",margin:"18px 0 10px"}}>विभाजित कुंडली (Shodashavarga)
+        <select value={division} onChange={e=>setDivision(e.target.value)} style={field}>
+          {[[1,"D1 · राशि"],[2,"D2 · होरा"],[3,"D3 · द्रेष्काण"],[4,"D4 · चतुर्थांश"],[7,"D7 · सप्तांश"],[9,"D9 · नवांश"],[10,"D10 · दशांश"],[12,"D12 · द्वादशांश"],[16,"D16 · षोडशांश"],[20,"D20 · विंशांश"],[24,"D24 · चतुर्विंशांश"],[27,"D27 · भांश"],[30,"D30 · त्रिंशांश"],[40,"D40 · खवेदांश"],[45,"D45 · अक्षवेदांश"],[60,"D60 · षष्ट्यांश"]].map(([n,label])=><option key={n} value={String(n)}>{label}</option>)}
+        </select>
+      </label>
+      {Number(division)===60&&<p style={{fontSize:13,color:"#8a6736"}}>D60 में दो शोध-परंपरागत sign mappings दिखाई जा रही हैं। जन्म समय की शुद्धता अत्यंत महत्वपूर्ण है।</p>}
+      <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{["ग्रह","D1 राशि","अंश","नक्षत्र","पाद","भाव",`D${division} राशि`,`गति"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{result.planets?.map(p=><tr key={p.body}><td style={cell}>{p.body}</td><td style={cell}>{p.sign.nameHi}</td><td style={cell}>{p.degreesMinutesSeconds.degrees}° {p.degreesMinutesSeconds.minutes}′ {p.degreesMinutesSeconds.seconds}″</td><td style={cell}>{p.nakshatra}</td><td style={cell}>{p.pada}</td><td style={cell}>{p.wholeSignHouse}</td><td style={cell}>{vargaSign(p).map(n=>signNames[n-1]).join(" / ") || "—"}</td><td style={cell}>{p.motion}</td></tr>)}</tbody></table></div>
+      {Number(division)===60&&<p style={{fontSize:12,color:"#8a6736"}}>दोनों D60 signs क्रमशः BPHS literal Aries-based और natal-sign-count conventions हैं।</p>}
       {result.limitations?.length ? <ul>{result.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>:null}
     </section>}
   </main>;
