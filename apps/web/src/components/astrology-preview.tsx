@@ -75,6 +75,10 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
             yogaAtSunrise?: { name?: string; ordinal?: number } | null;
             nakshatraAtSunrise?: { nakshatra?: string; pada?: number; sign?: { nameHi?: string } } | null;
             limitations?: string[];
+            tithiTransitions?: {
+              initial?: { paksha?: string; name?: string; number?: number };
+              transitions?: Array<{ localDateTime?: string; fromPaksha?: string; fromName?: string; toPaksha?: string; toName?: string }>;
+            } | null;
             limbTransitions?: {
               karana?: { initialName?: string; transitions?: Array<{ localDateTime?: string; fromName?: string; toName?: string }> };
               yoga?: { initialName?: string; transitions?: Array<{ localDateTime?: string; fromName?: string; toName?: string }> };
@@ -98,8 +102,18 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
               <article className="astrology-result-tile"><span>तिथि प्रारंभ</span><strong>{data.tithiBoundaries?.tithiStart?.localDateTime || "—"}</strong></article>
               <article className="astrology-result-tile"><span>तिथि समाप्त</span><strong>{data.tithiBoundaries?.tithiEnd?.localDateTime || "—"}</strong></article>
             </div>
-            {data.limbTransitions && <section className="astrology-limb-timelines">
+            {(data.tithiTransitions || data.limbTransitions) && <section className="astrology-limb-timelines">
               <h3>सूर्योदय से अगले सूर्योदय तक परिवर्तन</h3>
+              {data.tithiTransitions && <article className="astrology-limb-timeline">
+                <h4>तिथि</h4>
+                <p>सूर्योदय पर: <strong>{data.tithiTransitions.initial?.paksha || "—"} {data.tithiTransitions.initial?.name || "—"}</strong></p>
+                {data.tithiTransitions.transitions?.length ? <ol>
+                  {data.tithiTransitions.transitions.map((transition, index) => <li key={`tithi-${index}`}>
+                    <time>{transition.localDateTime || "समय अनुपलब्ध"}</time>
+                    <span>{transition.fromPaksha || "—"} {transition.fromName || "—"} → {transition.toPaksha || "—"} {transition.toName || "—"}</span>
+                  </li>)}
+                </ol> : <p className="astrology-timeline-empty">इस अवधि में तिथि परिवर्तन नहीं है।</p>}
+              </article>}
               {timelines.map(timeline => <article className="astrology-limb-timeline" key={timeline.key}>
                 <h4>{timeline.label}</h4>
                 <p>सूर्योदय पर: <strong>{timeline.data?.initialName || "—"}</strong></p>

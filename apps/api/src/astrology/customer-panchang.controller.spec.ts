@@ -62,6 +62,7 @@ test("customer Panchang preview accepts a valid request, uses authenticated cust
     ) as {
       releaseStatus: string;
       nextSunrise?: { utcInstant: string };
+      tithiTransitions?: { initial: { name: string }; transitions: Array<{ utcInstant: string; fromName: string; toName: string }> };
       limbTransitions?: {
         karana?: { initialName: string; transitions: Array<{ utcInstant: string }> };
         yoga?: { initialName: string; transitions: Array<{ utcInstant: string }> };
@@ -71,6 +72,8 @@ test("customer Panchang preview accepts a valid request, uses authenticated cust
     assert.equal(result.releaseStatus, "research_only");
     assert.ok(result.nextSunrise?.utcInstant);
     assert.ok(result.limbTransitions);
+    assert.ok(result.tithiTransitions?.initial.name);
+    assert.ok(Array.isArray(result.tithiTransitions?.transitions));
     for (const limb of ["karana", "yoga", "nakshatra"] as const) {
       assert.ok(result.limbTransitions?.[limb]?.initialName);
       assert.ok(Array.isArray(result.limbTransitions?.[limb]?.transitions));
