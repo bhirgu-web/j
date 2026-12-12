@@ -93,9 +93,12 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
               planets?: Array<{ body?: string; sign?: { nameHi?: string; nameEn?: string }; degreesInSign?: number; nakshatra?: string; pada?: number; wholeSignHouse?: number; motion?: string }>;
               tithi?: { paksha?: string; name?: string; number?: number };
               settings?: { ayanamsha?: string; houseSystem?: string };
+              divisionalCharts?: { navamsa?: { algorithm?: string; ascendantSignIndex?: number; planets?: Array<{ body?: string; signIndex?: number; part?: number; degreesInSign?: number }> } };
             };
           };
           const k = data.kundli;
+          const rashiNames = ["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुंभ","मीन"];
+          const d9 = k?.divisionalCharts?.navamsa;
           return <div className="astrology-kundli-results">
             <p className="astrology-selected">{data.birth?.localDate} · {data.birth?.localTime} · {data.birth?.place?.displayLabel} ({data.birth?.timeZone})</p>
             <article className="astrology-result-tile astrology-lagna"><span>लग्न</span><strong>{k?.ascendant?.sign?.nameHi || "—"}</strong><small>{k?.ascendant?.nakshatra || "—"} · पद {k?.ascendant?.pada ?? "—"}</small></article>
@@ -107,6 +110,15 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
                 <span>{planet.body}</span><span>{planet.sign?.nameHi || "—"}</span><span>{typeof planet.degreesInSign==="number"?planet.degreesInSign.toFixed(2)+"°":"—"}</span><span>{planet.wholeSignHouse ?? "—"}</span>
               </div>)}
             </div>
+            <h3>नवांश कुंडली · D9</h3>
+            <p className="astrology-selected">लग्न: {typeof d9?.ascendantSignIndex === "number" ? rashiNames[d9.ascendantSignIndex] || "—" : "—"} · गणना पद्धति: {d9?.algorithm || "—"}</p>
+            <div className="astrology-planet-table astrology-d9-table">
+              <div className="astrology-d9-row astrology-planet-head"><span>ग्रह</span><span>नवांश राशि</span><span>नवांश अंश</span></div>
+              {d9?.planets?.map((planet,index)=><div className="astrology-d9-row" key={planet.body || index}>
+                <span>{planet.body || "—"}</span><span>{typeof planet.signIndex === "number" ? rashiNames[planet.signIndex] || "—" : "—"}</span><span>{typeof planet.degreesInSign === "number" ? planet.degreesInSign.toFixed(2) + "°" : "—"}</span>
+              </div>)}
+            </div>
+            {!d9 && <p className="astrology-selected">इस API version में D9 डेटा उपलब्ध नहीं है।</p>}
             <p className="astrology-selected">अयनांश: {k?.settings?.ayanamsha || "—"} · भाव पद्धति: {k?.settings?.houseSystem || "—"}</p>
           </div>;
         })()}
