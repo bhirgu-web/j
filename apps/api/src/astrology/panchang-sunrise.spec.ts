@@ -13,6 +13,7 @@ test("calculates Jaipur tithi, boundaries, karana, yoga and nakshatra at local s
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.localDate, "2024-04-08");
   assert.ok(result.sunrise);
+  assert.deepEqual(result.varaAtSunrise, { ordinal: 2, name: "Somavara", nameHi: "सोमवार" });
   assert.match(result.sunrise.localTime, /^06:/);
   assert.ok(Number.isFinite(result.sunLongitudeDegrees));
   assert.ok(Number.isFinite(result.moonLongitudeDegrees));
@@ -46,6 +47,7 @@ test("returns explicit unavailable Panchang values when sunrise does not occur",
   });
 
   assert.equal(result.sunrise, null);
+  assert.equal(result.varaAtSunrise, null);
   assert.equal(result.tithiAtSunrise, null);
   assert.equal(result.tithiBoundaries, null);
   assert.equal(result.karanaAtSunrise, null);
@@ -82,6 +84,7 @@ test("keeps sunrise Panchang outputs internally consistent across timezones and 
   for (const fixture of fixtures) {
     const result = calculatePanchangAtLocalSunrise(fixture);
     assert.ok(result.sunrise, fixture.localDate);
+    assert.ok(result.varaAtSunrise, fixture.localDate);
     assert.equal(result.sunrise.localDate, fixture.localDate);
     assert.equal(result.sunrise.timeZone, fixture.timeZone);
     assert.ok(result.tithiAtSunrise, fixture.localDate);
