@@ -8,6 +8,7 @@ import { classifyVaraAtSunrise } from "./panchang-vara";
 import { calculateNakshatraBoundaries } from "./panchang-nakshatra-boundaries";
 import { calculateDaytimeMuhurtaIntervals } from "./daytime-muhurta-intervals.research";
 import { calculateHoraPeriods } from "./hora-periods.research";
+import { calculateChoghadiya } from "./choghadiya-periods.research";
 
 export const LOCAL_PANCHANG_DAY_ALGORITHM = "local-panchang-sunrise-snapshot-v1";
 export const LOCAL_PANCHANG_DAY_RELEASE_STATUS = "research_only" as const;
@@ -40,6 +41,7 @@ export interface LocalPanchangDayPreview {
   nakshatraBoundaries: ReturnType<typeof calculateNakshatraBoundaries> | null;
   daytimeMuhurta: ReturnType<typeof calculateDaytimeMuhurtaIntervals> | null;
   horaPeriods: ReturnType<typeof calculateHoraPeriods> | null;
+  choghadiya: ReturnType<typeof calculateChoghadiya> | null;
   limitations: string[];
 }
 
@@ -85,6 +87,7 @@ export function calculateLocalPanchangDayPreview(
       nakshatraBoundaries: null,
       daytimeMuhurta: null,
       horaPeriods: null,
+      choghadiya: null,
       limitations: [
         "No sunrise was found on this local civil date; sunrise-based Panchang limbs are not calculated.",
         "Research-only preview; not enabled for customer-facing Panchang.",
@@ -112,6 +115,9 @@ export function calculateLocalPanchangDayPreview(
   const horaPeriods = sunset && nextSunrise
     ? calculateHoraPeriods(sunrise.utcInstant, sunset.utcInstant, nextSunrise.utcInstant, input.timeZone)
     : null;
+  const choghadiya = sunset && nextSunrise
+    ? calculateChoghadiya(sunrise.utcInstant, sunset.utcInstant, nextSunrise.utcInstant, input.timeZone)
+    : null;
 
   return {
     releaseStatus: LOCAL_PANCHANG_DAY_RELEASE_STATUS,
@@ -132,10 +138,11 @@ export function calculateLocalPanchangDayPreview(
     nakshatraBoundaries,
     daytimeMuhurta,
     horaPeriods,
+    choghadiya,
     limitations: [
       "Tithi, Nakshatra, Karana and Yoga are evaluated at local sunrise; transition boundaries are supplied for Tithi and Nakshatra.",
       "Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent ephemeris and tradition validation.",
-      "Lunar month, samvatsara, Choghadiya, festivals, vrat and auspicious muhurta are not included; daytime Rahu Kaal, Yamaganda and Gulika and planetary Hora use separate research-only conventions.",
+      "Lunar month, samvatsara, festivals, vrat and auspicious muhurta are not included; daytime Rahu Kaal, Yamaganda and Gulika and planetary Hora and Choghadiya use separate research-only conventions.",
       "Moonrise/Moonset horizon convention requires independent validation against authoritative local references.",
       "Research-only local-location Panchang; not a Rashtriya Panchang profile.",
     ],
