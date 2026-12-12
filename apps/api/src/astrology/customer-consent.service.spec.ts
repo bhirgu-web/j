@@ -134,5 +134,7 @@ test("practitioner access query requires an assignment that is already effective
   const query = calls.find(call => call.sql.includes("FROM astrology_customer_consents c"));
   assert.ok(query);
   assert.match(query!.sql, /a\.assigned_at_utc <= \$7/);
-  assert.deepEqual(query!.values, ["customer-1", "pandit-1", "pandit", "kundli", "chart-1", "kundli:read", query!.values?.[6]]);
+  assert.deepEqual(query!.values?.slice(0, 6), ["customer-1", "pandit-1", "pandit", "kundli", "chart-1", "kundli:read"]);
+  assert.equal(typeof query!.values?.[6], "string");
+  assert.ok(Number.isFinite(Date.parse(query!.values?.[6] as string)));
 });
