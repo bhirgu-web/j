@@ -338,9 +338,10 @@ test("matches official IMD PAC 11 December 2026 limb transition times at the cen
 });
 
 test("matches official IMD PAC 12 December 2026 sunrise-day limb transitions", () => {
-  // Official IMD/PAC 12 Dec 2026: Vriddhi ends 11:17 IST, Gara ends
-  // 14:07 IST then Vanij ends 27:28 IST, and Uttara Ashadha ends
-  // 30:12 IST. Independent roots: Swiss Ephemeris 2.10.03 Moshier
+  // Official IMD/PAC 12 Dec 2026: Vriddhi ends 11:17 IST, Gara (engine's
+  // canonical name: Garaja) ends 14:07 IST then Vanij (Vanija) ends 27:28 IST,
+  // and Uttara Ashadha ends 30:12 IST. Independent roots: Swiss Ephemeris
+  // 2.10.03 Moshier
   // with the exact project linearized mean-Lahiri formula.
   const sunrise = new Date("2026-12-12T01:02:34.000Z");
   const nextSunrise = new Date("2026-12-13T01:03:11.000Z");
@@ -349,9 +350,9 @@ test("matches official IMD PAC 12 December 2026 sunrise-day limb transitions", (
   const karana = calculatePanchangLimbTransitionsBetween(
     "karana", sunrise, nextSunrise, "Asia/Kolkata",
   );
-  assert.equal(karana.initialName, "Gara");
+  assert.equal(karana.initialName, "Garaja");
   assert.equal(karana.transitions.length, 2);
-  assert.equal(karana.transitions[0].fromName, "Gara");
+  assert.equal(karana.transitions[0].fromName, "Garaja");
   assert.equal(karana.transitions[0].toName, "Vanija");
   assertNear(
     Date.parse(karana.transitions[0].utcInstant),
