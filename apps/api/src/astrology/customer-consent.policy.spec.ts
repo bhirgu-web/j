@@ -10,7 +10,7 @@ const consent: CustomerConsentGrant = {
 };
 const assignment: PractitionerAssignment = {
   customerId: "cust-1", practitionerId: "pandit-1", practitionerRole: "pandit",
-  resourceType: "kundli", resourceId: "chart-1", endedAtUtc: null,
+  resourceType: "kundli", resourceId: "chart-1", assignedAtUtc: "2026-12-01T00:00:00.000Z", endedAtUtc: null,
 };
 const base = {
   actorId: "pandit-1", actorRole: "pandit" as const, customerId: "cust-1",
@@ -50,5 +50,16 @@ test("rejects a permission scope that does not belong to the requested resource 
   assert.equal(canAccessAstrologyCustomerResource({ ...base, requiredScope: "prediction:read" }), false);
   assert.equal(canAccessAstrologyCustomerResource({
     ...base, actorRole: "customer", actorId: "cust-1", requiredScope: "remedy:read",
+  }), false);
+});
+
+test("denies access before the assignment effective timestamp", () => {
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, assignment: { ...assignment, assignedAtUtc: "2026-12-13T00:00:00.000Z" },
+  }), false);
+});
+test("denies malformed assignment timestamps", () => {
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, assignment: { ...assignment, assignedAtUtc: "not-a-date" },
   }), false);
 });
