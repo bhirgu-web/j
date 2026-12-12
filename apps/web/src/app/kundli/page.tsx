@@ -10,7 +10,7 @@ type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planet
 
 export default function KundliPage() {
   const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]);
-  const [place,setPlace]=useState<Place|null>(null); const [localDate,setLocalDate]=useState(""); const [localTime,setLocalTime]=useState("");
+  const [place,setPlace]=useState<Place|null>(null); const [jatakName,setJatakName]=useState(""); const [localDate,setLocalDate]=useState(""); const [localTime,setLocalTime]=useState("");
   const [result,setResult]=useState<KundliResult|null>(null); const [division,setDivision]=useState("1"); const [chartStyle,setChartStyle]=useState<"northIndian"|"southIndian">("northIndian"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
 
   async function findPlaces() {
@@ -22,7 +22,7 @@ export default function KundliPage() {
     if(!place) {setError("सूची से सत्यापित जन्म स्थान चुनें।");return;}
     setBusy(true);setError("");setResult(null);
     try {
-      const r=await fetch("/api/customer/kundli/preview",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({birthPlaceId:place.id,localDate,localTime})});
+      const r=await fetch("/api/customer/kundli/preview",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({birthPlaceId:place.id,localDate,localTime,...(jatakName.trim()?{jatakName:jatakName.trim()}: {})})});
       const d=await r.json();
       if(r.status===401){window.location.href="/login?next=/kundli";return;}
       if(!r.ok) throw new Error(d.message || (r.status===403 ? "Kundli research preview अभी इस environment में enabled नहीं है।" : "Kundli गणना नहीं हो सकी।"));
@@ -55,7 +55,7 @@ export default function KundliPage() {
       <button onClick={findPlaces} disabled={search.trim().length<2} style={button}>स्थान खोजें</button>
       {places.length>0&&<div style={{display:"grid",gap:8,marginTop:8}}>{places.map(p=><button key={p.id} onClick={()=>{setPlace(p);setPlaces([]);}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel}</button>)}</div>}
       {place&&<p role="status" style={{padding:10,background:"#f5f1e8",borderRadius:8}}>चुना गया स्थान: <strong>{place.displayLabel}</strong> · {place.timeZone}</p>}
-      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:16}}>
+      <label style={{display:"block",marginTop:16}}>जातक का नाम (वैकल्पिक)<input value={jatakName} onChange={e=>setJatakName(e.target.value)} maxLength={100} placeholder="जातक का नाम" style={field}/></label>\n      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:16}}>
         <label>जन्म तारीख<input type="date" value={localDate} onChange={e=>setLocalDate(e.target.value)} style={field}/></label>
         <label>जन्म का स्थानीय समय<input type="time" value={localTime} onChange={e=>setLocalTime(e.target.value)} style={field}/></label>
       </div>
@@ -63,7 +63,7 @@ export default function KundliPage() {
     </section>
     {error&&<p role="alert" style={{padding:12,background:"#fff0ed",color:"#a32920",borderRadius:8}}>{error}</p>}
     {result&&<section style={{marginTop:24,border:"1px solid #e7dccb",borderRadius:14,padding:18}}>
-      <h2 style={{fontSize:24}}>कुंडली परिणाम</h2><p style={{fontSize:12,color:"#8a6736"}}>RESEARCH PREVIEW — प्रमाणित अंतिम फलादेश नहीं</p>
+      <h2 style={{fontSize:24}}>कुंडली परिणाम</h2>{jatakName.trim()&&<p>जातक: <strong>{jatakName.trim()}</strong></p>}<p style={{fontSize:12,color:"#8a6736"}}>RESEARCH PREVIEW — प्रमाणित अंतिम फलादेश नहीं</p>
       <p><strong>लग्न:</strong> {result.ascendant?.sign?.nameHi} ({result.ascendant?.sign?.nameEn}) · नक्षत्र {result.ascendant?.nakshatra} · पाद {result.ascendant?.pada}</p>
       <label style={{display:"block",margin:"18px 0 10px"}}>चार्ट शैली
         <select value={chartStyle} onChange={e=>setChartStyle(e.target.value as "northIndian"|"southIndian")} style={field}>
