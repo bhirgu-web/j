@@ -65,9 +65,10 @@ export async function runSuperAdminBootstrap({
 
   const hash = passwordHash(password);
   const pool = poolFactory(connectionString);
-  const client = await pool.connect();
+  let client: BootstrapClient | undefined;
   let transactionStarted = false;
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
     transactionStarted = true;
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["karma-phal-jyotish:first-super-admin"]);
@@ -127,10 +128,10 @@ export async function runSuperAdminBootstrap({
     write("Next: sign in, enroll an authenticator, confirm MFA, and store recovery codes offline.\n");
     return userId;
   } catch (error) {
-    if (transactionStarted) await client.query("ROLLBACK");
+    if (transactionStarted && client) await client.query("ROLLBACK");
     throw error;
   } finally {
-    client.release();
+    client?.release();
     await pool.end();
   }
 }
