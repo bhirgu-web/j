@@ -2,7 +2,7 @@
  * Research-only catalogue for the sixteen requested Shodashavarga charts.
  *
  * Mapping implementation and tradition approval are tracked separately.
- * D2, D3, D4 and D9 research algorithms are registered but remain non-approved and disabled.
+ * D2, D3, D4, D7 and D9 research algorithms are registered but remain non-approved and disabled.
  */
 export const VARGA_PROFILE_REGISTRY_VERSION = "1.0.0-research";
 
@@ -50,7 +50,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isHora = item.division === 2;
   const isDrekkana = item.division === 3;
   const isChaturthamsa = item.division === 4;
-  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa;
+  const isSaptamsa = item.division === 7;
+  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa;
   return {
     ...item,
     status: "research_only",
@@ -59,7 +60,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
       ? "parashari-navamsa-nine-equal-segments-v1"
       : isHora ? "parashari-d2-odd-sun-even-moon-half-sign-v1"
       : isDrekkana ? "parashari-d3-same-fifth-ninth-equal-decans-v1"
-      : isChaturthamsa ? "parashari-d4-same-fourth-seventh-tenth-equal-quarters-v1" : null,
+      : isChaturthamsa ? "parashari-d4-same-fourth-seventh-tenth-equal-quarters-v1"
+      : isSaptamsa ? "parashari-d7-odd-self-even-seventh-seven-equal-parts-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
@@ -76,6 +78,11 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
         : isChaturthamsa
         ? [
             "Research-only Parashari D4 mapping: four equal quarters map to the same, fourth, seventh and tenth signs.",
+            "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isSaptamsa
+        ? [
+            "Research-only Parashari D7 mapping: seven equal portions; odd signs count from self and even signs from the seventh sign.",
             "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
           ]
         : isHora
