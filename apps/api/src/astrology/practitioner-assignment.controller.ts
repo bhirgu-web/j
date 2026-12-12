@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req, UseGuards, BadRequestException } from "@nestjs/common";
+import { Body, Controller, Post, Req, UseGuards, BadRequestException, ForbiddenException } from "@nestjs/common";
 import { ProfessionalPortalAuthGuard } from "../auth/professional-portal-auth.guard";
 import { CustomerConsentService } from "./customer-consent.service";
 import { AstrologyResourceType } from "./customer-consent.policy";
@@ -16,6 +16,13 @@ function required(value: unknown, name: string): string {
 }
 const resources: AstrologyResourceType[] = ["kundli", "consultation", "prediction", "remedy"];
 
+function adminActor(user: { id: string; roles: string[] }) {
+  if (user.roles.includes("super_admin")) return { id: user.id, role: "super_admin" as const };
+  if (user.roles.includes("admin") && !user.roles.includes("super_admin")) return { id: user.id, role: "admin" as const };
+  throw new ForbiddenException("Admin or Super Admin role required.");
+}
+
+
 @Controller("astrology/admin/practitioner-assignments")
 @UseGuards(ProfessionalPortalAuthGuard)
 export class PractitionerAssignmentController {
@@ -27,7 +34,7 @@ export class PractitionerAssignmentController {
     if (body.practitionerRole !== "pandit" && body.practitionerRole !== "jyotishi") throw new BadRequestException("practitionerRole must be pandit or jyotishi.");
     if (!resources.includes(body.resourceType as AstrologyResourceType)) throw new BadRequestException("Unsupported resourceType.");
     return this.consents.createAssignment({
-      actor: { id: request.adminUser.id, role: request.adminUser.roles.includes("super_admin") ? "super_admin" : "admin" },
+      actor: adminActor(request.adminUser),
       customerId: required(body.customerId, "customerId"),
       practitionerId: required(body.practitionerId, "practitionerId"),
       practitionerRole: body.practitionerRole,
