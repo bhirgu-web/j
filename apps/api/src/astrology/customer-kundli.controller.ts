@@ -22,6 +22,7 @@ export class CustomerKundliController {
     // This research preview is deliberately not persisted as a customer record.
     return this.kundli.calculate(request.customerUser.id, {
       birthPlaceId: body.birthPlaceId,
+      jatakName: body.jatakName,
       localDate: body.localDate,
       localTime: body.localTime,
     });
