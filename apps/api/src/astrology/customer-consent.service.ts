@@ -189,6 +189,7 @@ export class CustomerConsentService {
        WHERE a.practitioner_id = $1
          AND a.practitioner_role = $2
          AND a.ended_at_utc IS NULL
+         AND a.assigned_at_utc <= now()
          AND c.status = 'granted'
          AND c.revoked_at_utc IS NULL
          AND (c.expires_at_utc IS NULL OR c.expires_at_utc > now())
@@ -226,7 +227,7 @@ export class CustomerConsentService {
              AND c.status='granted' AND c.scopes @> ARRAY[$6]::text[]
              AND (c.expires_at_utc IS NULL OR c.expires_at_utc > $7)
              AND c.granted_at_utc <= $7 AND c.revoked_at_utc IS NULL
-             AND a.ended_at_utc IS NULL LIMIT 1`,
+             AND a.ended_at_utc IS NULL AND a.assigned_at_utc <= $7 LIMIT 1`,
           [input.customerId, input.actor.id, input.actor.role, input.resourceType,
             input.resourceId, input.requiredScope, iso(now)],
         );
