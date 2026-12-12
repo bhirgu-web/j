@@ -3,9 +3,9 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/customer-kundli-panchang-staging"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/customer-kundli-panchang-staging", "fix/customer-kundli-place-and-jatak-name"]
   pull_request:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/customer-kundli-panchang-staging"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/customer-kundli-panchang-staging", "fix/customer-kundli-place-and-jatak-name"]
 
 permissions:
   contents: read
