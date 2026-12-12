@@ -52,7 +52,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isChaturthamsa = item.division === 4;
   const isSaptamsa = item.division === 7;
   const isDasamsa = item.division === 10;
-  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa;
+  const isDwadasamsa = item.division === 12;
+  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa;
   return {
     ...item,
     status: "research_only",
@@ -63,7 +64,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
       : isDrekkana ? "parashari-d3-same-fifth-ninth-equal-decans-v1"
       : isChaturthamsa ? "parashari-d4-same-fourth-seventh-tenth-equal-quarters-v1"
       : isSaptamsa ? "parashari-d7-odd-self-even-seventh-seven-equal-parts-v1"
-      : isDasamsa ? "parashari-d10-odd-self-even-ninth-ten-equal-parts-v1" : null,
+      : isDasamsa ? "parashari-d10-odd-self-even-ninth-ten-equal-parts-v1"
+      : isDwadasamsa ? "parashari-d12-same-sign-twelve-equal-parts-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
@@ -90,6 +92,11 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
         : isDasamsa
         ? [
             "Research-only Parashari D10 mapping: ten equal 3-degree portions; odd signs count from self and even signs from the ninth sign.",
+            "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isDwadasamsa
+        ? [
+            "Research-only Parashari D12 mapping: twelve equal 2-degree-30-minute portions counted zodiacally from the natal sign.",
             "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
           ]
         : isHora
