@@ -107,6 +107,11 @@ test("assigned customer listing is scoped to authenticated practitioner and acti
   assert.match(query!.sql, /c\.revoked_at_utc IS NULL/);
   assert.match(query!.sql, /a\.ended_at_utc IS NULL/);
   assert.match(query!.sql, /a\.assigned_at_utc <= now\(\)/);
+  assert.match(query!.sql, /COALESCE\(a\.resource_id, c\.resource_id\) AS resource_id/);
+  assert.match(query!.sql, /a\.resource_id IS NULL OR c\.resource_id IS NULL OR a\.resource_id = c\.resource_id/);
+  for (const privateField of ["phone", "email", "birth_date", "birth_time", "birth_place", "address"]) {
+    assert.equal(query!.sql.toLowerCase().includes(privateField), false, `query must not expose ${privateField}`);
+  }
   assert.deepEqual(query!.values, ["pandit-1", "pandit"]);
 });
 
@@ -116,4 +121,18 @@ test("assigned customer listing rejects role/session mismatch", async () => {
     actor: { id: "pandit-1", role: "pandit" }, practitionerRole: "jyotishi",
   }), ForbiddenException);
   assert.equal(calls.length, 0);
+});
+
+
+test("practitioner access query requires an assignment that is already effective", async () => {
+  const { service, calls } = harness();
+  await service.hasAccess({
+    actor: { id: "pandit-1", role: "pandit" }, customerId: "customer-1",
+    practitionerRole: "pandit", resourceType: "kundli", resourceId: "chart-1",
+    requiredScope: "kundli:read", verifiedResourceOwnerId: "customer-1",
+  });
+  const query = calls.find(call => call.sql.includes("FROM astrology_customer_consents c"));
+  assert.ok(query);
+  assert.match(query!.sql, /a\.assigned_at_utc <= \$7/);
+  assert.deepEqual(query!.values, ["customer-1", "pandit-1", "pandit", "kundli", "chart-1", "kundli:read", query!.values?.[6]]);
 });
