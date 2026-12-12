@@ -7,7 +7,7 @@ type LgdRow = {
 };
 type CrosswalkRow = {
   geoname_id: string; village_code: string; reviewed_subdistrict_code: string;
-  review_reference: string;
+  review_reference: string; reviewer_id: string; reviewed_at: string;
 };
 type Candidate = {
   localityName: string; localityType: "village" | "town" | "city" | "other";
@@ -107,6 +107,12 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     const name = place.name?.trim();
     if (!name || name.length < 2) { rejected.push({geonameId:id,reason:"missing locality name"}); continue; }
     const reviewReference = required(crosswalk,"review_reference","Crosswalk");
+    let evidenceUrl: URL;
+    try { evidenceUrl = new URL(reviewReference); } catch { rejected.push({geonameId:id,reason:"review reference must be an HTTPS evidence URL"}); continue; }
+    if (evidenceUrl.protocol !== "https:") { rejected.push({geonameId:id,reason:"review reference must be an HTTPS evidence URL"}); continue; }
+    const reviewerId = required(crosswalk,"reviewer_id","Crosswalk");
+    const reviewedAt = required(crosswalk,"reviewed_at","Crosswalk");
+    if (!/^\\d{4}-\\d{2}-\\d{2}T/.test(reviewedAt) || !Number.isFinite(Date.parse(reviewedAt))) { rejected.push({geonameId:id,reason:"reviewed_at must be an ISO-8601 timestamp"}); continue; }
     const kind = featureType(place.featureCode);
     candidates.push({
       localityName:name, localityType:kind, subdistrictName:unit.subdistrict_name,
