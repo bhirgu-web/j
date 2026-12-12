@@ -51,7 +51,7 @@ test("rejects timezone labels that are not present in the runtime IANA database"
 });
 
 test("rejects a malformed crosswalk row without aborting valid rows in the same batch",()=>{
- const secondGeo=geo+"\\n67890\\tSecond Example\\tSecond Example\\t\\t26.8\\t75.7\\tP\\tPPL\\tIN\\t\\t24\\t001\\t\\t\\t1000\\t\\t\\tAsia/Kolkata\\t2026-01-01";
+ const secondGeo=geo+"\n67890\\tSecond Example\\tSecond Example\\t\\t26.8\\t75.7\\tP\\tPPL\\tIN\\t\\t24\\t001\\t\\t\\t1000\\t\\t\\tAsia/Kolkata\\t2026-01-01";
  const result=buildCandidates(lgd,secondGeo,[
   {geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"},
   {geoname_id:"67890",village_code:"LGD-V1",reviewed_subdistrict_code:"",review_reference:"https://review.example/case/2",reviewer_id:"reviewer-2",reviewed_at:"2026-12-12T06:01:00Z",locality_type:"village"}
