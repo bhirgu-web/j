@@ -7,7 +7,7 @@ type VargaPosition = { navamsa?:{navamsaSign:number}; hora?:{horaSign:number}; d
 type SiderealPosition = VargaPosition & { sign:{nameHi:string;nameEn:string}; longitudeDegrees:number; degreesMinutesSeconds:{degrees:number;minutes:number;seconds:number}; nakshatra:string; pada:number; wholeSignHouse:number };
 type ChartLayout = { cells:Array<{cellIndex:number;houseNumber:number;signIndex:number;placements:Array<{id:string}>}> };
 type DashaPeriod = {lord?:string;antardashaLord?:string;startUtc:string;endUtc:string;durationDays?:number;balanceAtBirthDays?:number|null};
-type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planets?:Array<SiderealPosition & {body:string;motion:string;dignity?:{status?:string}}>; chartLayouts?:{northIndian?:ChartLayout;southIndian?:ChartLayout}; vimshottariAtBirth?:{periods:DashaPeriod[];startingLord:string;balanceAtBirthDays:number;yearLengthDays:number}; vimshottariBirthTimeline?:{startingMahadasha:{lord:string;startUtc:string;endUtc:string};antardashaPeriods:DashaPeriod[];pratyantardashaPeriods:unknown[];sookshmaPeriods:unknown[];pranaPeriods:unknown[];limitations:string[]}; ashtakavarga?:unknown; limitations?:string[] };
+type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planets?:Array<SiderealPosition & {body:string;motion:string;dignity?:{status?:string}}>; chartLayouts?:{northIndian?:ChartLayout;southIndian?:ChartLayout}; vimshottariAtBirth?:{periods:DashaPeriod[];startingLord:string;balanceAtBirthDays:number;yearLengthDays:number}; vimshottariBirthTimeline?:{startingMahadasha:{lord:string;startUtc:string;endUtc:string};antardashaPeriods:DashaPeriod[];pratyantardashaPeriods:unknown[];sookshmaPeriods:unknown[];pranaPeriods:unknown[];limitations:string[]}; ashtakavarga?:{bhinnashtakavarga:Record<string,number[]>;sarvashtakavarga:number[];planetTotals:Record<string,number>;sarvaTotal:number;limitations:string[]}; limitations?:string[] };
 
 export default function KundliPage() {
   const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]);
@@ -96,6 +96,13 @@ export default function KundliPage() {
           <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{["अंतर्दशा","आरम्भ (UTC)","समाप्ति (UTC)"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{result.vimshottariBirthTimeline.antardashaPeriods.map((p,i)=><tr key={i}><td style={cell}>{p.antardashaLord}</td><td style={cell}>{p.startUtc.slice(0,10)}</td><td style={cell}>{p.endUtc.slice(0,10)}</td></tr>)}</tbody></table></div>
           <ul>{result.vimshottariBirthTimeline.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>
         </details>}
+      </section>}
+      {result.ashtakavarga&&<section style={{marginTop:22,borderTop:"1px solid #e7dccb",paddingTop:16}}>
+        <h3 style={{fontSize:20}}>अष्टकवर्ग (Research)</h3>
+        <p>सर्वाष्टकवर्ग कुल: <strong>{result.ashtakavarga.sarvaTotal}</strong> · सात ग्रहों की भिन्नाष्टकवर्ग तालिकाएँ नीचे उपलब्ध हैं।</p>
+        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr><th style={cell}>राशि</th><th style={cell}>SAV</th></tr></thead><tbody>{result.ashtakavarga.sarvashtakavarga.map((score,i)=><tr key={i}><td style={cell}>{signNames[i]}</td><td style={cell}>{score}</td></tr>)}</tbody></table></div>
+        {Object.entries(result.ashtakavarga.bhinnashtakavarga).map(([planet,scores])=><details key={planet} style={{marginTop:8}}><summary>{planet} BAV · कुल {result.ashtakavarga?.planetTotals[planet]??"—"}</summary><div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:6,marginTop:8}}>{scores.map((score,i)=><div key={i} style={{padding:8,background:"#faf7f1",borderRadius:6,fontSize:12}}>{signNames[i]}<br/><strong>{score}</strong></div>)}</div></details>)}
+        <ul>{result.ashtakavarga.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>
       </section>}
       {result.limitations?.length ? <ul>{result.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>:null}
     </section>}
