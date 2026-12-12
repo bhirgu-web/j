@@ -59,8 +59,25 @@ test("customer Panchang preview accepts a valid request, uses authenticated cust
       { customerUser: { id: "authenticated-customer" } },
       "00000000-0000-4000-8000-000000000001",
       "2026-12-11",
-    ) as { releaseStatus: string };
+    ) as {
+      releaseStatus: string;
+      nextSunrise?: { utcInstant: string };
+      tithiTransitions?: { initial: { name: string }; transitions: Array<{ utcInstant: string; fromName: string; toName: string }> };
+      limbTransitions?: {
+        karana?: { initialName: string; transitions: Array<{ utcInstant: string }> };
+        yoga?: { initialName: string; transitions: Array<{ utcInstant: string }> };
+        nakshatra?: { initialName: string; transitions: Array<{ utcInstant: string }> };
+      } | null;
+    };
     assert.equal(result.releaseStatus, "research_only");
+    assert.ok(result.nextSunrise?.utcInstant);
+    assert.ok(result.limbTransitions);
+    assert.ok(result.tithiTransitions?.initial.name);
+    assert.ok(Array.isArray(result.tithiTransitions?.transitions));
+    for (const limb of ["karana", "yoga", "nakshatra"] as const) {
+      assert.ok(result.limbTransitions?.[limb]?.initialName);
+      assert.ok(Array.isArray(result.limbTransitions?.[limb]?.transitions));
+    }
     assert.equal(quotaUser, "authenticated-customer");
     await assert.rejects(
       () => controller.preview({ customerUser: { id: "authenticated-customer" } }, "00000000-0000-4000-8000-000000000001", "2026-12-11"),
