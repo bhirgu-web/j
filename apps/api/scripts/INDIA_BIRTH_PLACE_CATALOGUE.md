@@ -43,3 +43,30 @@ crosswalk row. Review both outputs before any separate import proposal.
   coordinates and timezone before customer search can return a record.
 
 Do not put downloaded source extracts or generated candidate files in Git.
+
+## Obtaining the LGD source extract
+
+The Ministry of Panchayati Raj dataset is also listed on the Government of
+India Open Government Data (OGD) Platform:
+
+- LGD catalogue: https://data.gov.in/catalog/local-government-directory-lgd
+- LGD villages resource is listed in that catalogue and is updated monthly.
+- LGD villages with PIN codes resource:
+  https://data.gov.in/resource/local-government-directory-lgd-villages-pin-codes
+  The resource requires selecting a State before preview/download.
+
+For a Rajasthan pilot, obtain the current official village resource through
+the OGD/LGD download interface, select Rajasthan where the resource requests
+a state, and retain the original downloaded file, download date, source page,
+and SHA-256 checksum outside Git. Normalize its columns into the exact
+input schema above only after confirming the downloaded report's headers.
+Do not substitute an unofficial mirror as the authoritative LGD source.
+If the portal requires an interactive challenge or manual download, complete
+that step manually; do not automate or bypass it.
+
+The OGD listing confirms that the village directory is a Ministry of
+Panchayati Raj dataset with monthly updates. Its administrative codes establish
+the official hierarchy, but do not by themselves establish a village's
+geographic coordinates. Coordinate/timezone association still requires the
+separate reviewed GeoNames crosswalk and independent verification described
+above.
