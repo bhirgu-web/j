@@ -42,3 +42,10 @@ test("rejects urban locality types in the village-only pilot instead of assignin
  assert.equal(result.candidates.length,0);
  assert.match(result.rejected[0].reason,/village records only/);
 });
+
+test("rejects timezone labels that are not present in the runtime IANA database",()=>{
+ const invalidZone=geo.replace("Asia/Kolkata","Mars/Olympus");
+ const result=buildCandidates(lgd,invalidZone,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/4",reviewer_id:"reviewer-4",reviewed_at:"2026-12-12T06:03:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/IANA timezone database/);
+});
