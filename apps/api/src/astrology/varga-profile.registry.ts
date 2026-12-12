@@ -64,7 +64,13 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
           "Not enabled for customer-facing charts or reports.",
           "Birth-time sensitivity and downstream planetary-position provenance must be preserved.",
         ]
-      : isHora\n        ? [\n            "Research-only Parashari D2 Hora mapping; source edition and practitioner approval are not yet recorded.",\n            "Odd signs map first half to Leo/Sun and second half to Cancer/Moon; even signs reverse the order.",\n            "Not enabled for customer-facing charts or reports.",\n          ]\n        : [...COMMON_LIMITATIONS],
+      : isHora
+        ? [
+            "Research-only Parashari D2 Hora mapping; source edition and practitioner approval are not yet recorded.",
+            "Odd signs map first half to Leo/Sun and second half to Cancer/Moon; even signs reverse the order.",
+            "Not enabled for customer-facing charts or reports.",
+          ]
+        : [...COMMON_LIMITATIONS],
   };
 });
 
