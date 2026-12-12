@@ -144,3 +144,25 @@ test("enumerates the IMD PAC 11 December 2026 sunrise-day tithi transition", () 
   );
   assert.equal(sequence.final.name, "Tritiya");
 });
+
+test("matches official IMD PAC 12 December 2026 sunrise-day Tithi transition", () => {
+  // Official IMD/PAC 12 Dec 2026: Shukla Tritiya ends at 14:07 IST.
+  // Independent Swiss Ephemeris 2.10.03 Moshier root using geocentric
+  // apparent tropical Moon-Sun elongation: 08:36:49 UTC.
+  const sequence = calculateTithiTransitionsBetween(
+    new Date("2026-12-12T01:02:34.000Z"),
+    new Date("2026-12-13T01:03:11.000Z"),
+    "Asia/Kolkata",
+  );
+  assert.equal(sequence.initial.paksha, "Shukla");
+  assert.equal(sequence.initial.name, "Tritiya");
+  assert.equal(sequence.transitions.length, 1);
+  assert.equal(sequence.transitions[0].fromName, "Tritiya");
+  assert.equal(sequence.transitions[0].toName, "Chaturthi");
+  assertNear(
+    Date.parse(sequence.transitions[0].utcInstant),
+    Date.parse("2026-12-12T08:36:49.000Z"),
+    5 * MINUTE,
+  );
+  assert.equal(sequence.final.name, "Chaturthi");
+});
