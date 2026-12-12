@@ -93,3 +93,39 @@ export function classifyNityaYoga(
 export function classifyPanchangTithi(elongation: number): ReturnType<typeof classifyTithi> {
   return classifyTithi(elongation);
 }
+
+
+const VARA_NAMES = [
+  { name: "Ravivara", nameHi: "रविवार" },
+  { name: "Somavara", nameHi: "सोमवार" },
+  { name: "Mangalavara", nameHi: "मंगलवार" },
+  { name: "Budhavara", nameHi: "बुधवार" },
+  { name: "Guruvara", nameHi: "गुरुवार" },
+  { name: "Shukravara", nameHi: "शुक्रवार" },
+  { name: "Shanivara", nameHi: "शनिवार" },
+] as const;
+
+export interface VaraClassification {
+  /** One-based weekday ordinal: Sunday=1 through Saturday=7. */
+  ordinal: number;
+  name: (typeof VARA_NAMES)[number]["name"];
+  nameHi: (typeof VARA_NAMES)[number]["nameHi"];
+}
+
+/**
+ * Classifies the traditional weekday (Vara) for a local civil date.
+ * Hindu day assignment is anchored to the local sunrise; this helper is
+ * called only after sunrise has been successfully calculated for that date.
+ */
+export function classifyVara(localDate: string): VaraClassification {
+  if (typeof localDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
+    throw new TypeError("A valid local calendar date in YYYY-MM-DD format is required for Vara.");
+  }
+  const instant = new Date(`${localDate}T00:00:00.000Z`);
+  if (!Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 10) !== localDate) {
+    throw new TypeError("A valid local calendar date in YYYY-MM-DD format is required for Vara.");
+  }
+  const day = instant.getUTCDay();
+  const vara = VARA_NAMES[day];
+  return { ordinal: day + 1, ...vara };
+}

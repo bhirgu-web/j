@@ -11,7 +11,7 @@ projects:
             runtime: node
             plan: free
             region: singapore
-            branch: feat/kundli-calculation-core
+            branch: integration/customer-kundli-panchang-full
             autoDeployTrigger: off
             buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/api build
             startCommand: pnpm --filter @karma-phal/api db:migrate && pnpm --filter @karma-phal/api start
@@ -50,7 +50,7 @@ projects:
             runtime: node
             plan: free
             region: singapore
-            branch: feat/kundli-calculation-core
+            branch: integration/customer-kundli-panchang-full
             autoDeployTrigger: off
             buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/web build
             startCommand: bash scripts/start-staging-portal.sh @karma-phal/web
@@ -68,7 +68,7 @@ projects:
             runtime: node
             plan: free
             region: singapore
-            branch: feat/kundli-calculation-core
+            branch: integration/customer-kundli-panchang-full
             autoDeployTrigger: off
             buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/pandit-web build
             startCommand: bash scripts/start-staging-portal.sh @karma-phal/pandit-web
@@ -86,7 +86,7 @@ projects:
             runtime: node
             plan: free
             region: singapore
-            branch: feat/kundli-calculation-core
+            branch: integration/customer-kundli-panchang-full
             autoDeployTrigger: off
             buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/admin-web build
             startCommand: bash scripts/start-staging-portal.sh @karma-phal/admin-web
@@ -104,7 +104,7 @@ projects:
             runtime: node
             plan: free
             region: singapore
-            branch: feat/kundli-calculation-core
+            branch: integration/customer-kundli-panchang-full
             autoDeployTrigger: off
             buildCommand: npm install --global pnpm@10.6.5 && pnpm install --no-frozen-lockfile --prod=false && pnpm --filter @karma-phal/superadmin-web build
             startCommand: bash scripts/start-staging-portal.sh @karma-phal/superadmin-web

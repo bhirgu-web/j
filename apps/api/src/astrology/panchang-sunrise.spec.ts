@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculatePanchangAtLocalSunrise } from "./panchang-sunrise";
+import { classifyVara } from "./panchang-classifiers";
 
 test("calculates Jaipur tithi, boundaries, karana, yoga and nakshatra at local sunrise", () => {
   const result = calculatePanchangAtLocalSunrise({
@@ -13,7 +14,14 @@ test("calculates Jaipur tithi, boundaries, karana, yoga and nakshatra at local s
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.localDate, "2024-04-08");
   assert.ok(result.sunrise);
+  assert.deepEqual(result.varaAtSunrise, { ordinal: 2, name: "Somavara", nameHi: "सोमवार" });
   assert.match(result.sunrise.localTime, /^06:/);
+  assert.ok(result.sunset);
+  assert.match(result.sunset.localTime, /^18:/);
+  assert.ok(result.nextSunrise);
+  assert.equal(result.nextSunrise.localDate, "2024-04-09");
+  assert.ok(result.daylightDurationMinutes && result.daylightDurationMinutes > 11 * 60);
+  assert.ok(result.daylightDurationMinutes < 13 * 60);
   assert.ok(Number.isFinite(result.sunLongitudeDegrees));
   assert.ok(Number.isFinite(result.moonLongitudeDegrees));
   assert.deepEqual(
@@ -46,6 +54,10 @@ test("returns explicit unavailable Panchang values when sunrise does not occur",
   });
 
   assert.equal(result.sunrise, null);
+  assert.equal(result.sunset, null);
+  assert.equal(result.nextSunrise, null);
+  assert.equal(result.daylightDurationMinutes, null);
+  assert.equal(result.varaAtSunrise, null);
   assert.equal(result.tithiAtSunrise, null);
   assert.equal(result.tithiBoundaries, null);
   assert.equal(result.karanaAtSunrise, null);
@@ -82,6 +94,11 @@ test("keeps sunrise Panchang outputs internally consistent across timezones and 
   for (const fixture of fixtures) {
     const result = calculatePanchangAtLocalSunrise(fixture);
     assert.ok(result.sunrise, fixture.localDate);
+    assert.ok(result.sunset, fixture.localDate);
+    assert.ok(result.nextSunrise, fixture.localDate);
+    assert.equal(result.nextSunrise.localDate, new Date(Date.parse(`${fixture.localDate}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10));
+    assert.ok(result.daylightDurationMinutes && result.daylightDurationMinutes > 0);
+    assert.ok(result.varaAtSunrise, fixture.localDate);
     assert.equal(result.sunrise.localDate, fixture.localDate);
     assert.equal(result.sunrise.timeZone, fixture.timeZone);
     assert.ok(result.tithiAtSunrise, fixture.localDate);
@@ -189,7 +206,7 @@ test("matches independent Swiss Ephemeris sunrise and Panchang fixtures across r
     assert.equal(result.sunrise.localDate, fixture.localDate);
     assert.equal(result.sunrise.timeZone, fixture.timeZone);
     assert.equal(result.releaseStatus, "research_only");
-    assert.equal(result.algorithm, "geocentric-sun-moon-elongation-at-local-sunrise-v4");
+    assert.equal(result.algorithm, "geocentric-sun-moon-elongation-at-local-sunrise-v6");
     const actualSunriseMs = Date.parse(result.sunrise.utcInstant);
     assert.ok(result.tithiBoundaries, fixture.localDate);
     const tithiStartMs = Date.parse(result.tithiBoundaries.tithiStart.utcInstant);
@@ -249,4 +266,44 @@ test("matches an official Rashtriya Panchang Central Station daily reference", (
     Math.abs(actualTithiEndMs - expectedTithiEndMs) <= 3 * 60_000,
     `Dvitiya ending mismatch: ${result.tithiBoundaries.tithiEnd.utcInstant}`,
   );
+});
+
+
+test("classifies all seven Varas from the local Gregorian weekday", () => {
+  const fixtures = [
+    ["2026-12-13", "Ravivara", "रविवार"],
+    ["2026-12-14", "Somavara", "सोमवार"],
+    ["2026-12-15", "Mangalavara", "मंगलवार"],
+    ["2026-12-16", "Budhavara", "बुधवार"],
+    ["2026-12-17", "Guruvara", "गुरुवार"],
+    ["2026-12-18", "Shukravara", "शुक्रवार"],
+    ["2026-12-19", "Shanivara", "शनिवार"],
+  ] as const;
+  fixtures.forEach(([date, name, nameHi], index) => {
+    assert.deepEqual(classifyVara(date), { ordinal: index + 1, name, nameHi });
+  });
+});
+
+test("rejects invalid Vara calendar dates", () => {
+  assert.throws(() => classifyVara("2026-02-30"), /valid local calendar date/);
+  assert.throws(() => classifyVara("12-13-2026"), /YYYY-MM-DD/);
+});
+
+
+test("keeps sunrise, sunset and next sunrise in chronological sunrise-to-sunrise order", () => {
+  const result = calculatePanchangAtLocalSunrise({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  });
+  assert.ok(result.sunrise);
+  assert.ok(result.sunset);
+  assert.ok(result.nextSunrise);
+  const sunrise = Date.parse(result.sunrise.utcInstant);
+  const sunset = Date.parse(result.sunset.utcInstant);
+  const nextSunrise = Date.parse(result.nextSunrise.utcInstant);
+  assert.ok(sunrise < sunset, "sunset must follow the day's sunrise");
+  assert.ok(sunset < nextSunrise, "next sunrise must follow sunset");
+  assert.equal(result.daylightDurationMinutes, (sunset - sunrise) / 60_000);
 });
