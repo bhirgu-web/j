@@ -65,6 +65,9 @@ test("keeps every mapping blocked until source and practitioner approval exist",
     } else if (profile.division === 45) {
       assert.equal(profile.mappingStatus, "implemented");
       assert.equal(profile.mappingConventionId, "parashari-d45-movable-aries-fixed-leo-dual-sagittarius-45-equal-parts-v1");
+    } else if (profile.division === 60) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "bphs-d60-dual-convention-explicit-research-v1");
     } else {
       assert.equal(profile.mappingStatus, "not_implemented");
       assert.equal(profile.mappingConventionId, null);
