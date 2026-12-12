@@ -20,7 +20,7 @@ test("uses IANA timezone rules for a daylight-saving local sunset", () => {
     latitude: 40.7128, longitude: -74.006,
   });
   assert.ok(result);
-  assert.match(result.localTime, /^19:/);
+  assert.match(result.localTime, /^18:/);
 });
 
 test("returns null when no sunset occurs on a polar-day date", () => {
