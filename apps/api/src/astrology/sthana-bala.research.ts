@@ -52,7 +52,7 @@ export function aggregateSthanaBalaResearch(
       throw new TypeError("Every Sthana Bala component requires a bounded convention ID.");
     }
     if (item.sourceReferenceIds !== undefined && (!Array.isArray(item.sourceReferenceIds) ||
-      item.sourceReferenceIds.some((id) => typeof id !== "string" || !id.trim() || id.length > 160))) {
+      item.sourceReferenceIds.some((id: unknown) => typeof id !== "string" || !id.trim() || id.length > 160))) {
       throw new TypeError("Sthana Bala source references must be non-empty bounded IDs.");
     }
     byName.set(item.component, {
