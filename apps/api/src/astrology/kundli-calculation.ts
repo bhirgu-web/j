@@ -22,6 +22,7 @@ import { calculateShashtiamsaResearch } from "./varga-shashtiamsa.research";
 import { calculateAshtakavargaResearch } from "./ashtakavarga.research";
 import { buildKundliChartLayout } from "./kundli-chart-layout";
 import { classifyGrahaDignity } from "./graha-dignity.research";
+import { calculateGrahaDrishtiResearch } from "./graha-drishti.research";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
 export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
@@ -125,6 +126,7 @@ export interface KundliResearchPreview {
     northIndian: ReturnType<typeof buildKundliChartLayout>;
     southIndian: ReturnType<typeof buildKundliChartLayout>;
   };
+  grahaDrishti: ReturnType<typeof calculateGrahaDrishtiResearch>;
   tithi: {
     paksha: "Shukla" | "Krishna";
     number: number;
@@ -375,6 +377,13 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     northIndian: buildKundliChartLayout("north_indian", ascendantSignIndex, chartPlacements),
     southIndian: buildKundliChartLayout("south_indian", ascendantSignIndex, chartPlacements),
   };
+  const grahaDrishti = calculateGrahaDrishtiResearch(
+    planets.filter((planet) => planet.body !== "rahu" && planet.body !== "ketu").map((planet) => ({
+      planet: planet.body,
+      signIndex: Math.floor(planet.longitudeDegrees / 30),
+    })),
+    ascendantSignIndex,
+  );
 
   const sun = planets.find((planet) => planet.body === "sun");
   const moon = planets.find((planet) => planet.body === "moon");
@@ -424,6 +433,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     planets,
     ashtakavarga,
     chartLayouts,
+    grahaDrishti,
     tithi,
     limitations: [
       "Research preview only; not enabled for customer-facing Kundli reports.",
