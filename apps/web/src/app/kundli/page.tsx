@@ -105,6 +105,7 @@ export default function KundliPage() {
         {Object.entries(result.ashtakavarga.bhinnashtakavarga).map(([planet,scores])=><details key={planet} style={{marginTop:8}}><summary>{planet} BAV · कुल {result.ashtakavarga?.planetTotals[planet]??"—"}</summary><div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:6,marginTop:8}}>{scores.map((score,i)=><div key={i} style={{padding:8,background:"#faf7f1",borderRadius:6,fontSize:12}}>{signNames[i]}<br/><strong>{score}</strong></div>)}</div></details>)}
         <ul>{result.ashtakavarga.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>
       </section>}
+      <button onClick={()=>window.print()} style={button}>प्रिंट / PDF में सेव करें</button>
       {result.limitations?.length ? <ul>{result.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>:null}
     </section>}
   </main>;
