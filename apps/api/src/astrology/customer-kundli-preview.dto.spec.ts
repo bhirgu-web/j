@@ -34,3 +34,12 @@ test("rejects non-object bodies and arrays", () => {
   assert.throws(() => pipe.transform(null), /JSON object/);
   assert.throws(() => pipe.transform([]), /JSON object/);
 });
+
+test("accepts and normalizes an optional Jatak display name", () => {
+  assert.equal(pipe.transform({ ...valid, jatakName: "  Sandeep   Kumar  " }).jatakName, "Sandeep Kumar");
+});
+
+test("rejects blank or oversized Jatak display names", () => {
+  assert.throws(() => pipe.transform({ ...valid, jatakName: "   " }), /jatakName/);
+  assert.throws(() => pipe.transform({ ...valid, jatakName: "x".repeat(101) }), /jatakName/);
+});
