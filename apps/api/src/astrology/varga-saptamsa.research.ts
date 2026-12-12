@@ -30,7 +30,7 @@ export function calculateSaptamsaResearch(
   if (!Number.isFinite(rashiDegree) || rashiDegree < 0 || rashiDegree >= 30) {
     throw new RangeError("Rashi degree must be in the half-open interval [0, 30).");
   }
-  const segmentIndex = Math.min(6, Math.floor(rashiDegree * 7 / 30));
+  const segmentIndex = Math.min(6, Math.floor((rashiDegree * 7 + 1e-10) / 30));
   const startingSign = rashiSign % 2 === 1 ? rashiSign : (rashiSign + 6 - 1) % 12 + 1;
   return {
     algorithm: SAPTAMSA_ALGORITHM,
