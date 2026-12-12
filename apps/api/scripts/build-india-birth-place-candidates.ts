@@ -16,7 +16,7 @@ type Candidate = {
   elevationMeters: number; timeZone: string; sourceProvider: "geonames";
   sourcePlaceId: string; sourceEvidenceUrl: string; verificationStatus: "pending";
   administrativeHierarchy: Array<{ level: string; name: string; code?: string }>;
-  importReviewReference: string;
+  importReviewReference: string; crosswalkReviewerId: string; crosswalkReviewedAt: string;
 };
 
 function parseCsv(text: string): string[][] {
