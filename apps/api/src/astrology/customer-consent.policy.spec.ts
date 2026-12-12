@@ -45,3 +45,10 @@ test("administrative roles do not bypass this practitioner consent policy", () =
   assert.equal(canAccessAstrologyCustomerResource({ ...base, actorRole: "admin" }), false);
   assert.equal(canAccessAstrologyCustomerResource({ ...base, actorRole: "super_admin" }), false);
 });
+
+test("rejects a permission scope that does not belong to the requested resource type", () => {
+  assert.equal(canAccessAstrologyCustomerResource({ ...base, requiredScope: "prediction:read" }), false);
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, actorRole: "customer", actorId: "cust-1", requiredScope: "remedy:read",
+  }), false);
+});
