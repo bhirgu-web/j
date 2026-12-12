@@ -83,6 +83,8 @@ export function calculateLocalPanchangDayPreview(
       yoga: null,
       tithiBoundaries: null,
       nakshatraBoundaries: null,
+      daytimeMuhurta: null,
+      horaPeriods: null,
       limitations: [
         "No sunrise was found on this local civil date; sunrise-based Panchang limbs are not calculated.",
         "Research-only preview; not enabled for customer-facing Panchang.",
