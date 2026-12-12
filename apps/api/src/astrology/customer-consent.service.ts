@@ -141,11 +141,15 @@ export class CustomerConsentService {
   async hasAccess(input: {
     actor: Actor; customerId: string; practitionerRole?: PractitionerRole;
     resourceType: AstrologyResourceType; resourceId: string; requiredScope: AstrologyResourceScope;
-    correlationId?: string;
+    /** Set only after the resource query has verified its persisted owner. */
+    verifiedResourceOwnerId?: string; correlationId?: string;
   }): Promise<boolean> {
     const now = new Date();
-    let allowed = input.actor.role === "customer" && input.actor.id === input.customerId;
-    if (input.actor.role === "pandit" || input.actor.role === "jyotishi") {
+    let allowed = input.actor.role === "customer" && input.actor.id === input.customerId &&
+      input.verifiedResourceOwnerId === input.actor.id && input.requiredScope === SCOPE_BY_RESOURCE[input.resourceType];
+    if (input.requiredScope !== SCOPE_BY_RESOURCE[input.resourceType]) allowed = false;
+    if ((input.actor.role === "pandit" || input.actor.role === "jyotishi") &&
+        input.requiredScope === SCOPE_BY_RESOURCE[input.resourceType]) {
       if (input.practitionerRole === input.actor.role) {
         const result = await this.database.query(
           `SELECT 1
