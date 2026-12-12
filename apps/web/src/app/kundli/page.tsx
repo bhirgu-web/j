@@ -25,7 +25,8 @@ export default function KundliPage() {
       const d=await r.json();
       if(r.status===401){window.location.href="/login?next=/kundli";return;}
       if(!r.ok) throw new Error(d.message || (r.status===403 ? "Kundli research preview अभी इस environment में enabled नहीं है।" : "Kundli गणना नहीं हो सकी।"));
-      if (!d.kundli || !Array.isArray(d.kundli.planets)) throw new Error("Kundli response format अभी उपलब्ध नहीं है।");\n      setResult(d.kundli);
+      if (!d.kundli || !Array.isArray(d.kundli.planets)) throw new Error("Kundli response format अभी उपलब्ध नहीं है।");
+      setResult(d.kundli);
     } catch(e){setError(e instanceof Error?e.message:"Kundli सेवा उपलब्ध नहीं है。");}
     finally{setBusy(false);}
   }
@@ -39,7 +40,7 @@ export default function KundliPage() {
     if(!item) return [];
     if(d===60) { const v=item as NonNullable<SiderealPosition["shashtiamsa"]>; return [v.bphsLiteralAriesSign,v.natalSignCountSign]; }
     const prop=Object.keys(item).find(k=>k.endsWith("Sign") && k!=="rashiSign");
-    const value=prop ? Number((item as Record<string,unknown>)[prop]) : NaN;
+    const value=prop ? Number((item as unknown as Record<string,unknown>)[prop]) : NaN;
     return Number.isInteger(value)&&value>=1&&value<=12?[value]:[];
   }
 
