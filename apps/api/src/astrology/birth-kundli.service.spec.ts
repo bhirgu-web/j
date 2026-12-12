@@ -59,6 +59,7 @@ test("does not accept client-supplied coordinates or timezone as calculation aut
   const service = new BirthKundliService(locations, database);
   const result = await service.calculate("customer-123", {
     birthPlaceId: verifiedPlace.id,
+    jatakName: "Test Jatak",
     localDate: "1990-05-20",
     localTime: "14:35",
     latitude: 0,
