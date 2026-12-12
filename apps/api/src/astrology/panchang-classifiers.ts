@@ -1,4 +1,4 @@
-import { calculateLinearizedLahiriAyanamsha, classifyTithi } from "./kundli-calculation";
+import { calculateLinearizedLahiriAyanamsha, classifyTithi, classifySiderealCoordinate } from "./kundli-calculation";
 
 const KARANA_NAMES = [
   "Kimstughna",
@@ -92,4 +92,33 @@ export function classifyNityaYoga(
 /** Small pure helper shared by Panchang output and boundary tests. */
 export function classifyPanchangTithi(elongation: number): ReturnType<typeof classifyTithi> {
   return classifyTithi(elongation);
+}
+
+export interface NakshatraPadaClassification {
+  ordinal: number;
+  name: string;
+  pada: number;
+  siderealMoonLongitudeDegrees: number;
+}
+
+/** Classifies the Moon's sidereal longitude into one of 27 nakshatras and four padas. */
+export function classifyNakshatraPada(
+  moonTropicalLongitude: number,
+  instant: Date,
+): NakshatraPadaClassification {
+  if (!Number.isFinite(moonTropicalLongitude)) {
+    throw new TypeError("Moon longitude must be a finite number.");
+  }
+  if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) {
+    throw new TypeError("A valid instant is required for nakshatra ayanamsha.");
+  }
+  const ayanamsha = calculateLinearizedLahiriAyanamsha(instant);
+  const sidereal = normalizeDegrees(moonTropicalLongitude - ayanamsha);
+  const coordinate = classifySiderealCoordinate(sidereal);
+  return {
+    ordinal: coordinate.nakshatraIndex,
+    name: coordinate.nakshatra,
+    pada: coordinate.pada,
+    siderealMoonLongitudeDegrees: sidereal,
+  };
 }
