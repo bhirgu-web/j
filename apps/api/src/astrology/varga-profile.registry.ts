@@ -54,7 +54,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isDasamsa = item.division === 10;
   const isDwadasamsa = item.division === 12;
   const isShodasamsa = item.division === 16;
-  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa;
+  const isVimsamsa = item.division === 20;
+  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa;
   return {
     ...item,
     status: "research_only",
@@ -67,7 +68,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
       : isSaptamsa ? "parashari-d7-odd-self-even-seventh-seven-equal-parts-v1"
       : isDasamsa ? "parashari-d10-odd-self-even-ninth-ten-equal-parts-v1"
       : isDwadasamsa ? "parashari-d12-same-sign-twelve-equal-parts-v1"
-      : isShodasamsa ? "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1" : null,
+      : isShodasamsa ? "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1"
+      : isVimsamsa ? "parashari-d20-movable-aries-fixed-sagittarius-dual-leo-twenty-equal-parts-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
@@ -104,6 +106,11 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
         : isShodasamsa
         ? [
             "Research-only D16 mapping: sixteen equal portions; movable signs start from Aries, fixed signs from Leo and dual signs from Sagittarius.",
+            "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isVimsamsa
+        ? [
+            "Research-only D20 mapping: twenty equal 1-degree-30-minute portions; movable signs start from Aries, fixed signs from Sagittarius and dual signs from Leo.",
             "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
           ]
         : isHora
