@@ -112,7 +112,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     if (evidenceUrl.protocol !== "https:") { rejected.push({geonameId:id,reason:"review reference must be an HTTPS evidence URL"}); continue; }
     const reviewerId = required(crosswalk,"reviewer_id","Crosswalk");
     const reviewedAt = required(crosswalk,"reviewed_at","Crosswalk");
-    if (!/^\\d{4}-\\d{2}-\\d{2}T/.test(reviewedAt) || !Number.isFinite(Date.parse(reviewedAt))) { rejected.push({geonameId:id,reason:"reviewed_at must be an ISO-8601 timestamp"}); continue; }
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(reviewedAt) || !Number.isFinite(Date.parse(reviewedAt))) { rejected.push({geonameId:id,reason:"reviewed_at must be an ISO-8601 timestamp"}); continue; }
     const kind = featureType(place.featureCode);
     candidates.push({
       localityName:name, localityType:kind, subdistrictName:unit.subdistrict_name,
