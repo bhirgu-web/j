@@ -1,3 +1,5 @@
+import { AstrologyRole } from "./knowledge-access.policy";
+
 export type AstrologyResourceType = "kundli" | "consultation" | "prediction" | "remedy";
 export type AstrologyResourceScope = "kundli:read" | "consultation:read" | "prediction:read" | "remedy:read";
 
