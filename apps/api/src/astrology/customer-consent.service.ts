@@ -82,7 +82,12 @@ export class CustomerConsentService {
        ORDER BY granted_at_utc DESC, consent_id DESC`,
       [customerId],
     );
-    return result.rows;
+    return result.rows as Array<{
+      consent_id: string; practitioner_id: string; practitioner_role: PractitionerRole;
+      resource_type: AstrologyResourceType; resource_id: string | null; scopes: string[];
+      status: "granted" | "revoked" | "expired"; granted_at_utc: string;
+      expires_at_utc: string | null; revoked_at_utc: string | null; is_current: boolean;
+    }>;
   }
 
   async grantConsent(input: {
@@ -225,7 +230,10 @@ export class CustomerConsentService {
        ORDER BY a.assigned_at_utc DESC, a.customer_id ASC`,
       [input.actor.id, input.practitionerRole],
     );
-    return result.rows;
+    return result.rows as Array<{
+      customer_id: string; resource_type: AstrologyResourceType; resource_id: string | null;
+      assigned_at_utc: string; consent_granted_at_utc: string; consent_expires_at_utc: string | null;
+    }>;
   }
 
   async hasAccess(input: {
@@ -259,7 +267,7 @@ export class CustomerConsentService {
           [input.customerId, input.actor.id, input.actor.role, input.resourceType,
             input.resourceId, input.requiredScope, iso(now)],
         );
-        allowed = result.rowCount > 0;
+        allowed = (result.rowCount ?? 0) > 0;
       }
     }
     // Admin access is deliberately not granted by this practitioner-consent service.
