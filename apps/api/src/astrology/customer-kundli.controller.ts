@@ -24,7 +24,7 @@ export class CustomerKundliController {
       birthPlaceId: body.birthPlaceId,
       localDate: body.localDate,
       localTime: body.localTime,
-      jatakName: body.jatakName,
+      ...(body.jatakName ? { jatakName: body.jatakName } : {}),
     });
   }
 }
