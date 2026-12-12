@@ -55,7 +55,8 @@ export default function KundliPage() {
       <button onClick={findPlaces} disabled={search.trim().length<2} style={button}>स्थान खोजें</button>
       {places.length>0&&<div style={{display:"grid",gap:8,marginTop:8}}>{places.map(p=><button key={p.id} onClick={()=>{setPlace(p);setPlaces([]);}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel}</button>)}</div>}
       {place&&<p role="status" style={{padding:10,background:"#f5f1e8",borderRadius:8}}>चुना गया स्थान: <strong>{place.displayLabel}</strong> · {place.timeZone}</p>}
-      <label style={{display:"block",marginTop:16}}>जातक का नाम (वैकल्पिक)<input value={jatakName} onChange={e=>setJatakName(e.target.value)} maxLength={100} placeholder="जातक का नाम" style={field}/></label>\n      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:16}}>
+      <label style={{display:"block",marginTop:16}}>जातक का नाम (वैकल्पिक)<input value={jatakName} onChange={e=>setJatakName(e.target.value)} maxLength={100} placeholder="जातक का नाम" style={field}/></label>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:16}}>
         <label>जन्म तारीख<input type="date" value={localDate} onChange={e=>setLocalDate(e.target.value)} style={field}/></label>
         <label>जन्म का स्थानीय समय<input type="time" value={localTime} onChange={e=>setLocalTime(e.target.value)} style={field}/></label>
       </div>
