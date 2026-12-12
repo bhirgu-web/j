@@ -1,0 +1,125 @@
+import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
+import { test } from "node:test";
+import { buildCandidates, buildSourceManifest } from "./build-india-birth-place-candidates";
+
+const lgd=[{village_code:"LGD-V1",village_name:"Example",subdistrict_code:"LGD-S1",subdistrict_name:"Tehsil A",district_code:"LGD-D1",district_name:"District A",state_code:"RJ",state_name:"Rajasthan"}];
+const geo=["12345\tExample\tExample\t\t26.9\t75.8\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t430\t\tAsia/Kolkata\t2026-01-01"].join("\n");
+
+test("creates pending candidate only when explicit reviewed LGD crosswalk matches",()=>{
+ const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.candidates[0].verificationStatus,"pending");
+ assert.equal(result.candidates[0].sourceProvider,"geonames");
+ assert.equal(result.candidates[0].timeZone,"Asia/Kolkata");
+ assert.equal(result.candidates[0].crosswalkReviewerId,"reviewer-1");
+ assert.equal(result.candidates[0].crosswalkReviewedAt,"2026-12-12T06:00:00Z");
+ assert.equal(result.candidates[0].elevationMeters,430);
+ assert.equal(result.candidates[0].administrativeHierarchy[2].code,"LGD-D1");
+});
+
+test("rejects mismatched subdistrict and does not infer hierarchy",()=>{
+ const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"WRONG",review_reference:"https://review.example/case/1"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/subdistrict/);
+});
+
+test("rejects unknown GeoNames IDs and invalid coordinate values",()=>{
+ const badGeo=geo.replace("\t26.9\t75.8\t","\t999\t75.8\t");
+ const result=buildCandidates(lgd,badGeo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1"},{geoname_id:"99999",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/2",reviewer_id:"reviewer-2",reviewed_at:"2026-12-12T06:01:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,0);
+ assert.equal(result.rejected.length,2);
+});
+
+test("rejects GeoNames features that are not populated places",()=>{
+ const nonPlace=geo.replace("\tP\tPPL\tIN\t", "\tH\tLK\tIN\t");
+ const result=buildCandidates(lgd,nonPlace,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/not a populated place/);
+});
+
+test("rejects GeoNames administrative-seat feature codes in the village-only pilot",()=>{
+ const administrativeSeat=geo.replace("\tPPL\tIN\t", "\tPPLA\tIN\t");
+ const result=buildCandidates(lgd,administrativeSeat,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/feature code/);
+});
+
+test("rejects missing coordinates instead of coercing empty strings to zero",()=>{
+ const missingLatitude=geo.replace("\t26.9\t75.8\t","\t\t75.8\t");
+ const result=buildCandidates(lgd,missingLatitude,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/coordinates",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/missing latitude or longitude/);
+});
+
+test("does not invent zero elevation when GeoNames elevation is absent",()=>{
+ const noElevation=geo.replace("\t430\t", "\t\t");
+ const result=buildCandidates(lgd,noElevation,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.candidates[0].elevationMeters,undefined);
+});
+
+test("rejects urban locality types in the village-only pilot instead of assigning them to a village",()=>{
+ const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/3",reviewer_id:"reviewer-3",reviewed_at:"2026-12-12T06:02:00Z",locality_type:"city"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/village records only/);
+});
+
+test("rejects timezone labels that are not present in the runtime IANA database",()=>{
+ const invalidZone=geo.replace("Asia/Kolkata","Mars/Olympus");
+ const result=buildCandidates(lgd,invalidZone,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/4",reviewer_id:"reviewer-4",reviewed_at:"2026-12-12T06:03:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/IANA timezone database/);
+});
+
+test("rejects a malformed crosswalk row without aborting valid rows in the same batch",()=>{
+ const secondGeo=geo+"\n67890\tSecond Example\tSecond Example\t\t26.8\t75.7\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t\t\tAsia/Kolkata\t2026-01-01";
+ const result=buildCandidates(lgd,secondGeo,[
+  {geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"},
+  {geoname_id:"67890",village_code:"LGD-V1",reviewed_subdistrict_code:"",review_reference:"https://review.example/case/2",reviewer_id:"reviewer-2",reviewed_at:"2026-12-12T06:01:00Z",locality_type:"village"}
+ ]);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.rejected.length,1);
+ assert.match(result.rejected[0].reason,/reviewed_subdistrict_code/);
+});
+
+test("rejects duplicate LGD village codes instead of silently overwriting hierarchy",()=>{
+ assert.throws(()=>buildCandidates([...lgd,{...lgd[0],village_name:"Conflicting"}],geo,[]),/duplicate village_code/);
+});
+
+
+test("rejects duplicate GeoNames IDs in the source extract instead of overwriting a place",()=>{
+ assert.throws(()=>buildCandidates(lgd,geo+"\n"+geo,[]),/duplicate place ID/);
+});
+
+test("rejects malformed GeoNames rows instead of silently skipping source data",()=>{
+ assert.throws(()=>buildCandidates(lgd,geo+"\nbroken\trow",[]),/expected 19/);
+});
+
+test("records source URLs, explicit release dates, attribution and SHA-256 checksums", () => {
+ const manifest = buildSourceManifest({
+  lgdText:"lgd source", geoText:"geonames source",
+  lgdSourceUrl:"https://data.gov.in/catalog/local-government-directory-lgd",
+  geoSourceUrl:"https://download.geonames.org/export/dump/IN.zip",
+  lgdReleaseDate:"2026-12-01", geoReleaseDate:"2026-12-12",
+  generatedAt:"2026-12-12T07:00:00.000Z",
+ });
+ assert.equal(manifest.sources.lgd.releaseDate,"2026-12-01");
+ assert.equal(manifest.sources.lgd.sha256,createHash("sha256").update("lgd source").digest("hex"));
+ assert.equal(manifest.sources.geonames.sha256,createHash("sha256").update("geonames source").digest("hex"));
+ assert.match(manifest.attribution.geonames,/CC BY 4.0/);
+});
+test("rejects invalid release dates and non-HTTPS source URLs", () => {
+ const base = {lgdText:"a",geoText:"b",lgdSourceUrl:"https://example.org/lgd",geoSourceUrl:"https://example.org/geo",lgdReleaseDate:"2026-12-01",geoReleaseDate:"2026-12-02"};
+ assert.throws(()=>buildSourceManifest({...base,lgdReleaseDate:"unknown"}),/valid YYYY-MM-DD/);
+ assert.throws(()=>buildSourceManifest({...base,geoSourceUrl:"http://example.org/geo"}),/HTTPS/);
+});
+
+test("rejects invalid calendar dates and timestamps without seconds or timezone",()=>{
+ const base={geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/time",reviewer_id:"reviewer-1",locality_type:"village"};
+ for (const reviewed_at of ["2026-02-30T06:00:00Z","2026-12-12T06:00Z","2026-12-12T06:00:00"]) {
+  const result=buildCandidates(lgd,geo,[{...base,reviewed_at}]);
+  assert.equal(result.candidates.length,0);
+  assert.match(result.rejected[0].reason,/valid ISO-8601 timestamp/);
+ }
+});
