@@ -5,12 +5,13 @@ import { useState } from "react";
 type Place = { id:string; displayLabel:string; localityName:string; districtName:string; stateProvinceName:string; countryName:string; timeZone:string };
 type VargaPosition = { navamsa?:{navamsaSign:number}; hora?:{horaSign:number}; drekkana?:{drekkanaSign:number}; chaturthamsa?:{chaturthamsaSign:number}; saptamsa?:{saptamsaSign:number}; dasamsa?:{dasamsaSign:number}; dwadasamsa?:{dwadasamsaSign:number}; shodasamsa?:{shodasamsaSign:number}; vimsamsa?:{vimsamsaSign:number}; chaturvimsamsa?:{chaturvimsamsaSign:number}; bhamsa?:{bhamsaSign:number}; trimsamsa?:{trimsamsaSign:number}; khavedamsa?:{khavedamsaSign:number}; akshavedamsa?:{akshavedamsaSign:number}; shashtiamsa?:{bphsLiteralAriesSign:number;natalSignCountSign:number;birthTimeSensitivityWarning:string} };
 type SiderealPosition = VargaPosition & { sign:{nameHi:string;nameEn:string}; longitudeDegrees:number; degreesMinutesSeconds:{degrees:number;minutes:number;seconds:number}; nakshatra:string; pada:number; wholeSignHouse:number };
-type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planets?:Array<SiderealPosition & {body:string;motion:string;dignity?:{status?:string}}>; chartLayouts?:{northIndian?:unknown;southIndian?:unknown}; vimshottariBirthTimeline?:unknown; ashtakavarga?:unknown; limitations?:string[] };
+type ChartLayout = { cells:Array<{cellIndex:number;houseNumber:number;signIndex:number;placements:Array<{id:string}>}> };
+type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planets?:Array<SiderealPosition & {body:string;motion:string;dignity?:{status?:string}}>; chartLayouts?:{northIndian?:ChartLayout;southIndian?:ChartLayout}; vimshottariBirthTimeline?:unknown; ashtakavarga?:unknown; limitations?:string[] };
 
 export default function KundliPage() {
   const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]);
   const [place,setPlace]=useState<Place|null>(null); const [localDate,setLocalDate]=useState(""); const [localTime,setLocalTime]=useState("");
-  const [result,setResult]=useState<KundliResult|null>(null); const [division,setDivision]=useState("1"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+  const [result,setResult]=useState<KundliResult|null>(null); const [division,setDivision]=useState("1"); const [chartStyle,setChartStyle]=useState<"northIndian"|"southIndian">("northIndian"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
 
   async function findPlaces() {
     setError(""); setPlace(null);
@@ -64,6 +65,17 @@ export default function KundliPage() {
     {result&&<section style={{marginTop:24,border:"1px solid #e7dccb",borderRadius:14,padding:18}}>
       <h2 style={{fontSize:24}}>कुंडली परिणाम</h2><p style={{fontSize:12,color:"#8a6736"}}>RESEARCH PREVIEW — प्रमाणित अंतिम फलादेश नहीं</p>
       <p><strong>लग्न:</strong> {result.ascendant?.sign?.nameHi} ({result.ascendant?.sign?.nameEn}) · नक्षत्र {result.ascendant?.nakshatra} · पाद {result.ascendant?.pada}</p>
+      <label style={{display:"block",margin:"18px 0 10px"}}>चार्ट शैली
+        <select value={chartStyle} onChange={e=>setChartStyle(e.target.value as "northIndian"|"southIndian")} style={field}>
+          <option value="northIndian">उत्तर भारतीय (भाव-आधारित)</option>
+          <option value="southIndian">दक्षिण भारतीय (राशि-आधारित)</option>
+        </select>
+      </label>
+      {result.chartLayouts?.[chartStyle]&&<div aria-label="कुंडली चार्ट" style={{display:"grid",gridTemplateColumns:`repeat(${chartStyle==="northIndian"?3:4},minmax(0,1fr))`,gap:4,margin:"14px 0"}}>
+        {result.chartLayouts[chartStyle]!.cells.map(cell=><div key={cell.cellIndex} style={{minHeight:78,border:"1px solid #cdbb9e",borderRadius:5,padding:6,background:cell.houseNumber===1?"#f5ead8":"#fffdf9",fontSize:12}}>
+          {cell.houseNumber>0?<><strong>{chartStyle==="northIndian"?"भाव "+cell.houseNumber:"राशि "+signNames[cell.signIndex]}</strong><div>{cell.placements.map(p=>p.id).join(", ")||"—"}</div><small>{chartStyle==="southIndian"?"भाव "+cell.houseNumber:"राशि "+signNames[cell.signIndex]}</small></>:""}
+        </div>)}
+      </div>}
       <label style={{display:"block",margin:"18px 0 10px"}}>विभाजित कुंडली (Shodashavarga)
         <select value={division} onChange={e=>setDivision(e.target.value)} style={field}>
           {[[1,"D1 · राशि"],[2,"D2 · होरा"],[3,"D3 · द्रेष्काण"],[4,"D4 · चतुर्थांश"],[7,"D7 · सप्तांश"],[9,"D9 · नवांश"],[10,"D10 · दशांश"],[12,"D12 · द्वादशांश"],[16,"D16 · षोडशांश"],[20,"D20 · विंशांश"],[24,"D24 · चतुर्विंशांश"],[27,"D27 · भांश"],[30,"D30 · त्रिंशांश"],[40,"D40 · खवेदांश"],[45,"D45 · अक्षवेदांश"],[60,"D60 · षष्ट्यांश"]].map(([n,label])=><option key={n} value={String(n)}>{label}</option>)}
