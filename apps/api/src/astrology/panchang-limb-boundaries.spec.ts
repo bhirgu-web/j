@@ -289,3 +289,50 @@ test("matches independent multi-date Yoga and Nakshatra transition roots", () =>
   }
 });
 
+
+
+test("matches official IMD PAC 11 December 2026 limb transition times at the central station", () => {
+  // PAC central station sunrise is approximately 06:31 IST (01:01 UTC).
+  // IMD publishes Ganda until 10:18, Kaulava until 11:24, Purvashadha
+  // until 27:05, then Taitila until 24:45 IST.
+  const sunrise = new Date("2026-12-11T01:00:54.000Z");
+  const nextSunrise = new Date("2026-12-12T01:01:00.000Z");
+  const tolerance = 5 * MINUTE;
+
+  const karana = calculatePanchangLimbTransitionsBetween(
+    "karana",
+    sunrise,
+    nextSunrise,
+    "Asia/Kolkata",
+  );
+  assert.equal(karana.initialName, "Kaulava");
+  assert.equal(karana.transitions.length, 2);
+  assert.equal(karana.transitions[0].fromName, "Kaulava");
+  assert.equal(karana.transitions[0].toName, "Taitila");
+  assertNear(
+    new Date(karana.transitions[0].utcInstant).getTime(),
+    new Date("2026-12-11T05:53:28.000Z").getTime(),
+    tolerance,
+  );
+  assert.equal(karana.transitions[1].fromName, "Taitila");
+  assertNear(
+    new Date(karana.transitions[1].utcInstant).getTime(),
+    new Date("2026-12-11T19:14:48.000Z").getTime(),
+    tolerance,
+  );
+
+  const yoga = calculatePanchangLimbBoundaries("yoga", sunrise, "Asia/Kolkata");
+  assert.equal(yoga.segmentNameAtInstant, "Ganda");
+  assertNear(
+    new Date(yoga.next.utcInstant).getTime(),
+    new Date("2026-12-11T04:48:28.000Z").getTime(),
+    tolerance,
+  );
+
+  const nakshatra = calculatePanchangLimbBoundaries("nakshatra", sunrise, "Asia/Kolkata");
+  assertNear(
+    new Date(nakshatra.next.utcInstant).getTime(),
+    new Date("2026-12-11T21:34:37.000Z").getTime(),
+    tolerance,
+  );
+});
