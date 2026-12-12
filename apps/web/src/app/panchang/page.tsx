@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+type Place = { id:string; displayLabel:string; latitude:number; longitude:number; timeZone:string; elevationMeters?:number|null };
 type Preview = {
   releaseStatus?: string;
   localDate?: string;
@@ -15,11 +16,11 @@ type Preview = {
   nakshatraPada?: { name?: string; pada?: number; lord?: string } | null;
   karana?: { name?: string } | null;
   yoga?: { name?: string } | null;
-  limitations?: string[];
+  tithiBoundaries?: unknown; karanaBoundaries?: unknown; yogaBoundaries?: unknown; nakshatraBoundaries?: unknown; daytimeMuhurta?: unknown; horaPeriods?: unknown; choghadiya?: unknown; lunarMonth?: unknown;\n  limitations?: string[];
 };
 
 export default function PanchangPage() {
-  const [localDate, setLocalDate] = useState("");
+  const [placeQuery,setPlaceQuery]=useState(""); const [places,setPlaces]=useState<Place[]>([]); const [selectedPlace,setSelectedPlace]=useState<Place|null>(null);\n  const [localDate, setLocalDate] = useState("");
   const [timeZone, setTimeZone] = useState("Asia/Kolkata");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -27,7 +28,7 @@ export default function PanchangPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function calculate() {
+  async function searchPlaces() {\n    setError("");\n    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(placeQuery),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"स्थान खोज उपलब्ध नहीं है।"); setPlaces(d.results||[]); } catch(e) { setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।"); }\n  }\n\n  async function calculate() {
     setBusy(true); setError(""); setPreview(null);
     try {
       const query = new URLSearchParams({ localDate, timeZone, latitude, longitude });
@@ -71,10 +72,13 @@ export default function PanchangPage() {
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
         {rows.map(([label,value])=><div key={label} style={{padding:12,background:"#faf7f1",borderRadius:9}}><div style={{fontSize:12,color:"#766b61"}}>{label}</div><strong>{value}</strong></div>)}
       </div>
+      <details style={{marginTop:18}}><summary>विस्तृत गणना और समय-सीमाएँ (research data)</summary>
+        {([["तिथि परिवर्तन",preview.tithiBoundaries],["करण परिवर्तन",preview.karanaBoundaries],["योग परिवर्तन",preview.yogaBoundaries],["नक्षत्र परिवर्तन",preview.nakshatraBoundaries],["राहुकाल / यमगण्ड / गुलिक",preview.daytimeMuhurta],["होरा",preview.horaPeriods],["चौघड़िया",preview.choghadiya],["चन्द्र मास शोध परिणाम",preview.lunarMonth]] as const).map(([label,value])=><div key={label} style={{marginTop:12}}><strong>{label}</strong><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12,background:"#faf7f1",padding:10,borderRadius:8}}>{value===null||value===undefined?"उपलब्ध नहीं":JSON.stringify(value,null,2)}</pre></div>)}
+      </details>
       {preview.limitations?.length ? <div style={{marginTop:18}}><strong>सीमाएँ</strong><ul>{preview.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul></div> : null}
     </section>}
   </main>;
 }
 
-const field: React.CSSProperties = {display:"block",width:"100%",padding:12,marginTop:6,border:"1px solid #d9cdbb",borderRadius:8,background:"white",fontSize:16};
+const placeButton: React.CSSProperties = {padding:12,border:"1px solid #e7dccb",borderRadius:8,background:"#fff",color:"#30251e",cursor:"pointer"};\nconst field: React.CSSProperties = {display:"block",width:"100%",padding:12,marginTop:6,border:"1px solid #d9cdbb",borderRadius:8,background:"white",fontSize:16};
 const button: React.CSSProperties = {margin:"18px 0",padding:"12px 22px",border:0,borderRadius:9,background:"#6e4b2f",color:"white",fontWeight:700,cursor:"pointer"};
