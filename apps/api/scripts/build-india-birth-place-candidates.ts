@@ -122,7 +122,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     });
   }
   const geo = geonamesRows(geoText), candidates: Candidate[] = [], rejected: Array<{geonameId:string;reason:string}> = [];
-  const seen = new Set<string>();
+  const seen = new Set<string>();\n  const seenVillageCodes = new Set<string>();
   for (const [rowIndex, crosswalk] of crosswalkRows.entries()) {
     const id = crosswalk.geoname_id?.trim() || `(row ${rowIndex + 2})`;
     try {
