@@ -79,6 +79,7 @@ export default function PanchangPage() {
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
         {rows.map(([label,value])=><div key={label} style={{padding:12,background:"#faf7f1",borderRadius:9}}><div style={{fontSize:12,color:"#766b61"}}>{label}</div><strong>{value}</strong></div>)}
       </div>
+      <button onClick={()=>window.print()} style={button}>प्रिंट / PDF में सेव करें</button>
       <details style={{marginTop:18}}><summary>विस्तृत गणना और समय-सीमाएँ (research data)</summary>
         {([["तिथि परिवर्तन",preview.tithiBoundaries],["करण परिवर्तन",preview.karanaBoundaries],["योग परिवर्तन",preview.yogaBoundaries],["नक्षत्र परिवर्तन",preview.nakshatraBoundaries],["राहुकाल / यमगण्ड / गुलिक",preview.daytimeMuhurta],["होरा",preview.horaPeriods],["चौघड़िया",preview.choghadiya],["चन्द्र मास शोध परिणाम",preview.lunarMonth]] as const).map(([label,value])=><div key={label} style={{marginTop:12}}><strong>{label}</strong><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12,background:"#faf7f1",padding:10,borderRadius:8}}>{value===null||value===undefined?"उपलब्ध नहीं":JSON.stringify(value,null,2)}</pre></div>)}
       </details>
