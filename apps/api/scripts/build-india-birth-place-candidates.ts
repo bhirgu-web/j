@@ -108,7 +108,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     const reviewedAt = required(crosswalk,"reviewed_at","Crosswalk");
     if (!/^\d{4}-\d{2}-\d{2}T/.test(reviewedAt) || !Number.isFinite(Date.parse(reviewedAt))) { rejected.push({geonameId:id,reason:"reviewed_at must be an ISO-8601 timestamp"}); continue; }
     const kind = required(crosswalk,"locality_type","Crosswalk");
-    if (!["village","town","city","other"].includes(kind)) { rejected.push({geonameId:id,reason:"locality_type must be village, town, city or other"}); continue; }
+    if (kind !== "village") { rejected.push({geonameId:id,reason:"this pilot crosswalk currently supports LGD village records only; urban and subdistrict mappings require a separate hierarchy crosswalk"}); continue; }
     candidates.push({
       localityName:name, localityType:kind as Candidate["localityType"], subdistrictName:unit.subdistrict_name,
       districtName:unit.district_name, stateProvinceName:unit.state_name,
