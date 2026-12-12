@@ -53,7 +53,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isSaptamsa = item.division === 7;
   const isDasamsa = item.division === 10;
   const isDwadasamsa = item.division === 12;
-  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa;
+  const isShodasamsa = item.division === 16;
+  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa;
   return {
     ...item,
     status: "research_only",
@@ -65,7 +66,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
       : isChaturthamsa ? "parashari-d4-same-fourth-seventh-tenth-equal-quarters-v1"
       : isSaptamsa ? "parashari-d7-odd-self-even-seventh-seven-equal-parts-v1"
       : isDasamsa ? "parashari-d10-odd-self-even-ninth-ten-equal-parts-v1"
-      : isDwadasamsa ? "parashari-d12-same-sign-twelve-equal-parts-v1" : null,
+      : isDwadasamsa ? "parashari-d12-same-sign-twelve-equal-parts-v1"
+      : isShodasamsa ? "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
@@ -97,6 +99,11 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
         : isDwadasamsa
         ? [
             "Research-only Parashari D12 mapping: twelve equal 2-degree-30-minute portions counted zodiacally from the natal sign.",
+            "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isShodasamsa
+        ? [
+            "Research-only D16 mapping: sixteen equal portions; movable signs start from Aries, fixed signs from Leo and dual signs from Sagittarius.",
             "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
           ]
         : isHora
