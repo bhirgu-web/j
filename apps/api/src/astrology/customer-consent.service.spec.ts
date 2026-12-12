@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ForbiddenException } from "@nestjs/common";
+import { CustomerConsentService } from "./customer-consent.service";
+
+function harness() {
+  const calls: Array<{ sql: string; values?: unknown[] }> = [];
+  const client = {
+    query: async (sql: string, values?: unknown[]) => {
+      calls.push({ sql, values });
+      if (sql.includes("RETURNING practitioner_id")) return { rowCount: 0, rows: [] };
+      return { rowCount: 1, rows: [] };
+    },
+    release: () => undefined,
+  };
+  const database: any = {
+    getPool: () => ({ connect: async () => client }),
+    query: async (sql: string, values?: unknown[]) => {
+      calls.push({ sql, values });
+      return { rowCount: 1, rows: [{}] };
+    },
+  };
+  return { service: new CustomerConsentService(database), calls };
+}
+
+test("only the authenticated customer can grant consent for their own account", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.grantConsent({
+    actor: { id: "someone-else", role: "customer" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    scopes: ["kundli:read"], purpose: "Requested chart consultation",
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
+
+test("grant writes consent and audit atomically in one transaction", async () => {
+  const { service, calls } = harness();
+  const result = await service.grantConsent({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    resourceId: "chart-1", scopes: ["kundli:read"], purpose: "Requested chart consultation",
+  });
+  assert.equal(result.status, "granted");
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO astrology_customer_consents")));
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO astrology_consent_audit_events")));
+  assert.equal(calls[0].sql, "BEGIN");
+  assert.equal(calls[calls.length - 1].sql, "COMMIT");
+});
+
+test("rejects broad or mismatched consent scopes", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.grantConsent({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    scopes: ["kundli:read", "prediction:read"], purpose: "Requested chart consultation",
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
+
+test("does not let customer access pass without persisted resource ownership verification", async () => {
+  const { service, calls } = harness();
+  const allowed = await service.hasAccess({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    resourceType: "kundli", resourceId: "chart-1", requiredScope: "kundli:read",
+  });
+  assert.equal(allowed, false);
+  assert.ok(calls.some(call => call.sql.includes("access_denied")));
+});
