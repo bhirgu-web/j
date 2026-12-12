@@ -206,7 +206,7 @@ test("matches independent Swiss Ephemeris sunrise and Panchang fixtures across r
     assert.equal(result.sunrise.localDate, fixture.localDate);
     assert.equal(result.sunrise.timeZone, fixture.timeZone);
     assert.equal(result.releaseStatus, "research_only");
-    assert.equal(result.algorithm, "geocentric-sun-moon-elongation-at-local-sunrise-v5");
+    assert.equal(result.algorithm, "geocentric-sun-moon-elongation-at-local-sunrise-v6");
     const actualSunriseMs = Date.parse(result.sunrise.utcInstant);
     assert.ok(result.tithiBoundaries, fixture.localDate);
     const tithiStartMs = Date.parse(result.tithiBoundaries.tithiStart.utcInstant);
