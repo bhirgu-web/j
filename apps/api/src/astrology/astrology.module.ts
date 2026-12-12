@@ -16,6 +16,7 @@ import {
 import { EphemerisResearchService } from "./ephemeris-research.service";
 import { KnowledgeAuditService } from "./knowledge-audit.service";
 import { KnowledgeAuthorizationGuard } from "./knowledge-authorization.guard";
+import { CustomerConsentService } from "./customer-consent.service";
 
 @Module({
   imports: [AuthModule],
@@ -28,7 +29,7 @@ import { KnowledgeAuthorizationGuard } from "./knowledge-authorization.guard";
     AdminEphemerisResearchController,
     SuperAdminEphemerisResearchController,
   ],
-  providers: [BirthLocationService, BirthKundliService, BirthLocationAdminService, EphemerisResearchService, KnowledgeAuditService, KnowledgeAuthorizationGuard, AdminPermissionGuard],
-  exports: [BirthLocationService, BirthKundliService, EphemerisResearchService, KnowledgeAuditService, KnowledgeAuthorizationGuard],
+  providers: [BirthLocationService, BirthKundliService, BirthLocationAdminService, EphemerisResearchService, KnowledgeAuditService, KnowledgeAuthorizationGuard, CustomerConsentService, AdminPermissionGuard],
+  exports: [BirthLocationService, BirthKundliService, EphemerisResearchService, KnowledgeAuditService, KnowledgeAuthorizationGuard, CustomerConsentService],
 })
 export class AstrologyModule {}
