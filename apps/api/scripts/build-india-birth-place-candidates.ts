@@ -160,7 +160,8 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     if (evidenceUrl.protocol !== "https:") { rejected.push({geonameId:id,reason:"review reference must be an HTTPS evidence URL"}); continue; }
     const reviewerId = required(crosswalk,"reviewer_id","Crosswalk");
     const reviewedAt = required(crosswalk,"reviewed_at","Crosswalk");
-    const reviewedAtMatch = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(reviewedAt);\n    const reviewedAtDate = reviewedAtMatch ? new Date(Date.UTC(Number(reviewedAtMatch[1]), Number(reviewedAtMatch[2]) - 1, Number(reviewedAtMatch[3]))) : null;\n    if (!reviewedAtMatch || !reviewedAtDate || reviewedAtDate.toISOString().slice(0, 10) !== `${reviewedAtMatch[1]}-${reviewedAtMatch[2]}-${reviewedAtMatch[3]}` || !Number.isFinite(Date.parse(reviewedAt))) { rejected.push({geonameId:id,reason:"reviewed_at must be a valid ISO-8601 timestamp with seconds and timezone"}); continue; }
+    const reviewedAtMatch = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(reviewedAt);
+    const reviewedAtDate = reviewedAtMatch ? new Date(Date.UTC(Number(reviewedAtMatch[1]), Number(reviewedAtMatch[2]) - 1, Number(reviewedAtMatch[3]))) : null;\n    if (!reviewedAtMatch || !reviewedAtDate || reviewedAtDate.toISOString().slice(0, 10) !== `${reviewedAtMatch[1]}-${reviewedAtMatch[2]}-${reviewedAtMatch[3]}` || !Number.isFinite(Date.parse(reviewedAt))) { rejected.push({geonameId:id,reason:"reviewed_at must be a valid ISO-8601 timestamp with seconds and timezone"}); continue; }
     const kind = required(crosswalk,"locality_type","Crosswalk");
     if (kind !== "village") { rejected.push({geonameId:id,reason:"this pilot crosswalk currently supports LGD village records only; urban and subdistrict mappings require a separate hierarchy crosswalk"}); continue; }
     candidates.push({
