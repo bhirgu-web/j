@@ -10,6 +10,7 @@ import {
   classifyTithi,
 } from "./kundli-calculation";
 import { calculateVimshottariMahadashaPreview } from "./vimshottari-dasha";
+import { calculateChaturthamsaResearch } from "./varga-chaturthamsa.research";
 
 const instant = "1990-05-20T09:05:00.000Z";
 
@@ -698,5 +699,18 @@ test("integrates D3 Drekkana mapping for Lagna and all nine grahas", () => {
     assert.equal(coordinate.drekkana.rashiDegree, coordinate.degreesInSign);
     assert.equal(coordinate.drekkana.releaseStatus, "research_only");
     assert.equal(coordinate.drekkana.algorithm, "parashari-d3-same-fifth-ninth-equal-decans-v1");
+  }
+});
+
+test("integrates D4 Chaturthamsa mapping for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    const expected = calculateChaturthamsaResearch(
+      Math.floor(coordinate.longitudeDegrees / 30) + 1,
+      coordinate.degreesInSign,
+    );
+    assert.deepEqual(coordinate.chaturthamsa, expected);
+    assert.equal(coordinate.chaturthamsa.releaseStatus, "research_only");
+    assert.equal(coordinate.chaturthamsa.algorithm, "parashari-d4-same-fourth-seventh-tenth-equal-quarters-v1");
   }
 });
