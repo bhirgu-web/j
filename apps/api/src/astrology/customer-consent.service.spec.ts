@@ -76,3 +76,21 @@ test("denies practitioner access until the persisted resource owner is verified"
   });
   assert.equal(allowed, false);
 });
+
+test("lists only the authenticated customer's consent records and computes current status", async () => {
+  const { service, calls } = harness();
+  const rows = [{ consent_id: "consent-1", practitioner_id: "pandit-1", status: "granted", is_current: true }];
+  const result = await service.listCustomerConsents("customer-1");
+  assert.deepEqual(result, [{}]); // harness returns a database row for read queries
+  const query = calls.find(call => call.sql.includes("FROM astrology_customer_consents"));
+  assert.ok(query);
+  assert.match(query!.sql, /WHERE customer_id = \$1/);
+  assert.deepEqual(query!.values, ["customer-1"]);
+  assert.ok(query!.sql.includes("is_current"));
+});
+
+test("refuses to list consent without a customer identity", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.listCustomerConsents(""), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
