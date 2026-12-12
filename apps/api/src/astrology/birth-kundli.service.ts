@@ -20,7 +20,7 @@ type PersistedVerifiedPlace = ResolvedBirthLocationInput & {
 export class BirthKundliService {
   constructor(private readonly locations: BirthLocationService, private readonly database: DatabaseService) {}
 
-  async calculate(userId: string, input: { birthPlaceId?: unknown; localDate?: unknown; localTime?: unknown }) {
+  async calculate(userId: string, input: { birthPlaceId?: unknown; localDate?: unknown; localTime?: unknown; jatakName?: unknown }) {
     if (typeof input.birthPlaceId !== "string" || !input.birthPlaceId.trim()) {
       throw new BadRequestException("Select a verified birth location.");
     }
@@ -51,6 +51,7 @@ export class BirthKundliService {
     return {
       releaseStatus: "research_only" as const,
       birth: {
+        ...(typeof input.jatakName === "string" && input.jatakName.trim() ? { jatakName: input.jatakName.trim() } : {}),
         localDate: birth.localDate,
         localTime: birth.localTime,
         timeZone: birth.timeZone,
