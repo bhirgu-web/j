@@ -26,7 +26,7 @@ test("composes sunrise-based local Panchang limbs and daily celestial events", (
   assert.ok(result.karana);
   assert.ok(result.yoga);
   assert.ok(result.tithiBoundaries);
-  assert.ok(result.nakshatraBoundaries);\n  assert.ok(result.daytimeMuhurta);\n  assert.equal(result.daytimeMuhurta?.releaseStatus, "research_only");\n  assert.deepEqual(result.daytimeMuhurta?.intervals.map((item) => item.kind), ["rahu_kaal", "yamaganda", "gulika"]);
+  assert.ok(result.nakshatraBoundaries);\n  assert.ok(result.daytimeMuhurta);\n  assert.equal(result.daytimeMuhurta?.releaseStatus, "research_only");\n  assert.deepEqual(result.daytimeMuhurta?.intervals.map((item) => item.kind), ["rahu_kaal", "yamaganda", "gulika"]);\n  assert.ok(result.horaPeriods);\n  assert.equal(result.horaPeriods?.releaseStatus, "research_only");\n  assert.equal(result.horaPeriods?.periods.length, 24);\n  assert.equal(result.horaPeriods?.periods[0].planet, "Moon");
   assert.ok(Date.parse(result.nakshatraBoundaries.nakshatraStart.utcInstant) < Date.parse(result.snapshotUtc!));
   assert.ok(Date.parse(result.snapshotUtc!) < Date.parse(result.nakshatraBoundaries.nakshatraEnd.utcInstant));
   assert.ok(Date.parse(result.tithiBoundaries.tithiStart.utcInstant) < Date.parse(result.snapshotUtc!));
@@ -64,5 +64,5 @@ test("returns no sunrise snapshot when the local date has no sunrise", () => {
   assert.equal(result.karana, null);
   assert.equal(result.yoga, null);
   assert.equal(result.tithiBoundaries, null);
-  assert.equal(result.nakshatraBoundaries, null);\n  assert.equal(result.daytimeMuhurta, null);
+  assert.equal(result.nakshatraBoundaries, null);\n  assert.equal(result.daytimeMuhurta, null);\n  assert.equal(result.horaPeriods, null);
 });
