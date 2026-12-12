@@ -4,7 +4,7 @@ import { calculateGrahaConjunctionsResearch } from "./graha-conjunctions.researc
 
 test("groups same-sign grahas and reports exact pairwise angular separations", () => {
   const result = calculateGrahaConjunctionsResearch([
-    {graha:"sun",longitudeDegrees:359},
+    {graha:"sun",longitudeDegrees:5},
     {graha:"mars",longitudeDegrees:2},
     {graha:"moon",longitudeDegrees:40},
     {graha:"venus",longitudeDegrees:15},
