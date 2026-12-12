@@ -27,13 +27,13 @@ export const SHODASHAVARGA = [
 ] as const;
 
 export type VargaDivision = (typeof SHODASHAVARGA)[number]["division"];
-export type VargaProfileStatus = "research_only";
+export type VargaProfileStatus = "research_only" | "practitioner_review" | "approved" | "enabled" | "deprecated";
 
 export interface VargaProfile {
   division: VargaDivision;
   name: (typeof SHODASHAVARGA)[number]["name"];
   status: VargaProfileStatus;
-  mappingStatus: "not_implemented";
+  mappingStatus: "not_implemented" | "implemented" | "verified";
   mappingConventionId: null;
   sourceReferenceIds: readonly string[];
   reviewerId: null;
