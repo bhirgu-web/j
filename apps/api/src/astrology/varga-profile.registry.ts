@@ -56,7 +56,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isShodasamsa = item.division === 16;
   const isVimsamsa = item.division === 20;
   const isChaturvimsamsa = item.division === 24;
-  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa;
+  const isBhamsa = item.division === 27;
+  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa || isBhamsa;
   return {
     ...item,
     status: "research_only",
@@ -71,7 +72,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
       : isDwadasamsa ? "parashari-d12-same-sign-twelve-equal-parts-v1"
       : isShodasamsa ? "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1"
       : isVimsamsa ? "parashari-d20-movable-aries-fixed-sagittarius-dual-leo-twenty-equal-parts-v1"
-      : isChaturvimsamsa ? "parashari-d24-odd-leo-even-cancer-twenty-four-equal-parts-v1" : null,
+      : isChaturvimsamsa ? "parashari-d24-odd-leo-even-cancer-twenty-four-equal-parts-v1"
+      : isBhamsa ? "parashari-d27-element-fire-aries-earth-cancer-air-libra-water-capricorn-27-equal-parts-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
@@ -118,6 +120,11 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
         : isChaturvimsamsa
         ? [
             "Research-only D24 mapping: twenty-four equal 1-degree-15-minute portions; odd signs start from Leo and even signs from Cancer.",
+            "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isBhamsa
+        ? [
+            "Research-only D27 mapping: twenty-seven equal portions; fire starts from Aries, earth from Cancer, air from Libra and water from Capricorn.",
             "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
           ]
         : isHora
