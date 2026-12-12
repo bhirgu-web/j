@@ -92,7 +92,7 @@ export interface KundliResearchPreview {
     positionOrigin: "geocentric";
   };
   ayanamshaDegrees: number;
-  ascendant: SiderealCoordinate & { navamsa: ReturnType<typeof calculateNavamsaResearch>; hora: ReturnType<typeof calculateHoraVargaResearch>; drekkana: ReturnType<typeof calculateDrekkanaResearch>; chaturthamsa: ReturnType<typeof calculateChaturthamsaResearch>; saptamsa: ReturnType<typeof calculateSaptamsaResearch>; wholeSignHouse: 1 };
+  ascendant: SiderealCoordinate & { navamsa: ReturnType<typeof calculateNavamsaResearch>; hora: ReturnType<typeof calculateHoraVargaResearch>; drekkana: ReturnType<typeof calculateDrekkanaResearch>; chaturthamsa: ReturnType<typeof calculateChaturthamsaResearch>; saptamsa: ReturnType<typeof calculateSaptamsaResearch>; dasamsa: ReturnType<typeof calculateDasamsaResearch>; dwadasamsa: ReturnType<typeof calculateDwadasamsaResearch>; wholeSignHouse: 1 };
   planets: KundliPlanet[];
   tithi: {
     paksha: "Shukla" | "Krishna";
