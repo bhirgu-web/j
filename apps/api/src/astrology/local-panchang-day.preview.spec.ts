@@ -1,0 +1,56 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { calculateLocalPanchangDayPreview } from "./local-panchang-day.preview";
+
+test("composes sunrise-based local Panchang limbs and daily celestial events", () => {
+  const result = calculateLocalPanchangDayPreview({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    elevationMeters: 430,
+  });
+
+  assert.equal(result.releaseStatus, "research_only");
+  assert.equal(result.localDate, "2024-04-08");
+  assert.ok(result.sunrise);
+  assert.ok(result.sunset);
+  assert.ok(result.snapshotUtc);
+  assert.ok(result.tithi);
+  assert.ok(result.karana);
+  assert.ok(result.yoga);
+  assert.ok(result.tithiBoundaries);
+  assert.ok(Date.parse(result.tithiBoundaries.tithiStart.utcInstant) < Date.parse(result.snapshotUtc!));
+  assert.ok(Date.parse(result.snapshotUtc!) < Date.parse(result.tithiBoundaries.tithiEnd.utcInstant));
+  assert.ok(result.limitations.some((item) => item.includes("not a Rashtriya Panchang")));
+});
+
+test("rejects invalid civil dates and timezones", () => {
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    localDate: "2024-02-30",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  }));
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    localDate: "2024-04-08",
+    timeZone: "Not/AZone",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  }));
+});
+
+test("returns no sunrise snapshot when the local date has no sunrise", () => {
+  const result = calculateLocalPanchangDayPreview({
+    localDate: "2024-06-21",
+    timeZone: "UTC",
+    latitude: 89,
+    longitude: 0,
+  });
+  assert.equal(result.sunrise, null);
+  assert.equal(result.snapshotUtc, null);
+  assert.equal(result.tithi, null);
+  assert.equal(result.karana, null);
+  assert.equal(result.yoga, null);
+  assert.equal(result.tithiBoundaries, null);
+});
