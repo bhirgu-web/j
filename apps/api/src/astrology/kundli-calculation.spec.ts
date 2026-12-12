@@ -20,6 +20,7 @@ import { calculateBhamsaResearch } from "./varga-bhamsa.research";
 import { calculateTrimsamsaResearch } from "./varga-trimsamsa.research";
 import { calculateKhavedamsaResearch } from "./varga-khavedamsa.research";
 import { calculateAkshavedamsaResearch } from "./varga-akshavedamsa.research";
+import { calculateShashtiamsaResearch } from "./varga-shashtiamsa.research";
 
 const instant = "1990-05-20T09:05:00.000Z";
 
@@ -827,5 +828,16 @@ test("integrates D40 and D45 research mappings for Lagna and all nine grahas", (
     assert.deepEqual(coordinate.akshavedamsa, calculateAkshavedamsaResearch(sign, coordinate.degreesInSign));
     assert.equal(coordinate.khavedamsa.releaseStatus, "research_only");
     assert.equal(coordinate.akshavedamsa.releaseStatus, "research_only");
+  }
+});
+
+
+test("integrates dual-convention D60 for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    const sign = Math.floor(coordinate.longitudeDegrees / 30) + 1;
+    assert.deepEqual(coordinate.shashtiamsa, calculateShashtiamsaResearch(sign, coordinate.degreesInSign));
+    assert.equal(coordinate.shashtiamsa.releaseStatus, "research_only");
+    assert.match(coordinate.shashtiamsa.birthTimeSensitivityWarning, /birth-time sensitive/);
   }
 });
