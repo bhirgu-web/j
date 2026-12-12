@@ -9,8 +9,8 @@ test("resolves one active period at every Vimshottari level without full-cycle e
   assert.equal(result.releaseStatus,"research_only");
   assert.equal(result.active.mahadasha.lord,result.startingLord);
   for(const [level,period] of Object.entries(result.active)){
-    assert.ok(Date.parse(period.startUtc)<=Date.parse(result.atUtc),level+" starts before target");
-    assert.ok(Date.parse(period.endUtc)>Date.parse(result.atUtc),level+" ends after target");
+    assert.ok(Date.parse(period.periodStartUtc)<=Date.parse(result.atUtc),level+" starts before target");
+    assert.ok(Date.parse(period.periodEndUtc)>Date.parse(result.atUtc),level+" ends after target");
     assert.ok(Date.parse(period.theoreticalStartUtc)<=Date.parse(period.startUtc));
     assert.ok(Date.parse(period.theoreticalEndUtc)>=Date.parse(period.endUtc));
   }
