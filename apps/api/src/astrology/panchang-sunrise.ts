@@ -1,5 +1,5 @@
 import { calculateGeocentricTropicalLongitude } from "./astronomy-engine.provider";
-import { calculateLocalSunrise, LocalSunriseInput, LocalSunriseResult } from "./local-sunrise";
+import { calculateLocalSunrise, calculateLocalSunset, LocalSunriseInput, LocalSunriseResult, LocalSunsetResult } from "./local-sunrise";
 import { calculateLinearizedLahiriAyanamsha, classifySiderealCoordinate, classifyTithi } from "./kundli-calculation";
 import { calculateTithiBoundaries, TithiBoundaryResult } from "./panchang-tithi-boundaries";
 import {
@@ -18,7 +18,7 @@ export interface PanchangSunrisePreview {
   algorithm: typeof PANCHANG_SUNRISE_ALGORITHM;
   localDate: string;
   timeZone: string;
-  sunrise: LocalSunriseResult | null;
+  sunrise: LocalSunriseResult | null;\n  sunset: LocalSunsetResult | null;\n  nextSunrise: LocalSunriseResult | null;\n  daylightDurationMinutes: number | null;
   varaAtSunrise: VaraClassification | null;
   sunLongitudeDegrees: number | null;
   moonLongitudeDegrees: number | null;
@@ -64,7 +64,7 @@ export function calculatePanchangAtLocalSunrise(
     };
   }
 
-  const instant = new Date(sunrise.utcInstant);
+  const sunset = calculateLocalSunset(input);\n  const nextDate = new Date(Date.parse(`${input.localDate}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);\n  const nextSunrise = calculateLocalSunrise({ ...input, localDate: nextDate });\n  const daylightDurationMinutes = sunset\n    ? (Date.parse(sunset.utcInstant) - Date.parse(sunrise.utcInstant)) / 60_000\n    : null;\n  const instant = new Date(sunrise.utcInstant);
   const varaAtSunrise = classifyVara(input.localDate);
   const sun = calculateGeocentricTropicalLongitude("sun", instant);
   const moon = calculateGeocentricTropicalLongitude("moon", instant);
