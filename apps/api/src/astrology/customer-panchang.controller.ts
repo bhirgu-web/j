@@ -3,6 +3,9 @@ import { CustomerAuthGuard } from "../auth/customer-auth.guard";
 import { DatabaseService } from "../database/database.service";
 import { BirthLocationService } from "./birth-location.service";
 import { calculatePanchangAtLocalSunrise } from "./panchang-sunrise";
+import { calculateLocalSunrise } from "./local-sunrise";
+import { calculatePanchangLimbTransitionsBetween } from "./panchang-limb-boundaries";
+import { calculateTithiTransitionsBetween } from "./panchang-tithi-boundaries";
 
 type VerifiedPanchangPlace = {
   timeZone: string;
@@ -64,14 +67,56 @@ export class CustomerPanchangController {
       throw new HttpException("Panchang/Kundli preview limit reached. Please try again after 15 minutes.", HttpStatus.TOO_MANY_REQUESTS);
     }
 
+    const sunriseInput = {
+      localDate,
+      timeZone: place.timeZone,
+      latitude: Number(place.latitude),
+      longitude: Number(place.longitude),
+      elevationMeters: place.elevationMeters == null ? 0 : Number(place.elevationMeters),
+    };
+    const preview = calculatePanchangAtLocalSunrise(sunriseInput);
+    if (!preview.sunrise) {
+      return {
+        ...preview,
+        limbTransitions: null,
+        limitations: [...preview.limitations, "Sunrise-to-sunrise Karana, Yoga and Nakshatra timelines are unavailable because sunrise was not found."],
+        releaseStatus: "research_only" as const,
+      };
+    }
+
+    // A local Hindu day is represented by the half-open interval from this
+    // civil date's sunrise to the following civil date's sunrise.
+    const nextDate = new Date(`${localDate}T12:00:00.000Z`);
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+    const nextLocalDate = nextDate.toISOString().slice(0, 10);
+    const nextSunrise = calculateLocalSunrise({ ...sunriseInput, localDate: nextLocalDate });
+    const intervalMs = nextSunrise
+      ? new Date(nextSunrise.utcInstant).getTime() - new Date(preview.sunrise.utcInstant).getTime()
+      : 0;
+
+    if (!nextSunrise || !(intervalMs > 0 && intervalMs <= 48 * 60 * 60 * 1000)) {
+      return {
+        ...preview,
+        limbTransitions: null,
+        limitations: [...preview.limitations, "The next local sunrise is unavailable or outside the supported 48-hour interval; limb transition timelines are omitted."],
+        releaseStatus: "research_only" as const,
+      };
+    }
+
+    const start = new Date(preview.sunrise.utcInstant);
+    const end = new Date(nextSunrise.utcInstant);
+    const tithiTransitions = calculateTithiTransitionsBetween(start, end, place.timeZone);
+    const limbTransitions = {
+      karana: calculatePanchangLimbTransitionsBetween("karana", start, end, place.timeZone),
+      yoga: calculatePanchangLimbTransitionsBetween("yoga", start, end, place.timeZone),
+      nakshatra: calculatePanchangLimbTransitionsBetween("nakshatra", start, end, place.timeZone),
+    };
+
     return {
-      ...calculatePanchangAtLocalSunrise({
-        localDate,
-        timeZone: place.timeZone,
-        latitude: Number(place.latitude),
-        longitude: Number(place.longitude),
-        elevationMeters: place.elevationMeters == null ? 0 : Number(place.elevationMeters),
-      }),
+      ...preview,
+      nextSunrise,
+      tithiTransitions,
+      limbTransitions,
       releaseStatus: "research_only" as const,
     };
   }
