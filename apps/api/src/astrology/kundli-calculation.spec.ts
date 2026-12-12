@@ -73,6 +73,7 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.equal(result.ascendant.wholeSignHouse, 1);
   assert.equal(result.ascendant.navamsa.releaseStatus, "research_only");
   assert.equal(result.ascendant.hora.releaseStatus, "research_only");
+  assert.equal(result.ascendant.drekkana.releaseStatus, "research_only");
   assert.ok([4, 5].includes(result.ascendant.hora.horaSign));
   assert.ok(result.ascendant.navamsa.navamsaSign >= 1 && result.ascendant.navamsa.navamsaSign <= 12);
   assert.ok(result.planets.every((planet) => planet.longitudeDegrees >= 0 && planet.longitudeDegrees < 360));
@@ -80,6 +81,8 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.ok(result.planets.every((planet) => planet.wholeSignHouse >= 1 && planet.wholeSignHouse <= 12));
   assert.ok(result.planets.every((planet) => planet.navamsa.releaseStatus === "research_only"));
   assert.ok(result.planets.every((planet) => planet.hora.releaseStatus === "research_only"));
+  assert.ok(result.planets.every((planet) => planet.drekkana.releaseStatus === "research_only"));
+  assert.ok(result.planets.every((planet) => planet.drekkana.drekkanaSign >= 1 && planet.drekkana.drekkanaSign <= 12));
   assert.ok(result.planets.every((planet) => [4, 5].includes(planet.hora.horaSign)));
   assert.ok(result.planets.every((planet) => planet.navamsa.navamsaSign >= 1 && planet.navamsa.navamsaSign <= 12));
   assert.ok(result.planets.every((planet) => planet.navamsa.navamsaDegree >= 0 && planet.navamsa.navamsaDegree < 30));
@@ -685,4 +688,15 @@ test("birth coordinates accept documented geographic extremes and reject non-fin
     () => calculateKundliResearchPreview({ utcInstant: instant, latitude: 0, longitude: Number.POSITIVE_INFINITY }),
     /Longitude/,
   );
+});
+
+
+test("integrates D3 Drekkana mapping for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    assert.equal(coordinate.drekkana.rashiSign, Math.floor(coordinate.longitudeDegrees / 30) + 1);
+    assert.equal(coordinate.drekkana.rashiDegree, coordinate.degreesInSign);
+    assert.equal(coordinate.drekkana.releaseStatus, "research_only");
+    assert.equal(coordinate.drekkana.algorithm, "parashari-d3-same-fifth-ninth-equal-decans-v1");
+  }
 });
