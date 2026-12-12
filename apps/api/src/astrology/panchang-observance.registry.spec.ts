@@ -104,3 +104,18 @@ test("keeps local and Rashtriya observances in separate profile queries", () => 
 test("rejects duplicate observance versions", () => {
   assert.throws(() => createPanchangObservanceRegistry([base, base]), /Duplicate observance/);
 });
+
+test("rejects impossible fixed and manually verified calendar dates", () => {
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base,
+    rule: { kind: "fixed_gregorian", month: 2, day: 31 },
+  }), /month\/day is invalid/);
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base,
+    rule: { kind: "manually_verified_date", localDate: "2026-02-30", verificationNote: "reviewed" },
+  }), /ISO local date/);
+  assert.doesNotThrow(() => validatePanchangObservanceEntry({
+    ...base,
+    rule: { kind: "fixed_gregorian", month: 2, day: 29 },
+  }));
+});
