@@ -8,7 +8,7 @@ test("uses movable, fixed and dual sign starting rules", () => {
   assert.equal(calculateNavamsaResearch(3, 0).navamsaSign, 7); // Gemini -> Libra
   assert.equal(calculateNavamsaResearch(4, 0).navamsaSign, 4); // Cancer -> Cancer
   assert.equal(calculateNavamsaResearch(5, 0).navamsaSign, 1); // Leo -> Aries
-  assert.equal(calculateNavamsaResearch(6, 0).navamsaSign, 9); // Virgo -> Sagittarius
+  assert.equal(calculateNavamsaResearch(6, 0).navamsaSign, 10); // Virgo -> Capricorn
 });
 
 test("advances Navamsa sign at exact segment boundaries", () => {
