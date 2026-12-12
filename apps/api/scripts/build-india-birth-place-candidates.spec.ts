@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { buildCandidates } from "./build-india-birth-place-candidates";
+import { buildCandidates, buildSourceManifest } from "./build-india-birth-place-candidates";
 
 const lgd=[{village_code:"LGD-V1",village_name:"Example",subdistrict_code:"LGD-S1",subdistrict_name:"Tehsil A",district_code:"LGD-D1",district_name:"District A",state_code:"RJ",state_name:"Rajasthan"}];
 const geo=["12345\tExample\tExample\t\t26.9\t75.8\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t430\t\tAsia/Kolkata\t2026-01-01"].join("\n");
@@ -86,4 +87,23 @@ test("rejects duplicate GeoNames IDs in the source extract instead of overwritin
 
 test("rejects malformed GeoNames rows instead of silently skipping source data",()=>{
  assert.throws(()=>buildCandidates(lgd,geo+"\nbroken\trow",[]),/expected 19/);
+});
+
+test("records source URLs, explicit release dates, attribution and SHA-256 checksums", () => {
+ const manifest = buildSourceManifest({
+  lgdText:"lgd source", geoText:"geonames source",
+  lgdSourceUrl:"https://data.gov.in/catalog/local-government-directory-lgd",
+  geoSourceUrl:"https://download.geonames.org/export/dump/IN.zip",
+  lgdReleaseDate:"2026-12-01", geoReleaseDate:"2026-12-12",
+  generatedAt:"2026-12-12T07:00:00.000Z",
+ });
+ assert.equal(manifest.sources.lgd.releaseDate,"2026-12-01");
+ assert.equal(manifest.sources.lgd.sha256,createHash("sha256").update("lgd source").digest("hex"));
+ assert.equal(manifest.sources.geonames.sha256,createHash("sha256").update("geonames source").digest("hex"));
+ assert.match(manifest.attribution.geonames,/CC BY 4.0/);
+});
+test("rejects invalid release dates and non-HTTPS source URLs", () => {
+ const base = {lgdText:"a",geoText:"b",lgdSourceUrl:"https://example.org/lgd",geoSourceUrl:"https://example.org/geo",lgdReleaseDate:"2026-12-01",geoReleaseDate:"2026-12-02"};
+ assert.throws(()=>buildSourceManifest({...base,lgdReleaseDate:"unknown"}),/valid YYYY-MM-DD/);
+ assert.throws(()=>buildSourceManifest({...base,geoSourceUrl:"http://example.org/geo"}),/HTTPS/);
 });
