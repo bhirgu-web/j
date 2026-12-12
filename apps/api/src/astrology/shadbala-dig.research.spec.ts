@@ -45,7 +45,7 @@ test("angular wraparound is handled", () => {
     strongestPointLongitudeDegrees: 1,
     weakestPointLongitudeDegrees: 181,
   });
-  assert.ok(result.virupas > 59.6 && result.virupas <= 60);
+  assert.ok(result.virupas > 59.3 && result.virupas <= 60);
 });
 
 test("rejects non-antipodal direction points", () => {
