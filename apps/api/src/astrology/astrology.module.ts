@@ -19,6 +19,7 @@ import { KnowledgeAuthorizationGuard } from "./knowledge-authorization.guard";
 import { CustomerConsentService } from "./customer-consent.service";
 import { CustomerConsentController } from "./customer-consent.controller";
 import { PractitionerAssignmentController } from "./practitioner-assignment.controller";
+import { PractitionerAssignedCustomersController } from "./practitioner-assigned-customers.controller";
 
 @Module({
   imports: [AuthModule],
@@ -27,6 +28,7 @@ import { PractitionerAssignmentController } from "./practitioner-assignment.cont
     CustomerKundliController,
     CustomerConsentController,
     PractitionerAssignmentController,
+    PractitionerAssignedCustomersController,
     BirthLocationAdminController,
     PanditEphemerisResearchController,
     JyotishiEphemerisResearchController,
