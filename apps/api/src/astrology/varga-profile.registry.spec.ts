@@ -101,7 +101,7 @@ test("looks up only supported integer division numbers", () => {
 });
 
 test("does not claim that a catalogue entry calculates a chart", () => {
-  const profile = getVargaProfile(30);
+  const profile = getVargaProfile(40);
   assert.ok(profile);
   assert.equal(profile.mappingStatus, "not_implemented");
   assert.ok(profile.limitations.some((item) => item.includes("No divisional longitude mapping")));
