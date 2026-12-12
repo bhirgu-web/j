@@ -26,6 +26,8 @@ test("composes sunrise-based local Panchang limbs and daily celestial events", (
   assert.ok(result.karana);
   assert.ok(result.yoga);
   assert.ok(result.tithiBoundaries);
+  assert.ok(result.karanaBoundaries);
+  assert.ok(result.karanaBoundaries.durationMinutes > 0);
   assert.ok(result.nakshatraBoundaries);
   assert.ok(result.daytimeMuhurta);
   assert.equal(result.daytimeMuhurta?.releaseStatus, "research_only");
@@ -80,6 +82,7 @@ test("returns no sunrise snapshot when the local date has no sunrise", () => {
   assert.equal(result.karana, null);
   assert.equal(result.yoga, null);
   assert.equal(result.tithiBoundaries, null);
+  assert.equal(result.karanaBoundaries, null);
   assert.equal(result.nakshatraBoundaries, null);
   assert.equal(result.daytimeMuhurta, null);
   assert.equal(result.horaPeriods, null);
