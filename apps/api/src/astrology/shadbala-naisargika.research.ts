@@ -20,6 +20,14 @@ export function calculateNaisargikaBalaResearch(planet: ShadbalaPlanet) {
     virupas,
     rupas: virupas / 60,
     sourceReferenceIds: [] as string[],
+    componentValue: {
+      virupas,
+      algorithmId: NAISARGIKA_BALA_ALGORITHM,
+      sourceReferenceIds: [] as string[],
+      warnings: [
+        "Research-only fixed natural-strength ordering; no edition-specific source locator or practitioner approval is recorded.",
+      ],
+    },
     warnings: [
       "Research-only fixed natural-strength ordering; no edition-specific source locator or practitioner approval is recorded.",
       "This calculates only Naisargika Bala, not total Shadbala.",
