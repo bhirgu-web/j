@@ -26,11 +26,13 @@ test("loads persisted verified coordinates and timezone before calculating Kundl
   const service = new BirthKundliService(locations, database);
   const result = await service.calculate("customer-123", {
     birthPlaceId: verifiedPlace.id,
+    jatakName: "Test Jatak",
     localDate: "1990-05-20",
     localTime: "14:35",
   });
   assert.deepEqual(calls, [verifiedPlace.id]);
   assert.equal(result.releaseStatus, "research_only");
+  assert.equal(result.birth.jatakName, "Test Jatak");
   assert.equal(result.birth.utcInstant, "1990-05-20T09:05:00.000Z");
   assert.equal(result.birth.place.latitude, 26.9124);
   assert.equal(result.birth.place.longitude, 75.7873);
@@ -80,6 +82,7 @@ test("blocks the 21st preview request in a 15-minute customer window", async () 
   await assert.rejects(
     () => service.calculate("customer-123", {
       birthPlaceId: verifiedPlace.id,
+      jatakName: "Test Jatak",
       localDate: "1990-05-20",
       localTime: "14:35",
     }),
