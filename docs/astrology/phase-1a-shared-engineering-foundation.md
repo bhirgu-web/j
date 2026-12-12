@@ -63,3 +63,12 @@ Interpretive rules are stored separately from astronomical calculations. Each so
 Evidence states are explicit: proposed, needs_locator, partially_verified, reference_only, tradition_specific, verified, and deprecated. A rule may be marked verified only when its referenced source records exist, at least one has a precise locator, and an identified reviewer has approved it with a canonical UTC review timestamp. Structural validation is not scholarly verification. No rules are pre-seeded as verified; source editions and rule statements require actual inspection and subject-matter review.
 
 This registry is provenance metadata, not a prediction engine, a text database, a publication workflow, or an authorization system. Access control, persistence, source-content licensing, and practitioner governance remain separate implementation work.
+
+
+## Knowledge catalogue authorization and audit policy
+
+The Phase 1A knowledge catalogue has an explicit role/action policy for customer, pandit, jyotishi, admin, and super_admin. All five roles may discover the catalogue and view source/rule records. Pandit and Jyotishi may execute eligible knowledge for authorized workflows. Admin may create and review records but cannot approve or publish. Super Admin alone may approve, publish, and configure calculation profiles. Customer catalogue visibility does not grant access to private customer charts or consultations; those require separate resource-level ownership/assignment checks and consent.
+
+The policy module is a pure authorization decision helper. Production API guards must call it server-side and combine it with authentication, tenant/resource ownership, consent, assignment, and rule lifecycle checks. UI visibility is never an authorization boundary.
+
+Knowledge audit events capture event ID, canonical UTC timestamp, actor ID/role, action, target type/ID/version, outcome, reason, and correlation ID. The current contract validates event shape only; durable append-only storage, tamper resistance, retention, alerting, and audit querying are separate pending work. No audit event should be accepted from a client as proof of authorization.
