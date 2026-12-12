@@ -18,6 +18,8 @@ import { calculateVimsamsaResearch } from "./varga-vimsamsa.research";
 import { calculateChaturvimsamsaResearch } from "./varga-chaturvimsamsa.research";
 import { calculateBhamsaResearch } from "./varga-bhamsa.research";
 import { calculateTrimsamsaResearch } from "./varga-trimsamsa.research";
+import { calculateKhavedamsaResearch } from "./varga-khavedamsa.research";
+import { calculateAkshavedamsaResearch } from "./varga-akshavedamsa.research";
 
 const instant = "1990-05-20T09:05:00.000Z";
 
@@ -813,5 +815,17 @@ test("integrates D30 Trimsamsa mapping for Lagna and all nine grahas", () => {
     assert.deepEqual(coordinate.trimsamsa, expected);
     assert.equal(coordinate.trimsamsa.releaseStatus, "research_only");
     assert.equal(coordinate.trimsamsa.algorithm, "parashari-d30-odd-even-unequal-five-lord-segments-v1");
+  }
+});
+
+
+test("integrates D40 and D45 research mappings for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    const sign = Math.floor(coordinate.longitudeDegrees / 30) + 1;
+    assert.deepEqual(coordinate.khavedamsa, calculateKhavedamsaResearch(sign, coordinate.degreesInSign));
+    assert.deepEqual(coordinate.akshavedamsa, calculateAkshavedamsaResearch(sign, coordinate.degreesInSign));
+    assert.equal(coordinate.khavedamsa.releaseStatus, "research_only");
+    assert.equal(coordinate.akshavedamsa.releaseStatus, "research_only");
   }
 });
