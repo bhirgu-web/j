@@ -55,7 +55,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isDwadasamsa = item.division === 12;
   const isShodasamsa = item.division === 16;
   const isVimsamsa = item.division === 20;
-  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa;
+  const isChaturvimsamsa = item.division === 24;
+  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa;
   return {
     ...item,
     status: "research_only",
@@ -69,7 +70,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
       : isDasamsa ? "parashari-d10-odd-self-even-ninth-ten-equal-parts-v1"
       : isDwadasamsa ? "parashari-d12-same-sign-twelve-equal-parts-v1"
       : isShodasamsa ? "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1"
-      : isVimsamsa ? "parashari-d20-movable-aries-fixed-sagittarius-dual-leo-twenty-equal-parts-v1" : null,
+      : isVimsamsa ? "parashari-d20-movable-aries-fixed-sagittarius-dual-leo-twenty-equal-parts-v1"
+      : isChaturvimsamsa ? "parashari-d24-odd-leo-even-cancer-twenty-four-equal-parts-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
@@ -111,6 +113,11 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
         : isVimsamsa
         ? [
             "Research-only D20 mapping: twenty equal 1-degree-30-minute portions; movable signs start from Aries, fixed signs from Sagittarius and dual signs from Leo.",
+            "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isChaturvimsamsa
+        ? [
+            "Research-only D24 mapping: twenty-four equal 1-degree-15-minute portions; odd signs start from Leo and even signs from Cancer.",
             "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
           ]
         : isHora
