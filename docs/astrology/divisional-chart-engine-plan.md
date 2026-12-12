@@ -1,31 +1,37 @@
 
 
-## Role-based access and prediction-system selector
+## Remedies, Upaya and Sadhana Centre — Phase 1A/1B shared requirement
 
-All prediction methods in the catalogue must be discoverable from the same clearly organized selector for these authenticated platform roles:
-- Pandit
-- Jyotishi
-- Admin
-- Super Admin
+Provide a separate, searchable Upaya (remedy) catalogue linked to prediction findings, while keeping remedies distinct from the prediction engines. The user/practitioner may open a remedy category directly or review remedies suggested for a specific chart finding. Pandit, Jyotishi, Admin and Super Admin can discover the complete catalogue; permissions govern who may author, review, approve or publish entries.
 
-Role experience:
-- Pandit and Jyotishi: can open and select any enabled prediction method when preparing an authorized customer's/consultation's reading; can compare methods and view their source notes and limitations.
-- Admin: can access all methods and reports for authorized operational review, support and quality assurance; can manage practitioner-facing availability only within granted permissions.
-- Super Admin: full platform-wide access to all methods, source/rule-set versions, configuration, review status and audit history.
+### Required remedy categories
+1. **Satvic Upaya** — non-harmful devotional and ethical practices, including prayer, seva, charity/daan, vrata where appropriate, and simple daily observances.
+2. **Mantra** — mantra text/transliteration where publication is permitted, meaning, source, pronunciation guidance, japa method, count, timing, and suitability/limitations.
+3. **Tantra / Tantric Upasana** — separately classified traditions, deity/upasana context, source lineage, eligibility and initiation requirements.
+4. **Satvic Tantra** — explicitly identified sattvic tantric practices and sources; never use this label as a vague marketing claim.
+5. **Yantra** — source, purpose, construction/installation/use instructions only where verified and appropriate.
+6. **Puja / Homa / Anushthan** — purpose, samagri, procedure, duration, role of qualified practitioner, and regional/lineage variations.
+7. **Graha Shanti and related observances** — planetary worship and observances with source attribution.
+8. **Other traditional upayas** — only as separately named and source-reviewed entries.
 
-Do not hide an available method merely because the user is a Pandit/Jyotishi rather than an administrator. All four roles receive the complete method catalogue. A method that is still under research must remain visibly labelled "Research / not approved for customer prediction" rather than being presented as production-ready.
+### Safety, authenticity and consent gates
+- Do not prescribe harmful, coercive, exploitative, illegal or dangerous rituals, substances, fasting, bodily practices or animal harm.
+- Initiation-restricted, secret or lineage-protected mantra/tantra material must not be disclosed as public instructions. Mark it "qualified guru/initiation required" and provide only a safe high-level description.
+- Do not invent mantras, bija sequences, nyasa, ritual steps, source quotations or guaranteed outcomes.
+- Every entry must carry tradition/lineage, source/work/edition and reference, reviewer, eligibility, risk/contraindication notes, and version/status.
+- Distinguish scriptural instruction, regional custom, practitioner opinion and modern adaptation.
+- No fear-based selling, guaranteed cures, guaranteed wealth/marriage/childbirth claims, or claims that a paid ritual is compulsory.
+- Recommend qualified medical, mental-health, legal or financial help where the issue is outside Jyotish/ritual scope; never advise stopping prescribed treatment.
+- User consent is required before saving personal spiritual preferences or commissioning a paid ritual.
+- Paid puja, homa, anushthan, materials and practitioner booking are operational commerce features and remain disabled until separately approved.
 
-Access to a customer's identifiable birth details and saved reports must still follow customer authorization, tenant/assignment rules and privacy permissions. The role catalogue does not grant unrestricted access to every customer's private data.
+### Role and user experience
+- All four roles (Pandit, Jyotishi, Admin, Super Admin) can search and view the full remedy catalogue.
+- Pandit/Jyotishi can propose remedies with source and rationale; only authorized reviewers can approve/publish.
+- Admin manages workflow within granted permissions; Super Admin governs platform-wide policy, permissions and audit.
+- Users can select a remedy category, compare source-grounded options, save a personal list with consent, and ask a qualified practitioner for guidance.
+- Show why an upaya is being suggested, which prediction system produced the finding, and whether the remedy belongs to that same tradition or is a separately attributed tradition.
+- Keep prediction conclusion and remedy recommendation visibly separate; never imply that an unverified remedy changes astronomical calculations.
 
-Every method selection, report generation, comparison, administrative rule/source change and approval must be audit logged with actor, role, timestamp, target record and method/version. Super Admin configuration actions must be permission-checked and auditable.
-
-The method selector must support:
-- search by method name and alternate spelling;
-- categories (Vedic, Nadi, KP, Tajika, Lal Kitab, Prashna, Samudrik, Muhurta and classical-text references);
-- single-method reading;
-- side-by-side comparison of selected methods;
-- integrated overview that keeps each method's result separately attributed;
-- Hindi and English display;
-- clear availability status (research, practitioner review, approved, enabled, deprecated).
-
-Role-based acceptance tests must prove that Pandit, Jyotishi, Admin and Super Admin can each discover and open the complete catalogue, while customer-data access remains properly authorized.
+### Acceptance gate
+A remedy category is not production-ready until its corpus, source attribution, eligibility/risk review, practitioner approval, Hindi/English presentation, audit trail and user-consent flow are tested.
