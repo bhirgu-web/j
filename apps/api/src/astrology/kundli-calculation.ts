@@ -284,6 +284,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       hora: calculateHoraVargaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       drekkana: calculateDrekkanaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       chaturthamsa: calculateChaturthamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
+      saptamsa: calculateSaptamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       body,
       motion: "node",
       wholeSignHouse: calculateWholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
