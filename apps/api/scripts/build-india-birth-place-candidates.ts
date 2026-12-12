@@ -53,16 +53,26 @@ function required(row: Record<string, string>, key: string, context: string): st
 }
 function geonamesRows(text: string): Map<string, Record<string, string>> {
   const result = new Map<string, Record<string, string>>();
-  for (const line of text.split(/\r?\n/)) {
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
     const v = line.split("\t");
-    if (v.length < 18) continue;
-    result.set(v[0], {
-      id: v[0], name: v[1], latitude: v[4], longitude: v[5],
+    if (v.length !== 19) {
+      throw new Error(`GeoNames row ${index + 1} has ${v.length} columns; expected 19.`);
+    }
+    const id = v[0]?.trim();
+    if (!/^\\d+$/.test(id)) {
+      throw new Error(`GeoNames row ${index + 1} has an invalid numeric place ID.`);
+    }
+    if (result.has(id)) {
+      throw new Error(`GeoNames extract contains duplicate place ID "${id}".`);
+    }
+    result.set(id, {
+      id, name: v[1], latitude: v[4], longitude: v[5],
       featureClass: v[6], featureCode: v[7], countryCode: v[8], admin1: v[10],
       admin2: v[11], elevation: v[15], timeZone: v[17],
     });
   }
+  if (!result.size) throw new Error("GeoNames extract contains no valid rows.");
   return result;
 }
 export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: string, crosswalkRows: Array<Record<string,string>>): { candidates: Candidate[]; rejected: Array<{ geonameId: string; reason: string }> } {
