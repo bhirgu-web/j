@@ -111,7 +111,9 @@ test("ConsultationBookingService.create serializes two overlapping scheduled req
   const suffix=randomUUID(),customerA=randomUUID(),customerB=randomUUID(),panditUser=randomUUID();
   const profileId=randomUUID(),categoryId=randomUUID(),serviceId=randomUUID();
   const scheduledAt=new Date(Date.now()+14*86400000);
-  scheduledAt.setUTCMinutes(0,0,0);
+  // Use a stable midday slot in the configured Asia/Kolkata timezone; a UTC evening
+  // can cross the provider day boundary and make this a test of availability, not locking.
+  scheduledAt.setUTCHours(8,0,0,0);
   const db=new DatabaseService();
   const bookingService=new ConsultationBookingService(db);
   try{
