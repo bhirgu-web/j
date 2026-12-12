@@ -20,6 +20,7 @@ import { calculateKhavedamsaResearch } from "./varga-khavedamsa.research";
 import { calculateAkshavedamsaResearch } from "./varga-akshavedamsa.research";
 import { calculateShashtiamsaResearch } from "./varga-shashtiamsa.research";
 import { calculateAshtakavargaResearch } from "./ashtakavarga.research";
+import { buildKundliChartLayout } from "./kundli-chart-layout";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
 export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
@@ -118,6 +119,10 @@ export interface KundliResearchPreview {
   ascendant: SiderealCoordinate & { navamsa: ReturnType<typeof calculateNavamsaResearch>; hora: ReturnType<typeof calculateHoraVargaResearch>; drekkana: ReturnType<typeof calculateDrekkanaResearch>; chaturthamsa: ReturnType<typeof calculateChaturthamsaResearch>; saptamsa: ReturnType<typeof calculateSaptamsaResearch>; dasamsa: ReturnType<typeof calculateDasamsaResearch>; dwadasamsa: ReturnType<typeof calculateDwadasamsaResearch>; shodasamsa: ReturnType<typeof calculateShodasamsaResearch>; vimsamsa: ReturnType<typeof calculateVimsamsaResearch>; chaturvimsamsa: ReturnType<typeof calculateChaturvimsamsaResearch>; bhamsa: ReturnType<typeof calculateBhamsaResearch>; trimsamsa: ReturnType<typeof calculateTrimsamsaResearch>; khavedamsa: ReturnType<typeof calculateKhavedamsaResearch>; akshavedamsa: ReturnType<typeof calculateAkshavedamsaResearch>; shashtiamsa: ReturnType<typeof calculateShashtiamsaResearch>; wholeSignHouse: 1 };
   planets: KundliPlanet[];
   ashtakavarga: ReturnType<typeof calculateAshtakavargaResearch>;
+  chartLayouts: {
+    northIndian: ReturnType<typeof buildKundliChartLayout>;
+    southIndian: ReturnType<typeof buildKundliChartLayout>;
+  };
   tithi: {
     paksha: "Shukla" | "Krishna";
     number: number;
@@ -355,6 +360,18 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
   const ashtakavarga = calculateAshtakavargaResearch({
     signs: { ...classicalSigns, lagna: ascendantSignIndex },
   });
+  const chartPlacements = [
+    { id: "Lagna", signIndex: ascendantSignIndex, longitudeDegrees: ascendant.longitudeDegrees },
+    ...planets.map((planet) => ({
+      id: planet.body,
+      signIndex: Math.floor(planet.longitudeDegrees / 30),
+      longitudeDegrees: planet.longitudeDegrees,
+    })),
+  ];
+  const chartLayouts = {
+    northIndian: buildKundliChartLayout("north_indian", ascendantSignIndex, chartPlacements),
+    southIndian: buildKundliChartLayout("south_indian", ascendantSignIndex, chartPlacements),
+  };
 
   const sun = planets.find((planet) => planet.body === "sun");
   const moon = planets.find((planet) => planet.body === "moon");
@@ -403,6 +420,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     },
     planets,
     ashtakavarga,
+    chartLayouts,
     tithi,
     limitations: [
       "Research preview only; not enabled for customer-facing Kundli reports.",
