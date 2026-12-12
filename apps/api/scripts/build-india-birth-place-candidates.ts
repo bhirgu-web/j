@@ -13,7 +13,7 @@ type Candidate = {
   localityName: string; localityType: "village" | "town" | "city" | "other";
   subdistrictName: string; districtName: string; stateProvinceName: string;
   countryName: "India"; countryCode: "IN"; latitude: number; longitude: number;
-  elevationMeters: number; timeZone: string; sourceProvider: "geonames";
+  elevationMeters?: number; timeZone: string; sourceProvider: "geonames";
   sourcePlaceId: string; sourceEvidenceUrl: string; verificationStatus: "pending";
   administrativeHierarchy: Array<{ level: string; name: string; code?: string }>;
   importReviewReference: string; crosswalkReviewerId: string; crosswalkReviewedAt: string;
@@ -113,7 +113,6 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
       localityName:name, localityType:kind as Candidate["localityType"], subdistrictName:unit.subdistrict_name,
       districtName:unit.district_name, stateProvinceName:unit.state_name,
       countryName:"India", countryCode:"IN", latitude, longitude,
-      elevationMeters:Number.isFinite(Number(place.elevation)) && Number(place.elevation) > -500 ? Number(place.elevation) : 0,
       timeZone:place.timeZone, sourceProvider:"geonames", sourcePlaceId:`geonames:${id}`,
       sourceEvidenceUrl:`https://www.geonames.org/${id}/`, verificationStatus:"pending",
       administrativeHierarchy:[
@@ -123,7 +122,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
         {level:"state",name:unit.state_name,code:unit.state_code},
         {level:"country",name:"India",code:"IN"},
       ],
-      importReviewReference:reviewReference,
+      importReviewReference:evidenceUrl.toString(), crosswalkReviewerId:reviewerId, crosswalkReviewedAt:reviewedAt,
     });
   }
   return { candidates, rejected };
