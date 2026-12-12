@@ -70,7 +70,13 @@ export function calculateVimshottariActivePeriods(input:VimshottariActivePeriods
     atUtc:input.atUtc,
     yearLengthDays:mdTimeline.yearLengthDays,
     startingLord:mdTimeline.startingLord,
-    active:{mahadasha,antardasha,pratyantardasha,sookshma,prana},
+    active:{
+      mahadasha:{...mahadasha,periodStartUtc:mahadasha.startUtc,periodEndUtc:mahadasha.endUtc},
+      antardasha:{...antardasha,periodStartUtc:antardasha.theoreticalStartUtc,periodEndUtc:antardasha.theoreticalEndUtc},
+      pratyantardasha:{...pratyantardasha,periodStartUtc:pratyantardasha.theoreticalStartUtc,periodEndUtc:pratyantardasha.theoreticalEndUtc},
+      sookshma:{...sookshma,periodStartUtc:sookshma.theoreticalStartUtc,periodEndUtc:sookshma.theoreticalEndUtc},
+      prana:{...prana,periodStartUtc:prana.theoreticalStartUtc,periodEndUtc:prana.theoreticalEndUtc},
+    },
     limitations:[
       "Research-only active-period resolver; does not replace the full date timeline or birth-balance display.",
       "Uses the selected 120-year proportional Vimshottari year convention; calendar rounding and lineage rules require expert validation.",
