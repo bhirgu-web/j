@@ -15,7 +15,13 @@ test("calculates Jaipur tithi, boundaries, karana, yoga and nakshatra at local s
   assert.equal(result.localDate, "2024-04-08");
   assert.ok(result.sunrise);
   assert.deepEqual(result.varaAtSunrise, { ordinal: 2, name: "Somavara", nameHi: "सोमवार" });
-  assert.match(result.sunrise.localTime, /^06:/);\n  assert.ok(result.sunset);\n  assert.match(result.sunset.localTime, /^18:/);\n  assert.ok(result.nextSunrise);\n  assert.equal(result.nextSunrise.localDate, "2024-04-09");\n  assert.ok(result.daylightDurationMinutes && result.daylightDurationMinutes > 11 * 60);\n  assert.ok(result.daylightDurationMinutes < 13 * 60);
+  assert.match(result.sunrise.localTime, /^06:/);
+  assert.ok(result.sunset);
+  assert.match(result.sunset.localTime, /^18:/);
+  assert.ok(result.nextSunrise);
+  assert.equal(result.nextSunrise.localDate, "2024-04-09");
+  assert.ok(result.daylightDurationMinutes && result.daylightDurationMinutes > 11 * 60);
+  assert.ok(result.daylightDurationMinutes < 13 * 60);
   assert.ok(Number.isFinite(result.sunLongitudeDegrees));
   assert.ok(Number.isFinite(result.moonLongitudeDegrees));
   assert.deepEqual(
@@ -47,7 +53,10 @@ test("returns explicit unavailable Panchang values when sunrise does not occur",
     longitude: 18.9553,
   });
 
-  assert.equal(result.sunrise, null);\n  assert.equal(result.sunset, null);\n  assert.equal(result.nextSunrise, null);\n  assert.equal(result.daylightDurationMinutes, null);
+  assert.equal(result.sunrise, null);
+  assert.equal(result.sunset, null);
+  assert.equal(result.nextSunrise, null);
+  assert.equal(result.daylightDurationMinutes, null);
   assert.equal(result.varaAtSunrise, null);
   assert.equal(result.tithiAtSunrise, null);
   assert.equal(result.tithiBoundaries, null);
@@ -84,7 +93,11 @@ test("keeps sunrise Panchang outputs internally consistent across timezones and 
 
   for (const fixture of fixtures) {
     const result = calculatePanchangAtLocalSunrise(fixture);
-    assert.ok(result.sunrise, fixture.localDate);\n    assert.ok(result.sunset, fixture.localDate);\n    assert.ok(result.nextSunrise, fixture.localDate);\n    assert.equal(result.nextSunrise.localDate, new Date(Date.parse(`${fixture.localDate}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10));\n    assert.ok(result.daylightDurationMinutes && result.daylightDurationMinutes > 0);
+    assert.ok(result.sunrise, fixture.localDate);
+    assert.ok(result.sunset, fixture.localDate);
+    assert.ok(result.nextSunrise, fixture.localDate);
+    assert.equal(result.nextSunrise.localDate, new Date(Date.parse(`${fixture.localDate}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10));
+    assert.ok(result.daylightDurationMinutes && result.daylightDurationMinutes > 0);
     assert.ok(result.varaAtSunrise, fixture.localDate);
     assert.equal(result.sunrise.localDate, fixture.localDate);
     assert.equal(result.sunrise.timeZone, fixture.timeZone);
