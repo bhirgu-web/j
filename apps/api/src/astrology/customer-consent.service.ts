@@ -14,6 +14,23 @@ const SCOPE_BY_RESOURCE: Record<AstrologyResourceType, AstrologyResourceScope> =
 };
 const iso = (date: Date) => date.toISOString();
 
+const RESOURCE_TYPES = new Set<AstrologyResourceType>(["kundli", "consultation", "prediction", "remedy"]);
+const PRACTITIONER_ROLES = new Set<PractitionerRole>(["pandit", "jyotishi"]);
+function requiredText(value: unknown, field: string, max = 500): string {
+  if (typeof value !== "string" || !value.trim() || value.length > max)
+    throw new ForbiddenException(`${field} must be a non-empty string of at most ${max} characters.`);
+  return value.trim();
+}
+function optionalResourceId(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  return requiredText(value, "resourceId");
+}
+function validateResource(resourceType: unknown, practitionerRole: unknown): asserts resourceType is AstrologyResourceType {
+  if (!RESOURCE_TYPES.has(resourceType as AstrologyResourceType) ||
+      !PRACTITIONER_ROLES.has(practitionerRole as PractitionerRole))
+    throw new ForbiddenException("A supported resource type and practitioner role are required.");
+}
+
 @Injectable()
 export class CustomerConsentService {
   constructor(private readonly database: DatabaseService) {}
@@ -75,8 +92,13 @@ export class CustomerConsentService {
   }): Promise<{ consentId: string; status: "granted" }> {
     if (input.actor.role !== "customer" || input.actor.id !== input.customerId)
       throw new ForbiddenException("Only the customer can grant their own resource consent.");
-    if (!input.practitionerId || !input.purpose?.trim() || !Array.isArray(input.scopes) ||
-        input.scopes.length !== 1 || input.scopes[0] !== SCOPE_BY_RESOURCE[input.resourceType])
+    requiredText(input.customerId, "customerId");
+    requiredText(input.practitionerId, "practitionerId");
+    requiredText(input.purpose, "purpose");
+    validateResource(input.resourceType, input.practitionerRole);
+    optionalResourceId(input.resourceId);
+    if (!Array.isArray(input.scopes) || input.scopes.length !== 1 ||
+        input.scopes[0] !== SCOPE_BY_RESOURCE[input.resourceType])
       throw new ForbiddenException("Consent must contain the single read scope matching the resource type and a stated purpose.");
     const now = new Date();
     const expires = input.expiresAtUtc ? new Date(input.expiresAtUtc) : null;
@@ -102,7 +124,8 @@ export class CustomerConsentService {
   async revokeConsent(input: { actor: Actor; customerId: string; consentId: string; reason: string; correlationId?: string }) {
     if (input.actor.role !== "customer" || input.actor.id !== input.customerId)
       throw new ForbiddenException("Only the customer can revoke their own consent.");
-    if (!input.reason?.trim()) throw new ForbiddenException("A revocation reason is required.");
+    requiredText(input.consentId, "consentId");
+    requiredText(input.reason, "reason");
     return this.transaction(async client => {
       const result = await client.query(
         `UPDATE astrology_customer_consents SET status='revoked', revoked_at_utc=$1
@@ -124,7 +147,11 @@ export class CustomerConsentService {
   }) {
     if (input.actor.role !== "admin" && input.actor.role !== "super_admin")
       throw new ForbiddenException("Only authorized administrators can create practitioner assignments.");
-    if (!input.reason?.trim()) throw new ForbiddenException("An assignment reason is required.");
+    requiredText(input.customerId, "customerId");
+    requiredText(input.practitionerId, "practitionerId");
+    requiredText(input.reason, "reason");
+    validateResource(input.resourceType, input.practitionerRole);
+    optionalResourceId(input.resourceId);
     const id = randomUUID();
     await this.transaction(async client => {
       await client.query(
@@ -143,7 +170,8 @@ export class CustomerConsentService {
   async endAssignment(input: { actor: Actor; assignmentId: string; reason: string; correlationId?: string }) {
     if (input.actor.role !== "admin" && input.actor.role !== "super_admin")
       throw new ForbiddenException("Only authorized administrators can end practitioner assignments.");
-    if (!input.reason?.trim()) throw new ForbiddenException("An assignment-end reason is required.");
+    requiredText(input.assignmentId, "assignmentId");
+    requiredText(input.reason, "reason");
     return this.transaction(async client => {
       const result = await client.query(
         `UPDATE astrology_practitioner_assignments SET ended_at_utc=$1
