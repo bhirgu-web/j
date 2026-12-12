@@ -69,7 +69,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
         {mode === "panchang" ? (() => {
           const data = result as {
             sunrise?: { localTime?: string; utcInstant?: string } | null;
-            varaAtSunrise?: { name?: string; nameHi?: string; ordinal?: number } | null;\n            varaAtSunrise?: { name?: string; nameHi?: string; ordinal?: number } | null;
+            varaAtSunrise?: { name?: string; nameHi?: string; ordinal?: number } | null;
             tithiAtSunrise?: { paksha?: string; number?: number; name?: string } | null;
             tithiBoundaries?: { tithiStart?: { localDateTime?: string }; tithiEnd?: { localDateTime?: string }; durationMinutes?: number } | null;
             karanaAtSunrise?: { name?: string; ordinal?: number } | null;
