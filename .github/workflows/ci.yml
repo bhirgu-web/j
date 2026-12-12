@@ -1,4 +1,4 @@
-name: CI
+name: CI # validates Panchang sunset day-window branch
 
 on:
   workflow_dispatch:
