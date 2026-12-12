@@ -46,6 +46,7 @@ const COMMON_LIMITATIONS = [
 ] as const;
 
 const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
+  const isRashi = item.division === 1;
   const isNavamsa = item.division === 9;
   const isHora = item.division === 2;
   const isDrekkana = item.division === 3;
@@ -61,12 +62,14 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isKhavedamsa = item.division === 40;
   const isAkshavedamsa = item.division === 45;
   const isShashtiamsa = item.division === 60;
-  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa || isBhamsa || isTrimsamsa || isKhavedamsa || isAkshavedamsa || isShashtiamsa;
+  const isImplemented = isRashi || isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa || isBhamsa || isTrimsamsa || isKhavedamsa || isAkshavedamsa || isShashtiamsa;
   return {
     ...item,
     status: "research_only",
     mappingStatus: isImplemented ? "implemented" : "not_implemented",
-    mappingConventionId: isNavamsa
+    mappingConventionId: isRashi
+      ? "d1-rashi-identity-mapping-research-v1"
+      : isNavamsa
       ? "parashari-navamsa-nine-equal-segments-v1"
       : isHora ? "parashari-d2-odd-sun-even-moon-half-sign-v1"
       : isDrekkana ? "parashari-d3-same-fifth-ninth-equal-decans-v1"
@@ -84,7 +87,12 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
       : isShashtiamsa ? "bphs-d60-dual-convention-explicit-research-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
-    limitations: isNavamsa
+    limitations: isRashi
+      ? [
+          "Research-only D1 identity mapping: supplied sidereal longitude is preserved without divisional redistribution.",
+          "Accuracy depends on the upstream ephemeris, ayanamsha and birth-time provenance; not approved for authoritative customer reports.",
+        ]
+      : isNavamsa
       ? [
           "Research-only Parashari Navamsa implementation; source edition and practitioner approval are not yet recorded.",
           "Not enabled for customer-facing charts or reports.",
