@@ -49,3 +49,17 @@ test("rejects timezone labels that are not present in the runtime IANA database"
  assert.equal(result.candidates.length,0);
  assert.match(result.rejected[0].reason,/IANA timezone database/);
 });
+
+test("rejects a malformed crosswalk row without aborting valid rows in the same batch",()=>{
+ const result=buildCandidates(lgd,geo,[
+  {geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"},
+  {geoname_id:"67890",village_code:"LGD-V1",reviewed_subdistrict_code:"",review_reference:"https://review.example/case/2",reviewer_id:"reviewer-2",reviewed_at:"2026-12-12T06:01:00Z",locality_type:"village"}
+ ]);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.rejected.length,1);
+ assert.match(result.rejected[0].reason,/reviewed_subdistrict_code/);
+});
+
+test("rejects duplicate LGD village codes instead of silently overwriting hierarchy",()=>{
+ assert.throws(()=>buildCandidates([...lgd,{...lgd[0],village_name:"Conflicting"}],geo,[]),/duplicate village_code/);
+});
