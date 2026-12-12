@@ -33,7 +33,7 @@ const SEGMENTS: Record<DaytimeMuhurtaKind, readonly number[]> = {
 };
 
 function parseCanonicalUtc(value: string, label: string): Date {
-  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\\.\d{1,3})?Z$/.test(value)) {
     throw new TypeError(`${label} must be a canonical UTC instant.`);
   }
   const date = new Date(value);
