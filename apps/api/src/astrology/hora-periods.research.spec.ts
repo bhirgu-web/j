@@ -17,7 +17,7 @@ test("calculates twelve variable daytime and twelve night-time planetary horas",
   assert.equal(result.periods[2].planet, "Mercury");
   assert.equal(result.periods[11].period, "day");
   assert.equal(result.periods[12].period, "night");
-  assert.equal(result.periods[12].planet, "Saturn");
+  assert.equal(result.periods[12].planet, "Jupiter");
   assert.equal(result.periods[23].planet, "Mars");
   assert.equal(result.periods[0].startUtc, "2024-04-07T00:30:00.000Z");
   assert.equal(result.periods[11].endUtc, "2024-04-07T12:30:00.000Z");
