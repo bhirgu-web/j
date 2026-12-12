@@ -23,7 +23,10 @@ test("registers exactly the requested sixteen divisional charts", () => {
 test("keeps every mapping blocked until source and practitioner approval exist", () => {
   for (const profile of listVargaProfiles()) {
     assert.equal(profile.status, "research_only");
-    if (profile.division === 9) {
+    if (profile.division === 1) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "d1-rashi-identity-mapping-research-v1");
+    } else if (profile.division === 9) {
       assert.equal(profile.mappingStatus, "implemented");
       assert.equal(profile.mappingConventionId, "parashari-navamsa-nine-equal-segments-v1");
     } else if (profile.division === 2) {
@@ -109,11 +112,14 @@ test("looks up only supported integer division numbers", () => {
   assert.equal(getVargaProfile(-1), undefined);
 });
 
-test("does not claim that a catalogue entry calculates a chart", () => {
+test("registers D1 as an identity mapping without approving or enabling it", () => {
   const profile = getVargaProfile(1);
   assert.ok(profile);
-  assert.equal(profile.mappingStatus, "not_implemented");
-  assert.ok(profile.limitations.some((item) => item.includes("No divisional longitude mapping")));
+  assert.equal(profile.mappingStatus, "implemented");
+  assert.equal(profile.mappingConventionId, "d1-rashi-identity-mapping-research-v1");
+  assert.equal(profile.status, "research_only");
+  assert.equal(isVargaMappingApproved(1), false);
+  assert.ok(profile.limitations.some((item) => item.includes("identity mapping")));
 });
 
 test("registers D3 implementation without approving or enabling it", () => {
