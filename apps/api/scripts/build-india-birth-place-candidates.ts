@@ -7,7 +7,7 @@ type LgdRow = {
 };
 type CrosswalkRow = {
   geoname_id: string; village_code: string; reviewed_subdistrict_code: string;
-  review_reference: string; reviewer_id: string; reviewed_at: string;
+  review_reference: string; reviewer_id: string; reviewed_at: string; locality_type: string;
 };
 type Candidate = {
   localityName: string; localityType: "village" | "town" | "city" | "other";
@@ -65,12 +65,6 @@ function geonamesRows(text: string): Map<string, Record<string, string>> {
   }
   return result;
 }
-function featureType(code: string): Candidate["localityType"] {
-  if (code === "PPLC" || code === "PPLA" || code === "PPLA2" || code === "PPLA3" || code === "PPLA4") return "city";
-  if (code === "PPL" || code === "PPLX") return "village";
-  if (code === "PPLQ" || code === "PPLW") return "town";
-  return "other";
-}
 export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: string, crosswalkRows: Array<Record<string,string>>): { candidates: Candidate[]; rejected: Array<{ geonameId: string; reason: string }> } {
   const lgd = new Map<string, LgdRow>();
   for (const row of lgdRows) {
@@ -113,9 +107,10 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     const reviewerId = required(crosswalk,"reviewer_id","Crosswalk");
     const reviewedAt = required(crosswalk,"reviewed_at","Crosswalk");
     if (!/^\d{4}-\d{2}-\d{2}T/.test(reviewedAt) || !Number.isFinite(Date.parse(reviewedAt))) { rejected.push({geonameId:id,reason:"reviewed_at must be an ISO-8601 timestamp"}); continue; }
-    const kind = featureType(place.featureCode);
+    const kind = required(crosswalk,"locality_type","Crosswalk");
+    if (!["village","town","city","other"].includes(kind)) { rejected.push({geonameId:id,reason:"locality_type must be village, town, city or other"}); continue; }
     candidates.push({
-      localityName:name, localityType:kind, subdistrictName:unit.subdistrict_name,
+      localityName:name, localityType:kind as Candidate["localityType"], subdistrictName:unit.subdistrict_name,
       districtName:unit.district_name, stateProvinceName:unit.state_name,
       countryName:"India", countryCode:"IN", latitude, longitude,
       elevationMeters:Number.isFinite(Number(place.elevation)) && Number(place.elevation) > -500 ? Number(place.elevation) : 0,
