@@ -1,9 +1,8 @@
 /**
  * Research-only catalogue for the sixteen requested Shodashavarga charts.
  *
- * This registry deliberately does not implement divisional longitude mapping.
- * Each mapping remains blocked until its tradition, source edition, boundary
- * rules and practitioner reviewer are recorded in a separately versioned profile.
+ * Mapping implementation and tradition approval are tracked separately.
+ * The D9 research algorithm is registered but remains non-approved and disabled.
  */
 export const VARGA_PROFILE_REGISTRY_VERSION = "1.0.0-research";
 
@@ -34,7 +33,7 @@ export interface VargaProfile {
   name: (typeof SHODASHAVARGA)[number]["name"];
   status: VargaProfileStatus;
   mappingStatus: "not_implemented" | "implemented" | "verified";
-  mappingConventionId: null;
+  mappingConventionId: string | null;
   sourceReferenceIds: readonly string[];
   reviewerId: null;
   limitations: readonly string[];
@@ -46,15 +45,24 @@ const COMMON_LIMITATIONS = [
   "Boundary behavior, sign parity, starting-sign rules and rounding must be tested per division.",
 ] as const;
 
-const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => ({
-  ...item,
-  status: "research_only",
-  mappingStatus: "not_implemented",
-  mappingConventionId: null,
-  sourceReferenceIds: [],
-  reviewerId: null,
-  limitations: [...COMMON_LIMITATIONS],
-}));
+const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
+  const isNavamsa = item.division === 9;
+  return {
+    ...item,
+    status: "research_only",
+    mappingStatus: isNavamsa ? "implemented" : "not_implemented",
+    mappingConventionId: isNavamsa ? "parashari-navamsa-nine-equal-segments-v1" : null,
+    sourceReferenceIds: [],
+    reviewerId: null,
+    limitations: isNavamsa
+      ? [
+          "Research-only Parashari Navamsa implementation; source edition and practitioner approval are not yet recorded.",
+          "Not enabled for customer-facing charts or reports.",
+          "Birth-time sensitivity and downstream planetary-position provenance must be preserved.",
+        ]
+      : [...COMMON_LIMITATIONS],
+  };
+});
 
 export function listVargaProfiles(): readonly VargaProfile[] {
   return PROFILES;
