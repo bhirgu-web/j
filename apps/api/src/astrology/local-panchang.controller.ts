@@ -12,8 +12,16 @@ export function validateLocalPanchangQuery(query: Record<string, unknown>): Loca
   if (!query || typeof query !== "object") throw new TypeError("Panchang query is required.");
   const localDate = query.localDate;
   const timeZone = query.timeZone;
-  const latitude = Number(query.latitude);
-  const longitude = Number(query.longitude);
+  const latitudeRaw = query.latitude;
+  const longitudeRaw = query.longitude;
+  if ((typeof latitudeRaw !== "string" && typeof latitudeRaw !== "number") || String(latitudeRaw).trim() === "") {
+    throw new TypeError("latitude is required.");
+  }
+  if ((typeof longitudeRaw !== "string" && typeof longitudeRaw !== "number") || String(longitudeRaw).trim() === "") {
+    throw new TypeError("longitude is required.");
+  }
+  const latitude = Number(latitudeRaw);
+  const longitude = Number(longitudeRaw);
   if (typeof localDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
     throw new TypeError("localDate must be an ISO calendar date.");
   }
