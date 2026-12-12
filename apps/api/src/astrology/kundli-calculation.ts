@@ -21,6 +21,7 @@ import { calculateAkshavedamsaResearch } from "./varga-akshavedamsa.research";
 import { calculateShashtiamsaResearch } from "./varga-shashtiamsa.research";
 import { calculateAshtakavargaResearch } from "./ashtakavarga.research";
 import { buildKundliChartLayout } from "./kundli-chart-layout";
+import { classifyGrahaDignity } from "./graha-dignity.research";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
 export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
@@ -79,6 +80,7 @@ export interface SiderealCoordinate {
 }
 
 type KundliPlanet = SiderealCoordinate & {
+  dignity?: ReturnType<typeof classifyGrahaDignity>;
   navamsa: ReturnType<typeof calculateNavamsaResearch>;
   hora: ReturnType<typeof calculateHoraVargaResearch>;
   drekkana: ReturnType<typeof calculateDrekkanaResearch>;
@@ -318,6 +320,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       akshavedamsa: calculateAkshavedamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       shashtiamsa: calculateShashtiamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       body,
+      dignity: classifyGrahaDignity(body, Math.floor(position.longitudeDegrees / 30)),
       motion: motion.status,
       ...(motion.dailyMotionDegrees === undefined ? {} : { dailyMotionDegrees: motion.dailyMotionDegrees }),
       wholeSignHouse: calculateWholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
