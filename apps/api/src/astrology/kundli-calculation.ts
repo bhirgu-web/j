@@ -6,6 +6,7 @@ import {
 import { calculateApparentMotion } from "./apparent-motion";
 import { calculateNavamsaResearch } from "./varga-navamsa.research";
 import { calculateHoraVargaResearch } from "./varga-hora.research";
+import { calculateDrekkanaResearch } from "./varga-drekkana.research";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
 export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
@@ -60,6 +61,7 @@ export interface SiderealCoordinate {
 type KundliPlanet = SiderealCoordinate & {
   navamsa: ReturnType<typeof calculateNavamsaResearch>;
   hora: ReturnType<typeof calculateHoraVargaResearch>;
+  drekkana: ReturnType<typeof calculateDrekkanaResearch>;
   body: EphemerisBody | "rahu" | "ketu";
   motion: "direct" | "retrograde" | "stationary" | "node";
   dailyMotionDegrees?: number;
@@ -82,7 +84,7 @@ export interface KundliResearchPreview {
     positionOrigin: "geocentric";
   };
   ayanamshaDegrees: number;
-  ascendant: SiderealCoordinate & { navamsa: ReturnType<typeof calculateNavamsaResearch>; hora: ReturnType<typeof calculateHoraVargaResearch>; wholeSignHouse: 1 };
+  ascendant: SiderealCoordinate & { navamsa: ReturnType<typeof calculateNavamsaResearch>; hora: ReturnType<typeof calculateHoraVargaResearch>; drekkana: ReturnType<typeof calculateDrekkanaResearch>; wholeSignHouse: 1 };
   planets: KundliPlanet[];
   tithi: {
     paksha: "Shukla" | "Krishna";
@@ -258,6 +260,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       ...position,
       navamsa: calculateNavamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       hora: calculateHoraVargaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
+      drekkana: calculateDrekkanaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       body,
       motion: motion.status,
       ...(motion.dailyMotionDegrees === undefined ? {} : { dailyMotionDegrees: motion.dailyMotionDegrees }),
@@ -273,6 +276,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       ...position,
       navamsa: calculateNavamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       hora: calculateHoraVargaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
+      drekkana: calculateDrekkanaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       body,
       motion: "node",
       wholeSignHouse: calculateWholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
@@ -309,6 +313,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       ...ascendant,
       navamsa: calculateNavamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
       hora: calculateHoraVargaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+      drekkana: calculateDrekkanaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
       wholeSignHouse: 1,
     },
     planets,
@@ -319,7 +324,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       "Mean lunar nodes are used; true-node output is not implemented.",
       "Whole-sign houses are explicit; other bhava systems are not implemented.",
       "Nakshatra, pada, Lagna and planetary boundaries require independent golden-fixture review.",
-      "Research-only Parashari D2 Hora and D9 Navamsa mappings are included; the other fourteen divisional charts are not implemented.",
+      "Research-only Parashari D2 Hora, D3 Drekkana and D9 Navamsa mappings are included; the other thirteen divisional charts are not implemented.",
       "Astronomical provider output requires cross-checking against independent ephemeris references.",
     ],
   };
