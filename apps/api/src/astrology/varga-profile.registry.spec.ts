@@ -59,6 +59,12 @@ test("keeps every mapping blocked until source and practitioner approval exist",
     } else if (profile.division === 30) {
       assert.equal(profile.mappingStatus, "implemented");
       assert.equal(profile.mappingConventionId, "parashari-d30-odd-even-unequal-five-lord-segments-v1");
+    } else if (profile.division === 40) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "parashari-d40-odd-aries-even-libra-forty-equal-parts-v1");
+    } else if (profile.division === 45) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "parashari-d45-movable-aries-fixed-leo-dual-sagittarius-45-equal-parts-v1");
     } else {
       assert.equal(profile.mappingStatus, "not_implemented");
       assert.equal(profile.mappingConventionId, null);
@@ -230,4 +236,19 @@ test("registers D30 research mapping without source approval or activation", () 
   assert.equal(profile.reviewerId, null);
   assert.equal(isVargaMappingApproved(30), false);
   assert.ok(profile.limitations.some(item => item.includes("Source edition")));
+});
+
+
+test("registers D40 and D45 research mappings without approval or activation", () => {
+  for (const [division, convention] of [[40, "parashari-d40-odd-aries-even-libra-forty-equal-parts-v1"], [45, "parashari-d45-movable-aries-fixed-leo-dual-sagittarius-45-equal-parts-v1"]] as const) {
+    const profile = getVargaProfile(division);
+    assert.ok(profile);
+    assert.equal(profile.status, "research_only");
+    assert.equal(profile.mappingStatus, "implemented");
+    assert.equal(profile.mappingConventionId, convention);
+    assert.deepEqual(profile.sourceReferenceIds, []);
+    assert.equal(profile.reviewerId, null);
+    assert.equal(isVargaMappingApproved(division), false);
+    assert.ok(profile.limitations.some(item => item.includes("Source edition")));
+  }
 });
