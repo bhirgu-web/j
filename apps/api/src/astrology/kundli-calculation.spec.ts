@@ -72,11 +72,15 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.equal(result.planets.length, 9);
   assert.equal(result.ascendant.wholeSignHouse, 1);
   assert.equal(result.ascendant.navamsa.releaseStatus, "research_only");
+  assert.equal(result.ascendant.hora.releaseStatus, "research_only");
+  assert.ok([4, 5].includes(result.ascendant.hora.horaSign));
   assert.ok(result.ascendant.navamsa.navamsaSign >= 1 && result.ascendant.navamsa.navamsaSign <= 12);
   assert.ok(result.planets.every((planet) => planet.longitudeDegrees >= 0 && planet.longitudeDegrees < 360));
   assert.ok(result.planets.every((planet) => planet.pada >= 1 && planet.pada <= 4));
   assert.ok(result.planets.every((planet) => planet.wholeSignHouse >= 1 && planet.wholeSignHouse <= 12));
   assert.ok(result.planets.every((planet) => planet.navamsa.releaseStatus === "research_only"));
+  assert.ok(result.planets.every((planet) => planet.hora.releaseStatus === "research_only"));
+  assert.ok(result.planets.every((planet) => [4, 5].includes(planet.hora.horaSign)));
   assert.ok(result.planets.every((planet) => planet.navamsa.navamsaSign >= 1 && planet.navamsa.navamsaSign <= 12));
   assert.ok(result.planets.every((planet) => planet.navamsa.navamsaDegree >= 0 && planet.navamsa.navamsaDegree < 30));
   assert.ok(result.tithi.number >= 1 && result.tithi.number <= 15);
@@ -93,6 +97,16 @@ test("integrates D9 for Lagna and all nine grahas using their sidereal Rashi coo
     assert.equal(coordinate.navamsa.rashiDegree, coordinate.degreesInSign);
     assert.equal(coordinate.navamsa.releaseStatus, "research_only");
     assert.equal(coordinate.navamsa.algorithm, "parashari-navamsa-nine-equal-segments-v1");
+  }
+});
+
+test("integrates D2 Hora mapping for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    assert.equal(coordinate.hora.rashiSign, Math.floor(coordinate.longitudeDegrees / 30) + 1);
+    assert.equal(coordinate.hora.rashiDegree, coordinate.degreesInSign);
+    assert.equal(coordinate.hora.releaseStatus, "research_only");
+    assert.equal(coordinate.hora.algorithm, "parashari-d2-odd-sun-even-moon-half-sign-v1");
   }
 });
 
