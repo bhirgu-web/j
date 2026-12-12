@@ -60,7 +60,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isTrimsamsa = item.division === 30;
   const isKhavedamsa = item.division === 40;
   const isAkshavedamsa = item.division === 45;
-  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa || isBhamsa || isTrimsamsa || isKhavedamsa || isAkshavedamsa;
+  const isShashtiamsa = item.division === 60;
+  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa || isBhamsa || isTrimsamsa || isKhavedamsa || isAkshavedamsa || isShashtiamsa;
   return {
     ...item,
     status: "research_only",
@@ -79,7 +80,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
       : isBhamsa ? "parashari-d27-element-fire-aries-earth-cancer-air-libra-water-capricorn-27-equal-parts-v1"
       : isTrimsamsa ? "parashari-d30-odd-even-unequal-five-lord-segments-v1"
       : isKhavedamsa ? "parashari-d40-odd-aries-even-libra-forty-equal-parts-v1"
-      : isAkshavedamsa ? "parashari-d45-movable-aries-fixed-leo-dual-sagittarius-45-equal-parts-v1" : null,
+      : isAkshavedamsa ? "parashari-d45-movable-aries-fixed-leo-dual-sagittarius-45-equal-parts-v1"
+      : isShashtiamsa ? "bphs-d60-dual-convention-explicit-research-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
@@ -137,6 +139,11 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
         ? [
             "Research-only D40 mapping: forty equal portions; odd signs start Aries and even signs start Libra.",
             "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isShashtiamsa
+        ? [
+            "Research-only D60 mapping returns both the literal Aries-based BPHS reading and natal-sign-count software reading; conventions can disagree.",
+            "D60 is highly birth-time sensitive. Source interpretation and practitioner approval are pending; not enabled for authoritative customer reports.",
           ]
         : isAkshavedamsa
         ? [
