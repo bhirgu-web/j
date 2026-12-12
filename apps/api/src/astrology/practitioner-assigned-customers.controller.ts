@@ -1,4 +1,4 @@
-import { Controller, Get, Req, UseGuards } from "@nestjs/common";
+import { Controller, Get, Req, UseGuards, ForbiddenException } from "@nestjs/common";
 import { ProfessionalPortalAuthGuard } from "../auth/professional-portal-auth.guard";
 import { CustomerConsentService } from "./customer-consent.service";
 
@@ -25,6 +25,6 @@ export class PractitionerAssignedCustomersController {
       });
     }
     // Admin sessions intentionally receive no practitioner customer list.
-    throw new Error("Practitioner session required.");
+    throw new ForbiddenException("Practitioner session required.");
   }
 }
