@@ -117,6 +117,8 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.ok(result.planets.every((planet) => planet.longitudeDegrees >= 0 && planet.longitudeDegrees < 360));
   assert.ok(result.planets.every((planet) => planet.pada >= 1 && planet.pada <= 4));
   assert.ok(result.planets.every((planet) => planet.signLord.length > 0 && planet.nakshatraLord.length > 0));
+  assert.ok(result.planets.filter((planet) => planet.body !== "rahu" && planet.body !== "ketu").every((planet) => planet.dignity?.releaseStatus === "research_only"));
+  assert.ok(result.planets.filter((planet) => planet.body === "rahu" || planet.body === "ketu").every((planet) => planet.dignity === undefined));
   assert.ok(result.planets.every((planet) => planet.degreesMinutesSeconds.seconds >= 0 && planet.degreesMinutesSeconds.seconds < 60));
   assert.ok(result.planets.every((planet) => planet.wholeSignHouse >= 1 && planet.wholeSignHouse <= 12));
   assert.ok(result.planets.every((planet) => planet.navamsa.releaseStatus === "research_only"));
