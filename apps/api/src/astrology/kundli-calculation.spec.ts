@@ -703,3 +703,53 @@ test("integrated D9 signs match independent Swiss Ephemeris Moshier birth-chart 
     );
   }
 });
+
+test("integrated D9 signs match independent references at Greenwich and Sydney fixtures", () => {
+  // Tropical positions and Ascendants are independent Swiss Ephemeris 2.10.03
+  // Moshier references. D9 signs below are derived after applying the
+  // versioned mean-Lahiri convention and Parashari movable/fixed/dual starts.
+  const fixtures = [
+    {
+      utcInstant: "2000-01-01T12:00:00.000Z",
+      latitude: 0,
+      longitude: 0,
+      ascendantD9: 8, // Sagittarius
+      planets: {
+        sun: 4, moon: 11, mercury: 2, venus: 5, mars: 7,
+        jupiter: 0, saturn: 4, rahu: 6, ketu: 0,
+      },
+    },
+    {
+      utcInstant: "2024-04-08T18:00:00.000Z",
+      latitude: -33.8688,
+      longitude: 151.2093,
+      ascendantD9: 1, // Taurus
+      planets: {
+        sun: 10, moon: 10, mercury: 0, venus: 6, mars: 11,
+        jupiter: 7, saturn: 0, rahu: 9, ketu: 3,
+      },
+    },
+  ] as const;
+
+  for (const fixture of fixtures) {
+    const result = calculateKundliResearchPreview({
+      utcInstant: fixture.utcInstant,
+      latitude: fixture.latitude,
+      longitude: fixture.longitude,
+    });
+    assert.equal(
+      result.ascendant.navamsa.navamsaSignIndex,
+      fixture.ascendantD9,
+      `Lagna D9 mismatch at ${fixture.utcInstant}`,
+    );
+    for (const [body, expectedSign] of Object.entries(fixture.planets)) {
+      const planet = result.planets.find((item) => item.body === body);
+      assert.ok(planet, `${body} missing at ${fixture.utcInstant}`);
+      assert.equal(
+        planet.navamsa.navamsaSignIndex,
+        expectedSign,
+        `${body} D9 mismatch at ${fixture.utcInstant}`,
+      );
+    }
+  }
+});
