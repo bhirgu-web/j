@@ -50,9 +50,10 @@ export function evaluateCombustionResearch(input: {
     if (!Number.isFinite(placement.longitudeDegrees)) throw new RangeError("Planet longitude must be finite.");
     if (seen.has(placement.planet)) throw new RangeError("Duplicate combustion placement.");
     seen.add(placement.planet);
-    const threshold = input.thresholds[placement.planet];
+    const planet = placement.planet as CombustionPlanet;
+    const threshold = input.thresholds[planet];
     if (!threshold) return {
-      planet: placement.planet,
+      planet,
       angularSeparationDegrees: separation(input.sunLongitudeDegrees, placement.longitudeDegrees),
       status: "unknown" as const, thresholdDegrees: null, conventionId: null, sourceReferenceIds: [],
     };
@@ -60,7 +61,7 @@ export function evaluateCombustionResearch(input: {
       throw new RangeError("Combustion threshold must be between 0 and 180 degrees.");
     }
     if (typeof threshold.conventionId !== "string" || !threshold.conventionId.trim()) throw new TypeError("Combustion conventionId is required.");
-    if (!Array.isArray(threshold.sourceReferenceIds) || threshold.sourceReferenceIds.some(ref => typeof ref !== "string" || !ref.trim())) {
+    if (!Array.isArray(threshold.sourceReferenceIds) || threshold.sourceReferenceIds.some((ref: string) => typeof ref !== "string" || !ref.trim())) {
       throw new TypeError("Combustion source references must be non-empty strings.");
     }
     const angularSeparationDegrees = separation(input.sunLongitudeDegrees, placement.longitudeDegrees);
