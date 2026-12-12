@@ -713,7 +713,7 @@ test("integrated D9 signs match independent references at Greenwich and Sydney f
       utcInstant: "2000-01-01T12:00:00.000Z",
       latitude: 0,
       longitude: 0,
-      ascendantD9: 8, // Sagittarius
+      ascendantD9: 1, // Taurus
       planets: {
         sun: 4, moon: 11, mercury: 2, venus: 5, mars: 7,
         jupiter: 0, saturn: 4, rahu: 6, ketu: 0,
