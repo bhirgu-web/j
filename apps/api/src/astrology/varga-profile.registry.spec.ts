@@ -47,6 +47,17 @@ test("registers D9 implementation without approving or enabling it", () => {
   assert.ok(profile.limitations.some((item) => item.includes("not yet recorded")));
 });
 
+test("registers D2 implementation without approving or enabling it", () => {
+  const profile = getVargaProfile(2);
+  assert.ok(profile);
+  assert.equal(profile.status, "research_only");
+  assert.equal(profile.mappingStatus, "implemented");
+  assert.equal(profile.sourceReferenceIds.length, 0);
+  assert.equal(profile.reviewerId, null);
+  assert.equal(isVargaMappingApproved(2), false);
+  assert.ok(profile.limitations.some((item) => item.includes("odd signs")));
+});
+
 test("looks up only supported integer division numbers", () => {
   assert.equal(getVargaProfile(9)?.name, "Navamsa");
   assert.equal(getVargaProfile(60)?.name, "Shashtiamsa");
