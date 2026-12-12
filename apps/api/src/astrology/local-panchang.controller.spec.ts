@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { validateLocalPanchangQuery } from "./local-panchang.controller";
+
+const valid = {
+  localDate: "2026-12-12",
+  timeZone: "Asia/Kolkata",
+  latitude: 26.9124,
+  longitude: 75.7873,
+};
+
+test("accepts a real local date, IANA timezone and Jaipur coordinates", () => {
+  assert.deepEqual(validateLocalPanchangQuery(valid), valid);
+});
+
+test("rejects impossible dates", () => {
+  assert.throws(() => validateLocalPanchangQuery({ ...valid, localDate: "2026-02-30" }), /real calendar date/);
+});
+
+test("rejects malformed dates and unknown timezones", () => {
+  assert.throws(() => validateLocalPanchangQuery({ ...valid, localDate: "12-12-2026" }), /ISO calendar date/);
+  assert.throws(() => validateLocalPanchangQuery({ ...valid, timeZone: "Mars/Olympus" }), /IANA timezone/);
+});
+
+test("rejects out-of-range or non-finite coordinates", () => {
+  assert.throws(() => validateLocalPanchangQuery({ ...valid, latitude: 91 }), /latitude/);
+  assert.throws(() => validateLocalPanchangQuery({ ...valid, longitude: -181 }), /longitude/);
+  assert.throws(() => validateLocalPanchangQuery({ ...valid, latitude: Number.NaN }), /latitude/);
+});
