@@ -9,7 +9,7 @@ test("finds adjacent six-degree karana transitions around an anchor",()=>{
   assert.ok(Date.parse(result.karanaStart.utcInstant)<Date.parse("2024-04-08T06:00:00.000Z"));
   assert.ok(Date.parse(result.karanaEnd.utcInstant)>Date.parse("2024-04-08T06:00:00.000Z"));
   assert.equal(result.karanaEnd.boundaryElongationDegrees,(result.karanaStart.boundaryElongationDegrees+6)%360);
-  assert.match(result.karanaStart.localDateTime,/\+05:30$/);
+  assert.match(result.karanaStart.localDateTime,/GMT\+5:30$/);
 });
 
 test("rejects invalid instant and timezone",()=>{
