@@ -17,4 +17,7 @@ test("keeps Naisargika Bala explicitly research-only and unapproved", () => {
   assert.equal(result.releaseStatus,"research_only");
   assert.deepEqual(result.sourceReferenceIds,[]);
   assert.ok(result.warnings.length>0);
+  assert.equal(result.componentValue.virupas,result.virupas);
+  assert.equal(result.componentValue.algorithmId,result.algorithm);
+  assert.deepEqual(result.componentValue.sourceReferenceIds,[]);
 });
