@@ -94,7 +94,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
           ] as const;
           return <div className="astrology-panchang-results">
             <div className="astrology-result-grid">
-              <article className="astrology-result-tile"><span>वार</span><strong>{data.varaAtSunrise?.nameHi || data.varaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>\n              <article className="astrology-result-tile"><span>वार</span><strong>{data.varaAtSunrise?.nameHi || data.varaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
+              <article className="astrology-result-tile"><span>वार</span><strong>{data.varaAtSunrise?.nameHi || data.varaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
               <article className="astrology-result-tile"><span>सूर्योदय</span><strong>{data.sunrise?.localTime || "उपलब्ध नहीं"}</strong></article>
               <article className="astrology-result-tile"><span>अगला सूर्योदय</span><strong>{data.nextSunrise?.localTime || "—"}</strong></article>
               <article className="astrology-result-tile"><span>तिथि</span><strong>{data.tithiAtSunrise ? `${data.tithiAtSunrise.paksha} ${data.tithiAtSunrise.name}` : "उपलब्ध नहीं"}</strong></article>
