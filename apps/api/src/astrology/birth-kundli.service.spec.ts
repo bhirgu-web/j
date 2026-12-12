@@ -102,6 +102,7 @@ test("does not charge quota when the persisted birth location is not verified or
   await assert.rejects(
     () => service.calculate("customer-123", {
       birthPlaceId: verifiedPlace.id,
+      jatakName: "Test Jatak",
       localDate: "1990-05-20",
       localTime: "14:35",
     }),
@@ -124,6 +125,7 @@ test("rejects ambiguous daylight-saving local birth time before charging quota",
   await assert.rejects(
     () => service.calculate("customer-123", {
       birthPlaceId: verifiedPlace.id,
+      jatakName: "Test Jatak",
       localDate: "2024-11-03",
       localTime: "01:30",
     }),
