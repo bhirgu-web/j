@@ -51,3 +51,40 @@ test("guard audits and rejects a role-forbidden action", async () => {
   assert.equal(events.length, 1);
   assert.equal((events[0] as { outcome: string }).outcome, "denied");
 });
+
+test("admin role cannot approve even when the session is authenticated", async () => {
+  const events: unknown[] = [];
+  const guard = new KnowledgeAuthorizationGuard(
+    { getAllAndOverride: () => "rule:approve" } as never,
+    { authenticate: async () => ({ id: "admin-1", roles: ["admin"], session_audience: "admin", must_change_password: false }) } as never,
+    { append: async (event: unknown) => { events.push(event); } } as never,
+  );
+  const request = { headers: { authorization: "Bearer admin-token" }, params: {}, body: {}, baseUrl: "/knowledge", route: { path: "/rules/:id/approve" } };
+  await assert.rejects(() => guard.canActivate(makeContext(request)), ForbiddenException);
+  assert.equal((events[0] as { actorRole: string }).actorRole, "admin");
+  assert.equal((events[0] as { outcome: string }).outcome, "denied");
+});
+
+test("super admin can configure profiles and audit target type is profile", async () => {
+  const events: unknown[] = [];
+  const guard = new KnowledgeAuthorizationGuard(
+    { getAllAndOverride: () => "profile:configure" } as never,
+    { authenticate: async () => ({ id: "super-1", roles: ["super_admin"], session_audience: "super_admin", must_change_password: false }) } as never,
+    { append: async (event: unknown) => { events.push(event); } } as never,
+  );
+  const request = { headers: { authorization: "Bearer super-token" }, params: {}, body: {}, baseUrl: "/knowledge", route: { path: "/profiles/:id" } };
+  assert.equal(await guard.canActivate(makeContext(request)), true);
+  assert.equal((events[0] as { actorRole: string }).actorRole, "super_admin");
+  assert.equal((events[0] as { targetType: string }).targetType, "profile");
+  assert.equal((events[0] as { outcome: string }).outcome, "allowed");
+});
+
+test("guard fails closed when action metadata is missing", async () => {
+  const guard = new KnowledgeAuthorizationGuard(
+    { getAllAndOverride: () => undefined } as never,
+    { authenticate: async () => { throw new Error("must not authenticate"); } } as never,
+    { append: async () => { throw new Error("must not audit"); } } as never,
+  );
+  const request = { headers: { authorization: "Bearer token" } };
+  await assert.rejects(() => guard.canActivate(makeContext(request)), ForbiddenException);
+});
