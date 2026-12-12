@@ -85,7 +85,7 @@ export default function PanchangPage() {
     <section style={{marginTop:20,border:"1px solid #e7dccb",borderRadius:12,padding:14}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
         <strong>मासिक कैलेंडर · दिन चुनें</strong>
-        <input type="month" value={activeMonth} onChange={e=>setCalendarMonth(e.target.value)} style={{padding:8,border:"1px solid #d9cdbb",borderRadius:8}}/>
+        <input type="month" value={activeMonth} onChange={e=>{setCalendarMonth(e.target.value);setLocalDate("");}} style={{padding:8,border:"1px solid #d9cdbb",borderRadius:8}}/>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:5,marginTop:12}}>
         {["रवि","सोम","मंगल","बुध","गुरु","शुक्र","शनि"].map(day=><div key={day} style={{textAlign:"center",fontSize:11,color:"#766b61"}}>{day}</div>)}
