@@ -115,6 +115,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
       localityName:name, localityType:kind as Candidate["localityType"], subdistrictName:unit.subdistrict_name,
       districtName:unit.district_name, stateProvinceName:unit.state_name,
       countryName:"India", countryCode:"IN", latitude, longitude,
+      ...(place.elevation?.trim() && Number.isFinite(Number(place.elevation)) ? { elevationMeters: Number(place.elevation) } : {}),
       timeZone:place.timeZone, sourceProvider:"geonames", sourcePlaceId:`geonames:${id}`,
       sourceEvidenceUrl:`https://www.geonames.org/${id}/`, verificationStatus:"pending",
       administrativeHierarchy:[
