@@ -1,0 +1,112 @@
+import { calculateGeocentricTropicalLongitude } from "./astronomy-engine.provider";
+import { calculateLocalMoonEvents } from "./local-moon-events";
+import { calculateLocalSunrise } from "./local-sunrise";
+import { calculateLocalSunset } from "./local-sunset";
+import { classifyKarana, classifyNityaYoga, classifyPanchangTithi } from "./panchang-classifiers";
+import { calculateTithiBoundaries } from "./panchang-tithi-boundaries";
+
+export const LOCAL_PANCHANG_DAY_ALGORITHM = "local-panchang-sunrise-snapshot-v1";
+export const LOCAL_PANCHANG_DAY_RELEASE_STATUS = "research_only" as const;
+
+export interface LocalPanchangDayInput {
+  localDate: string;
+  timeZone: string;
+  latitude: number;
+  longitude: number;
+  elevationMeters?: number;
+  heightAboveGroundMeters?: number;
+}
+
+export interface LocalPanchangDayPreview {
+  releaseStatus: typeof LOCAL_PANCHANG_DAY_RELEASE_STATUS;
+  algorithm: typeof LOCAL_PANCHANG_DAY_ALGORITHM;
+  localDate: string;
+  timeZone: string;
+  sunrise: ReturnType<typeof calculateLocalSunrise>;
+  sunset: ReturnType<typeof calculateLocalSunset>;
+  moonrise: ReturnType<typeof calculateLocalMoonEvents>["moonrise"];
+  moonset: ReturnType<typeof calculateLocalMoonEvents>["moonset"];
+  snapshotUtc: string | null;
+  tithi: ReturnType<typeof classifyPanchangTithi> | null;
+  karana: ReturnType<typeof classifyKarana> | null;
+  yoga: ReturnType<typeof classifyNityaYoga> | null;
+  tithiBoundaries: ReturnType<typeof calculateTithiBoundaries> | null;
+  limitations: string[];
+}
+
+/**
+ * Research-only local Panchang snapshot evaluated at local sunrise.
+ * This is a composition layer, not a complete daily Panchang: Vara,
+ * nakshatra/pada, lunar month, regional observances and non-tithi
+ * transition boundaries are deliberately not inferred here.
+ */
+export function calculateLocalPanchangDayPreview(
+  input: LocalPanchangDayInput,
+): LocalPanchangDayPreview {
+  if (!input || typeof input !== "object") throw new TypeError("Local Panchang input is required.");
+  const observer = {
+    localDate: input.localDate,
+    timeZone: input.timeZone,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    elevationMeters: input.elevationMeters,
+    heightAboveGroundMeters: input.heightAboveGroundMeters,
+  };
+  const sunrise = calculateLocalSunrise(observer);
+  const sunset = calculateLocalSunset(observer);
+  const moonEvents = calculateLocalMoonEvents(observer);
+
+  if (!sunrise) {
+    return {
+      releaseStatus: LOCAL_PANCHANG_DAY_RELEASE_STATUS,
+      algorithm: LOCAL_PANCHANG_DAY_ALGORITHM,
+      localDate: input.localDate,
+      timeZone: input.timeZone,
+      sunrise,
+      sunset,
+      moonrise: moonEvents.moonrise,
+      moonset: moonEvents.moonset,
+      snapshotUtc: null,
+      tithi: null,
+      karana: null,
+      yoga: null,
+      tithiBoundaries: null,
+      limitations: [
+        "No sunrise was found on this local civil date; sunrise-based Panchang limbs are not calculated.",
+        "Research-only preview; not enabled for customer-facing Panchang.",
+      ],
+    };
+  }
+
+  const instant = new Date(sunrise.utcInstant);
+  const sun = calculateGeocentricTropicalLongitude("sun", instant);
+  const moon = calculateGeocentricTropicalLongitude("moon", instant);
+  const elongation = ((moon.longitudeDegrees - sun.longitudeDegrees) % 360 + 360) % 360;
+  const tithi = classifyPanchangTithi(elongation);
+  const karana = classifyKarana(elongation);
+  const yoga = classifyNityaYoga(sun.longitudeDegrees, moon.longitudeDegrees, instant);
+  const tithiBoundaries = calculateTithiBoundaries(instant, input.timeZone);
+
+  return {
+    releaseStatus: LOCAL_PANCHANG_DAY_RELEASE_STATUS,
+    algorithm: LOCAL_PANCHANG_DAY_ALGORITHM,
+    localDate: input.localDate,
+    timeZone: input.timeZone,
+    sunrise,
+    sunset,
+    moonrise: moonEvents.moonrise,
+    moonset: moonEvents.moonset,
+    snapshotUtc: instant.toISOString(),
+    tithi,
+    karana,
+    yoga,
+    tithiBoundaries,
+    limitations: [
+      "Tithi, Karana and Yoga are evaluated at local sunrise; transition boundaries are supplied only for Tithi.",
+      "Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent ephemeris and tradition validation.",
+      "Nakshatra/pada, Vara, lunar month, samvatsara, Rahu Kaal, Yamaganda, Gulika, Choghadiya, festivals, vrat and muhurta are not included.",
+      "Moonrise/Moonset horizon convention requires independent validation against authoritative local references.",
+      "Research-only local-location Panchang; not a Rashtriya Panchang profile.",
+    ],
+  };
+}
