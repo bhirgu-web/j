@@ -93,3 +93,26 @@ test("refuses to list consent without a customer identity", async () => {
   await assert.rejects(() => service.listCustomerConsents(""), ForbiddenException);
   assert.equal(calls.length, 0);
 });
+
+test("assigned customer listing is scoped to authenticated practitioner and active consent", async () => {
+  const { service, calls } = harness();
+  const result = await service.listAssignedCustomersForPractitioner({
+    actor: { id: "pandit-1", role: "pandit" }, practitionerRole: "pandit",
+  });
+  assert.deepEqual(result, [{}]);
+  const query = calls.find(call => call.sql.includes("FROM astrology_practitioner_assignments a"));
+  assert.ok(query);
+  assert.match(query!.sql, /a\.practitioner_id = \$1/);
+  assert.match(query!.sql, /c\.status = 'granted'/);
+  assert.match(query!.sql, /c\.revoked_at_utc IS NULL/);
+  assert.match(query!.sql, /a\.ended_at_utc IS NULL/);
+  assert.deepEqual(query!.values, ["pandit-1", "pandit"]);
+});
+
+test("assigned customer listing rejects role/session mismatch", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.listAssignedCustomersForPractitioner({
+    actor: { id: "pandit-1", role: "pandit" }, practitionerRole: "jyotishi",
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
