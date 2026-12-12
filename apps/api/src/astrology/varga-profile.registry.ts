@@ -57,7 +57,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isVimsamsa = item.division === 20;
   const isChaturvimsamsa = item.division === 24;
   const isBhamsa = item.division === 27;
-  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa || isBhamsa;
+  const isTrimsamsa = item.division === 30;
+  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa || isBhamsa || isTrimsamsa;
   return {
     ...item,
     status: "research_only",
@@ -73,7 +74,8 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
       : isShodasamsa ? "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1"
       : isVimsamsa ? "parashari-d20-movable-aries-fixed-sagittarius-dual-leo-twenty-equal-parts-v1"
       : isChaturvimsamsa ? "parashari-d24-odd-leo-even-cancer-twenty-four-equal-parts-v1"
-      : isBhamsa ? "parashari-d27-element-fire-aries-earth-cancer-air-libra-water-capricorn-27-equal-parts-v1" : null,
+      : isBhamsa ? "parashari-d27-element-fire-aries-earth-cancer-air-libra-water-capricorn-27-equal-parts-v1"
+      : isTrimsamsa ? "parashari-d30-odd-even-unequal-five-lord-segments-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
@@ -125,6 +127,11 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
         : isBhamsa
         ? [
             "Research-only D27 mapping: twenty-seven equal portions; fire starts from Aries, earth from Cancer, air from Libra and water from Capricorn.",
+            "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isTrimsamsa
+        ? [
+            "Research-only D30 mapping: odd signs use 5/5/8/7/5-degree Mars-Saturn-Jupiter-Mercury-Venus segments; even signs use 5/7/8/5/5-degree Venus-Mercury-Jupiter-Saturn-Mars segments.",
             "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
           ]
         : isHora
