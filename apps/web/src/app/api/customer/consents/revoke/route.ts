@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { customerOriginDenied, isSameOriginMutation } from "../../../../lib/customer-request-security";
+import { customerOriginDenied, isSameOriginMutation } from "../../../../../lib/customer-request-security";
 const apiBase = () => (process.env.API_INTERNAL_BASE_URL || process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000/api/v1").replace(/\/$/, "");
 export async function POST(request: NextRequest) {
   if (!isSameOriginMutation(request)) return customerOriginDenied();
