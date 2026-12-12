@@ -47,6 +47,9 @@ test("keeps every mapping blocked until source and practitioner approval exist",
     } else if (profile.division === 16) {
       assert.equal(profile.mappingStatus, "implemented");
       assert.equal(profile.mappingConventionId, "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1");
+    } else if (profile.division === 20) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "parashari-d20-movable-aries-fixed-sagittarius-dual-leo-twenty-equal-parts-v1");
     } else {
       assert.equal(profile.mappingStatus, "not_implemented");
       assert.equal(profile.mappingConventionId, null);
@@ -165,5 +168,18 @@ test("registers D16 research mapping without source approval or activation", () 
   assert.deepEqual(profile.sourceReferenceIds, []);
   assert.equal(profile.reviewerId, null);
   assert.equal(isVargaMappingApproved(16), false);
+  assert.ok(profile.limitations.some(item => item.includes("Source edition")));
+});
+
+
+test("registers D20 research mapping without source approval or activation", () => {
+  const profile = getVargaProfile(20);
+  assert.ok(profile);
+  assert.equal(profile.status, "research_only");
+  assert.equal(profile.mappingStatus, "implemented");
+  assert.equal(profile.mappingConventionId, "parashari-d20-movable-aries-fixed-sagittarius-dual-leo-twenty-equal-parts-v1");
+  assert.deepEqual(profile.sourceReferenceIds, []);
+  assert.equal(profile.reviewerId, null);
+  assert.equal(isVargaMappingApproved(20), false);
   assert.ok(profile.limitations.some(item => item.includes("Source edition")));
 });
