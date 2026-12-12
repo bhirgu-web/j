@@ -36,7 +36,7 @@ export function buildSourceManifest(input: {
   lgdText: string; geoText: string; lgdSourceUrl: string; geoSourceUrl: string;
   lgdReleaseDate: string; geoReleaseDate: string; generatedAt?: string;
 }): SourceManifest {
-  const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
+  const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
   const validHttps = (value: string) => { try { return new URL(value).protocol === "https:"; } catch { return false; } };
   if (!validDate(input.lgdReleaseDate) || !validDate(input.geoReleaseDate)) throw new Error("Source release dates must use valid YYYY-MM-DD dates.");
   if (!validHttps(input.lgdSourceUrl) || !validHttps(input.geoSourceUrl)) throw new Error("Source URLs must use HTTPS.");
