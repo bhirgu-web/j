@@ -82,3 +82,45 @@ export function validateKnowledgeAuditEvent(event: KnowledgeAuditEvent): Knowled
   if (!["allowed", "denied", "completed", "rejected"].includes(event.outcome)) throw new TypeError("Audit outcome is invalid.");
   return event;
 }
+
+export type KnowledgeLifecycle = "research_only" | "practitioner_review" | "approved" | "enabled" | "deprecated";
+
+export interface KnowledgeAccessContext {
+  /** Resource owner or explicitly assigned practitioner must match the actor. */
+  actorId: string;
+  resourceOwnerId: string;
+  assignedPractitionerIds: readonly string[];
+  customerConsent: boolean;
+  resourceIsPublic: boolean;
+}
+
+/**
+ * Resource-level check layered on top of role permission. Catalogue visibility
+ * never grants access to private charts or consultations.
+ */
+export function canAccessCustomerResource(
+  role: AstrologyRole,
+  context: KnowledgeAccessContext,
+): boolean {
+  if (!context || !context.actorId || !context.resourceOwnerId) return false;
+  if (role === "customer") return context.actorId === context.resourceOwnerId;
+  if (role === "pandit" || role === "jyotishi") {
+    return context.customerConsent &&
+      context.assignedPractitionerIds.includes(context.actorId);
+  }
+  return role === "admin" || role === "super_admin";
+}
+
+/** Execution is denied unless a rule is enabled and the actor has execute permission. */
+export function canExecuteKnowledgeRule(
+  role: AstrologyRole,
+  lifecycle: KnowledgeLifecycle,
+  context?: KnowledgeAccessContext,
+): boolean {
+  if (!hasKnowledgePermission(role, "rule:execute")) return false;
+  if (lifecycle !== "enabled") return false;
+  if (role === "pandit" || role === "jyotishi") {
+    return context !== undefined && canAccessCustomerResource(role, context);
+  }
+  return role === "admin" || role === "super_admin";
+}
