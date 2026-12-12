@@ -170,7 +170,7 @@ export class AdminMfaService {
     const uri = `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
     await this.database.query(
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
-       VALUES ($1, $1, 'admin.mfa.enrollment_started', 'user', $1, 'admin.mfa.enrollment_started')`,
+       VALUES ($1::uuid, $1::uuid, 'admin.mfa.enrollment_started', 'user', $1::text, 'admin.mfa.enrollment_started')`,
       [user.id],
     );
     return { secret, otpauthUri: uri, expiresInSeconds: ENROLLMENT_TTL_MINUTES * 60 };
