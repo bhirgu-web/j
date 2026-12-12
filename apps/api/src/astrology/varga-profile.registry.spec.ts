@@ -1,0 +1,48 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import {
+  getVargaProfile,
+  isVargaMappingApproved,
+  listVargaProfiles,
+  SHODASHAVARGA,
+} from "./varga-profile.registry";
+
+test("registers exactly the requested sixteen divisional charts", () => {
+  const profiles = listVargaProfiles();
+  assert.equal(profiles.length, 16);
+  assert.deepEqual(
+    profiles.map((profile) => profile.division),
+    [1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60],
+  );
+  assert.deepEqual(
+    profiles.map((profile) => profile.name),
+    SHODASHAVARGA.map((item) => item.name),
+  );
+});
+
+test("keeps every mapping blocked until source and practitioner approval exist", () => {
+  for (const profile of listVargaProfiles()) {
+    assert.equal(profile.status, "research_only");
+    assert.equal(profile.mappingStatus, "not_implemented");
+    assert.equal(profile.mappingConventionId, null);
+    assert.deepEqual(profile.sourceReferenceIds, []);
+    assert.equal(profile.reviewerId, null);
+    assert.equal(isVargaMappingApproved(profile.division), false);
+  }
+});
+
+test("looks up only supported integer division numbers", () => {
+  assert.equal(getVargaProfile(9)?.name, "Navamsa");
+  assert.equal(getVargaProfile(60)?.name, "Shashtiamsa");
+  assert.equal(getVargaProfile(5), undefined);
+  assert.equal(getVargaProfile(9.5), undefined);
+  assert.equal(getVargaProfile(Number.NaN), undefined);
+  assert.equal(getVargaProfile(-1), undefined);
+});
+
+test("does not claim that a catalogue entry calculates a chart", () => {
+  const profile = getVargaProfile(30);
+  assert.ok(profile);
+  assert.equal(profile.mappingStatus, "not_implemented");
+  assert.ok(profile.limitations.some((item) => item.includes("No divisional longitude mapping")));
+});
