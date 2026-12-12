@@ -16,6 +16,7 @@ import { calculateDasamsaResearch } from "./varga-dasamsa.research";
 import { calculateDwadasamsaResearch } from "./varga-dwadasamsa.research";
 import { calculateVimsamsaResearch } from "./varga-vimsamsa.research";
 import { calculateChaturvimsamsaResearch } from "./varga-chaturvimsamsa.research";
+import { calculateBhamsaResearch } from "./varga-bhamsa.research";
 
 const instant = "1990-05-20T09:05:00.000Z";
 
@@ -789,5 +790,16 @@ test("integrates D24 Chaturvimsamsa mapping for Lagna and all nine grahas", () =
     assert.deepEqual(coordinate.chaturvimsamsa, expected);
     assert.equal(coordinate.chaturvimsamsa.releaseStatus, "research_only");
     assert.equal(coordinate.chaturvimsamsa.algorithm, "parashari-d24-odd-leo-even-cancer-twenty-four-equal-parts-v1");
+  }
+});
+
+
+test("integrates D27 Bhamsa mapping for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    const expected = calculateBhamsaResearch(Math.floor(coordinate.longitudeDegrees / 30) + 1, coordinate.degreesInSign);
+    assert.deepEqual(coordinate.bhamsa, expected);
+    assert.equal(coordinate.bhamsa.releaseStatus, "research_only");
+    assert.equal(coordinate.bhamsa.algorithm, "parashari-d27-element-fire-aries-earth-cancer-air-libra-water-capricorn-27-equal-parts-v1");
   }
 });
