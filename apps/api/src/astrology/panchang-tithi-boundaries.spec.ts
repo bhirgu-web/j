@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { calculateTithiBoundaries } from "./panchang-tithi-boundaries";
+import { calculateTithiBoundaries, calculateTithiTransitionsBetween } from "./panchang-tithi-boundaries";
 
 const MINUTE = 60_000;
 
@@ -123,4 +123,65 @@ test("matches independent Swiss Ephemeris Moshier tithi boundary references acro
     assert.equal(result.tithiEnd.boundaryElongationDegrees, fixture.endDegrees);
     assert.ok(result.durationMinutes > 0 && result.durationMinutes < 48 * 60);
   }
+});
+
+
+test("enumerates the IMD PAC 11 December 2026 sunrise-day tithi transition", () => {
+  const sequence = calculateTithiTransitionsBetween(
+    new Date("2026-12-11T01:00:54.000Z"),
+    new Date("2026-12-12T01:01:00.000Z"),
+    "Asia/Kolkata",
+  );
+  assert.equal(sequence.initial.paksha, "Shukla");
+  assert.equal(sequence.initial.name, "Dvitiya");
+  assert.equal(sequence.transitions.length, 1);
+  assert.equal(sequence.transitions[0].fromName, "Dvitiya");
+  assert.equal(sequence.transitions[0].toName, "Tritiya");
+  assertNear(
+    new Date(sequence.transitions[0].utcInstant).getTime(),
+    new Date("2026-12-11T05:53:28.000Z").getTime(),
+    5 * MINUTE,
+  );
+  assert.equal(sequence.final.name, "Tritiya");
+});
+
+test("matches official IMD PAC 12 December 2026 sunrise-day Tithi transition", () => {
+  // Official IMD/PAC 12 Dec 2026: Shukla Tritiya ends at 14:07 IST.
+  // Independent Swiss Ephemeris 2.10.03 Moshier root using geocentric
+  // apparent tropical Moon-Sun elongation: 08:36:49 UTC.
+  const sequence = calculateTithiTransitionsBetween(
+    new Date("2026-12-12T01:02:34.000Z"),
+    new Date("2026-12-13T01:03:11.000Z"),
+    "Asia/Kolkata",
+  );
+  assert.equal(sequence.initial.paksha, "Shukla");
+  assert.equal(sequence.initial.name, "Tritiya");
+  assert.equal(sequence.transitions.length, 1);
+  assert.equal(sequence.transitions[0].fromName, "Tritiya");
+  assert.equal(sequence.transitions[0].toName, "Chaturthi");
+  assertNear(
+    Date.parse(sequence.transitions[0].utcInstant),
+    Date.parse("2026-12-12T08:36:49.000Z"),
+    5 * MINUTE,
+  );
+  assert.equal(sequence.final.name, "Chaturthi");
+});
+
+test("enumerates the IMD PAC 13 December 2026 central-station Tithi transition", () => {
+  const sequence = calculateTithiTransitionsBetween(
+    new Date("2026-12-13T01:01:53.000Z"),
+    new Date("2026-12-14T01:02:29.000Z"),
+    "Asia/Kolkata",
+  );
+  assert.equal(sequence.initial.paksha, "Shukla");
+  assert.equal(sequence.initial.name, "Chaturthi");
+  assert.equal(sequence.transitions.length, 1);
+  assert.equal(sequence.transitions[0].fromName, "Chaturthi");
+  assert.equal(sequence.transitions[0].toName, "Panchami");
+  assertNear(
+    new Date(sequence.transitions[0].utcInstant).getTime(),
+    new Date("2026-12-13T11:18:07.599Z").getTime(),
+    5 * MINUTE,
+  );
+  assert.equal(sequence.final.name, "Panchami");
 });
