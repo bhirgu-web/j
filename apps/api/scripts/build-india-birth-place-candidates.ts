@@ -135,7 +135,6 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     const villageCode = required(crosswalk,"village_code","Crosswalk");
     const unit = lgd.get(villageCode);
     if (!unit) { rejected.push({geonameId:id,reason:"LGD village code not found"}); continue; }
-    if (seenVillageCodes.has(villageCode)) { rejected.push({geonameId:id,reason:"LGD village code is already mapped to another GeoNames place"}); continue; }
     if (required(crosswalk,"reviewed_subdistrict_code","Crosswalk") !== unit.subdistrict_code) {
       rejected.push({geonameId:id,reason:"reviewed subdistrict code does not match LGD village hierarchy"}); continue;
     }
@@ -167,6 +166,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     if (!reviewedAtMatch || !reviewedAtDate || reviewedAtDate.toISOString().slice(0, 10) !== `${reviewedAtMatch[1]}-${reviewedAtMatch[2]}-${reviewedAtMatch[3]}` || !Number.isFinite(Date.parse(reviewedAt))) { rejected.push({geonameId:id,reason:"reviewed_at must be a valid ISO-8601 timestamp with seconds and timezone"}); continue; }
     const kind = required(crosswalk,"locality_type","Crosswalk");
     if (kind !== "village") { rejected.push({geonameId:id,reason:"this pilot crosswalk currently supports LGD village records only; urban and subdistrict mappings require a separate hierarchy crosswalk"}); continue; }
+    if (seenVillageCodes.has(villageCode)) { rejected.push({geonameId:id,reason:"LGD village code is already mapped to another GeoNames place"}); continue; }
     seenVillageCodes.add(villageCode);
     candidates.push({
       localityName:name, localityType:kind as Candidate["localityType"], subdistrictName:unit.subdistrict_name,
