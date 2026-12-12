@@ -170,7 +170,7 @@ export class AdminMfaService {
     const uri = `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
     await this.database.query(
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
-       VALUES ($1, $1, 'admin.mfa.enrollment_started', 'user', $1, 'admin.mfa.enrollment_started')`,
+       VALUES ($1::uuid, $1::uuid, 'admin.mfa.enrollment_started', 'user', $1::text, 'admin.mfa.enrollment_started')`,
       [user.id],
     );
     return { secret, otpauthUri: uri, expiresInSeconds: ENROLLMENT_TTL_MINUTES * 60 };
@@ -224,7 +224,7 @@ export class AdminMfaService {
     await this.clearFailures(user.id);
     await this.database.query(
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
-       VALUES ($1, $1, 'admin.mfa.enabled', 'user', $1, 'admin.mfa.enabled')`,
+       VALUES ($1::uuid, $1::uuid, 'admin.mfa.enabled', 'user', $1::text, 'admin.mfa.enabled')`,
       [user.id],
     );
     return { enabled: true, recoveryCodes: recoveryCodes.map((entry) => entry.code) };
@@ -266,7 +266,7 @@ export class AdminMfaService {
     await this.clearFailures(user.id);
     await this.database.query(
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
-       VALUES ($1, $1, 'admin.mfa.verified', 'user', $1, 'admin.mfa.verified')`,
+       VALUES ($1::uuid, $1::uuid, 'admin.mfa.verified', 'user', $1::text, 'admin.mfa.verified')`,
       [user.id],
     );
     return { verified: true, freshForSeconds: MFA_FRESHNESS_MINUTES * 60 };
@@ -307,7 +307,7 @@ export class AdminMfaService {
     await this.clearFailures(user.id);
     await this.database.query(
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type)
-       VALUES ($1, $1, 'admin.mfa.recovery_used', 'user', $1, 'admin.mfa.recovery_used')`,
+       VALUES ($1::uuid, $1::uuid, 'admin.mfa.recovery_used', 'user', $1::text, 'admin.mfa.recovery_used')`,
       [user.id],
     );
     return { verified: true, recoveryCodeConsumed: true, freshForSeconds: MFA_FRESHNESS_MINUTES * 60 };
@@ -415,7 +415,7 @@ export class AdminMfaService {
     }
     await this.database.query(
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
-       VALUES ($1, $1, 'admin.mfa.encryption_keys_rotated', 'admin_mfa_credentials', $1,
+       VALUES ($1::uuid, $1::uuid, 'admin.mfa.encryption_keys_rotated', 'admin_mfa_credentials', $1::text,
                'admin.mfa.encryption_keys_rotated', jsonb_build_object(
                  'active_key_version', $2, 'rotated_credentials', $3, 'unchanged_credentials', $4
                ))`,
