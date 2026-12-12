@@ -85,6 +85,7 @@ export default function KundliPage() {
       </label>
       {Number(division)===60&&<p style={{fontSize:13,color:"#8a6736"}}>D60 में दो शोध-परंपरागत sign mappings दिखाई जा रही हैं। जन्म समय की शुद्धता अत्यंत महत्वपूर्ण है।</p>}
       <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{["ग्रह","D1 राशि","अंश","नक्षत्र","पाद","भाव",`D${division} राशि`,"गति","नैसर्गिक बल (Virupas)"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{result.planets?.map(p=><tr key={p.body}><td style={cell}>{p.body}</td><td style={cell}>{p.sign.nameHi}</td><td style={cell}>{p.degreesMinutesSeconds.degrees}° {p.degreesMinutesSeconds.minutes}′ {p.degreesMinutesSeconds.seconds}″</td><td style={cell}>{p.nakshatra}</td><td style={cell}>{p.pada}</td><td style={cell}>{p.wholeSignHouse}</td><td style={cell}>{vargaSign(p).map(n=>signNames[n-1]).join(" / ") || "—"}</td><td style={cell}>{p.motion}</td><td style={cell}>{p.naisargikaBala?.virupas.toFixed(2)??"—"}</td></tr>)}</tbody></table></div>
+      <p style={{fontSize:12,color:"#8a6736"}}>नैसर्गिक बल केवल Shadbala का एक घटक है; इसे कुल षड्बल न समझें।</p>
       {Number(division)===60&&<p style={{fontSize:12,color:"#8a6736"}}>दोनों D60 signs क्रमशः BPHS literal Aries-based और natal-sign-count conventions हैं।</p>}
       {result.vimshottariAtBirth&&<section style={{marginTop:22,borderTop:"1px solid #e7dccb",paddingTop:16}}>
         <h3 style={{fontSize:20}}>विंशोत्तरी महादशा</h3>
