@@ -142,8 +142,7 @@ export function validatePanchangObservanceEntry(
       }
       break;
     case "manually_verified_date":
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(rule.localDate) ||
-          !Number.isFinite(Date.parse(rule.localDate + "T00:00:00Z"))) {
+      if (!validCalendarDate(rule.localDate)) {
         throw new TypeError("manually_verified_date requires an ISO local date.");
       }
       requiredText(rule.verificationNote, "verificationNote");
