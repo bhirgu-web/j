@@ -23,6 +23,7 @@ function fakeDatabase(options: {
   existingEmail?: boolean;
   roles?: string[];
   failAudit?: boolean;
+  assignedRoleCount?: number;
 } = {}) {
   const statements: string[] = [];
   let released = false;
@@ -42,6 +43,7 @@ function fakeDatabase(options: {
       if (sql.includes("FROM users WHERE lower(email)")) return { rows: [], rowCount: options.existingEmail ? 1 : 0 };
       if (sql.includes("SELECT code FROM roles")) return { rows: (options.roles ?? ["admin", "super_admin"]).map((code) => ({ code }) as T), rowCount: (options.roles ?? ["admin", "super_admin"]).length };
       if (sql.includes("INSERT INTO users")) return { rows: [{ id: "user-123" } as T], rowCount: 1 };
+      if (sql.includes("INSERT INTO user_roles")) return { rows: [], rowCount: options.assignedRoleCount ?? 2 };
       if (sql.includes("INSERT INTO audit_logs") && options.failAudit) throw new Error("audit insert failed");
       return { rows: [], rowCount: 1 };
     },
@@ -105,6 +107,19 @@ test("refuses missing admin roles and rolls back", async () => {
   const db = fakeDatabase({ roles: ["admin"] });
   await assert.rejects(() => runSuperAdminBootstrap({ env: validEnv(), poolFactory: () => db.pool }), /Required admin roles are missing/);
   assert.ok(db.statements.includes("ROLLBACK"));
+});
+
+test("rolls back unless both admin roles are actually inserted", async () => {
+  const db = fakeDatabase({ assignedRoleCount: 1 });
+  await assert.rejects(
+    () => runSuperAdminBootstrap({ env: validEnv(), poolFactory: () => db.pool }),
+    /Both admin and super_admin roles must be assigned/,
+  );
+  assert.ok(db.statements.some((sql) => sql.includes("INSERT INTO users")));
+  assert.ok(db.statements.some((sql) => sql.includes("INSERT INTO user_roles")));
+  assert.ok(db.statements.includes("ROLLBACK"));
+  assert.equal(db.statements.includes("COMMIT"), false);
+  assert.equal(db.statements.some((sql) => sql.includes("INSERT INTO audit_logs")), false);
 });
 
 test("audit failure rolls back the account and role assignment transaction", async () => {
