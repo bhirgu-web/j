@@ -11,7 +11,7 @@ import {
   YogaClassification,
 } from "./panchang-classifiers";
 
-export const PANCHANG_SUNRISE_ALGORITHM = "geocentric-sun-moon-elongation-at-local-sunrise-v5";
+export const PANCHANG_SUNRISE_ALGORITHM = "geocentric-sun-moon-elongation-at-local-sunrise-v6";
 
 export interface PanchangSunrisePreview {
   releaseStatus: "research_only";
@@ -52,6 +52,9 @@ export function calculatePanchangAtLocalSunrise(
       localDate: input.localDate,
       timeZone: input.timeZone,
       sunrise: null,
+      sunset: null,
+      nextSunrise: null,
+      daylightDurationMinutes: null,
       varaAtSunrise: null,
       sunLongitudeDegrees: null,
       moonLongitudeDegrees: null,
@@ -91,6 +94,9 @@ export function calculatePanchangAtLocalSunrise(
     localDate: input.localDate,
     timeZone: input.timeZone,
     sunrise,
+    sunset,
+    nextSunrise,
+    daylightDurationMinutes,
     varaAtSunrise,
     sunLongitudeDegrees: sun.longitudeDegrees,
     moonLongitudeDegrees: moon.longitudeDegrees,
@@ -100,6 +106,7 @@ export function calculatePanchangAtLocalSunrise(
     yogaAtSunrise,
     nakshatraAtSunrise,
     limitations: [
+      "Sunset and next sunrise delimit the local sunrise-to-sunrise day window; daylight duration is their apparent-solar interval.",
       "Vara is assigned from the local civil weekday on which sunrise occurs.",
       "Tithi and Karana use geocentric apparent ecliptic Moon-Sun elongation at calculated local sunrise.",
       "Tithi transition instants are numerically bracketed and bisected in UTC; independent ephemeris fixtures are required for accuracy qualification.",
