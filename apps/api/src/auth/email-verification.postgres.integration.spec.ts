@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
@@ -41,10 +41,7 @@ test("email verification token lifecycle is atomic and persistent in PostgreSQL"
     } as unknown as DatabaseService;
     const service = new EmailVerificationService(database);
     const addUser = async (status = "active") => {
-      const id = randomBytes(16).toString("hex").replace(
-        /^(........)(....)(....)(....)(............)$/,
-        "$1-$2-4$3-8$4-$5",
-      );
+      const id = randomUUID();
       const email = `${id}@example.test`;
       await pool.query(
         "INSERT INTO users (id, email, status) VALUES ($1, $2, $3)",
