@@ -10,9 +10,9 @@ or mark a place verified.
    `village_code,village_name,subdistrict_code,subdistrict_name,district_code,district_name,state_code,state_name`
 2. GeoNames India `IN.txt` tab-separated dump.
 3. A human-reviewed crosswalk CSV with exact columns:
-   `geoname_id,village_code,reviewed_subdistrict_code,review_reference,reviewer_id,reviewed_at`
+   `geoname_id,village_code,reviewed_subdistrict_code,locality_type,review_reference,reviewer_id,reviewed_at`
 
-The crosswalk requires an HTTPS evidence reference, reviewer identifier and ISO-8601 review timestamp. This records who reviewed the mapping; it is not the later independent geographic verification. The crosswalk is deliberately explicit: GeoNames administrative codes do not
+The crosswalk requires a reviewed locality type (village/town/city/other), HTTPS evidence reference, reviewer identifier and ISO-8601 review timestamp. This records who reviewed the mapping; it is not the later independent geographic verification. The crosswalk is deliberately explicit: GeoNames administrative codes do not
 provide the required LGD subdistrict identity. No fuzzy matching or district
 centroid fallback is performed. The review reference must identify the
 independent evidence used to associate the GeoNames feature with the LGD unit.
