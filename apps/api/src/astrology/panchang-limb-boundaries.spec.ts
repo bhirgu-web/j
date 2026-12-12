@@ -391,3 +391,38 @@ test("matches official IMD PAC 12 December 2026 sunrise-day limb transitions", (
     tolerance,
   );
 });
+
+test("matches official IMD PAC 13 December 2026 central-station Panchang transitions", () => {
+  // PAC publishes Chaturthi to 16:48, Dhruva Yoga to 12:15,
+  // Sravana throughout 13 Dec, and Vishti Karana to 16:48.
+  // Independent Swiss Ephemeris 2.10.03 Moshier roots (UTC):
+  // tithi/karana 11:18:07.599, yoga 06:44:53.185,
+  // nakshatra 14 Dec 03:42:28.495.
+  const sunrise = new Date("2026-12-13T01:01:53.000Z");
+  const tolerance = 5 * MINUTE;
+
+  const karana = calculatePanchangLimbBoundaries("karana", sunrise, "Asia/Kolkata");
+  assert.equal(karana.segmentNameAtInstant, "Vishti");
+  assertNear(
+    new Date(karana.next.utcInstant).getTime(),
+    new Date("2026-12-13T11:18:07.599Z").getTime(),
+    tolerance,
+  );
+
+  const yoga = calculatePanchangLimbBoundaries("yoga", sunrise, "Asia/Kolkata");
+  assert.equal(yoga.segmentNameAtInstant, "Dhruva");
+  assertNear(
+    new Date(yoga.next.utcInstant).getTime(),
+    new Date("2026-12-13T06:44:53.185Z").getTime(),
+    tolerance,
+  );
+
+  const nakshatra = calculatePanchangLimbBoundaries("nakshatra", sunrise, "Asia/Kolkata");
+  // IMD transliterates this as "Sravana"; the engine uses canonical "Shravana".
+  assert.equal(nakshatra.segmentNameAtInstant, "Shravana");
+  assertNear(
+    new Date(nakshatra.next.utcInstant).getTime(),
+    new Date("2026-12-14T03:42:28.495Z").getTime(),
+    tolerance,
+  );
+});
