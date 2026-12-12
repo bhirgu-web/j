@@ -5,6 +5,8 @@ import { calculateTithiBoundaries, TithiBoundaryResult } from "./panchang-tithi-
 import {
   classifyKarana,
   classifyNityaYoga,
+  classifyVara,
+  VaraClassification,
   KaranaClassification,
   YogaClassification,
 } from "./panchang-classifiers";
@@ -17,6 +19,7 @@ export interface PanchangSunrisePreview {
   localDate: string;
   timeZone: string;
   sunrise: LocalSunriseResult | null;
+  varaAtSunrise: VaraClassification | null;
   sunLongitudeDegrees: number | null;
   moonLongitudeDegrees: number | null;
   tithiAtSunrise: ReturnType<typeof classifyTithi> | null;
@@ -46,6 +49,7 @@ export function calculatePanchangAtLocalSunrise(
       localDate: input.localDate,
       timeZone: input.timeZone,
       sunrise: null,
+      varaAtSunrise: null,
       sunLongitudeDegrees: null,
       moonLongitudeDegrees: null,
       tithiAtSunrise: null,
@@ -61,6 +65,7 @@ export function calculatePanchangAtLocalSunrise(
   }
 
   const instant = new Date(sunrise.utcInstant);
+  const varaAtSunrise = classifyVara(input.localDate);
   const sun = calculateGeocentricTropicalLongitude("sun", instant);
   const moon = calculateGeocentricTropicalLongitude("moon", instant);
   const elongation = moon.longitudeDegrees - sun.longitudeDegrees;
@@ -77,6 +82,7 @@ export function calculatePanchangAtLocalSunrise(
     localDate: input.localDate,
     timeZone: input.timeZone,
     sunrise,
+    varaAtSunrise,
     sunLongitudeDegrees: sun.longitudeDegrees,
     moonLongitudeDegrees: moon.longitudeDegrees,
     tithiAtSunrise,
@@ -85,7 +91,8 @@ export function calculatePanchangAtLocalSunrise(
     yogaAtSunrise,
     nakshatraAtSunrise,
     limitations: [
-      "Vara is assigned from the local civil weekday on which sunrise occurs.",\n      "Tithi and Karana use geocentric apparent ecliptic Moon-Sun elongation at calculated local sunrise.",
+      "Vara is assigned from the local civil weekday on which sunrise occurs.",\n      "Vara is assigned from the local civil weekday on which sunrise occurs.",
+      "Tithi and Karana use geocentric apparent ecliptic Moon-Sun elongation at calculated local sunrise.",
       "Tithi transition instants are numerically bracketed and bisected in UTC; independent ephemeris fixtures are required for accuracy qualification.",
       "Nitya Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent traditional Panchang fixture validation.",
       "Nakshatra-at-sunrise uses the preliminary linearized Lahiri ayanamsha; independent ephemeris fixtures and traditional Panchang validation are required.",
