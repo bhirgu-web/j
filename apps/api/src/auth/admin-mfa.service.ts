@@ -417,7 +417,7 @@ export class AdminMfaService {
       `INSERT INTO audit_logs (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
        VALUES ($1::uuid, $1::uuid, 'admin.mfa.encryption_keys_rotated', 'admin_mfa_credentials', $1::text,
                'admin.mfa.encryption_keys_rotated', jsonb_build_object(
-                 'active_key_version', $2, 'rotated_credentials', $3, 'unchanged_credentials', $4
+                 'active_key_version', $2::text, 'rotated_credentials', $3::integer, 'unchanged_credentials', $4::integer
                ))`,
       [user.id, activeVersion, rotated, unchanged],
     );
