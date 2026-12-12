@@ -6,6 +6,7 @@ import { classifyKarana, classifyNityaYoga, classifyNakshatraPada, classifyPanch
 import { calculateTithiBoundaries } from "./panchang-tithi-boundaries";
 import { classifyVaraAtSunrise } from "./panchang-vara";
 import { calculateNakshatraBoundaries } from "./panchang-nakshatra-boundaries";
+import { calculateDaytimeMuhurtaIntervals } from "./daytime-muhurta-intervals.research";
 
 export const LOCAL_PANCHANG_DAY_ALGORITHM = "local-panchang-sunrise-snapshot-v1";
 export const LOCAL_PANCHANG_DAY_RELEASE_STATUS = "research_only" as const;
@@ -36,6 +37,7 @@ export interface LocalPanchangDayPreview {
   yoga: ReturnType<typeof classifyNityaYoga> | null;
   tithiBoundaries: ReturnType<typeof calculateTithiBoundaries> | null;
   nakshatraBoundaries: ReturnType<typeof calculateNakshatraBoundaries> | null;
+  daytimeMuhurta: ReturnType<typeof calculateDaytimeMuhurtaIntervals> | null;
   limitations: string[];
 }
 
@@ -96,7 +98,7 @@ export function calculateLocalPanchangDayPreview(
   const karana = classifyKarana(elongation);
   const yoga = classifyNityaYoga(sun.longitudeDegrees, moon.longitudeDegrees, instant);
   const tithiBoundaries = calculateTithiBoundaries(instant, input.timeZone);
-  const nakshatraBoundaries = calculateNakshatraBoundaries(instant, input.timeZone);
+  const nakshatraBoundaries = calculateNakshatraBoundaries(instant, input.timeZone);\n  const daytimeMuhurta = sunset\n    ? calculateDaytimeMuhurtaIntervals(sunrise.utcInstant, sunset.utcInstant, input.timeZone)\n    : null;
 
   return {
     releaseStatus: LOCAL_PANCHANG_DAY_RELEASE_STATUS,
@@ -118,7 +120,7 @@ export function calculateLocalPanchangDayPreview(
     limitations: [
       "Tithi, Nakshatra, Karana and Yoga are evaluated at local sunrise; transition boundaries are supplied for Tithi and Nakshatra.",
       "Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent ephemeris and tradition validation.",
-      "Lunar month, samvatsara, Rahu Kaal, Yamaganda, Gulika, Choghadiya, festivals, vrat and muhurta are not included.",
+      "Lunar month, samvatsara, Choghadiya, festivals, vrat and auspicious muhurta are not included; daytime Rahu Kaal, Yamaganda and Gulika use a separate research-only convention.",
       "Moonrise/Moonset horizon convention requires independent validation against authoritative local references.",
       "Research-only local-location Panchang; not a Rashtriya Panchang profile.",
     ],
