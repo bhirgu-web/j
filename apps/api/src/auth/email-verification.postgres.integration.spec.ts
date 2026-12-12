@@ -74,6 +74,20 @@ test("email verification token lifecycle is atomic and persistent in PostgreSQL"
     );
     assert.ok(verified.rows[0].email_verified_at);
 
+    const verifyRaceUser = await addUser();
+    const verifyRaceToken = await service.issue(verifyRaceUser.id, verifyRaceUser.email);
+    assert.ok(verifyRaceToken);
+    const concurrentVerifications = await Promise.all([
+      service.verify(verifyRaceToken),
+      service.verify(verifyRaceToken),
+    ]);
+    assert.equal(concurrentVerifications.filter(Boolean).length, 1);
+    const verifyRaceState = await pool.query(
+      "SELECT email_verified_at FROM users WHERE id = $1",
+      [verifyRaceUser.id],
+    );
+    assert.ok(verifyRaceState.rows[0].email_verified_at);
+
     const concurrentUser = await addUser();
     const concurrentIssues = await Promise.all([
       service.issue(concurrentUser.id, concurrentUser.email),
