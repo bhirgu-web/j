@@ -48,7 +48,7 @@ export class PractitionerAssignmentController {
   end(@Req() request: { adminUser: { id: string; roles: string[] } }, @Body() value: unknown) {
     const body = parseBody(value, ["assignmentId", "reason"]);
     return this.consents.endAssignment({
-      actor: { id: request.adminUser.id, role: request.adminUser.roles.includes("super_admin") ? "super_admin" : "admin" },
+      actor: adminActor(request.adminUser),
       assignmentId: required(body.assignmentId, "assignmentId"),
       reason: required(body.reason, "reason"),
     });
