@@ -1,0 +1,56 @@
+# Phase 1A — Shared Astrology Engineering Foundation
+
+Status: architecture baseline; research/customer features remain disabled until their own acceptance gates pass.
+
+## Objective
+Establish one reusable, deterministic, testable foundation for Kundli, Panchang, multi-system prediction and Upaya/Sadhana. Kundli and Panchang are the first customer-facing product scope (Phase 1A). Business operations remain Phase 1B.
+
+## Architectural layers
+1. Astronomical kernel — UTC instants, Julian day/time scales, coordinates, IANA timezones, sunrise/sunset/moonrise/moonset, planetary longitudes, ayanamsha and node conventions. Provider and version are explicit.
+2. Calendar and chart calculations — Panchang limbs and transition instants; natal chart, houses and divisional charts. Pure deterministic functions wherever possible.
+3. Tradition/profile layer — named, versioned rule profiles (Parashari, Jaimini, KP, Tajika/Varshaphal, Lal Kitab, Nadi traditions, Prashna, Samudrik, Muhurta, Rashtriya Panchang and regional Panchang). No silent rule mixing.
+4. Interpretation knowledge layer — source-attributed rules, text/edition/chapter/verse references, lineage, reviewer, language and limitations. Classical texts such as Varahamihira's works are searchable sources; a text corpus is not automatically an algorithm.
+5. Upaya/Sadhana knowledge layer — separately versioned Satvic Upaya, Mantra, Tantra, Satvic Tantra, Yantra, Puja/Homa/Anushthan and Graha Shanti records. It does not alter astronomical calculations.
+6. Application/API layer — validated request/response contracts, saved charts, daily Panchang, report generation and search.
+7. Presentation layer — Customer, Pandit, Jyotishi, Admin and Super Admin experiences with role-appropriate actions and privacy boundaries.
+8. Audit and provenance layer — calculation profile/version, ephemeris/provider version, inputs, source provenance, actor, timestamp and report history.
+
+## Shared calculation contract
+Every calculation/report must record calculation ID and schema version; profile ID and rule-set version; UTC birth/event instant and original local input; IANA timezone and resolved offset; latitude, longitude and elevation provenance; ayanamsha, node and house conventions where applicable; ephemeris/calculation provider and version; rounding and boundary policy; warnings, precision/sensitivity and known limitations; and source references for interpretive rules separately from astronomical data.
+Never infer missing coordinates, birth time, timezone, source verses or lineage rules. Return explicit validation errors or uncertainty warnings.
+
+## Separation rules
+- Panchang local-location and Rashtriya Central Station profiles are separate and non-interchangeable.
+- Natal astronomical calculations are separate from tradition-specific predictions.
+- Prediction systems remain independently attributable in single-method, comparison and integrated reports.
+- Remedies are separate from predictions and carry their own sources, eligibility and review state.
+- Samudrik observations require user-provided inputs; do not infer physical features from a birth chart.
+- Role access to a method catalogue does not grant unrestricted access to customer personal data.
+
+## Method and content lifecycle
+Use explicit states: research, practitioner_review, approved, enabled, deprecated. A method/remedy cannot be enabled until its source corpus, convention, tests, practitioner approval, report disclosure, permissions and audit coverage pass acceptance. Research items remain discoverable but clearly marked unavailable for authoritative customer predictions.
+
+## Role and security baseline
+Pandit, Jyotishi, Admin and Super Admin can discover the complete method/remedy catalogue. Execution, authoring, approval, publication and global configuration are separate permissions. Customer birth data and reports remain protected by assignment, consent and privacy rules. Every report generation, comparison, source/rule change and approval is audit logged.
+
+## Test strategy
+- Unit tests for pure calculation functions and exact boundaries (before/at/after).
+- Golden fixtures from named authoritative sources and independent ephemeris comparisons.
+- Property tests for valid ranges, normalization, timezone conversion and deterministic repeatability.
+- Integration tests for API, persistence, report versioning and access control.
+- Role matrix tests for all four roles and customer-data isolation.
+- Regression fixtures for each tradition/profile; no cross-profile leakage.
+- UI acceptance for chart rendering, tables, report exports and mobile layouts.
+- Practitioner acceptance for interpretations, festivals, muhurta and remedies.
+
+## Delivery sequence
+1. Approve this shared architecture and calculation metadata contract.
+2. Inventory existing astrology modules and map them to the layers above.
+3. Define source/convention registry and profile versioning.
+4. Implement shared validation, time/location and provenance utilities.
+5. Build the Kundli Varga and Panchang engines on this foundation.
+6. Add prediction and remedy knowledge catalogues after source/permission contracts exist.
+7. Complete independent validation and practitioner/customer acceptance.
+
+## Explicit non-goals at this stage
+No production feature activation, customer prediction enablement, paid remedy booking, payment activation, production deployment or destructive database changes. No claim of a complete/verified calculation solely because a UI option exists.
