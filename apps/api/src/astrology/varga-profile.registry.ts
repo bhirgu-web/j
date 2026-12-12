@@ -46,12 +46,12 @@ const COMMON_LIMITATIONS = [
 ] as const;
 
 const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
-  const isNavamsa = item.division === 9;
+  const isNavamsa = item.division === 9;\n  const isHora = item.division === 2;\n  const isImplemented = isNavamsa || isHora;
   return {
     ...item,
     status: "research_only",
-    mappingStatus: isNavamsa ? "implemented" : "not_implemented",
-    mappingConventionId: isNavamsa ? "parashari-navamsa-nine-equal-segments-v1" : null,
+    mappingStatus: isImplemented ? "implemented" : "not_implemented",
+    mappingConventionId: isNavamsa\n      ? "parashari-navamsa-nine-equal-segments-v1"\n      : isHora ? "parashari-d2-odd-sun-even-moon-half-sign-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
