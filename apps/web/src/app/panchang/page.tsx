@@ -48,7 +48,12 @@ export default function PanchangPage() {
     } finally { setBusy(false); }
   }
 
-  const activeMonth=calendarMonth || localDate.slice(0,7) || new Date().toISOString().slice(0,7);\n  const [calendarYear,calendarMonthNumber]=activeMonth.split("-").map(Number);\n  const calendarOffset=new Date(Date.UTC(calendarYear,calendarMonthNumber-1,1)).getUTCDay();\n  const daysInMonth=new Date(Date.UTC(calendarYear,calendarMonthNumber,0)).getUTCDate();\n  const calendarCells=[...Array(calendarOffset).fill(0),...Array.from({length:daysInMonth},(_,i)=>i+1)];\n  const rows = preview ? [
+  const activeMonth=calendarMonth || localDate.slice(0,7) || new Date().toISOString().slice(0,7);
+  const [calendarYear,calendarMonthNumber]=activeMonth.split("-").map(Number);
+  const calendarOffset=new Date(Date.UTC(calendarYear,calendarMonthNumber-1,1)).getUTCDay();
+  const daysInMonth=new Date(Date.UTC(calendarYear,calendarMonthNumber,0)).getUTCDate();
+  const calendarCells=[...Array(calendarOffset).fill(0),...Array.from({length:daysInMonth},(_,i)=>i+1)];
+  const rows = preview ? [
     ["वार", preview.vara?.nameHi || preview.vara?.nameEn || "—"],
     ["तिथि", preview.tithi ? `${preview.tithi.paksha || ""} ${preview.tithi.name || ""}` : "—"],
     ["नक्षत्र", preview.nakshatraPada ? `${preview.nakshatraPada.name || ""} · पाद ${preview.nakshatraPada.pada ?? "—"}` : "—"],
