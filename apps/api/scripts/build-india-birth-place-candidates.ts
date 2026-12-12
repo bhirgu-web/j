@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 
 type LgdRow = {
@@ -18,6 +19,39 @@ type Candidate = {
   administrativeHierarchy: Array<{ level: string; name: string; code?: string }>;
   importReviewReference: string; crosswalkReviewerId: string; crosswalkReviewedAt: string;
 };
+
+
+export type SourceManifest = {
+  generatedAt: string;
+  attribution: { geonames: string; lgd: string };
+  sources: {
+    lgd: { sourceUrl: string; releaseDate: string; sha256: string };
+    geonames: { sourceUrl: string; releaseDate: string; sha256: string };
+  };
+};
+function sourceSha256(content: string): string {
+  return createHash("sha256").update(content, "utf8").digest("hex");
+}
+export function buildSourceManifest(input: {
+  lgdText: string; geoText: string; lgdSourceUrl: string; geoSourceUrl: string;
+  lgdReleaseDate: string; geoReleaseDate: string; generatedAt?: string;
+}): SourceManifest {
+  const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
+  const validHttps = (value: string) => { try { return new URL(value).protocol === "https:"; } catch { return false; } };
+  if (!validDate(input.lgdReleaseDate) || !validDate(input.geoReleaseDate)) throw new Error("Source release dates must use valid YYYY-MM-DD dates.");
+  if (!validHttps(input.lgdSourceUrl) || !validHttps(input.geoSourceUrl)) throw new Error("Source URLs must use HTTPS.");
+  return {
+    generatedAt: input.generatedAt ?? new Date().toISOString(),
+    attribution: {
+      lgd: "Local Government Directory, Ministry of Panchayati Raj, Government of India",
+      geonames: "GeoNames geographical database; CC BY 4.0 attribution required (https://www.geonames.org/)",
+    },
+    sources: {
+      lgd: { sourceUrl: input.lgdSourceUrl, releaseDate: input.lgdReleaseDate, sha256: sourceSha256(input.lgdText) },
+      geonames: { sourceUrl: input.geoSourceUrl, releaseDate: input.geoReleaseDate, sha256: sourceSha256(input.geoText) },
+    },
+  };
+}
 
 function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -155,12 +189,17 @@ function arg(name: string): string {
 }
 async function main() {
   const lgdPath=arg("--lgd"), geoPath=arg("--geonames"), crosswalkPath=arg("--crosswalk"), outPath=arg("--out");
+  const lgdSourceUrl=arg("--lgd-source-url"), geoSourceUrl=arg("--geonames-source-url");
+  const lgdReleaseDate=arg("--lgd-release-date"), geoReleaseDate=arg("--geonames-release-date");
   const [lgdText,geoText,crosswalkText]=await Promise.all([readFile(lgdPath,"utf8"),readFile(geoPath,"utf8"),readFile(crosswalkPath,"utf8")]);
   const result=buildCandidates(csvObjects(lgdText),geoText,csvObjects(crosswalkText));
+  const manifest=buildSourceManifest({lgdText,geoText,lgdSourceUrl,geoSourceUrl,lgdReleaseDate,geoReleaseDate});
   await writeFile(outPath,result.candidates.map(item=>JSON.stringify(item)).join("\n")+(result.candidates.length?"\n":""),"utf8");
+  const manifestPath=outPath+".manifest.json";
+  await writeFile(manifestPath,JSON.stringify(manifest,null,2)+"\n","utf8");
   const rejectedPath=outPath+".rejected.json";
   await writeFile(rejectedPath,JSON.stringify(result.rejected,null,2)+"\n","utf8");
-  console.log(JSON.stringify({candidates:result.candidates.length,rejected:result.rejected.length,output:outPath,rejectedOutput:rejectedPath,mode:"file-only; no database connection or writes"},null,2));
+  console.log(JSON.stringify({candidates:result.candidates.length,rejected:result.rejected.length,output:outPath,rejectedOutput:rejectedPath,manifest:manifestPath,mode:"file-only; no database connection or writes"},null,2));
 }
 if (process.argv[1]?.endsWith("build-india-birth-place-candidates.ts")) {
   main().catch(error=>{ console.error(error instanceof Error?error.message:error); process.exitCode=1; });
