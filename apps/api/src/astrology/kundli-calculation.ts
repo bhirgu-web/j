@@ -48,6 +48,9 @@ const NAKSHATRAS = [
   "Uttara Bhadrapada", "Revati",
 ] as const;
 
+const SIGN_LORDS = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"] as const;
+const NAKSHATRA_LORDS = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"] as const;
+
 const TITHIS = [
   "Pratipada", "Dvitiya", "Tritiya", "Chaturthi", "Panchami",
   "Shashthi", "Saptami", "Ashtami", "Navami", "Dashami",
@@ -67,6 +70,9 @@ export interface SiderealCoordinate {
   degreesInSign: number;
   nakshatra: string;
   nakshatraIndex: number;
+  nakshatraLord: (typeof NAKSHATRA_LORDS)[number];
+  signLord: (typeof SIGN_LORDS)[number];
+  degreesMinutesSeconds: { degrees: number; minutes: number; seconds: number };
   pada: number;
 }
 
@@ -162,12 +168,19 @@ export function classifySiderealCoordinate(longitude: number): SiderealCoordinat
   const padaSegmentIndex = Math.min(107, Math.floor((normalized * 108 + 1e-10) / 360));
   const nakshatraIndex = Math.floor(padaSegmentIndex / 4);
   const pada = (padaSegmentIndex % 4) + 1;
+  const totalArcSeconds = Math.round(degreesInSign * 3600);
+  const dmsDegrees = Math.floor(totalArcSeconds / 3600);
+  const dmsMinutes = Math.floor((totalArcSeconds - dmsDegrees * 3600) / 60);
+  const dmsSeconds = totalArcSeconds - dmsDegrees * 3600 - dmsMinutes * 60;
   return {
     longitudeDegrees: normalized,
     sign: RASHIS[signIndex],
     degreesInSign,
     nakshatra: NAKSHATRAS[nakshatraIndex],
     nakshatraIndex: nakshatraIndex + 1,
+    nakshatraLord: NAKSHATRA_LORDS[nakshatraIndex % NAKSHATRA_LORDS.length],
+    signLord: SIGN_LORDS[signIndex],
+    degreesMinutesSeconds: { degrees: dmsDegrees, minutes: dmsMinutes, seconds: dmsSeconds },
     pada,
   };
 }
