@@ -1,78 +1,46 @@
-# Divisional chart engine — Phase 1A implementation plan
 
-Status: implementation specification; not customer-enabled.
 
-## Scope
+## Prediction systems and Jyotish knowledge profiles — Phase 1A requirement
 
-Implement and validate the following Parashari varga set as separately versioned calculation outputs:
+The product must not be limited to one Parashari prediction engine. Users must be able to select a clearly named prediction method/profile, and the report must identify which system produced each interpretation. These are separate rule engines over shared birth data and astronomical/chart foundations; their rules must never be blended silently.
 
-| Varga | Sanskrit name | Reference subject |
-|---|---|---|
-| D1 | Rashi | Whole-chart foundation |
-| D2 | Hora | Wealth |
-| D3 | Drekkana | Siblings, courage |
-| D4 | Chaturthamsa | Fortune, home, property |
-| D7 | Saptamsa | Children |
-| D9 | Navamsa | Marriage, dharma, fortune |
-| D10 | Dasamsa | Work, status, identity |
-| D12 | Dvadasamsa | Parents |
-| D16 | Shodasamsa | Vehicles, comforts |
-| D20 | Vimsamsa | Worship, spiritual practice |
-| D24 | Chaturvimsamsa | Education |
-| D27 | Bhamsa/Nakshatramsa | Strength and weakness |
-| D30 | Trimsamsa | Difficulties and afflictions |
-| D40 | Khavedamsa | Auspicious/inauspicious influences |
-| D45 | Akshavedamsa | Fine-grained assessment |
-| D60 | Shashtiamsa | Subtle karmic assessment |
+### Required system catalogue (planned)
 
-## Required output contract
+1. Parashari Jyotish — foundational Rashi, Bhava, Varga, Yoga, Dasha and transit interpretation.
+2. Jaimini Jyotish — Chara Karaka, Arudha, Jaimini aspects, Rashi Dasha and applicable sutra-based rules.
+3. Bhrigu Samhita — source/edition/lineage-specific consultation and interpretation profile. Do not claim a universal complete algorithm where source material or lineage rules are unavailable.
+4. Bhrigu Nandi Nadi — separate Nadi-style planetary linkage and sequence rules; do not conflate with Bhrigu Samhita.
+5. Other Nadi traditions — separate named profiles only after source and practitioner review.
+6. KP (Krishnamurti Paddhati) — KP ayanamsha/profile, star lord, sub-lord, sub-sub-lord where required, cuspal sub-lords, significators and KP-specific timing rules.
+7. Tajika / Varshaphal — annual chart, Muntha, Tajika aspects/yogas and annual timing rules. This is distinct from natal Parashari prediction.
+8. Lal Kitab — its own house/signification, remedies and yearly chart rules; never mix its remedies or rules into Parashari output.
+9. Prashna / Horary — question time and question location inputs, with a named Vedic Prashna rule profile. Western horary must remain a separate system.
+10. Samudrik Shastra — physical-mark/feature interpretation only with appropriate user-provided observations or images and a separately reviewed knowledge source; it is not inferred from a birth chart.
+11. Muhurta — event-purpose-specific electional rules, Panchang shuddhi and named regional/lineage policies.
 
-Each chart result must include:
-- varga identifier and algorithm version;
-- ascendant sign and degree-in-varga where defined;
-- 12 houses with sign and assigned grahas;
-- source sidereal longitude for every graha;
-- mapping rule identifier and source citation/version;
-- birth instant, coordinates, timezone, ayanamsha and node convention;
-- warnings when birth-time precision is insufficient for a stable varga result.
+### Varahamihira and source families
 
-Do not present a divisional chart as a newly calculated independent planetary ephemeris. Varga positions are derived from the selected sidereal natal longitudes using the named mapping convention.
+Include a separately searchable knowledge/reference collection for Varahamihira's works and related classical authorities (for example, Brihat Jataka and other verified works/editions). A classical author's text collection is not automatically a separate calculation engine: each predictive rule must be attributed to its text, chapter/verse or edition and implemented as a distinct rule where appropriate.
 
-## Calculation safety and correctness gates
+### Product and engineering requirements
 
-1. Keep each varga mapping as a pure, independently tested function.
-2. Preserve exact segment-boundary behavior and test values immediately before, at and after every boundary.
-3. Test all 12 signs, sign parity, 0°/30° wrap, and graha/lagna mapping.
-4. Keep disputed or lineage-dependent mappings explicit as named profiles; never silently mix rules.
-5. D60 and other time-sensitive outputs must expose birth-time sensitivity warnings.
-6. Store the exact calculation profile/version in every generated report.
-7. Do not enable customer output until independent golden fixtures and practitioner review pass.
+- Method selector: users can choose one system, compare multiple systems side-by-side, or request a clearly labelled integrated overview. Integrated overview must preserve each system's separate conclusions and disclose disagreements.
+- Every prediction must show: system/profile name, rule-set version, source/work/edition and chapter/verse or documented source reference, input chart factors, calculation basis, and confidence/limitations.
+- Keep calculation engines, interpretation/rule libraries, remedy catalogues and report templates separate.
+- Support Hindi and English explanations without changing the underlying calculation.
+- Distinguish deterministic calculations from interpretive or lineage-dependent judgments.
+- Do not fabricate missing verses, rules, quotations, remedies or predictions. If a text/lineage cannot be verified, mark it as research-needed and do not present it as authoritative.
+- Add practitioner review, source licensing/copyright checks and regression fixtures before enabling each system for customer reports.
+- Customer-facing prediction and paid report activation remains disabled until the relevant method passes its own acceptance gate.
 
-## Convention decisions required before production
+### Acceptance gates
 
-The image references identify the 16 vargas and their subject labels, but do not specify the precise mapping rules. Before claiming tradition-certified results, document and approve:
-- Hora (D2) allocation convention;
-- Drekkana (D3) mapping convention;
-- Chaturthamsa (D4) mapping convention;
-- Saptamsa (D7) odd/even sign sequence;
-- Navamsa (D9) starting-sign sequence;
-- Dasamsa (D10) odd/even sign sequence;
-- Dvadasamsa (D12) sequence;
-- Shodasamsa (D16) sequence;
-- Vimsamsa (D20) sequence;
-- Chaturvimsamsa (D24) odd/even sequence;
-- Bhamsa (D27) sequence;
-- Trimsamsa (D30) unequal-segment convention and sign parity;
-- D40, D45 and D60 mapping conventions;
-- treatment of Rahu/Ketu, ascendant and boundary rounding.
+A method is not complete merely because it appears in a dropdown. It must have:
+1. documented source corpus and lineage/convention;
+2. explicit input requirements and calculation profile;
+3. independently tested calculation rules where calculable;
+4. source-grounded interpretation rules;
+5. practitioner review and sample-case acceptance;
+6. explainable report output and known-limitations disclosure;
+7. versioned regression tests and approval to enable.
 
-## Delivery sequence
-
-1. Confirm conventions against primary Jyotish references and practitioner review.
-2. Implement mapping primitives with unit tests.
-3. Add all 16 chart builders and golden fixtures.
-4. Add API response and North/South Indian chart renderers.
-5. Add detail tables, saved chart, print and PDF.
-6. Complete independent validation and customer acceptance.
-
-Current Kundli calculation foundation remains research-only. The preliminary linearized mean Lahiri algorithm must not be labelled true/verified Lahiri.
