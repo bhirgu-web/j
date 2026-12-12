@@ -91,7 +91,7 @@ export function calculatePanchangAtLocalSunrise(
     yogaAtSunrise,
     nakshatraAtSunrise,
     limitations: [
-      "Vara is assigned from the local civil weekday on which sunrise occurs.",\n      "Vara is assigned from the local civil weekday on which sunrise occurs.",
+      "Vara is assigned from the local civil weekday on which sunrise occurs.",
       "Tithi and Karana use geocentric apparent ecliptic Moon-Sun elongation at calculated local sunrise.",
       "Tithi transition instants are numerically bracketed and bisected in UTC; independent ephemeris fixtures are required for accuracy qualification.",
       "Nitya Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent traditional Panchang fixture validation.",
