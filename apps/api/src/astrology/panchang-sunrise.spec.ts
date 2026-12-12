@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { calculatePanchangAtLocalSunrise } from "./panchang-sunrise";\nimport { classifyVara } from "./panchang-classifiers";
+import { calculatePanchangAtLocalSunrise } from "./panchang-sunrise";
+import { classifyVara } from "./panchang-classifiers";
 
 test("calculates Jaipur tithi, boundaries, karana, yoga and nakshatra at local sunrise", () => {
   const result = calculatePanchangAtLocalSunrise({
