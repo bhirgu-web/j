@@ -4,6 +4,7 @@ export interface CustomerKundliPreviewDto {
   birthPlaceId: string;
   localDate: string;
   localTime: string;
+  jatakName?: string;
 }
 
 /**
@@ -18,7 +19,7 @@ export class CustomerKundliPreviewValidationPipe implements PipeTransform {
       throw new BadRequestException("A JSON object with birthPlaceId, localDate and localTime is required.");
     }
     const body = value as Record<string, unknown>;
-    const allowed = new Set(["birthPlaceId", "localDate", "localTime"]);
+    const allowed = new Set(["birthPlaceId", "localDate", "localTime", "jatakName"]);
     const unexpected = Object.keys(body).filter((key) => !allowed.has(key));
     if (unexpected.length) {
       throw new BadRequestException(`Unexpected Kundli preview field(s): ${unexpected.join(", ")}.`);
@@ -39,7 +40,15 @@ export class CustomerKundliPreviewValidationPipe implements PipeTransform {
     if (typeof body.localTime !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(body.localTime)) {
       throw new BadRequestException("localTime must use HH:mm or HH:mm:ss format.");
     }
+    let jatakName: string | undefined;
+    if (body.jatakName !== undefined) {
+      if (typeof body.jatakName !== "string" || body.jatakName.trim().length < 1 || body.jatakName.trim().length > 100) {
+        throw new BadRequestException("jatakName must contain between 1 and 100 characters.");
+      }
+      jatakName = body.jatakName.trim().replace(/\s+/g, " ");
+    }
     return {
+      ...(jatakName ? { jatakName } : {}),
       birthPlaceId: body.birthPlaceId,
       localDate: body.localDate,
       localTime: body.localTime,
