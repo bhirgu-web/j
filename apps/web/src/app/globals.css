@@ -299,3 +299,18 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .astrology-disclaimer { margin-top:24px; color:var(--muted); font-size:12px; line-height:1.8; }
 .astrology-back { display:inline-block; margin-top:16px; color:var(--ink); }
 @media(max-width:600px) { .astrology-page { padding:20px 12px; } .astrology-card { padding:22px 17px; } .astrology-fields { grid-template-columns:1fr; } .astrology-search-row { flex-direction:column; } }
+
+
+/* Panchang sunrise-to-sunrise transition timeline */
+.astrology-panchang-results{display:grid;gap:22px}
+.astrology-limb-timelines{display:grid;gap:13px;margin-top:8px}
+.astrology-limb-timelines>h3{margin:0;font-size:18px}
+.astrology-limb-timeline{padding:16px;border:1px solid var(--line);background:var(--paper)}
+.astrology-limb-timeline h4{margin:0 0 9px;font-size:15px}
+.astrology-limb-timeline p{margin:5px 0;color:var(--muted);font-size:12px}
+.astrology-limb-timeline ol{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.astrology-limb-timeline li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:9px 0;border-top:1px solid var(--line);font-size:12px}
+.astrology-limb-timeline time{font-variant-numeric:tabular-nums;color:var(--saffron);font-weight:700}
+.astrology-limb-timeline li span{color:var(--ink);text-align:right}
+.astrology-timeline-empty{font-style:italic}
+@media(max-width:560px){.astrology-limb-timeline li{align-items:flex-start;flex-direction:column;gap:4px}.astrology-limb-timeline li span{text-align:left}}
