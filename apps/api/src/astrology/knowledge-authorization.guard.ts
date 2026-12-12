@@ -42,7 +42,7 @@ export class KnowledgeAuthorizationGuard implements CanActivate {
 
     if (user.must_change_password) throw new ForbiddenException("Change your temporary password before continuing.");
     const route = `${request.baseUrl ?? ""}${request.route?.path ?? ""}`;
-    const targetType = (request.knowledgeTargetType ?? "rule") as "source" | "rule" | "profile";
+    const targetType = "rule" as const;
     const targetId = String(request.params?.id ?? request.body?.id ?? route);
     const correlationId = String(request.headers["x-correlation-id"] ?? randomUUID()).slice(0, 200);
     const eventBase = {
