@@ -94,10 +94,24 @@ export function classifyPanchangTithi(elongation: number): ReturnType<typeof cla
   return classifyTithi(elongation);
 }
 
+const NAKSHATRA_LORDS = [
+  { name: "Ketu", nameHi: "केतु" },
+  { name: "Venus", nameHi: "शुक्र" },
+  { name: "Sun", nameHi: "सूर्य" },
+  { name: "Moon", nameHi: "चन्द्र" },
+  { name: "Mars", nameHi: "मंगल" },
+  { name: "Rahu", nameHi: "राहु" },
+  { name: "Jupiter", nameHi: "गुरु" },
+  { name: "Saturn", nameHi: "शनि" },
+  { name: "Mercury", nameHi: "बुध" },
+] as const;
+
 export interface NakshatraPadaClassification {
   ordinal: number;
   name: string;
   pada: number;
+  lord: (typeof NAKSHATRA_LORDS)[number]["name"];
+  lordHi: (typeof NAKSHATRA_LORDS)[number]["nameHi"];
   siderealMoonLongitudeDegrees: number;
 }
 
@@ -119,6 +133,8 @@ export function classifyNakshatraPada(
     ordinal: coordinate.nakshatraIndex,
     name: coordinate.nakshatra,
     pada: coordinate.pada,
+    lord: NAKSHATRA_LORDS[(coordinate.nakshatraIndex - 1) % 9].name,
+    lordHi: NAKSHATRA_LORDS[(coordinate.nakshatraIndex - 1) % 9].nameHi,
     siderealMoonLongitudeDegrees: sidereal,
   };
 }
