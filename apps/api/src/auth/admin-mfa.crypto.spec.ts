@@ -8,6 +8,7 @@ import {
   encryptTotpSecret,
   generateTotpSecret,
   hashRecoveryCode,
+  matchTotpCounter,
   verifyTotp,
 } from "./admin-mfa.crypto";
 
@@ -34,6 +35,7 @@ test("generates a 160-bit Base32 TOTP secret", () => {
 test("verifies RFC 6238 SHA-1 six-digit test vector at 59 seconds", () => {
   const secret = encodeBase32(Buffer.from("12345678901234567890"));
   assert.equal(verifyTotp(secret, "287082", 59_000, 0), true);
+  assert.equal(matchTotpCounter(secret, "287082", 59_000, 0), 1);
   assert.equal(verifyTotp(secret, "287083", 59_000, 0), false);
 });
 
@@ -60,7 +62,7 @@ test("AES-256-GCM encrypts and authenticates TOTP secrets", () => {
   assert.notEqual(encrypted.ciphertext.toString(), "JBSWY3DPEHPK3PXP");
   assert.equal(decryptTotpSecret(encrypted, key, "admin-mfa:user-123"), "JBSWY3DPEHPK3PXP");
   assert.throws(() => decryptTotpSecret(encrypted, key, "admin-mfa:user-456"));
-  assert.throws(() => decryptTotpSecret(encrypted, Buffer.alloc(32, 8)));
+  assert.throws(() => decryptTotpSecret(encrypted, Buffer.alloc(32, 8), "admin-mfa:user-123"));
   assert.throws(() => encryptTotpSecret("secret", Buffer.alloc(16), "admin-mfa:user-123"));
   assert.throws(() => encryptTotpSecret("secret", key, ""));
 });

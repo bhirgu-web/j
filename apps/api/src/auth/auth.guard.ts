@@ -1,6 +1,7 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { Request } from "express";
 import { AuthService, PublicUser } from "./auth.service";
+import { isTrustedAuthOrigin } from "./auth-origin";
 
 const SESSION_COOKIE = "kpf_session";
 
@@ -27,6 +28,16 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const method = (request.method ?? "GET").toUpperCase();
+    if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+      const configured = (process.env.WEB_ORIGIN ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (!isTrustedAuthOrigin(request.headers.origin, configured, process.env.NODE_ENV)) {
+        throw new ForbiddenException("Request origin is not allowed.");
+      }
+    }
     const user = await this.auth.getUserBySession(readSessionCookie(request));
     if (!user) throw new UnauthorizedException("Authentication required.");
     request.user = user;
