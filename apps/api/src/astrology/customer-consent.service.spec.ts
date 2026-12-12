@@ -66,3 +66,13 @@ test("does not let customer access pass without persisted resource ownership ver
   assert.equal(allowed, false);
   assert.ok(calls.some(call => call.values?.includes("access_denied")));
 });
+
+test("denies practitioner access until the persisted resource owner is verified", async () => {
+  const { service } = harness();
+  const allowed = await service.hasAccess({
+    actor: { id: "pandit-1", role: "pandit" }, customerId: "customer-1",
+    practitionerRole: "pandit", resourceType: "kundli", resourceId: "chart-1",
+    requiredScope: "kundli:read",
+  });
+  assert.equal(allowed, false);
+});
