@@ -36,6 +36,7 @@ test("preview forwards only place reference and local birth date/time, not clien
     { customerUser: { id: "authenticated-user-id" } },
     {
       birthPlaceId: "verified-place-id",
+      jatakName: "Test Jatak",
       localDate: "1990-05-20",
       localTime: "14:35",
       userId: "attacker-user-id",
