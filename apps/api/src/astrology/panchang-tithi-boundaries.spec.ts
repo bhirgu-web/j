@@ -166,3 +166,22 @@ test("matches official IMD PAC 12 December 2026 sunrise-day Tithi transition", (
   );
   assert.equal(sequence.final.name, "Chaturthi");
 });
+
+test("enumerates the IMD PAC 13 December 2026 central-station Tithi transition", () => {
+  const sequence = calculateTithiTransitionsBetween(
+    new Date("2026-12-13T01:01:53.000Z"),
+    new Date("2026-12-14T01:02:29.000Z"),
+    "Asia/Kolkata",
+  );
+  assert.equal(sequence.initial.paksha, "Shukla");
+  assert.equal(sequence.initial.name, "Chaturthi");
+  assert.equal(sequence.transitions.length, 1);
+  assert.equal(sequence.transitions[0].fromName, "Chaturthi");
+  assert.equal(sequence.transitions[0].toName, "Panchami");
+  assertNear(
+    new Date(sequence.transitions[0].utcInstant).getTime(),
+    new Date("2026-12-13T11:18:07.599Z").getTime(),
+    5 * MINUTE,
+  );
+  assert.equal(sequence.final.name, "Panchami");
+});
