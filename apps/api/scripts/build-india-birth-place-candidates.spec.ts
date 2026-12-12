@@ -83,6 +83,19 @@ test("rejects a malformed crosswalk row without aborting valid rows in the same 
  assert.match(result.rejected[0].reason,/reviewed_subdistrict_code/);
 });
 
+
+test("rejects a second GeoNames place mapped to the same LGD village",()=>{
+ const secondGeo=geo+"\n67890\tExample Alias\tExample Alias\t\t26.91\t75.81\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t\t\tAsia/Kolkata\t2026-01-01";
+ const crosswalk=[
+  {geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"},
+  {geoname_id:"67890",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/2",reviewer_id:"reviewer-2",reviewed_at:"2026-12-12T06:01:00Z",locality_type:"village"}
+ ];
+ const result=buildCandidates(lgd,secondGeo,crosswalk);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.rejected.length,1);
+ assert.match(result.rejected[0].reason,/already mapped to another GeoNames place/);
+});
+
 test("rejects duplicate LGD village codes instead of silently overwriting hierarchy",()=>{
  assert.throws(()=>buildCandidates([...lgd,{...lgd[0],village_name:"Conflicting"}],geo,[]),/duplicate village_code/);
 });
