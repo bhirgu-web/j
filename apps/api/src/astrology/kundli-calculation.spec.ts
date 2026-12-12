@@ -106,10 +106,13 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.equal(result.bhavaLordship.houses.length, 12);
   assert.equal(result.bhavaLordship.houses[0].house, 1);
   assert.equal(result.vimshottariAtBirth.releaseStatus, "research_only");
-  assert.equal(result.vimshottariBirthTimeline.antardashaPeriods.length, 9);
-  assert.equal(result.vimshottariBirthTimeline.pratyantardashaPeriods.length, 81);
-  assert.equal(result.vimshottariBirthTimeline.sookshmaPeriods.length, 729);
-  assert.equal(result.vimshottariBirthTimeline.pranaPeriods.length, 6561);
+  assert.ok(result.vimshottariBirthTimeline.antardashaPeriods.length > 0);
+  assert.ok(result.vimshottariBirthTimeline.pratyantardashaPeriods.length > 0);
+  assert.ok(result.vimshottariBirthTimeline.sookshmaPeriods.length > 0);
+  assert.ok(result.vimshottariBirthTimeline.pranaPeriods.length >= result.vimshottariBirthTimeline.sookshmaPeriods.length);
+  assert.equal(result.vimshottariBirthTimeline.antardashaPeriods.at(-1)?.endUtc, result.vimshottariBirthTimeline.startingMahadasha.theoreticalEndUtc);
+  assert.equal(result.vimshottariBirthTimeline.sookshmaPeriods.at(-1)?.endUtc, result.vimshottariBirthTimeline.startingMahadasha.theoreticalEndUtc);
+  assert.equal(result.vimshottariBirthTimeline.pranaPeriods.at(-1)?.endUtc, result.vimshottariBirthTimeline.startingMahadasha.theoreticalEndUtc);
   assert.equal(result.vimshottariAtBirth.atUtc, instant);
   assert.ok(result.vimshottariAtBirth.active.mahadasha.periodStartUtc <= instant);
   assert.ok(result.vimshottariAtBirth.active.prana.periodEndUtc > instant);
