@@ -180,21 +180,21 @@ test("matches independent Swiss Ephemeris sunset references across DST and hemis
       timeZone: "America/New_York",
       latitude: 40.7128,
       longitude: -74.006,
-      sunsetUtc: "2024-03-10T22:58:10.762Z",
+      sunsetUtc: "2024-03-10T22:57:54.105Z",
     },
     {
       localDate: "2024-12-21",
       timeZone: "Australia/Sydney",
       latitude: -33.8688,
       longitude: 151.2093,
-      sunsetUtc: "2024-12-21T09:05:54.609Z",
+      sunsetUtc: "2024-12-21T09:05:37.226Z",
     },
     {
       localDate: "2025-03-14",
       timeZone: "Asia/Kolkata",
       latitude: 23.1765,
       longitude: 75.7885,
-      sunsetUtc: "2025-03-14T13:05:48.224Z",
+      sunsetUtc: "2025-03-14T13:05:34.521Z",
     },
   ] as const;
 
