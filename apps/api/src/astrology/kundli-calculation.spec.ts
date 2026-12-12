@@ -105,6 +105,10 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.equal(result.bhavaLordship.releaseStatus, "research_only");
   assert.equal(result.bhavaLordship.houses.length, 12);
   assert.equal(result.bhavaLordship.houses[0].house, 1);
+  assert.equal(result.vimshottariAtBirth.releaseStatus, "research_only");
+  assert.equal(result.vimshottariAtBirth.atUtc, instant);
+  assert.ok(result.vimshottariAtBirth.active.mahadasha.periodStartUtc <= instant);
+  assert.ok(result.vimshottariAtBirth.active.prana.periodEndUtc > instant);
   assert.ok(result.grahaConjunctions.conjunctions.every((group) => group.grahas.length >= 2));
   assert.ok(result.grahaConjunctions.conjunctions.every((group) => group.wholeSignHouse !== null));
   assert.ok(result.grahaDrishti.aspects.every((aspect) => aspect.targetHouseFromLagna >= 1 && aspect.targetHouseFromLagna <= 12));
