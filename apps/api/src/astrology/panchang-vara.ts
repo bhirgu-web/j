@@ -18,7 +18,7 @@ export function classifyVaraAtSunrise(
   sunriseUtc: string,
   timeZone: string,
 ): VaraClassification {
-  if (typeof sunriseUtc !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(sunriseUtc)) {
+  if (typeof sunriseUtc !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(sunriseUtc)) {
     throw new TypeError("A canonical UTC sunrise instant is required.");
   }
   const instant = new Date(sunriseUtc);
