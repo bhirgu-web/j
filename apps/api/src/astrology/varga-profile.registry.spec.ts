@@ -151,3 +151,16 @@ test("registers D12 implementation without approving or enabling it", () => {
   assert.equal(isVargaMappingApproved(12), false);
   assert.ok(profile.limitations.some((item) => item.includes("Source edition")));
 });
+
+
+test("registers D16 research mapping without source approval or activation", () => {
+  const profile = getVargaProfile(16);
+  assert.ok(profile);
+  assert.equal(profile.status, "research_only");
+  assert.equal(profile.mappingStatus, "implemented");
+  assert.equal(profile.mappingConventionId, "parashari-d16-movable-aries-fixed-leo-dual-sagittarius-sixteen-equal-parts-v1");
+  assert.deepEqual(profile.sourceReferenceIds, []);
+  assert.equal(profile.reviewerId, null);
+  assert.equal(isVargaMappingApproved(16), false);
+  assert.ok(profile.limitations.some(item => item.includes("Source edition")));
+});
