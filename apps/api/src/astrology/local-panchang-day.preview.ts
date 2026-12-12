@@ -5,6 +5,7 @@ import { calculateLocalSunset } from "./local-sunset";
 import { classifyKarana, classifyNityaYoga, classifyNakshatraPada, classifyPanchangTithi } from "./panchang-classifiers";
 import { calculateTithiBoundaries } from "./panchang-tithi-boundaries";
 import { classifyVaraAtSunrise } from "./panchang-vara";
+import { calculateNakshatraBoundaries } from "./panchang-nakshatra-boundaries";
 
 export const LOCAL_PANCHANG_DAY_ALGORITHM = "local-panchang-sunrise-snapshot-v1";
 export const LOCAL_PANCHANG_DAY_RELEASE_STATUS = "research_only" as const;
@@ -34,6 +35,7 @@ export interface LocalPanchangDayPreview {
   karana: ReturnType<typeof classifyKarana> | null;
   yoga: ReturnType<typeof classifyNityaYoga> | null;
   tithiBoundaries: ReturnType<typeof calculateTithiBoundaries> | null;
+  nakshatraBoundaries: ReturnType<typeof calculateNakshatraBoundaries> | null;
   limitations: string[];
 }
 
@@ -75,6 +77,7 @@ export function calculateLocalPanchangDayPreview(
       karana: null,
       yoga: null,
       tithiBoundaries: null,
+      nakshatraBoundaries: null,
       limitations: [
         "No sunrise was found on this local civil date; sunrise-based Panchang limbs are not calculated.",
         "Research-only preview; not enabled for customer-facing Panchang.",
@@ -92,6 +95,7 @@ export function calculateLocalPanchangDayPreview(
   const karana = classifyKarana(elongation);
   const yoga = classifyNityaYoga(sun.longitudeDegrees, moon.longitudeDegrees, instant);
   const tithiBoundaries = calculateTithiBoundaries(instant, input.timeZone);
+  const nakshatraBoundaries = calculateNakshatraBoundaries(instant, input.timeZone);
 
   return {
     releaseStatus: LOCAL_PANCHANG_DAY_RELEASE_STATUS,
@@ -109,8 +113,9 @@ export function calculateLocalPanchangDayPreview(
     karana,
     yoga,
     tithiBoundaries,
+    nakshatraBoundaries,
     limitations: [
-      "Tithi, Karana and Yoga are evaluated at local sunrise; transition boundaries are supplied only for Tithi.",
+      "Tithi, Nakshatra, Karana and Yoga are evaluated at local sunrise; transition boundaries are supplied for Tithi and Nakshatra.",
       "Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent ephemeris and tradition validation.",
       "Lunar month, samvatsara, Rahu Kaal, Yamaganda, Gulika, Choghadiya, festivals, vrat and muhurta are not included.",
       "Moonrise/Moonset horizon convention requires independent validation against authoritative local references.",
