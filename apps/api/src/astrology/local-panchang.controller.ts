@@ -1,0 +1,54 @@
+import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
+import { calculateLocalPanchangDayPreview } from "./local-panchang-day.preview";
+
+export interface LocalPanchangQuery {
+  localDate: string;
+  timeZone: string;
+  latitude: number;
+  longitude: number;
+}
+
+export function validateLocalPanchangQuery(query: Record<string, unknown>): LocalPanchangQuery {
+  if (!query || typeof query !== "object") throw new TypeError("Panchang query is required.");
+  const localDate = query.localDate;
+  const timeZone = query.timeZone;
+  const latitude = Number(query.latitude);
+  const longitude = Number(query.longitude);
+  if (typeof localDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
+    throw new TypeError("localDate must be an ISO calendar date.");
+  }
+  const [year, month, day] = localDate.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    throw new TypeError("localDate must be a real calendar date.");
+  }
+  if (typeof timeZone !== "string" || timeZone.length < 1 || timeZone.length > 128) {
+    throw new TypeError("timeZone must be a valid IANA timezone.");
+  }
+  try {
+    new Intl.DateTimeFormat("en", { timeZone }).format(new Date("2026-01-01T00:00:00Z"));
+  } catch {
+    throw new TypeError("timeZone must be a valid IANA timezone.");
+  }
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+    throw new RangeError("latitude must be between -90 and 90.");
+  }
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    throw new RangeError("longitude must be between -180 and 180.");
+  }
+  return { localDate, timeZone, latitude, longitude };
+}
+
+@Controller("panchang")
+export class LocalPanchangController {
+  @Get("local/day-preview")
+  dayPreview(@Query() query: Record<string, unknown>) {
+    let input: LocalPanchangQuery;
+    try {
+      input = validateLocalPanchangQuery(query);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : "Invalid Panchang query.");
+    }
+    return calculateLocalPanchangDayPreview(input);
+  }
+}
