@@ -11,6 +11,7 @@ import {
 import { calculateVimshottariAntardashaPreview } from "./vimshottari-antardasha";
 import { calculateVimshottariPratyantardashaPreview } from "./vimshottari-pratyantardasha";
 import { calculateVimshottariSookshmaPreview } from "./vimshottari-sookshma";
+import { calculateVimshottariPranaForSookshma } from "./vimshottari-prana";
 
 export const VIMSHOTTARI_BIRTH_PREVIEW_ALGORITHM =
   "vimshottari-birth-nested-preview-v1";
@@ -30,6 +31,7 @@ export interface VimshottariBirthPreview {
   antardashaPeriods: ReturnType<typeof calculateVimshottariAntardashaPreview>["periods"];
   pratyantardashaPeriods: ReturnType<typeof calculateVimshottariPratyantardashaPreview>["periods"];
   sookshmaPeriods: ReturnType<typeof calculateVimshottariSookshmaPreview>["periods"];
+  pranaPeriods: ReturnType<typeof calculateVimshottariPranaForSookshma>["periods"];
   yearLengthDays: number;
   limitations: string[];
 }
@@ -52,6 +54,9 @@ export function calculateVimshottariBirthPreview(
   const antardashaPeriods = calculateVimshottariAntardashaPreview(interval).periods;
   const pratyantardashaPeriods = calculateVimshottariPratyantardashaPreview(interval).periods;
   const sookshmaPeriods = calculateVimshottariSookshmaPreview(interval).periods;
+  const pranaPeriods = sookshmaPeriods.flatMap((period) =>
+    calculateVimshottariPranaForSookshma(period).periods,
+  );
 
   return {
     releaseStatus: VIMSHOTTARI_BIRTH_PREVIEW_RELEASE_STATUS,
@@ -61,6 +66,7 @@ export function calculateVimshottariBirthPreview(
     antardashaPeriods,
     pratyantardashaPeriods,
     sookshmaPeriods,
+    pranaPeriods,
     yearLengthDays: mahadasha.yearLengthDays,
     limitations: [
       "Research-only integrated birth Dasha preview; not exposed through customer APIs or UI.",
@@ -68,7 +74,8 @@ export function calculateVimshottariBirthPreview(
       `Uses ${mahadasha.yearLengthDays}-day year and proportional 120-year Vimshottari fractions.`,
       "Input sidereal Moon longitude and ayanamsa must be independently validated.",
       "Calendar conventions, traditional boundary rules and predictions require independent Jyotish review.",
-      "Prana Dasha, interpretation, yogas, aspects and remedial recommendations are not included.",
+      "Prana periods are expanded from each Sookshma interval; this creates a detailed research timeline and is not yet exposed through customer APIs or UI.",
+      "Interpretation, yogas, aspects and remedial recommendations are not included.",
     ],
   };
 }
