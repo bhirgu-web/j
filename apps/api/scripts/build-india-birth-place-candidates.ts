@@ -123,6 +123,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
   }
   const geo = geonamesRows(geoText), candidates: Candidate[] = [], rejected: Array<{geonameId:string;reason:string}> = [];
   const seen = new Set<string>();
+  const acceptedVillageCodes = new Set<string>();
   for (const [rowIndex, crosswalk] of crosswalkRows.entries()) {
     const id = crosswalk.geoname_id?.trim() || `(row ${rowIndex + 2})`;
     try {
@@ -152,6 +153,9 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     }
     try { new Intl.DateTimeFormat("en-US", { timeZone: place.timeZone }).format(new Date(0)); }
     catch { rejected.push({geonameId:id,reason:"timezone is not supported by the IANA timezone database"}); continue; }
+    if (acceptedVillageCodes.has(villageCode)) {
+      rejected.push({geonameId:id,reason:"LGD village code is already mapped to another accepted GeoNames place"}); continue;
+    }
     const name = place.name?.trim();
     if (!name || name.length < 2) { rejected.push({geonameId:id,reason:"missing locality name"}); continue; }
     const reviewReference = required(crosswalk,"review_reference","Crosswalk");
@@ -181,6 +185,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
       ],
       importReviewReference:evidenceUrl.toString(), crosswalkReviewerId:reviewerId, crosswalkReviewedAt:reviewedAt,
     });
+    acceptedVillageCodes.add(villageCode);
     } catch (error) {
       rejected.push({ geonameId: id, reason: error instanceof Error ? error.message : "invalid crosswalk row" });
     }
