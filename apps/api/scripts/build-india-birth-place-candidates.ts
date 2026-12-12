@@ -10,7 +10,7 @@ type CrosswalkRow = {
   review_reference: string; reviewer_id: string; reviewed_at: string; locality_type: string;
 };
 type Candidate = {
-  localityName: string; localityType: "village" | "town" | "city" | "other";
+  localityName: string; localityType: "village";
   subdistrictName: string; districtName: string; stateProvinceName: string;
   countryName: "India"; countryCode: "IN"; latitude: number; longitude: number;
   elevationMeters?: number; timeZone: string; sourceProvider: "geonames";
