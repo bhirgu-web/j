@@ -128,6 +128,8 @@ export function calculateLocalPanchangDayPreview(
     yoga,
     tithiBoundaries,
     nakshatraBoundaries,
+    daytimeMuhurta,
+    horaPeriods,
     limitations: [
       "Tithi, Nakshatra, Karana and Yoga are evaluated at local sunrise; transition boundaries are supplied for Tithi and Nakshatra.",
       "Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent ephemeris and tradition validation.",
