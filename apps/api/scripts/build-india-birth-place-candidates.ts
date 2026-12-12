@@ -69,6 +69,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
   const lgd = new Map<string, LgdRow>();
   for (const row of lgdRows) {
     const villageCode = required(row, "village_code", "LGD");
+    if (lgd.has(villageCode)) throw new Error(`LGD contains duplicate village_code "${villageCode}".`);
     lgd.set(villageCode, {
       village_code: villageCode, village_name: required(row,"village_name","LGD"),
       subdistrict_code: required(row,"subdistrict_code","LGD"), subdistrict_name: required(row,"subdistrict_name","LGD"),
@@ -78,8 +79,10 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
   }
   const geo = geonamesRows(geoText), candidates: Candidate[] = [], rejected: Array<{geonameId:string;reason:string}> = [];
   const seen = new Set<string>();
-  for (const crosswalk of crosswalkRows) {
-    const id = required(crosswalk,"geoname_id","Crosswalk");
+  for (const [rowIndex, crosswalk] of crosswalkRows.entries()) {
+    const id = crosswalk.geoname_id?.trim() || `(row ${rowIndex + 2})`;
+    try {
+    if (id.startsWith("(row ")) throw new Error('Crosswalk: required field "geoname_id" is empty.');
     if (seen.has(id)) { rejected.push({geonameId:id,reason:"duplicate GeoNames ID in crosswalk"}); continue; }
     seen.add(id);
     const place = geo.get(id);
@@ -127,6 +130,9 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
       ],
       importReviewReference:evidenceUrl.toString(), crosswalkReviewerId:reviewerId, crosswalkReviewedAt:reviewedAt,
     });
+    } catch (error) {
+      rejected.push({ geonameId: id, reason: error instanceof Error ? error.message : "invalid crosswalk row" });
+    }
   }
   return { candidates, rejected };
 }
