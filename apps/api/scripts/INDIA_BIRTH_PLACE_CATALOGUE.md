@@ -23,12 +23,19 @@ independent evidence used to associate the GeoNames feature with the LGD unit.
 pnpm --filter @karma-phal/api catalogue:build-india-candidates -- \
   --lgd ./sources/lgd-villages.csv \
   --geonames ./sources/IN.txt \
-  --crosswalk ./sources/reviewed-crosswalk.csv \
+  --crosswalk ./sources/reviewed-crosswalk.csv \\
+  --lgd-source-url https://data.gov.in/catalog/local-government-directory-lgd \\
+  --lgd-release-date YYYY-MM-DD \\
+  --geonames-source-url https://download.geonames.org/export/dump/IN.zip \\
+  --geonames-release-date YYYY-MM-DD \
   --out ./artifacts/india-birth-place-candidates.jsonl
 ```
 
 The command also writes `<out>.rejected.json` with a reason for each rejected
-crosswalk row. Review both outputs before any separate import proposal.
+crosswalk row and `<out>.manifest.json` containing source URLs, explicitly
+provided release dates, SHA-256 checksums of the exact input text, and required
+attribution. Do not guess release dates: use the actual date recorded by each
+source. Review all outputs before any separate import proposal.
 
 ## Provenance and licensing
 
