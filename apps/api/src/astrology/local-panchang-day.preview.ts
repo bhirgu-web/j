@@ -27,7 +27,8 @@ export interface LocalPanchangDayPreview {
   moonrise: ReturnType<typeof calculateLocalMoonEvents>["moonrise"];
   moonset: ReturnType<typeof calculateLocalMoonEvents>["moonset"];
   snapshotUtc: string | null;
-  tithi: ReturnType<typeof classifyPanchangTithi> | null;\n  nakshatraPada: ReturnType<typeof classifyNakshatraPada> | null;
+  tithi: ReturnType<typeof classifyPanchangTithi> | null;
+  nakshatraPada: ReturnType<typeof classifyNakshatraPada> | null;
   karana: ReturnType<typeof classifyKarana> | null;
   yoga: ReturnType<typeof classifyNityaYoga> | null;
   tithiBoundaries: ReturnType<typeof calculateTithiBoundaries> | null;
@@ -82,7 +83,8 @@ export function calculateLocalPanchangDayPreview(
   const sun = calculateGeocentricTropicalLongitude("sun", instant);
   const moon = calculateGeocentricTropicalLongitude("moon", instant);
   const elongation = ((moon.longitudeDegrees - sun.longitudeDegrees) % 360 + 360) % 360;
-  const tithi = classifyPanchangTithi(elongation);\n  const nakshatraPada = classifyNakshatraPada(moon.longitudeDegrees, instant);
+  const tithi = classifyPanchangTithi(elongation);
+  const nakshatraPada = classifyNakshatraPada(moon.longitudeDegrees, instant);
   const karana = classifyKarana(elongation);
   const yoga = classifyNityaYoga(sun.longitudeDegrees, moon.longitudeDegrees, instant);
   const tithiBoundaries = calculateTithiBoundaries(instant, input.timeZone);
