@@ -3,6 +3,7 @@ import { AuthModule } from "../auth/auth.module";
 import { AdminPermissionGuard } from "../auth/admin-permission.guard";
 import { BirthLocationController } from "./birth-location.controller";
 import { CustomerKundliController } from "./customer-kundli.controller";
+import { LocalPanchangController } from "./local-panchang.controller";
 import { BirthLocationService } from "./birth-location.service";
 import { BirthKundliService } from "./birth-kundli.service";
 import { BirthLocationAdminController } from "./birth-location-admin.controller";
@@ -26,6 +27,7 @@ import { PractitionerAssignedCustomersController } from "./practitioner-assigned
   controllers: [
     BirthLocationController,
     CustomerKundliController,
+    LocalPanchangController,
     CustomerConsentController,
     PractitionerAssignmentController,
     PractitionerAssignedCustomersController,
