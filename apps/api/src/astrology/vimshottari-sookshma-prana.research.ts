@@ -3,7 +3,8 @@
  * Child periods are proportional subdivisions of their actual parent interval,
  * beginning with the parent lord and following the nine-lord Vimshottari order.
  */
-import { calculateVimshottariPratyantardashaPreview, type VimshottariLord } from "./vimshottari-pratyantardasha";
+import { calculateVimshottariPratyantardashaPreview } from "./vimshottari-pratyantardasha";
+import type { VimshottariLord } from "./vimshottari-antardasha";
 import { resolveVimshottariYearLengthDays } from "./vimshottari-conventions";
 
 export const VIMSHOTTARI_SOOKSHMA_PRANA_ALGORITHM = "vimshottari-sookshma-prana-nested-120y-research-v1";
