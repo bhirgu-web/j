@@ -55,7 +55,7 @@ test("registers D2 implementation without approving or enabling it", () => {
   assert.equal(profile.sourceReferenceIds.length, 0);
   assert.equal(profile.reviewerId, null);
   assert.equal(isVargaMappingApproved(2), false);
-  assert.ok(profile.limitations.some((item) => item.includes("odd signs")));
+  assert.ok(profile.limitations.some((item) => item.includes("Odd signs")));
 });
 
 test("looks up only supported integer division numbers", () => {
