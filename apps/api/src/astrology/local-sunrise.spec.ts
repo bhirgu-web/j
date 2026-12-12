@@ -138,8 +138,8 @@ test("calculates Jaipur apparent sunset and preserves local date and timezone", 
   assert.match(result.localTime, /^18:/);
   assert.equal(result.algorithm, "astronomy-engine-search-rise-set-v1");
   assert.equal(result.convention, "apparent_sun_upper_limb_with_standard_refraction");
-  // Independent Swiss Ephemeris Moshier reference is approximately 12:47 UTC.
-  const expectedUtcMs = Date.parse("2024-04-08T12:47:00.000Z");
+  // Independent Swiss Ephemeris Moshier reference is approximately 13:14 UTC.
+  const expectedUtcMs = Date.parse("2024-04-08T13:14:00.000Z");
   assert.ok(
     Math.abs(Date.parse(result.utcInstant) - expectedUtcMs) <= 3 * 60_000,
     `sunset ${result.utcInstant} should be within 3 minutes of the independent reference`,
