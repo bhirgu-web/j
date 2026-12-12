@@ -39,8 +39,8 @@ export interface LocalPanchangDayPreview {
 
 /**
  * Research-only local Panchang snapshot evaluated at local sunrise.
- * This is a composition layer, not a complete daily Panchang: Vara,
- * lunar month, regional observances and non-tithi
+ * This is a composition layer, not a complete daily Panchang: lunar month,
+ * regional observances and non-tithi
  * transition boundaries are deliberately not inferred here.
  */
 export function calculateLocalPanchangDayPreview(
@@ -105,6 +105,7 @@ export function calculateLocalPanchangDayPreview(
     snapshotUtc: instant.toISOString(),
     vara,
     tithi,
+    nakshatraPada,
     karana,
     yoga,
     tithiBoundaries,
