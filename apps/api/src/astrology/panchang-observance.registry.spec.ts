@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  createPanchangObservanceRegistry,
+  validatePanchangObservanceEntry,
+  type PanchangObservanceEntry,
+} from "./panchang-observance.registry";
+
+const base: PanchangObservanceEntry = {
+  observanceId: "ekadashi",
+  version: "1.0.0",
+  nameEn: "Ekadashi",
+  nameHi: "एकादशी",
+  profileKind: "local_location",
+  regionCodes: ["IN-RJ"],
+  rule: {
+    kind: "panchang_limb",
+    limb: "tithi",
+    index: 11,
+    observanceMoment: "sunrise",
+    monthSystem: "amanta",
+  },
+  releaseStatus: "research_only",
+  sourceReferenceIds: [],
+  reviewerId: null,
+  reviewedAtUtc: null,
+  limitations: ["Research-only sample rule; no date is resolved by this registry."],
+};
+
+test("validates and normalizes a research observance without inventing sources", () => {
+  const entry = validatePanchangObservanceEntry(base);
+  assert.equal(entry.observanceId, "ekadashi");
+  assert.deepEqual(entry.sourceReferenceIds, []);
+  assert.equal(entry.releaseStatus, "research_only");
+});
+
+test("approved entries require source and practitioner review provenance", () => {
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base,
+    releaseStatus: "approved",
+  }), /source reference/);
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base,
+    releaseStatus: "approved",
+    sourceReferenceIds: ["source-ekadashi"],
+    reviewerId: "reviewer-1",
+    reviewedAtUtc: null,
+  }), /canonical UTC/);
+});
+
+test("accepts approved entries only with source and canonical UTC review timestamp", () => {
+  const entry = validatePanchangObservanceEntry({
+    ...base,
+    releaseStatus: "approved",
+    sourceReferenceIds: ["source-ekadashi"],
+    reviewerId: "reviewer-1",
+    reviewedAtUtc: "2026-12-12T12:00:00Z",
+  });
+  assert.equal(entry.releaseStatus, "approved");
+});
+
+test("validates solar ingress and fixed-date rule boundaries", () => {
+  assert.doesNotThrow(() => validatePanchangObservanceEntry({
+    ...base,
+    observanceId: "makara-sankranti",
+    rule: { kind: "solar_ingress", signIndex: 9, observanceMoment: "ingress_instant" },
+  }));
+  assert.doesNotThrow(() => validatePanchangObservanceEntry({
+    ...base,
+    observanceId: "gregorian-date",
+    rule: { kind: "fixed_gregorian", month: 2, day: 29 },
+  }));
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base,
+    rule: { kind: "solar_ingress", signIndex: 12, observanceMoment: "ingress_instant" },
+  }), /signIndex/);
+});
+
+test("rejects out-of-range tithi and invalid regional codes", () => {
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base,
+    rule: { kind: "panchang_limb", limb: "tithi", index: 16, observanceMoment: "sunrise" },
+  }), /index/);
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base,
+    regionCodes: ["rajasthan"],
+  }), /regionCodes/);
+});
+
+test("keeps local and Rashtriya observances in separate profile queries", () => {
+  const registry = createPanchangObservanceRegistry([
+    base,
+    {
+      ...base,
+      observanceId: "national-reference",
+      profileKind: "rashtriya_central_station",
+    },
+  ]);
+  assert.equal(registry.list("local_location").length, 1);
+  assert.equal(registry.list("rashtriya_central_station").length, 1);
+  assert.equal(registry.get("ekadashi", "1.0.0")?.profileKind, "local_location");
+});
+
+test("rejects duplicate observance versions", () => {
+  assert.throws(() => createPanchangObservanceRegistry([base, base]), /Duplicate observance/);
+});
