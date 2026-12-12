@@ -3,7 +3,8 @@
 import { useState } from "react";
 
 type Place = { id:string; displayLabel:string; localityName:string; districtName:string; stateProvinceName:string; countryName:string; timeZone:string };
-type KundliResult = { releaseStatus?:string; ascendant?:{sign?:{nameHi?:string;nameEn?:string};degreesMinutesSeconds?:{degrees:number;minutes:number;seconds:number}}; planets?:Array<{body:string;sign:{nameHi:string;nameEn:string};degreesMinutesSeconds:{degrees:number;minutes:number;seconds:number};nakshatra:string;pada:number;wholeSignHouse:number}>; limitations?:string[] };
+type SiderealPosition = { sign:{nameHi:string;nameEn:string}; degreesMinutesSeconds:{degrees:number;minutes:number;seconds:number}; nakshatra:string; pada:number; wholeSignHouse:number; navamsa?:{sign?:{nameHi?:string;nameEn?:string}} };
+type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planets?:Array<SiderealPosition & {body:string;motion:string;dignity?:{status?:string}}>; chartLayouts?:{northIndian?:unknown;southIndian?:unknown}; vimshottariBirthTimeline?:unknown; ashtakavarga?:unknown; limitations?:string[] };
 
 export default function KundliPage() {
   const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]);
@@ -23,7 +24,7 @@ export default function KundliPage() {
       const d=await r.json();
       if(r.status===401){window.location.href="/login?next=/kundli";return;}
       if(!r.ok) throw new Error(d.message || (r.status===403 ? "Kundli research preview अभी इस environment में enabled नहीं है।" : "Kundli गणना नहीं हो सकी।"));
-      setResult(d);
+      if (!d.kundli || !Array.isArray(d.kundli.planets)) throw new Error("Kundli response format अभी उपलब्ध नहीं है।");\n      setResult(d.kundli);
     } catch(e){setError(e instanceof Error?e.message:"Kundli सेवा उपलब्ध नहीं है。");}
     finally{setBusy(false);}
   }
@@ -47,8 +48,8 @@ export default function KundliPage() {
     {error&&<p role="alert" style={{padding:12,background:"#fff0ed",color:"#a32920",borderRadius:8}}>{error}</p>}
     {result&&<section style={{marginTop:24,border:"1px solid #e7dccb",borderRadius:14,padding:18}}>
       <h2 style={{fontSize:24}}>कुंडली परिणाम</h2><p style={{fontSize:12,color:"#8a6736"}}>RESEARCH PREVIEW — प्रमाणित अंतिम फलादेश नहीं</p>
-      <p><strong>लग्न:</strong> {result.ascendant?.sign?.nameHi} ({result.ascendant?.sign?.nameEn})</p>
-      <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{["ग्रह","राशि","अंश","नक्षत्र","पाद","भाव"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{result.planets?.map(p=><tr key={p.body}><td style={cell}>{p.body}</td><td style={cell}>{p.sign.nameHi}</td><td style={cell}>{p.degreesMinutesSeconds.degrees}° {p.degreesMinutesSeconds.minutes}′ {p.degreesMinutesSeconds.seconds}″</td><td style={cell}>{p.nakshatra}</td><td style={cell}>{p.pada}</td><td style={cell}>{p.wholeSignHouse}</td></tr>)}</tbody></table></div>
+      <p><strong>लग्न:</strong> {result.ascendant?.sign?.nameHi} ({result.ascendant?.sign?.nameEn}) · नक्षत्र {result.ascendant?.nakshatra} · पाद {result.ascendant?.pada}</p>
+      <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{["ग्रह","राशि","अंश","नक्षत्र","पाद","भाव","नवांश","गति"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{result.planets?.map(p=><tr key={p.body}><td style={cell}>{p.body}</td><td style={cell}>{p.sign.nameHi}</td><td style={cell}>{p.degreesMinutesSeconds.degrees}° {p.degreesMinutesSeconds.minutes}′ {p.degreesMinutesSeconds.seconds}″</td><td style={cell}>{p.nakshatra}</td><td style={cell}>{p.pada}</td><td style={cell}>{p.wholeSignHouse}</td><td style={cell}>{p.navamsa?.sign?.nameHi || "—"}</td><td style={cell}>{p.motion}</td></tr>)}</tbody></table></div>
       {result.limitations?.length ? <ul>{result.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>:null}
     </section>}
   </main>;
