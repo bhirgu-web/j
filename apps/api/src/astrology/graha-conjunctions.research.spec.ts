@@ -13,7 +13,7 @@ test("groups same-sign grahas and reports exact pairwise angular separations", (
   assert.equal(result.conjunctions.length,1);
   assert.deepEqual(result.conjunctions[0].grahas,["sun","mars","venus"]);
   assert.equal(result.conjunctions[0].signIndex,0);
-  assert.equal(result.conjunctions[0].wholeSignHouse,2);
+  assert.equal(result.conjunctions[0].wholeSignHouse,1);
   assert.equal(result.conjunctions[0].pairwiseSeparationsDegrees.length,3);
   assert.equal(result.conjunctions[0].pairwiseSeparationsDegrees[0].separationDegrees,3);
 });
