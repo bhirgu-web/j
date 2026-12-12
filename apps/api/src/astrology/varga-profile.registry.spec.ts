@@ -26,6 +26,9 @@ test("keeps every mapping blocked until source and practitioner approval exist",
     if (profile.division === 9) {
       assert.equal(profile.mappingStatus, "implemented");
       assert.equal(profile.mappingConventionId, "parashari-navamsa-nine-equal-segments-v1");
+    } else if (profile.division === 2) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "parashari-d2-odd-sun-even-moon-half-sign-v1");
     } else {
       assert.equal(profile.mappingStatus, "not_implemented");
       assert.equal(profile.mappingConventionId, null);
