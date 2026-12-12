@@ -26,6 +26,7 @@ import { calculateGrahaDrishtiResearch } from "./graha-drishti.research";
 import { calculateGrahaConjunctionsResearch } from "./graha-conjunctions.research";
 import { calculateBhavaLordshipResearch } from "./bhava-lordship.research";
 import { calculateVimshottariActivePeriods } from "./vimshottari-active-periods";
+import { calculateVimshottariBirthPreview } from "./vimshottari-birth-preview";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
 export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
@@ -133,6 +134,7 @@ export interface KundliResearchPreview {
   grahaConjunctions: ReturnType<typeof calculateGrahaConjunctionsResearch>;
   bhavaLordship: ReturnType<typeof calculateBhavaLordshipResearch>;
   vimshottariAtBirth: ReturnType<typeof calculateVimshottariActivePeriods>;
+  vimshottariBirthTimeline: ReturnType<typeof calculateVimshottariBirthPreview>;
   tithi: {
     paksha: "Shukla" | "Krishna";
     number: number;
@@ -409,6 +411,10 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     siderealMoonLongitudeDegrees: moon.longitudeDegrees,
     atUtc: instant.toISOString(),
   });
+  const vimshottariBirthTimeline = calculateVimshottariBirthPreview({
+    birthUtc: instant.toISOString(),
+    siderealMoonLongitudeDegrees: moon.longitudeDegrees,
+  });
 
   return {
     releaseStatus: "research_only",
@@ -456,6 +462,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     grahaConjunctions,
     bhavaLordship,
     vimshottariAtBirth,
+    vimshottariBirthTimeline,
     tithi,
     limitations: [
       "Research preview only; not enabled for customer-facing Kundli reports.",
