@@ -71,3 +71,12 @@ test("rejects a malformed crosswalk row without aborting valid rows in the same 
 test("rejects duplicate LGD village codes instead of silently overwriting hierarchy",()=>{
  assert.throws(()=>buildCandidates([...lgd,{...lgd[0],village_name:"Conflicting"}],geo,[]),/duplicate village_code/);
 });
+
+
+test("rejects duplicate GeoNames IDs in the source extract instead of overwriting a place",()=>{
+ assert.throws(()=>buildCandidates(lgd,geo+"\\n"+geo,[]),/duplicate place ID/);
+});
+
+test("rejects malformed GeoNames rows instead of silently skipping source data",()=>{
+ assert.throws(()=>buildCandidates(lgd,geo+"\\nbroken\\trow",[]),/expected 19/);
+});
