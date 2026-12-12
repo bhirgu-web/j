@@ -45,6 +45,13 @@ test("rejects GeoNames administrative-seat feature codes in the village-only pil
  assert.match(result.rejected[0].reason,/feature code/);
 });
 
+test("rejects missing coordinates instead of coercing empty strings to zero",()=>{
+ const missingLatitude=geo.replace("\\t26.9\\t75.8\\t","\\t\\t75.8\\t");
+ const result=buildCandidates(lgd,missingLatitude,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/coordinates",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/missing latitude or longitude/);
+});
+
 test("does not invent zero elevation when GeoNames elevation is absent",()=>{
  const noElevation=geo.replace("\t430\t", "\t\t");
  const result=buildCandidates(lgd,noElevation,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
