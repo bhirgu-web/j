@@ -19,6 +19,7 @@ import { calculateTrimsamsaResearch } from "./varga-trimsamsa.research";
 import { calculateKhavedamsaResearch } from "./varga-khavedamsa.research";
 import { calculateAkshavedamsaResearch } from "./varga-akshavedamsa.research";
 import { calculateShashtiamsaResearch } from "./varga-shashtiamsa.research";
+import { calculateAshtakavargaResearch } from "./ashtakavarga.research";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
 export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
@@ -116,6 +117,7 @@ export interface KundliResearchPreview {
   ayanamshaDegrees: number;
   ascendant: SiderealCoordinate & { navamsa: ReturnType<typeof calculateNavamsaResearch>; hora: ReturnType<typeof calculateHoraVargaResearch>; drekkana: ReturnType<typeof calculateDrekkanaResearch>; chaturthamsa: ReturnType<typeof calculateChaturthamsaResearch>; saptamsa: ReturnType<typeof calculateSaptamsaResearch>; dasamsa: ReturnType<typeof calculateDasamsaResearch>; dwadasamsa: ReturnType<typeof calculateDwadasamsaResearch>; shodasamsa: ReturnType<typeof calculateShodasamsaResearch>; vimsamsa: ReturnType<typeof calculateVimsamsaResearch>; chaturvimsamsa: ReturnType<typeof calculateChaturvimsamsaResearch>; bhamsa: ReturnType<typeof calculateBhamsaResearch>; trimsamsa: ReturnType<typeof calculateTrimsamsaResearch>; khavedamsa: ReturnType<typeof calculateKhavedamsaResearch>; akshavedamsa: ReturnType<typeof calculateAkshavedamsaResearch>; shashtiamsa: ReturnType<typeof calculateShashtiamsaResearch>; wholeSignHouse: 1 };
   planets: KundliPlanet[];
+  ashtakavarga: ReturnType<typeof calculateAshtakavargaResearch>;
   tithi: {
     paksha: "Shukla" | "Krishna";
     number: number;
@@ -344,6 +346,16 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     });
   }
 
+  const requiredClassical = ["sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn"] as const;
+  const classicalSigns = Object.fromEntries(requiredClassical.map((body) => {
+    const placement = planets.find((planet) => planet.body === body);
+    if (!placement) throw new Error("Missing classical planet placement: " + body);
+    return [body, Math.floor(placement.longitudeDegrees / 30)];
+  })) as Record<(typeof requiredClassical)[number], number>;
+  const ashtakavarga = calculateAshtakavargaResearch({
+    signs: { ...classicalSigns, lagna: ascendantSignIndex },
+  });
+
   const sun = planets.find((planet) => planet.body === "sun");
   const moon = planets.find((planet) => planet.body === "moon");
   if (!sun || !moon) throw new Error("Sun and Moon positions are required for tithi.");
@@ -390,6 +402,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       wholeSignHouse: 1,
     },
     planets,
+    ashtakavarga,
     tithi,
     limitations: [
       "Research preview only; not enabled for customer-facing Kundli reports.",
