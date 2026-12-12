@@ -7,7 +7,9 @@
     "start:dev": "nest start --watch",
     "build": "nest build",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "tsx src/database/migrate.ts"
+    "test": "tsx --test src/**/*.spec.ts",
+    "db:migrate": "tsx src/database/migrate.ts",
+    "bootstrap:super-admin": "tsx src/scripts/bootstrap-super-admin.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
@@ -22,6 +24,7 @@
     "@types/node": "^22.0.0",
     "typescript": "^5.9.0",
     "@types/pg": "^8.15.0",
-    "tsx": "^4.20.0"
+    "tsx": "^4.20.0",
+    "@types/express": "^5.0.0"
   }
 }
