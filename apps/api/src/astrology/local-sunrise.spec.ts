@@ -169,3 +169,45 @@ test("rejects invalid sunset input using the shared solar-event validation", () 
     longitude: 75.7,
   }), /calendar date/);
 });
+
+
+test("matches independent Swiss Ephemeris sunset references across DST and hemispheres", () => {
+  // Independent Swiss Ephemeris 2.10.03 Moshier rise_trans references.
+  // Allow 3 minutes for cross-engine apparent-horizon/refraction differences.
+  const fixtures = [
+    {
+      localDate: "2024-03-10",
+      timeZone: "America/New_York",
+      latitude: 40.7128,
+      longitude: -74.006,
+      sunsetUtc: "2024-03-10T22:58:10.762Z",
+    },
+    {
+      localDate: "2024-12-21",
+      timeZone: "Australia/Sydney",
+      latitude: -33.8688,
+      longitude: 151.2093,
+      sunsetUtc: "2024-12-21T09:05:54.609Z",
+    },
+    {
+      localDate: "2025-03-14",
+      timeZone: "Asia/Kolkata",
+      latitude: 23.1765,
+      longitude: 75.7885,
+      sunsetUtc: "2025-03-14T13:05:48.224Z",
+    },
+  ] as const;
+
+  for (const fixture of fixtures) {
+    const result = calculateLocalSunset(fixture);
+    assert.ok(result, fixture.localDate);
+    assert.equal(result.localDate, fixture.localDate);
+    assert.equal(result.timeZone, fixture.timeZone);
+    const expectedMs = Date.parse(fixture.sunsetUtc);
+    const actualMs = Date.parse(result.utcInstant);
+    assert.ok(
+      Math.abs(actualMs - expectedMs) <= 3 * 60_000,
+      `sunset mismatch for ${fixture.localDate}: ${result.utcInstant}`,
+    );
+  }
+});
