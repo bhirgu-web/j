@@ -17,7 +17,8 @@ export class EmailVerificationService {
    * unverified. The caller must hand the raw token only to a trusted mailer;
    * it must never return it in an HTTP response or log it.
    *
-   * A one-minute per-account cooldown prevents repeated resend requests.
+   * A one-minute per-account cooldown and a partial unique index prevent
+   * repeated or concurrent active-token issuance.
    */
   async issue(userId: string, email: string): Promise<string | null> {
     const token = randomBytes(32).toString("base64url");
@@ -47,6 +48,7 @@ export class EmailVerificationService {
          SELECT eligible.id, $3, now() + ($4::int * interval '1 minute')
          FROM eligible
          WHERE (SELECT count(*) FROM revoked) >= 0
+         ON CONFLICT (user_id) WHERE consumed_at IS NULL DO NOTHING
          RETURNING id
        )
        SELECT id FROM inserted`,

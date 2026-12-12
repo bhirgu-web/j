@@ -28,14 +28,15 @@ test("issues a high-entropy raw token but persists only its SHA-256 hash", async
   const call = fake.calls[0];
   assert.match(call.sql, /email_verification_tokens/);
   assert.match(call.sql, /created_at > now\(\) - interval '1 minute'/);
+  assert.match(call.sql, /ON CONFLICT \(user_id\) WHERE consumed_at IS NULL DO NOTHING/);
   assert.equal(call.values[0], "user-1");
   assert.equal(call.values[1], "person@example.test");
   assert.notEqual(call.values[2], token);
   assert.equal(String(call.values[2]).length, 64);
-  assert.match(call.sql, /interval '1 minute'/);
+  assert.equal(call.values[3], 30);
 });
 
-test("does not issue a token when the account is ineligible or resend is rate-limited", async () => {
+test("does not issue a token when the account is ineligible, rate-limited, or loses a concurrent insert race", async () => {
   const fake = fakeDatabase({ issueRows: [] });
   const service = new EmailVerificationService(fake.database as never);
   assert.equal(await service.issue("user-1", "person@example.test"), null);

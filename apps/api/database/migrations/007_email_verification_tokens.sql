@@ -17,3 +17,9 @@ CREATE INDEX IF NOT EXISTS email_verification_tokens_user_recent_idx
 CREATE INDEX IF NOT EXISTS email_verification_tokens_expiry_idx
   ON email_verification_tokens (expires_at)
   WHERE consumed_at IS NULL;
+
+-- At most one unconsumed token can exist per account, including during
+-- concurrent resend attempts. Expired tokens are consumed before replacement.
+CREATE UNIQUE INDEX IF NOT EXISTS email_verification_tokens_one_active_per_user_idx
+  ON email_verification_tokens (user_id)
+  WHERE consumed_at IS NULL;
