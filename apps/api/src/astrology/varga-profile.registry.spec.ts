@@ -23,12 +23,28 @@ test("registers exactly the requested sixteen divisional charts", () => {
 test("keeps every mapping blocked until source and practitioner approval exist", () => {
   for (const profile of listVargaProfiles()) {
     assert.equal(profile.status, "research_only");
-    assert.equal(profile.mappingStatus, "not_implemented");
-    assert.equal(profile.mappingConventionId, null);
+    if (profile.division === 9) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "parashari-navamsa-nine-equal-segments-v1");
+    } else {
+      assert.equal(profile.mappingStatus, "not_implemented");
+      assert.equal(profile.mappingConventionId, null);
+    }
     assert.deepEqual(profile.sourceReferenceIds, []);
     assert.equal(profile.reviewerId, null);
     assert.equal(isVargaMappingApproved(profile.division), false);
   }
+});
+
+test("registers D9 implementation without approving or enabling it", () => {
+  const profile = getVargaProfile(9);
+  assert.ok(profile);
+  assert.equal(profile.status, "research_only");
+  assert.equal(profile.mappingStatus, "implemented");
+  assert.equal(profile.sourceReferenceIds.length, 0);
+  assert.equal(profile.reviewerId, null);
+  assert.equal(isVargaMappingApproved(9), false);
+  assert.ok(profile.limitations.some((item) => item.includes("not yet recorded")));
 });
 
 test("looks up only supported integer division numbers", () => {
