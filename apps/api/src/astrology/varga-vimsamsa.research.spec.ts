@@ -23,7 +23,7 @@ test("D20 boundaries and within-segment degrees are stable", () => {
   assert.equal(calculateVimsamsaResearch(1, boundary - 1e-8).segment, 1);
   assert.equal(calculateVimsamsaResearch(1, boundary).segment, 2);
   assert.equal(calculateVimsamsaResearch(1, 30 - 1e-8).segment, 20);
-  assert.ok(Math.abs(calculateVimsamsaResearch(1, boundary / 2).vimsamsaDegree - 10) < 1e-9);
+  assert.ok(Math.abs(calculateVimsamsaResearch(1, boundary / 2).vimsamsaDegree - 15) < 1e-9);
 });
 
 test("D20 rejects invalid signs and degrees", () => {
