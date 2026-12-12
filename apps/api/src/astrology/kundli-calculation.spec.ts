@@ -15,6 +15,7 @@ import { calculateSaptamsaResearch } from "./varga-saptamsa.research";
 import { calculateDasamsaResearch } from "./varga-dasamsa.research";
 import { calculateDwadasamsaResearch } from "./varga-dwadasamsa.research";
 import { calculateVimsamsaResearch } from "./varga-vimsamsa.research";
+import { calculateChaturvimsamsaResearch } from "./varga-chaturvimsamsa.research";
 
 const instant = "1990-05-20T09:05:00.000Z";
 
@@ -777,5 +778,16 @@ test("integrates D20 Vimsamsa mapping for Lagna and all nine grahas", () => {
     assert.deepEqual(coordinate.vimsamsa, expected);
     assert.equal(coordinate.vimsamsa.releaseStatus, "research_only");
     assert.equal(coordinate.vimsamsa.algorithm, "parashari-d20-movable-aries-fixed-sagittarius-dual-leo-twenty-equal-parts-v1");
+  }
+});
+
+
+test("integrates D24 Chaturvimsamsa mapping for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    const expected = calculateChaturvimsamsaResearch(Math.floor(coordinate.longitudeDegrees / 30) + 1, coordinate.degreesInSign);
+    assert.deepEqual(coordinate.chaturvimsamsa, expected);
+    assert.equal(coordinate.chaturvimsamsa.releaseStatus, "research_only");
+    assert.equal(coordinate.chaturvimsamsa.algorithm, "parashari-d24-odd-leo-even-cancer-twenty-four-equal-parts-v1");
   }
 });
