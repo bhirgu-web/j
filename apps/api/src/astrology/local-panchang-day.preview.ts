@@ -5,6 +5,7 @@ import { calculateLocalSunset } from "./local-sunset";
 import { classifyKarana, classifyNityaYoga, classifyNakshatraPada, classifyPanchangTithi } from "./panchang-classifiers";
 import { calculateTithiBoundaries } from "./panchang-tithi-boundaries";
 import { calculateKaranaBoundaries } from "./panchang-karana-boundaries";
+import { calculateYogaBoundaries } from "./panchang-yoga-boundaries";
 import { classifyVaraAtSunrise } from "./panchang-vara";
 import { calculateNakshatraBoundaries } from "./panchang-nakshatra-boundaries";
 import { calculateDaytimeMuhurtaIntervals } from "./daytime-muhurta-intervals.research";
@@ -41,6 +42,7 @@ export interface LocalPanchangDayPreview {
   yoga: ReturnType<typeof classifyNityaYoga> | null;
   tithiBoundaries: ReturnType<typeof calculateTithiBoundaries> | null;
   karanaBoundaries: ReturnType<typeof calculateKaranaBoundaries> | null;
+  yogaBoundaries: ReturnType<typeof calculateYogaBoundaries> | null;
   nakshatraBoundaries: ReturnType<typeof calculateNakshatraBoundaries> | null;
   daytimeMuhurta: ReturnType<typeof calculateDaytimeMuhurtaIntervals> | null;
   horaPeriods: ReturnType<typeof calculateHoraPeriods> | null;
@@ -89,6 +91,7 @@ export function calculateLocalPanchangDayPreview(
       yoga: null,
       tithiBoundaries: null,
       karanaBoundaries: null,
+      yogaBoundaries: null,
       nakshatraBoundaries: null,
       daytimeMuhurta: null,
       horaPeriods: null,
@@ -112,6 +115,7 @@ export function calculateLocalPanchangDayPreview(
   const yoga = classifyNityaYoga(sun.longitudeDegrees, moon.longitudeDegrees, instant);
   const tithiBoundaries = calculateTithiBoundaries(instant, input.timeZone);
   const karanaBoundaries = calculateKaranaBoundaries(instant, input.timeZone);
+  const yogaBoundaries = calculateYogaBoundaries(instant, input.timeZone);
   const nakshatraBoundaries = calculateNakshatraBoundaries(instant, input.timeZone);
   const daytimeMuhurta = sunset
     ? calculateDaytimeMuhurtaIntervals(sunrise.utcInstant, sunset.utcInstant, input.timeZone)
@@ -144,6 +148,7 @@ export function calculateLocalPanchangDayPreview(
     yoga,
     tithiBoundaries,
     karanaBoundaries,
+    yogaBoundaries,
     nakshatraBoundaries,
     daytimeMuhurta,
     horaPeriods,
