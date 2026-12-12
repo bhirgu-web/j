@@ -6,7 +6,8 @@ async function forward(request: NextRequest, method: "GET" | "POST") {
   if (!token) return NextResponse.json({ message: "कृपया पहले लॉगिन करें।" }, { status: 401 });
   if (method === "POST" && !isSameOriginMutation(request)) return customerOriginDenied();
   const body = method === "POST" ? await request.text() : undefined;
-  const response = await fetch(`${apiBase()}/astrology/customer/consents`, {
+  const suffix = new URL(request.url).pathname.endsWith("/revoke") ? "/revoke" : "";
+  const response = await fetch(`${apiBase()}/astrology/customer/consents${suffix}`, {
     method, headers: { authorization: `Bearer ${token}`, ...(method === "POST" ? { "content-type": "application/json" } : {}) },
     body, cache: "no-store",
   });
