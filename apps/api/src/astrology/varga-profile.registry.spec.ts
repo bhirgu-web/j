@@ -209,7 +209,7 @@ test("registers D27 research mapping without source approval or activation", () 
   assert.ok(profile);
   assert.equal(profile.status, "research_only");
   assert.equal(profile.mappingStatus, "implemented");
-  assert.equal(profile.mappingConventionId, "parashari-d27-element-fire-aries-earth-cancer-water-capricorn-27-equal-parts-v1");
+  assert.equal(profile.mappingConventionId, "parashari-d27-element-fire-aries-earth-cancer-air-libra-water-capricorn-27-equal-parts-v1");
   assert.deepEqual(profile.sourceReferenceIds, []);
   assert.equal(profile.reviewerId, null);
   assert.equal(isVargaMappingApproved(27), false);
