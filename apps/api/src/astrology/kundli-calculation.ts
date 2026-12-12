@@ -24,6 +24,7 @@ import { buildKundliChartLayout } from "./kundli-chart-layout";
 import { classifyGrahaDignity } from "./graha-dignity.research";
 import { calculateGrahaDrishtiResearch } from "./graha-drishti.research";
 import { calculateGrahaConjunctionsResearch } from "./graha-conjunctions.research";
+import { calculateBhavaLordshipResearch } from "./bhava-lordship.research";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
 export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
@@ -389,6 +390,10 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     planets.map((planet) => ({ graha: planet.body, longitudeDegrees: planet.longitudeDegrees })),
     ascendantSignIndex,
   );
+  const bhavaLordship = calculateBhavaLordshipResearch(
+    ascendantSignIndex,
+    planets.map((planet) => ({ graha: planet.body, longitudeDegrees: planet.longitudeDegrees })),
+  );
 
   const sun = planets.find((planet) => planet.body === "sun");
   const moon = planets.find((planet) => planet.body === "moon");
@@ -440,6 +445,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     chartLayouts,
     grahaDrishti,
     grahaConjunctions,
+    bhavaLordship,
     tithi,
     limitations: [
       "Research preview only; not enabled for customer-facing Kundli reports.",
