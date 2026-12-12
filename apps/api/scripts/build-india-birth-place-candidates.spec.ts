@@ -95,7 +95,8 @@ test("rejects a second GeoNames place mapped to the same LGD village",()=>{
  assert.equal(result.rejected.length,1);
  assert.match(result.rejected[0].reason,/already mapped to another GeoNames place/);
 });
-\ntest("rejects duplicate LGD village codes instead of silently overwriting hierarchy",()=>{
+
+test("rejects duplicate LGD village codes instead of silently overwriting hierarchy",()=>{
  assert.throws(()=>buildCandidates([...lgd,{...lgd[0],village_name:"Conflicting"}],geo,[]),/duplicate village_code/);
 });
 
