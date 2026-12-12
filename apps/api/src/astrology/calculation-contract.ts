@@ -118,16 +118,34 @@ export function validateCalculationProvenance(input: CalculationProvenance): Cal
   if (!input.localInput || typeof input.localInput !== "object") {
     throw new CalculationContractError("Original local civil-time input is required.");
   }
-  requiredText(input.localInput.date, "Local input date");
-  requiredText(input.localInput.time, "Local input time");
+  const localDate = requiredText(input.localInput.date, "Local input date");
+  const localTime = requiredText(input.localInput.time, "Local input time");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(localDate) || !/^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$/.test(localTime)) {
+    throw new CalculationContractError("Local input date/time must use YYYY-MM-DD and HH:mm[:ss] formats.");
+  }
   const timeZone = requiredText(input.localInput.timeZone, "IANA timezone");
+  let localFormatter: Intl.DateTimeFormat;
   try {
-    new Intl.DateTimeFormat("en", { timeZone }).format(new Date(input.utcInstant));
+    localFormatter = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
   } catch {
     throw new CalculationContractError("Local input must use a valid IANA timezone.");
   }
   if (!Number.isInteger(input.localInput.utcOffsetSeconds) || Math.abs(input.localInput.utcOffsetSeconds) > 86400) {
     throw new CalculationContractError("Resolved UTC offset must be an integer number of seconds within one day.");
+  }
+  const instant = new Date(input.utcInstant);
+  const parts = localFormatter.formatToParts(instant);
+  const part = (key: string) => parts.find((entry) => entry.type === key)?.value ?? "";
+  const resolvedDate = `${part("year")}-${part("month")}-${part("day")}`;
+  const resolvedTime = `${part("hour")}:${part("minute")}:${part("second")}`;
+  const expectedTime = localTime.length === 5 ? localTime + ":00" : localTime;
+  if (resolvedDate !== localDate || resolvedTime !== expectedTime) {
+    throw new CalculationContractError("Local civil input does not match the supplied UTC instant in the declared IANA timezone.");
+  }
+  const utcAsLocal = Date.UTC(Number(part("year")), Number(part("month")) - 1, Number(part("day")), Number(part("hour")), Number(part("minute")), Number(part("second")));
+  const actualOffsetSeconds = (utcAsLocal - instant.getTime()) / 1000;
+  if (actualOffsetSeconds !== input.localInput.utcOffsetSeconds) {
+    throw new CalculationContractError("Resolved UTC offset does not match the IANA timezone rules at the supplied instant.");
   }
   if (!input.location || typeof input.location !== "object") {
     throw new CalculationContractError("Resolved calculation location and its provenance are required.");
