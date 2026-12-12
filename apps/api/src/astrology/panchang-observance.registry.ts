@@ -65,6 +65,13 @@ function requiredText(value: unknown, field: string): string {
   return value.trim();
 }
 
+function validCalendarDate(value: string): boolean {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 function validUtc(value: string): boolean {
   if (!UTC_PATTERN.test(value)) return false;
   const date = new Date(value);
@@ -129,7 +136,8 @@ export function validatePanchangObservanceEntry(
       break;
     case "fixed_gregorian":
       if (!Number.isInteger(rule.month) || rule.month < 1 || rule.month > 12 ||
-          !Number.isInteger(rule.day) || rule.day < 1 || rule.day > 31) {
+          !Number.isInteger(rule.day) || rule.day < 1 || rule.day > 31 ||
+          !validCalendarDate("2000-" + String(rule.month).padStart(2, "0") + "-" + String(rule.day).padStart(2, "0"))) {
         throw new RangeError("Fixed Gregorian month/day is invalid.");
       }
       break;
