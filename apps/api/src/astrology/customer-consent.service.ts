@@ -59,7 +59,7 @@ export class CustomerConsentService {
       throw new ForbiddenException("Consent must contain the single read scope matching the resource type and a stated purpose.");
     const now = new Date();
     const expires = input.expiresAtUtc ? new Date(input.expiresAtUtc) : null;
-    if (expires && (!Number.isFinite(expires.getTime()) || expires <= now))
+    if (expires && (!Number.isFinite(expires.getTime()) || expires.toISOString() !== input.expiresAtUtc || expires <= now))
       throw new ForbiddenException("Consent expiry must be a future timestamp.");
     const id = randomUUID(), correlationId = input.correlationId || randomUUID();
     await this.transaction(async client => {
@@ -145,10 +145,12 @@ export class CustomerConsentService {
     verifiedResourceOwnerId?: string; correlationId?: string;
   }): Promise<boolean> {
     const now = new Date();
-    let allowed = input.actor.role === "customer" && input.actor.id === input.customerId &&
-      input.verifiedResourceOwnerId === input.actor.id && input.requiredScope === SCOPE_BY_RESOURCE[input.resourceType];
+    let allowed = input.verifiedResourceOwnerId === input.customerId &&
+      input.actor.role === "customer" && input.actor.id === input.customerId &&
+      input.requiredScope === SCOPE_BY_RESOURCE[input.resourceType];
     if (input.requiredScope !== SCOPE_BY_RESOURCE[input.resourceType]) allowed = false;
-    if ((input.actor.role === "pandit" || input.actor.role === "jyotishi") &&
+    if (input.verifiedResourceOwnerId === input.customerId &&
+        (input.actor.role === "pandit" || input.actor.role === "jyotishi") &&
         input.requiredScope === SCOPE_BY_RESOURCE[input.resourceType]) {
       if (input.practitionerRole === input.actor.role) {
         const result = await this.database.query(
