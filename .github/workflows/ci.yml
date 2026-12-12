@@ -3,9 +3,9 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/customer-kundli-panchang-staging", "fix/customer-kundli-place-and-jatak-name"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/customer-kundli-panchang-staging", "fix/customer-kundli-place-and-jatak-name", "integration/customer-kundli-place-catalogue"]
   pull_request:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "integration/customer-kundli-panchang-full", "feat/customer-kundli-panchang-staging"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "integration/customer-kundli-panchang-full", "feat/customer-kundli-panchang-staging", "integration/customer-kundli-place-catalogue"]
 
 permissions:
   contents: read
@@ -112,6 +112,9 @@ jobs:
 
       - name: Test API
         run: pnpm --filter @karma-phal/api test
+
+      - name: Test India birth-place candidate builder
+        run: pnpm --filter @karma-phal/api catalogue:test
 
       - name: Test customer web request security
         run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/lib/customer-request-security.spec.ts
