@@ -13,7 +13,7 @@ test("returns Moon rise and set as UTC instants and local wall times", () => {
   for (const event of [result.moonrise, result.moonset]) {
     if (!event) continue;
     assert.equal(new Date(event.utcInstant).toISOString(), event.utcInstant);
-    assert.match(event.localTime, /^\\d{2}:\\d{2}:\\d{2}$/);
+    assert.match(event.localTime, /^\d{2}:\d{2}:\d{2}$/);
   }
   assert.ok(result.moonrise || result.moonset);
 });
@@ -25,7 +25,7 @@ test("uses IANA timezone wall time across daylight-saving changes", () => {
   });
   assert.ok(result.moonrise || result.moonset);
   for (const event of [result.moonrise, result.moonset]) {
-    if (event) assert.match(event.localTime, /^\\d{2}:\\d{2}:\\d{2}$/);
+    if (event) assert.match(event.localTime, /^\d{2}:\d{2}:\d{2}$/);
   }
 });
 
