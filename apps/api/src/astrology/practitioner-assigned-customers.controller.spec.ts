@@ -33,6 +33,6 @@ test("Jyotishi session lists only its own assigned customer scope", async () => 
 
 test("admin session cannot use practitioner assigned-customer listing", async () => {
   const { controller, calls } = makeController();
-  await assert.rejects(() => controller.list({}), ForbiddenException);
+  assert.throws(() => controller.list({}), ForbiddenException);
   assert.equal(calls.length, 0);
 });
