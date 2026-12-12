@@ -54,6 +54,24 @@ test("mean Lahiri linear model tracks published 2019 and 2020 IAE comparison val
 });
 
 
+test("sidereal coordinate includes exact DMS display, sign lord and Nakshatra lord", () => {
+  const ashvini = classifySiderealCoordinate(dms(0, 0, 0));
+  assert.equal(ashvini.signLord, "Mars");
+  assert.equal(ashvini.nakshatra, "Ashwini");
+  assert.equal(ashvini.nakshatraLord, "Ketu");
+  assert.deepEqual(ashvini.degreesMinutesSeconds, { degrees: 0, minutes: 0, seconds: 0 });
+
+  const bharani = classifySiderealCoordinate(dms(13, 20, 0));
+  assert.equal(bharani.nakshatra, "Bharani");
+  assert.equal(bharani.nakshatraLord, "Venus");
+  assert.deepEqual(bharani.degreesMinutesSeconds, { degrees: 13, minutes: 20, seconds: 0 });
+
+  const rohini = classifySiderealCoordinate(dms(40, 0, 0));
+  assert.equal(rohini.signLord, "Venus");
+  assert.equal(rohini.nakshatra, "Rohini");
+  assert.equal(rohini.nakshatraLord, "Moon");
+});
+
 test("whole-sign Bhava calculation covers all 144 sign pairs and validates indices", () => {
   for (let ascendantSign = 0; ascendantSign < 12; ascendantSign++) {
     for (let planetSign = 0; planetSign < 12; planetSign++) {
@@ -89,6 +107,8 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.ok(result.ascendant.navamsa.navamsaSign >= 1 && result.ascendant.navamsa.navamsaSign <= 12);
   assert.ok(result.planets.every((planet) => planet.longitudeDegrees >= 0 && planet.longitudeDegrees < 360));
   assert.ok(result.planets.every((planet) => planet.pada >= 1 && planet.pada <= 4));
+  assert.ok(result.planets.every((planet) => planet.signLord.length > 0 && planet.nakshatraLord.length > 0));
+  assert.ok(result.planets.every((planet) => planet.degreesMinutesSeconds.seconds >= 0 && planet.degreesMinutesSeconds.seconds < 60));
   assert.ok(result.planets.every((planet) => planet.wholeSignHouse >= 1 && planet.wholeSignHouse <= 12));
   assert.ok(result.planets.every((planet) => planet.navamsa.releaseStatus === "research_only"));
   assert.ok(result.planets.every((planet) => planet.hora.releaseStatus === "research_only"));
