@@ -178,3 +178,21 @@ test("rejects malformed consent resource IDs before writing", async () => {
   }), ForbiddenException);
   assert.equal(calls.length, 0);
 });
+
+
+test("rejects an empty consent expiry instead of treating it as no expiry", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.grantConsent({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    scopes: ["kundli:read"], purpose: "Requested consultation", expiresAtUtc: "",
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
+
+test("normalizes customer ID before listing consent records", async () => {
+  const { service, calls } = harness();
+  await service.listCustomerConsents(" customer-1 ");
+  const query = calls.find(call => call.sql.includes("FROM astrology_customer_consents"));
+  assert.deepEqual(query?.values, ["customer-1"]);
+});
