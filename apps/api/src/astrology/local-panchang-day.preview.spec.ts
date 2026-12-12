@@ -36,6 +36,11 @@ test("composes sunrise-based local Panchang limbs and daily celestial events", (
   assert.equal(result.horaPeriods?.periods[0].planet, "Moon");
   assert.ok(result.choghadiya);
   assert.equal(result.choghadiya?.releaseStatus, "research_only");
+  assert.ok(result.lunarMonth);
+  assert.equal(result.lunarMonth?.releaseStatus, "research_only");
+  assert.equal(result.lunarMonth?.monthNaming, "not_assigned");
+  assert.ok(Date.parse(result.lunarMonth!.previousNewMoon.utcInstant) < Date.parse(result.snapshotUtc!));
+  assert.ok(Date.parse(result.snapshotUtc!) < Date.parse(result.lunarMonth!.nextNewMoon.utcInstant));
   assert.equal(result.choghadiya?.intervals.length, 16);
   assert.equal(result.choghadiya?.vara, "Monday");
   assert.ok(Date.parse(result.nakshatraBoundaries.nakshatraStart.utcInstant) < Date.parse(result.snapshotUtc!));
@@ -79,4 +84,5 @@ test("returns no sunrise snapshot when the local date has no sunrise", () => {
   assert.equal(result.daytimeMuhurta, null);
   assert.equal(result.horaPeriods, null);
   assert.equal(result.choghadiya, null);
+  assert.equal(result.lunarMonth, null);
 });
