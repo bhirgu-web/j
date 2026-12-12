@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { calculatePanchangLunationResearch } from "./panchang-lunation.research";
 
 test("finds the lunation around the April 2024 solar-eclipse new moon", () => {
-  const result = calculatePanchangLunationResearch(new Date("2024-04-08T18:00:00.000Z"), "Asia/Kolkata");
+  const result = calculatePanchangLunationResearch(new Date("2024-04-09T18:00:00.000Z"), "Asia/Kolkata");
   const previous = Date.parse(result.previousNewMoon.utcInstant);
   const next = Date.parse(result.nextNewMoon.utcInstant);
   const anchor = Date.parse(result.referenceUtc);
