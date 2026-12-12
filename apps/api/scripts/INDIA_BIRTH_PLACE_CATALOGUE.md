@@ -36,9 +36,9 @@ crosswalk row. Review both outputs before any separate import proposal.
   https://lgdirectory.gov.in/ (retain source download date and file checksum).
 - GeoNames coordinates and feature names: https://www.geonames.org/ ,
   CC BY 4.0; attribution required. Keep the GeoNames ID and evidence URL.
-- The database migration adds `geonames` as an allowed source provider only.
+- The database migration `0062_birth_place_geonames_source_provider.sql` adds `geonames` as an allowed source provider only.
   It does not insert candidate data.
-- Candidate output always carries `verificationStatus: pending`. A different
+- Candidate output always carries `verificationStatus: pending`. Missing elevation is omitted rather than fabricated as sea-level `0`. A different
   authorized reviewer must independently verify source identity, hierarchy,
   coordinates and timezone before customer search can return a record.
 
