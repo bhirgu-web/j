@@ -300,18 +300,21 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .astrology-back { display:inline-block; margin-top:16px; color:var(--ink); }
 @media(max-width:600px) { .astrology-page { padding:20px 12px; } .astrology-card { padding:22px 17px; } .astrology-fields { grid-template-columns:1fr; } .astrology-search-row { flex-direction:column; } }
 
-.astrology-result-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:16px; }
-.astrology-result-tile { display:flex; flex-direction:column; gap:6px; min-width:0; padding:14px; border:1px solid var(--line); background:rgba(255,255,255,.65); }
-.astrology-result-tile span { color:var(--muted); font-size:12px; }
-.astrology-result-tile strong { font-size:16px; font-weight:650; overflow-wrap:anywhere; }
-.astrology-result-tile small { color:var(--muted); }
-.astrology-lagna { margin:14px 0; }
-.astrology-kundli-results h3 { margin:24px 0 10px; font-size:17px; }
-.astrology-planet-table { border:1px solid var(--line); overflow-x:auto; }
-.astrology-planet-row { display:grid; grid-template-columns:1.1fr 1fr .8fr .55fr; gap:8px; min-width:360px; padding:10px 12px; border-bottom:1px solid var(--line); font-size:13px; }
-.astrology-planet-row:last-child { border-bottom:0; }
-.astrology-planet-head { background:rgba(0,0,0,.045); font-weight:700; }
-@media(max-width:420px) { .astrology-result-grid { grid-template-columns:1fr; } }
+
+/* Panchang sunrise-to-sunrise transition timeline */
+.astrology-panchang-results{display:grid;gap:22px}
+.astrology-limb-timelines{display:grid;gap:13px;margin-top:8px}
+.astrology-limb-timelines>h3{margin:0;font-size:18px}
+.astrology-limb-timeline{padding:16px;border:1px solid var(--line);background:var(--paper)}
+.astrology-limb-timeline h4{margin:0 0 9px;font-size:15px}
+.astrology-limb-timeline p{margin:5px 0;color:var(--muted);font-size:12px}
+.astrology-limb-timeline ol{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.astrology-limb-timeline li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:9px 0;border-top:1px solid var(--line);font-size:12px}
+.astrology-limb-timeline time{font-variant-numeric:tabular-nums;color:var(--saffron);font-weight:700}
+.astrology-limb-timeline li span{color:var(--ink);text-align:right}
+.astrology-timeline-empty{font-style:italic}
+@media(max-width:560px){.astrology-limb-timeline li{align-items:flex-start;flex-direction:column;gap:4px}.astrology-limb-timeline li span{text-align:left}}
+
 
 .astrology-d9-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; min-width:280px; padding:10px 12px; border-bottom:1px solid var(--line); font-size:13px; }
 .astrology-d9-row:last-child { border-bottom:0; }
