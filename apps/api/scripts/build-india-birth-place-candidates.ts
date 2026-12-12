@@ -140,6 +140,9 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     if (place.countryCode !== "IN") { rejected.push({geonameId:id,reason:"GeoNames country code is not IN"}); continue; }
     if (place.featureClass !== "P") { rejected.push({geonameId:id,reason:"GeoNames feature is not a populated place"}); continue; }
     if (!["PPL", "PPLL"].includes(place.featureCode)) { rejected.push({geonameId:id,reason:"GeoNames feature code is not accepted for the village-only pilot"}); continue; }
+    if (!place.latitude?.trim() || !place.longitude?.trim()) {
+      rejected.push({geonameId:id,reason:"missing latitude or longitude"}); continue;
+    }
     const latitude = Number(place.latitude), longitude = Number(place.longitude);
     if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
       rejected.push({geonameId:id,reason:"invalid WGS84 coordinates"}); continue;
