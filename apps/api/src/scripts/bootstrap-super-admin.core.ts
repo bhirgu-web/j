@@ -109,11 +109,14 @@ export async function runSuperAdminBootstrap({
     );
     const userId = inserted.rows[0]?.id;
     if (!userId) throw new Error("Administrator account creation failed.");
-    await client.query(
+    const assignedRoles = await client.query(
       `INSERT INTO user_roles (user_id, role_id, assigned_by)
        SELECT $1, roles.id, $1 FROM roles WHERE roles.code IN ('admin', 'super_admin')`,
       [userId],
     );
+    if (assignedRoles.rowCount !== 2) {
+      throw new Error("Both admin and super_admin roles must be assigned. Bootstrap was rolled back.");
+    }
     await client.query(
       `INSERT INTO audit_logs
          (actor_user_id, target_user_id, action, entity_type, entity_id, event_type, metadata)
