@@ -1,0 +1,146 @@
+import { readFile, writeFile } from "node:fs/promises";
+
+type LgdRow = {
+  village_code: string; village_name: string; subdistrict_code: string;
+  subdistrict_name: string; district_code: string; district_name: string;
+  state_code: string; state_name: string;
+};
+type CrosswalkRow = {
+  geoname_id: string; village_code: string; reviewed_subdistrict_code: string;
+  review_reference: string;
+};
+type Candidate = {
+  localityName: string; localityType: "village" | "town" | "city" | "other";
+  subdistrictName: string; districtName: string; stateProvinceName: string;
+  countryName: "India"; countryCode: "IN"; latitude: number; longitude: number;
+  elevationMeters: number; timeZone: string; sourceProvider: "geonames";
+  sourcePlaceId: string; sourceEvidenceUrl: string; verificationStatus: "pending";
+  administrativeHierarchy: Array<{ level: string; name: string; code?: string }>;
+  importReviewReference: string;
+};
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"' && cell.length === 0) quoted = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n") { row.push(cell.replace(/\r$/, "")); if (row.some(v => v.trim())) rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (quoted) throw new Error("CSV contains an unterminated quoted field.");
+  if (cell.length || row.length) { row.push(cell.replace(/\r$/, "")); if (row.some(v => v.trim())) rows.push(row); }
+  return rows;
+}
+function csvObjects(text: string): Array<Record<string, string>> {
+  const rows = parseCsv(text);
+  if (!rows.length) throw new Error("CSV is empty.");
+  const headers = rows[0].map(h => h.trim());
+  return rows.slice(1).map((values, index) => {
+    if (values.length !== headers.length) throw new Error(`CSV row ${index + 2} has ${values.length} cells; expected ${headers.length}.`);
+    return Object.fromEntries(headers.map((header, i) => [header, values[i].trim()]));
+  });
+}
+function required(row: Record<string, string>, key: string, context: string): string {
+  const value = row[key]?.trim();
+  if (!value) throw new Error(`${context}: required field "${key}" is empty.`);
+  return value;
+}
+function geonamesRows(text: string): Map<string, Record<string, string>> {
+  const result = new Map<string, Record<string, string>>();
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const v = line.split("\t");
+    if (v.length < 18) continue;
+    result.set(v[0], {
+      id: v[0], name: v[1], latitude: v[4], longitude: v[5],
+      featureCode: v[7], countryCode: v[8], admin1: v[10],
+      admin2: v[11], elevation: v[15], timeZone: v[17],
+    });
+  }
+  return result;
+}
+function featureType(code: string): Candidate["localityType"] {
+  if (code === "PPLC" || code === "PPLA" || code === "PPLA2" || code === "PPLA3" || code === "PPLA4") return "city";
+  if (code === "PPL" || code === "PPLX") return "village";
+  if (code === "PPLQ" || code === "PPLW") return "town";
+  return "other";
+}
+export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: string, crosswalkRows: Array<Record<string,string>>): { candidates: Candidate[]; rejected: Array<{ geonameId: string; reason: string }> } {
+  const lgd = new Map<string, LgdRow>();
+  for (const row of lgdRows) {
+    const villageCode = required(row, "village_code", "LGD");
+    lgd.set(villageCode, {
+      village_code: villageCode, village_name: required(row,"village_name","LGD"),
+      subdistrict_code: required(row,"subdistrict_code","LGD"), subdistrict_name: required(row,"subdistrict_name","LGD"),
+      district_code: required(row,"district_code","LGD"), district_name: required(row,"district_name","LGD"),
+      state_code: required(row,"state_code","LGD"), state_name: required(row,"state_name","LGD"),
+    });
+  }
+  const geo = geonamesRows(geoText), candidates: Candidate[] = [], rejected: Array<{geonameId:string;reason:string}> = [];
+  const seen = new Set<string>();
+  for (const crosswalk of crosswalkRows) {
+    const id = required(crosswalk,"geoname_id","Crosswalk");
+    if (seen.has(id)) { rejected.push({geonameId:id,reason:"duplicate GeoNames ID in crosswalk"}); continue; }
+    seen.add(id);
+    const place = geo.get(id);
+    if (!place) { rejected.push({geonameId:id,reason:"GeoNames ID not found in India extract"}); continue; }
+    const villageCode = required(crosswalk,"village_code","Crosswalk");
+    const unit = lgd.get(villageCode);
+    if (!unit) { rejected.push({geonameId:id,reason:"LGD village code not found"}); continue; }
+    if (required(crosswalk,"reviewed_subdistrict_code","Crosswalk") !== unit.subdistrict_code) {
+      rejected.push({geonameId:id,reason:"reviewed subdistrict code does not match LGD village hierarchy"}); continue;
+    }
+    if (place.countryCode !== "IN") { rejected.push({geonameId:id,reason:"GeoNames country code is not IN"}); continue; }
+    const latitude = Number(place.latitude), longitude = Number(place.longitude);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      rejected.push({geonameId:id,reason:"invalid WGS84 coordinates"}); continue;
+    }
+    if (!place.timeZone || !/^[A-Za-z_+-]+\/[A-Za-z0-9_+.-]+(?:\/[A-Za-z0-9_+.-]+)?$/.test(place.timeZone)) {
+      rejected.push({geonameId:id,reason:"missing or invalid IANA timezone"}); continue;
+    }
+    const name = place.name?.trim();
+    if (!name || name.length < 2) { rejected.push({geonameId:id,reason:"missing locality name"}); continue; }
+    const reviewReference = required(crosswalk,"review_reference","Crosswalk");
+    const kind = featureType(place.featureCode);
+    candidates.push({
+      localityName:name, localityType:kind, subdistrictName:unit.subdistrict_name,
+      districtName:unit.district_name, stateProvinceName:unit.state_name,
+      countryName:"India", countryCode:"IN", latitude, longitude,
+      elevationMeters:Number.isFinite(Number(place.elevation)) && Number(place.elevation) > -500 ? Number(place.elevation) : 0,
+      timeZone:place.timeZone, sourceProvider:"geonames", sourcePlaceId:`geonames:${id}`,
+      sourceEvidenceUrl:`https://www.geonames.org/${id}/`, verificationStatus:"pending",
+      administrativeHierarchy:[
+        {level:"locality",name,code:id},
+        {level:"subdistrict",name:unit.subdistrict_name,code:unit.subdistrict_code},
+        {level:"district",name:unit.district_name,code:unit.district_code},
+        {level:"state",name:unit.state_name,code:unit.state_code},
+        {level:"country",name:"India",code:"IN"},
+      ],
+      importReviewReference:reviewReference,
+    });
+  }
+  return { candidates, rejected };
+}
+function arg(name: string): string {
+  const index = process.argv.indexOf(name);
+  if (index < 0 || !process.argv[index + 1]) throw new Error(`Missing required argument ${name}`);
+  return process.argv[index + 1];
+}
+async function main() {
+  const lgdPath=arg("--lgd"), geoPath=arg("--geonames"), crosswalkPath=arg("--crosswalk"), outPath=arg("--out");
+  const [lgdText,geoText,crosswalkText]=await Promise.all([readFile(lgdPath,"utf8"),readFile(geoPath,"utf8"),readFile(crosswalkPath,"utf8")]);
+  const result=buildCandidates(csvObjects(lgdText),geoText,csvObjects(crosswalkText));
+  await writeFile(outPath,result.candidates.map(item=>JSON.stringify(item)).join("\n")+(result.candidates.length?"\n":""),"utf8");
+  const rejectedPath=outPath+".rejected.json";
+  await writeFile(rejectedPath,JSON.stringify(result.rejected,null,2)+"\n","utf8");
+  console.log(JSON.stringify({candidates:result.candidates.length,rejected:result.rejected.length,output:outPath,rejectedOutput:rejectedPath,mode:"file-only; no database connection or writes"},null,2));
+}
+if (process.argv[1]?.endsWith("build-india-birth-place-candidates.ts")) {
+  main().catch(error=>{ console.error(error instanceof Error?error.message:error); process.exitCode=1; });
+}
