@@ -37,6 +37,11 @@ export interface CustomerResourceAccessRequest {
 /** Customer owns their own resources; practitioners need matching, current, scoped consent AND assignment. */
 export function canAccessAstrologyCustomerResource(request: CustomerResourceAccessRequest): boolean {
   if (!request || !request.actorId || !request.customerId || !request.resourceId) return false;
+  const expectedScope: Record<AstrologyResourceType, AstrologyResourceScope> = {
+    kundli: "kundli:read", consultation: "consultation:read",
+    prediction: "prediction:read", remedy: "remedy:read",
+  };
+  if (request.requiredScope !== expectedScope[request.resourceType]) return false;
   if (request.actorRole === "customer") return request.actorId === request.customerId;
   if (request.actorRole !== "pandit" && request.actorRole !== "jyotishi") return false;
   if (request.practitionerRole !== request.actorRole) return false;
