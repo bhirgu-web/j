@@ -40,7 +40,7 @@ function parseCsv(text: string): string[][] {
 function csvObjects(text: string): Array<Record<string, string>> {
   const rows = parseCsv(text);
   if (!rows.length) throw new Error("CSV is empty.");
-  const headers = rows[0].map((h, index) => (index === 0 ? h.replace(/^\\uFEFF/, "") : h).trim());
+  const headers = rows[0].map((h, index) => (index === 0 ? h.replace(/^\uFEFF/, "") : h).trim());
   return rows.slice(1).map((values, index) => {
     if (values.length !== headers.length) throw new Error(`CSV row ${index + 2} has ${values.length} cells; expected ${headers.length}.`);
     return Object.fromEntries(headers.map((header, i) => [header, values[i].trim()]));
@@ -98,7 +98,9 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     if (!place.timeZone || !/^[A-Za-z_+-]+\/[A-Za-z0-9_+.-]+(?:\/[A-Za-z0-9_+.-]+)?$/.test(place.timeZone)) {
       rejected.push({geonameId:id,reason:"missing or invalid IANA timezone"}); continue;
     }
-    try { new Intl.DateTimeFormat("en-US", { timeZone: place.timeZone }).format(new Date(0)); }\n    catch { rejected.push({geonameId:id,reason:"timezone is not supported by the IANA timezone database"}); continue; }\n    const name = place.name?.trim();
+    try { new Intl.DateTimeFormat("en-US", { timeZone: place.timeZone }).format(new Date(0)); }
+    catch { rejected.push({geonameId:id,reason:"timezone is not supported by the IANA timezone database"}); continue; }
+    const name = place.name?.trim();
     if (!name || name.length < 2) { rejected.push({geonameId:id,reason:"missing locality name"}); continue; }
     const reviewReference = required(crosswalk,"review_reference","Crosswalk");
     let evidenceUrl: URL;
