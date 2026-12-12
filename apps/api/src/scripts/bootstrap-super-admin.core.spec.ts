@@ -132,3 +132,17 @@ test("creates one user, assigns both roles, writes audit, and commits", async ()
   assert.equal(db.wasReleased(), true);
   assert.equal(db.wasEnded(), true);
 });
+
+
+test("closes the pool if acquiring a database client fails", async () => {
+  let ended = false;
+  const pool: BootstrapPool = {
+    async connect() { throw new Error("connection refused"); },
+    async end() { ended = true; },
+  };
+  await assert.rejects(
+    () => runSuperAdminBootstrap({ env: validEnv(), poolFactory: () => pool }),
+    /connection refused/,
+  );
+  assert.equal(ended, true);
+});
