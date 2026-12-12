@@ -22,7 +22,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "जन्म स्थान खोजा नहीं जा सका।");
       setPlaces(Array.isArray(data.results) ? data.results : []);
-      if (!data.results?.length) setError("कोई सत्यापित स्थान नहीं मिला। दूसरा नाम लिखें।");
+      if (!data.results?.length) setError("इस समय सत्यापित जन्म-स्थान निर्देशिका में कोई मिलान उपलब्ध नहीं है। कृपया बाद में प्रयास करें या सहायता से स्थान सत्यापन करवाएँ।");
     } catch (e) { setError(e instanceof Error ? e.message : "स्थान खोजने में समस्या हुई।"); }
     finally { setLoadingPlaces(false); }
   }
