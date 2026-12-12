@@ -26,7 +26,12 @@ test("rejects malformed place IDs and invalid calendar dates", () => {
   assert.throws(() => pipe.transform({ ...valid, localDate: "2024-02-30" }), /valid calendar date/);
 });
 
-test("rejects empty and overlong jatak names", () => {\n  assert.throws(() => pipe.transform({ ...valid, jatakName: "  " }), /jatakName/);\n  assert.throws(() => pipe.transform({ ...valid, jatakName: "x".repeat(101) }), /jatakName/);\n});\n\ntest("rejects invalid local times and accepts seconds precision", () => {
+test("rejects empty and overlong jatak names", () => {
+  assert.throws(() => pipe.transform({ ...valid, jatakName: "  " }), /jatakName/);
+  assert.throws(() => pipe.transform({ ...valid, jatakName: "x".repeat(101) }), /jatakName/);
+});
+
+test("rejects invalid local times and accepts seconds precision", () => {
   assert.throws(() => pipe.transform({ ...valid, localTime: "25:61" }), /HH:mm/);
   assert.deepEqual(pipe.transform({ ...valid, localTime: "14:35:09" }).localTime, "14:35:09");
 });
