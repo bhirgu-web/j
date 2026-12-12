@@ -36,7 +36,7 @@ function zonedParts(instant: Date, timeZone: string): Record<string, number> {
 }
 
 function localMidnightUtc(localDate: string, timeZone: string): Date {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(localDate);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(localDate);
   if (!match) throw new TypeError("localDate must use YYYY-MM-DD format.");
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
   const target = Date.UTC(year, month - 1, day);
