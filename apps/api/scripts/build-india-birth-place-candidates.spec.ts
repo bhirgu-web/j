@@ -11,6 +11,9 @@ test("creates pending candidate only when explicit reviewed LGD crosswalk matche
  assert.equal(result.candidates[0].verificationStatus,"pending");
  assert.equal(result.candidates[0].sourceProvider,"geonames");
  assert.equal(result.candidates[0].timeZone,"Asia/Kolkata");
+ assert.equal(result.candidates[0].crosswalkReviewerId,"reviewer-1");
+ assert.equal(result.candidates[0].crosswalkReviewedAt,"2026-12-12T06:00:00Z");
+ assert.equal(result.candidates[0].elevationMeters,430);
  assert.equal(result.candidates[0].administrativeHierarchy[2].code,"LGD-D1");
 });
 
@@ -25,4 +28,11 @@ test("rejects unknown GeoNames IDs and invalid coordinate values",()=>{
  const result=buildCandidates(lgd,badGeo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1"},{geoname_id:"99999",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/2",reviewer_id:"reviewer-2",reviewed_at:"2026-12-12T06:01:00Z",locality_type:"village"}]);
  assert.equal(result.candidates.length,0);
  assert.equal(result.rejected.length,2);
+});
+
+test("does not invent zero elevation when GeoNames elevation is absent",()=>{
+ const noElevation=geo.replace("\\t430\\t", "\\t\\t");
+ const result=buildCandidates(lgd,noElevation,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.candidates[0].elevationMeters,undefined);
 });
