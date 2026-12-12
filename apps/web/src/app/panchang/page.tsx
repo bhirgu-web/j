@@ -16,11 +16,13 @@ type Preview = {
   nakshatraPada?: { name?: string; pada?: number; lord?: string } | null;
   karana?: { name?: string } | null;
   yoga?: { name?: string } | null;
-  tithiBoundaries?: unknown; karanaBoundaries?: unknown; yogaBoundaries?: unknown; nakshatraBoundaries?: unknown; daytimeMuhurta?: unknown; horaPeriods?: unknown; choghadiya?: unknown; lunarMonth?: unknown;\n  limitations?: string[];
+  tithiBoundaries?: unknown; karanaBoundaries?: unknown; yogaBoundaries?: unknown; nakshatraBoundaries?: unknown; daytimeMuhurta?: unknown; horaPeriods?: unknown; choghadiya?: unknown; lunarMonth?: unknown;
+  limitations?: string[];
 };
 
 export default function PanchangPage() {
-  const [placeQuery,setPlaceQuery]=useState(""); const [places,setPlaces]=useState<Place[]>([]); const [selectedPlace,setSelectedPlace]=useState<Place|null>(null);\n  const [localDate, setLocalDate] = useState("");
+  const [placeQuery,setPlaceQuery]=useState(""); const [places,setPlaces]=useState<Place[]>([]); const [selectedPlace,setSelectedPlace]=useState<Place|null>(null);
+  const [localDate, setLocalDate] = useState("");
   const [timeZone, setTimeZone] = useState("Asia/Kolkata");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -28,7 +30,12 @@ export default function PanchangPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function searchPlaces() {\n    setError("");\n    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(placeQuery),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"स्थान खोज उपलब्ध नहीं है।"); setPlaces(d.results||[]); } catch(e) { setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।"); }\n  }\n\n  async function calculate() {
+  async function searchPlaces() {
+    setError("");
+    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(placeQuery),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"स्थान खोज उपलब्ध नहीं है।"); setPlaces(d.results||[]); } catch(e) { setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।"); }
+  }
+
+  async function calculate() {
     setBusy(true); setError(""); setPreview(null);
     try {
       const query = new URLSearchParams({ localDate, timeZone, latitude, longitude });
@@ -80,5 +87,6 @@ export default function PanchangPage() {
   </main>;
 }
 
-const placeButton: React.CSSProperties = {padding:12,border:"1px solid #e7dccb",borderRadius:8,background:"#fff",color:"#30251e",cursor:"pointer"};\nconst field: React.CSSProperties = {display:"block",width:"100%",padding:12,marginTop:6,border:"1px solid #d9cdbb",borderRadius:8,background:"white",fontSize:16};
+const placeButton: React.CSSProperties = {padding:12,border:"1px solid #e7dccb",borderRadius:8,background:"#fff",color:"#30251e",cursor:"pointer"};
+const field: React.CSSProperties = {display:"block",width:"100%",padding:12,marginTop:6,border:"1px solid #d9cdbb",borderRadius:8,background:"white",fontSize:16};
 const button: React.CSSProperties = {margin:"18px 0",padding:"12px 22px",border:0,borderRadius:9,background:"#6e4b2f",color:"white",fontWeight:700,cursor:"pointer"};
