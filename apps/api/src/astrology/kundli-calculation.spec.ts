@@ -100,6 +100,12 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.planets.length, 9);
   assert.equal(result.ashtakavarga.releaseStatus, "research_only");
+  assert.equal(result.chartLayouts.northIndian.style, "north_indian");
+  assert.equal(result.chartLayouts.northIndian.cells.length, 12);
+  assert.equal(result.chartLayouts.southIndian.style, "south_indian");
+  assert.equal(result.chartLayouts.southIndian.cells.length, 16);
+  assert.equal(result.chartLayouts.northIndian.cells.flatMap((cell) => cell.placements).length, 10);
+  assert.equal(result.chartLayouts.southIndian.cells.flatMap((cell) => cell.placements).length, 10);
   assert.equal(result.ashtakavarga.sarvaTotal, 337);
   assert.deepEqual(result.ashtakavarga.planetTotals, { sun:48, moon:49, mars:39, mercury:54, jupiter:56, venus:52, saturn:39 });
   assert.equal(result.ascendant.wholeSignHouse, 1);
