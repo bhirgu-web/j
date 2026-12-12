@@ -11,7 +11,7 @@ test("finds adjacent sidereal nakshatra boundaries around the anchor", () => {
   assert.ok(anchor.getTime() < end);
   assert.ok(result.durationMinutes > 1000 && result.durationMinutes < 1700);
   assert.match(result.nakshatraStart.localDateTime, /GMT\+5:30$/);
-  assert.match(result.nakshatraEnd.localDateTime, /UTC\+05:30$/);
+  assert.match(result.nakshatraEnd.localDateTime, /GMT\+5:30$/);
 });
 
 test("rejects invalid instant and timezone", () => {
