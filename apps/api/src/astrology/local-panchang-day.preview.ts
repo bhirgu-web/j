@@ -74,6 +74,7 @@ export function calculateLocalPanchangDayPreview(
       snapshotUtc: null,
       vara: null,
       tithi: null,
+      nakshatraPada: null,
       karana: null,
       yoga: null,
       tithiBoundaries: null,
