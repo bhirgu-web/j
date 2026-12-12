@@ -71,13 +71,29 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.planets.length, 9);
   assert.equal(result.ascendant.wholeSignHouse, 1);
+  assert.equal(result.ascendant.navamsa.releaseStatus, "research_only");
+  assert.ok(result.ascendant.navamsa.navamsaSign >= 1 && result.ascendant.navamsa.navamsaSign <= 12);
   assert.ok(result.planets.every((planet) => planet.longitudeDegrees >= 0 && planet.longitudeDegrees < 360));
   assert.ok(result.planets.every((planet) => planet.pada >= 1 && planet.pada <= 4));
   assert.ok(result.planets.every((planet) => planet.wholeSignHouse >= 1 && planet.wholeSignHouse <= 12));
+  assert.ok(result.planets.every((planet) => planet.navamsa.releaseStatus === "research_only"));
+  assert.ok(result.planets.every((planet) => planet.navamsa.navamsaSign >= 1 && planet.navamsa.navamsaSign <= 12));
+  assert.ok(result.planets.every((planet) => planet.navamsa.navamsaDegree >= 0 && planet.navamsa.navamsaDegree < 30));
   assert.ok(result.tithi.number >= 1 && result.tithi.number <= 15);
   assert.ok(["Shukla", "Krishna"].includes(result.tithi.paksha));
   assert.equal(result.settings.ayanamsha, "lahiri-linearized-mean-j2000-tt-v2");
   assert.ok(result.limitations.length >= 5);
+});
+
+test("integrates D9 for Lagna and all nine grahas using their sidereal Rashi coordinates", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  const coordinates = [result.ascendant, ...result.planets];
+  for (const coordinate of coordinates) {
+    assert.equal(coordinate.navamsa.rashiSign, Math.floor(coordinate.longitudeDegrees / 30) + 1);
+    assert.equal(coordinate.navamsa.rashiDegree, coordinate.degreesInSign);
+    assert.equal(coordinate.navamsa.releaseStatus, "research_only");
+    assert.equal(coordinate.navamsa.algorithm, "parashari-navamsa-nine-equal-segments-v1");
+  }
 });
 
 test("research preview rejects invalid timestamps and coordinates", () => {
