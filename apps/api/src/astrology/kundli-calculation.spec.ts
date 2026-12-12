@@ -99,6 +99,9 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.planets.length, 9);
+  assert.equal(result.ashtakavarga.releaseStatus, "research_only");
+  assert.equal(result.ashtakavarga.sarvaTotal, 337);
+  assert.deepEqual(result.ashtakavarga.planetTotals, { sun:48, moon:49, mars:39, mercury:54, jupiter:56, venus:52, saturn:39 });
   assert.equal(result.ascendant.wholeSignHouse, 1);
   assert.equal(result.ascendant.navamsa.releaseStatus, "research_only");
   assert.equal(result.ascendant.hora.releaseStatus, "research_only");
