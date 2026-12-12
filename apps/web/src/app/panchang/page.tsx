@@ -1,0 +1,80 @@
+"use client";
+
+import { useState } from "react";
+
+type Preview = {
+  releaseStatus?: string;
+  localDate?: string;
+  timeZone?: string;
+  sunrise?: { localTime?: string; utcInstant?: string } | null;
+  sunset?: { localTime?: string; utcInstant?: string } | null;
+  moonrise?: { localTime?: string } | null;
+  moonset?: { localTime?: string } | null;
+  vara?: { nameEn?: string; nameHi?: string; lord?: string } | null;
+  tithi?: { name?: string; paksha?: string; number?: number } | null;
+  nakshatraPada?: { name?: string; pada?: number; lord?: string } | null;
+  karana?: { name?: string } | null;
+  yoga?: { name?: string } | null;
+  limitations?: string[];
+};
+
+export default function PanchangPage() {
+  const [localDate, setLocalDate] = useState("");
+  const [timeZone, setTimeZone] = useState("Asia/Kolkata");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function calculate() {
+    setBusy(true); setError(""); setPreview(null);
+    try {
+      const query = new URLSearchParams({ localDate, timeZone, latitude, longitude });
+      const response = await fetch("/api/panchang/local/day-preview?" + query.toString(), { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Panchang गणना नहीं हो सकी।");
+      setPreview(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Panchang सेवा उपलब्ध नहीं है।");
+    } finally { setBusy(false); }
+  }
+
+  const rows = preview ? [
+    ["वार", preview.vara?.nameHi || preview.vara?.nameEn || "—"],
+    ["तिथि", preview.tithi ? `${preview.tithi.paksha || ""} ${preview.tithi.name || ""}` : "—"],
+    ["नक्षत्र", preview.nakshatraPada ? `${preview.nakshatraPada.name || ""} · पाद ${preview.nakshatraPada.pada ?? "—"}` : "—"],
+    ["योग", preview.yoga?.name || "—"],
+    ["करण", preview.karana?.name || "—"],
+    ["सूर्योदय", preview.sunrise?.localTime || "उपलब्ध नहीं"],
+    ["सूर्यास्त", preview.sunset?.localTime || "उपलब्ध नहीं"],
+    ["चन्द्रोदय", preview.moonrise?.localTime || "उपलब्ध नहीं"],
+    ["चन्द्रास्त", preview.moonset?.localTime || "उपलब्ध नहीं"],
+  ] : [];
+
+  return <main style={{maxWidth:900,margin:"0 auto",padding:"32px 18px",color:"#30251e"}}>
+    <a href="/" style={{color:"inherit",textDecoration:"none",fontWeight:700}}>ॐ कर्म फल ज्योतिष</a>
+    <p style={{marginTop:34,color:"#8a6736",letterSpacing:2,fontSize:12}}>दैनिक पंचांग</p>
+    <h1 style={{fontSize:34,margin:"8px 0"}}>स्थानीय पंचांग</h1>
+    <p style={{color:"#766b61",lineHeight:1.7}}>अपनी तारीख और स्थान के निर्देशांक भरें। परिणाम चुने गए स्थान के स्थानीय समय के अनुसार होगा।</p>
+    <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:22}}>
+      <label>तारीख<input type="date" value={localDate} onChange={e=>setLocalDate(e.target.value)} style={field}/></label>
+      <label>समय क्षेत्र (IANA)<input value={timeZone} onChange={e=>setTimeZone(e.target.value)} placeholder="Asia/Kolkata" style={field}/></label>
+      <label>अक्षांश<input inputMode="decimal" value={latitude} onChange={e=>setLatitude(e.target.value)} placeholder="जैसे 26.9124" style={field}/></label>
+      <label>देशांतर<input inputMode="decimal" value={longitude} onChange={e=>setLongitude(e.target.value)} placeholder="जैसे 75.7873" style={field}/></label>
+    </section>
+    <button onClick={calculate} disabled={busy || !localDate || !latitude || !longitude || !timeZone.trim()} style={button}>{busy ? "गणना हो रही है…" : "पंचांग देखें"}</button>
+    {error && <p role="alert" style={{padding:12,background:"#fff0ed",color:"#a32920",borderRadius:8}}>{error}</p>}
+    {preview && <section style={{marginTop:24,border:"1px solid #e7dccb",borderRadius:14,padding:18}}>
+      <h2 style={{fontSize:23,marginTop:0}}>{preview.localDate} · {preview.timeZone}</h2>
+      <p style={{fontSize:12,color:"#8a6736"}}>RESEARCH PREVIEW — अभी प्रमाणित/अंतिम धार्मिक पंचांग नहीं</p>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
+        {rows.map(([label,value])=><div key={label} style={{padding:12,background:"#faf7f1",borderRadius:9}}><div style={{fontSize:12,color:"#766b61"}}>{label}</div><strong>{value}</strong></div>)}
+      </div>
+      {preview.limitations?.length ? <div style={{marginTop:18}}><strong>सीमाएँ</strong><ul>{preview.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul></div> : null}
+    </section>}
+  </main>;
+}
+
+const field: React.CSSProperties = {display:"block",width:"100%",padding:12,marginTop:6,border:"1px solid #d9cdbb",borderRadius:8,background:"white",fontSize:16};
+const button: React.CSSProperties = {margin:"18px 0",padding:"12px 22px",border:0,borderRadius:9,background:"#6e4b2f",color:"white",fontWeight:700,cursor:"pointer"};

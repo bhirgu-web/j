@@ -1,0 +1,59 @@
+"use client";
+
+import { useState } from "react";
+
+type Place = { id:string; displayLabel:string; localityName:string; districtName:string; stateProvinceName:string; countryName:string; timeZone:string };
+type KundliResult = { releaseStatus?:string; ascendant?:{sign?:{nameHi?:string;nameEn?:string};degreesMinutesSeconds?:{degrees:number;minutes:number;seconds:number}}; planets?:Array<{body:string;sign:{nameHi:string;nameEn:string};degreesMinutesSeconds:{degrees:number;minutes:number;seconds:number};nakshatra:string;pada:number;wholeSignHouse:number}>; limitations?:string[] };
+
+export default function KundliPage() {
+  const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]);
+  const [place,setPlace]=useState<Place|null>(null); const [localDate,setLocalDate]=useState(""); const [localTime,setLocalTime]=useState("");
+  const [result,setResult]=useState<KundliResult|null>(null); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+
+  async function findPlaces() {
+    setError(""); setPlace(null);
+    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(search),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"जन्म स्थान खोज नहीं सका।"); setPlaces(d.results||[]); }
+    catch(e){setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।");}
+  }
+  async function calculate() {
+    if(!place) {setError("सूची से सत्यापित जन्म स्थान चुनें।");return;}
+    setBusy(true);setError("");setResult(null);
+    try {
+      const r=await fetch("/api/customer/kundli/preview",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({birthPlaceId:place.id,localDate,localTime})});
+      const d=await r.json();
+      if(r.status===401){window.location.href="/login?next=/kundli";return;}
+      if(!r.ok) throw new Error(d.message || (r.status===403 ? "Kundli research preview अभी इस environment में enabled नहीं है।" : "Kundli गणना नहीं हो सकी।"));
+      setResult(d);
+    } catch(e){setError(e instanceof Error?e.message:"Kundli सेवा उपलब्ध नहीं है。");}
+    finally{setBusy(false);}
+  }
+
+  return <main style={{maxWidth:980,margin:"0 auto",padding:"32px 18px",color:"#30251e"}}>
+    <a href="/" style={{color:"inherit",textDecoration:"none",fontWeight:700}}>ॐ कर्म फल ज्योतिष</a>
+    <p style={{marginTop:34,color:"#8a6736",letterSpacing:2,fontSize:12}}>जन्म कुंडली</p>
+    <h1 style={{fontSize:34,margin:"8px 0"}}>अपनी जन्म कुंडली</h1>
+    <p style={{color:"#766b61",lineHeight:1.7}}>सही गणना के लिए जन्म की तारीख, स्थानीय समय और सत्यापित जन्म स्थान आवश्यक हैं।</p>
+    <section style={{border:"1px solid #e7dccb",borderRadius:14,padding:18,marginTop:22}}>
+      <label>जन्म स्थान खोजें<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="गाँव, शहर या जिला" style={field}/></label>
+      <button onClick={findPlaces} disabled={search.trim().length<2} style={button}>स्थान खोजें</button>
+      {places.length>0&&<div style={{display:"grid",gap:8,marginTop:8}}>{places.map(p=><button key={p.id} onClick={()=>{setPlace(p);setPlaces([]);}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel}</button>)}</div>}
+      {place&&<p role="status" style={{padding:10,background:"#f5f1e8",borderRadius:8}}>चुना गया स्थान: <strong>{place.displayLabel}</strong> · {place.timeZone}</p>}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:16}}>
+        <label>जन्म तारीख<input type="date" value={localDate} onChange={e=>setLocalDate(e.target.value)} style={field}/></label>
+        <label>जन्म का स्थानीय समय<input type="time" value={localTime} onChange={e=>setLocalTime(e.target.value)} style={field}/></label>
+      </div>
+      <button onClick={calculate} disabled={busy||!place||!localDate||!localTime} style={button}>{busy?"गणना हो रही है…":"कुंडली बनाएं"}</button>
+    </section>
+    {error&&<p role="alert" style={{padding:12,background:"#fff0ed",color:"#a32920",borderRadius:8}}>{error}</p>}
+    {result&&<section style={{marginTop:24,border:"1px solid #e7dccb",borderRadius:14,padding:18}}>
+      <h2 style={{fontSize:24}}>कुंडली परिणाम</h2><p style={{fontSize:12,color:"#8a6736"}}>RESEARCH PREVIEW — प्रमाणित अंतिम फलादेश नहीं</p>
+      <p><strong>लग्न:</strong> {result.ascendant?.sign?.nameHi} ({result.ascendant?.sign?.nameEn})</p>
+      <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{["ग्रह","राशि","अंश","नक्षत्र","पाद","भाव"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{result.planets?.map(p=><tr key={p.body}><td style={cell}>{p.body}</td><td style={cell}>{p.sign.nameHi}</td><td style={cell}>{p.degreesMinutesSeconds.degrees}° {p.degreesMinutesSeconds.minutes}′ {p.degreesMinutesSeconds.seconds}″</td><td style={cell}>{p.nakshatra}</td><td style={cell}>{p.pada}</td><td style={cell}>{p.wholeSignHouse}</td></tr>)}</tbody></table></div>
+      {result.limitations?.length ? <ul>{result.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>:null}
+    </section>}
+  </main>;
+}
+const field:React.CSSProperties={display:"block",width:"100%",padding:12,marginTop:6,border:"1px solid #d9cdbb",borderRadius:8,background:"white",fontSize:16};
+const button:React.CSSProperties={margin:"14px 0",padding:"12px 22px",border:0,borderRadius:9,background:"#6e4b2f",color:"white",fontWeight:700,cursor:"pointer"};
+const placeButton:React.CSSProperties={padding:12,border:"1px solid #e7dccb",borderRadius:8,background:"#fff",color:"#30251e",cursor:"pointer"};
+const cell:React.CSSProperties={padding:10,borderBottom:"1px solid #e7dccb",textAlign:"left",whiteSpace:"nowrap"};
