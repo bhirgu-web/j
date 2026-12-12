@@ -1,0 +1,178 @@
+import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { PoolClient } from "pg";
+import { DatabaseService } from "../database/database.service";
+import { AstrologyResourceScope, AstrologyResourceType } from "./customer-consent.policy";
+import { AstrologyRole } from "./knowledge-access.policy";
+
+type PractitionerRole = "pandit" | "jyotishi";
+type Actor = { id: string; role: AstrologyRole };
+type AuditAction = "consent_granted" | "consent_revoked" | "assignment_created" | "assignment_ended" | "access_allowed" | "access_denied";
+const SCOPE_BY_RESOURCE: Record<AstrologyResourceType, AstrologyResourceScope> = {
+  kundli: "kundli:read", consultation: "consultation:read",
+  prediction: "prediction:read", remedy: "remedy:read",
+};
+const iso = (date: Date) => date.toISOString();
+
+@Injectable()
+export class CustomerConsentService {
+  constructor(private readonly database: DatabaseService) {}
+
+  private async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.database.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const result = await work(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  private async audit(client: PoolClient, actor: Actor, action: AuditAction, customerId: string,
+    practitionerId: string | null, resourceType: AstrologyResourceType, resourceId: string | null,
+    scope: string | null, outcome: "allowed" | "denied" | "completed", reason: string,
+    correlationId: string): Promise<void> {
+    await client.query(
+      `INSERT INTO astrology_consent_audit_events
+       (event_id, occurred_at_utc, actor_id, actor_role, action, customer_id, practitioner_id,
+        resource_type, resource_id, scope, outcome, reason, correlation_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [randomUUID(), iso(new Date()), actor.id, actor.role, action, customerId, practitionerId,
+        resourceType, resourceId, scope, outcome, reason.slice(0, 500), correlationId],
+    );
+  }
+
+  async grantConsent(input: {
+    actor: Actor; customerId: string; practitionerId: string; practitionerRole: PractitionerRole;
+    resourceType: AstrologyResourceType; resourceId?: string | null; scopes: AstrologyResourceScope[];
+    expiresAtUtc?: string | null; purpose: string; correlationId?: string;
+  }): Promise<{ consentId: string; status: "granted" }> {
+    if (input.actor.role !== "customer" || input.actor.id !== input.customerId)
+      throw new ForbiddenException("Only the customer can grant their own resource consent.");
+    if (!input.practitionerId || !input.purpose?.trim() || !Array.isArray(input.scopes) ||
+        input.scopes.length !== 1 || input.scopes[0] !== SCOPE_BY_RESOURCE[input.resourceType])
+      throw new ForbiddenException("Consent must contain the single read scope matching the resource type and a stated purpose.");
+    const now = new Date();
+    const expires = input.expiresAtUtc ? new Date(input.expiresAtUtc) : null;
+    if (expires && (!Number.isFinite(expires.getTime()) || expires <= now))
+      throw new ForbiddenException("Consent expiry must be a future timestamp.");
+    const id = randomUUID(), correlationId = input.correlationId || randomUUID();
+    await this.transaction(async client => {
+      await client.query(
+        `INSERT INTO astrology_customer_consents
+         (consent_id, customer_id, practitioner_id, practitioner_role, resource_type, resource_id,
+          scopes, status, granted_at_utc, expires_at_utc, revoked_at_utc)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'granted',$8,$9,NULL)`,
+        [id, input.customerId, input.practitionerId, input.practitionerRole, input.resourceType,
+          input.resourceId ?? null, input.scopes, iso(now), expires ? iso(expires) : null],
+      );
+      await this.audit(client, input.actor, "consent_granted", input.customerId, input.practitionerId,
+        input.resourceType, input.resourceId ?? null, input.scopes[0], "completed",
+        input.purpose, correlationId);
+    });
+    return { consentId: id, status: "granted" };
+  }
+
+  async revokeConsent(input: { actor: Actor; customerId: string; consentId: string; reason: string; correlationId?: string }) {
+    if (input.actor.role !== "customer" || input.actor.id !== input.customerId)
+      throw new ForbiddenException("Only the customer can revoke their own consent.");
+    if (!input.reason?.trim()) throw new ForbiddenException("A revocation reason is required.");
+    return this.transaction(async client => {
+      const result = await client.query(
+        `UPDATE astrology_customer_consents SET status='revoked', revoked_at_utc=$1
+         WHERE consent_id=$2 AND customer_id=$3 AND status='granted'
+         RETURNING practitioner_id, resource_type, resource_id, scopes[1] AS scope`,
+        [iso(new Date()), input.consentId, input.customerId],
+      );
+      if (!result.rowCount) throw new NotFoundException("Active consent was not found.");
+      const row = result.rows[0];
+      await this.audit(client, input.actor, "consent_revoked", input.customerId, row.practitioner_id,
+        row.resource_type, row.resource_id, row.scope, "completed", input.reason, input.correlationId || randomUUID());
+      return { consentId: input.consentId, status: "revoked" as const };
+    });
+  }
+
+  async createAssignment(input: {
+    actor: Actor; customerId: string; practitionerId: string; practitionerRole: PractitionerRole;
+    resourceType: AstrologyResourceType; resourceId?: string | null; reason: string; correlationId?: string;
+  }) {
+    if (input.actor.role !== "admin" && input.actor.role !== "super_admin")
+      throw new ForbiddenException("Only authorized administrators can create practitioner assignments.");
+    if (!input.reason?.trim()) throw new ForbiddenException("An assignment reason is required.");
+    const id = randomUUID();
+    await this.transaction(async client => {
+      await client.query(
+        `INSERT INTO astrology_practitioner_assignments
+         (assignment_id, customer_id, practitioner_id, practitioner_role, resource_type, resource_id, assigned_by, assigned_at_utc)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [id, input.customerId, input.practitionerId, input.practitionerRole, input.resourceType,
+          input.resourceId ?? null, input.actor.id, iso(new Date())],
+      );
+      await this.audit(client, input.actor, "assignment_created", input.customerId, input.practitionerId,
+        input.resourceType, input.resourceId ?? null, null, "completed", input.reason, input.correlationId || randomUUID());
+    });
+    return { assignmentId: id, status: "active" as const };
+  }
+
+  async endAssignment(input: { actor: Actor; assignmentId: string; reason: string; correlationId?: string }) {
+    if (input.actor.role !== "admin" && input.actor.role !== "super_admin")
+      throw new ForbiddenException("Only authorized administrators can end practitioner assignments.");
+    if (!input.reason?.trim()) throw new ForbiddenException("An assignment-end reason is required.");
+    return this.transaction(async client => {
+      const result = await client.query(
+        `UPDATE astrology_practitioner_assignments SET ended_at_utc=$1
+         WHERE assignment_id=$2 AND ended_at_utc IS NULL
+         RETURNING customer_id, practitioner_id, resource_type, resource_id`,
+        [iso(new Date()), input.assignmentId],
+      );
+      if (!result.rowCount) throw new NotFoundException("Active assignment was not found.");
+      const row = result.rows[0];
+      await this.audit(client, input.actor, "assignment_ended", row.customer_id, row.practitioner_id,
+        row.resource_type, row.resource_id, null, "completed", input.reason, input.correlationId || randomUUID());
+      return { assignmentId: input.assignmentId, status: "ended" as const };
+    });
+  }
+
+  async hasAccess(input: {
+    actor: Actor; customerId: string; practitionerRole?: PractitionerRole;
+    resourceType: AstrologyResourceType; resourceId: string; requiredScope: AstrologyResourceScope;
+    correlationId?: string;
+  }): Promise<boolean> {
+    const now = new Date();
+    let allowed = input.actor.role === "customer" && input.actor.id === input.customerId;
+    if (input.actor.role === "pandit" || input.actor.role === "jyotishi") {
+      if (input.practitionerRole === input.actor.role) {
+        const result = await this.database.query(
+          `SELECT 1
+           FROM astrology_customer_consents c
+           JOIN astrology_practitioner_assignments a
+             ON a.customer_id=c.customer_id AND a.practitioner_id=c.practitioner_id
+            AND a.practitioner_role=c.practitioner_role AND a.resource_type=c.resource_type
+            AND (a.resource_id IS NULL OR a.resource_id=$5)
+           WHERE c.customer_id=$1 AND c.practitioner_id=$2 AND c.practitioner_role=$3
+             AND c.resource_type=$4 AND (c.resource_id IS NULL OR c.resource_id=$5)
+             AND c.status='granted' AND c.scopes @> ARRAY[$6]::text[]
+             AND (c.expires_at_utc IS NULL OR c.expires_at_utc > $7)
+             AND c.granted_at_utc <= $7 AND c.revoked_at_utc IS NULL
+             AND a.ended_at_utc IS NULL LIMIT 1`,
+          [input.customerId, input.actor.id, input.actor.role, input.resourceType,
+            input.resourceId, input.requiredScope, iso(now)],
+        );
+        allowed = result.rowCount > 0;
+      }
+    }
+    // Admin access is deliberately not granted by this practitioner-consent service.
+    await this.transaction(client => this.audit(client, input.actor,
+      allowed ? "access_allowed" : "access_denied", input.customerId,
+      input.actor.role === "pandit" || input.actor.role === "jyotishi" ? input.actor.id : null,
+      input.resourceType, input.resourceId, input.requiredScope,
+      allowed ? "allowed" : "denied", "Scoped customer resource access decision",
+      input.correlationId || randomUUID()));
+    return allowed;
+  }
+}
