@@ -47,6 +47,27 @@ export class CustomerConsentService {
     );
   }
 
+
+  async listCustomerConsents(customerId: string): Promise<Array<{
+    consent_id: string; practitioner_id: string; practitioner_role: PractitionerRole;
+    resource_type: AstrologyResourceType; resource_id: string | null; scopes: string[];
+    status: "granted" | "revoked" | "expired"; granted_at_utc: string;
+    expires_at_utc: string | null; revoked_at_utc: string | null; is_current: boolean;
+  }>> {
+    if (!customerId?.trim()) throw new ForbiddenException("Authenticated customer identity is required.");
+    const result = await this.database.query(
+      `SELECT consent_id, practitioner_id, practitioner_role, resource_type, resource_id,
+              scopes, status, granted_at_utc, expires_at_utc, revoked_at_utc,
+              (status = 'granted' AND revoked_at_utc IS NULL
+               AND (expires_at_utc IS NULL OR expires_at_utc > now())) AS is_current
+       FROM astrology_customer_consents
+       WHERE customer_id = $1
+       ORDER BY granted_at_utc DESC, consent_id DESC`,
+      [customerId],
+    );
+    return result.rows;
+  }
+
   async grantConsent(input: {
     actor: Actor; customerId: string; practitionerId: string; practitionerRole: PractitionerRole;
     resourceType: AstrologyResourceType; resourceId?: string | null; scopes: AstrologyResourceScope[];
