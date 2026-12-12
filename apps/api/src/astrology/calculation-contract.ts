@@ -120,7 +120,7 @@ export function validateCalculationProvenance(input: CalculationProvenance): Cal
   }
   const localDate = requiredText(input.localInput.date, "Local input date");
   const localTime = requiredText(input.localInput.time, "Local input time");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(localDate) || !/^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$/.test(localTime)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(localDate) || !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(localTime)) {
     throw new CalculationContractError("Local input date/time must use YYYY-MM-DD and HH:mm[:ss] formats.");
   }
   const timeZone = requiredText(input.localInput.timeZone, "IANA timezone");
