@@ -191,16 +191,17 @@ test("matches multiple independent Swiss Ephemeris Moshier/Lahiri Panchang fixtu
 
 test("classifies nakshatra and pada using sidereal Moon longitude", () => {
   const fixtures = [
-    { moon: 8.280290227653337, utc: "2024-04-08T00:36:00.000Z", name: "Uttara Bhadrapada", pada: 4 },
-    { moon: 1.516777143380308, utc: "1990-05-20T09:05:00.000Z", name: "Uttara Bhadrapada", pada: 2 },
-    { moon: 223.32377543840954, utc: "2000-01-01T12:00:00.000Z", name: "Swati", pada: 4 },
-    { moon: 228.83902024079333, utc: "2019-01-01T12:00:00.000Z", name: "Vishakha", pada: 2 },
-    { moon: 131.7067939458883, utc: "2025-01-15T06:30:00.000Z", name: "Ashlesha", pada: 1 },
+    { moon: 8.280290227653337, utc: "2024-04-08T00:36:00.000Z", name: "Uttara Bhadrapada", pada: 4, lord: "Saturn" },
+    { moon: 1.516777143380308, utc: "1990-05-20T09:05:00.000Z", name: "Uttara Bhadrapada", pada: 2, lord: "Saturn" },
+    { moon: 223.32377543840954, utc: "2000-01-01T12:00:00.000Z", name: "Swati", pada: 4, lord: "Rahu" },
+    { moon: 228.83902024079333, utc: "2019-01-01T12:00:00.000Z", name: "Vishakha", pada: 2, lord: "Jupiter" },
+    { moon: 131.7067939458883, utc: "2025-01-15T06:30:00.000Z", name: "Ashlesha", pada: 1, lord: "Mercury" },
   ] as const;
   for (const fixture of fixtures) {
     const result = classifyNakshatraPada(fixture.moon, new Date(fixture.utc));
     assert.equal(result.name, fixture.name, fixture.utc);
     assert.equal(result.pada, fixture.pada, fixture.utc);
+    assert.equal(result.lord, fixture.lord, fixture.utc);
     assert.ok(result.ordinal >= 1 && result.ordinal <= 27);
   }
 });
