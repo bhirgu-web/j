@@ -30,7 +30,7 @@ test("D30 uses half-open boundaries and scales each unequal segment to 30 degree
   assert.equal(calculateTrimsamsaResearch(2, 12).segment, 3);
   assert.equal(calculateTrimsamsaResearch(1, 30 - 1e-8).segment, 5);
   assert.ok(Math.abs(calculateTrimsamsaResearch(1, 2.5).trimsamsaDegree - 15) < 1e-8);
-  assert.ok(Math.abs(calculateTrimsamsaResearch(1, 6.5).trimsamsaDegree - 15) < 1e-8);
+  assert.ok(Math.abs(calculateTrimsamsaResearch(1, 7.5).trimsamsaDegree - 15) < 1e-8);
 });
 
 test("D30 rejects invalid signs and degrees", () => {
