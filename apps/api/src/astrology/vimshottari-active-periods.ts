@@ -61,7 +61,7 @@ export function calculateVimshottariActivePeriods(input:VimshottariActivePeriods
     sookshmaEndUtc:sookshma.theoreticalEndUtc,
     yearLengthDays:mdTimeline.yearLengthDays,
     clipStartUtc:input.atUtc,
-    clipEndUtc,
+    clipEndUtc:clipEnd,
   }).periods,at,"Prana");
   return {
     algorithm:VIMSHOTTARI_ACTIVE_PERIODS_ALGORITHM,
