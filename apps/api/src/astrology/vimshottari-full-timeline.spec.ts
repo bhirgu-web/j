@@ -30,6 +30,7 @@ test("builds all nine complete Mahadashas and every nested Vimshottari level", (
     antardasha: 81,
     pratyantardasha: 729,
     sookshma: 6561,
+    prana: 59049,
   });
 
   for (const item of result.periods) {
@@ -39,6 +40,7 @@ test("builds all nine complete Mahadashas and every nested Vimshottari level", (
     assert.equal(item.antardashaPeriods.length, 9);
     assert.equal(item.pratyantardashaPeriods.length, 81);
     assert.equal(item.sookshmaPeriods.length, 729);
+    assert.equal(item.pranaPeriods.length, 6561);
 
     for (const nested of [
       item.antardashaPeriods,
@@ -61,6 +63,17 @@ test("builds all nine complete Mahadashas and every nested Vimshottari level", (
         (period) => period.antardashaLord === child.antardashaLord,
       );
       assert.ok(parent, "Every Pratyantardasha must map to an Antardasha.");
+      assert.ok(Date.parse(child.theoreticalStartUtc) >= Date.parse(parent.theoreticalStartUtc));
+      assert.ok(Date.parse(child.theoreticalEndUtc) <= Date.parse(parent.theoreticalEndUtc));
+    }
+
+    for (const child of item.pranaPeriods) {
+      const parent = item.sookshmaPeriods.find((period) =>
+        period.antardashaLord === child.antardashaLord &&
+        period.pratyantardashaLord === child.pratyantardashaLord &&
+        period.sookshmaLord === child.sookshmaLord,
+      );
+      assert.ok(parent, "Every Prana period must map to a Sookshma period.");
       assert.ok(Date.parse(child.theoreticalStartUtc) >= Date.parse(parent.theoreticalStartUtc));
       assert.ok(Date.parse(child.theoreticalEndUtc) <= Date.parse(parent.theoreticalEndUtc));
     }
@@ -128,6 +141,7 @@ test("keeps every full nested period consistent under the 360-day year conventio
     antardasha: 81,
     pratyantardasha: 729,
     sookshma: 6561,
+    prana: 59049,
   });
 
   for (const item of result.periods) {
