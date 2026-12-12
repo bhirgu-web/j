@@ -2,7 +2,7 @@ import { Controller, Get, Req, UseGuards, ForbiddenException } from "@nestjs/com
 import { ProfessionalPortalAuthGuard } from "../auth/professional-portal-auth.guard";
 import { CustomerConsentService } from "./customer-consent.service";
 
-@Controller("pandit/astrology/practitioner/assigned-customers")
+@Controller(["pandit/astrology/practitioner/assigned-customers", "jyotishi/astrology/practitioner/assigned-customers"])
 @UseGuards(ProfessionalPortalAuthGuard)
 export class PractitionerAssignedCustomersController {
   constructor(private readonly consents: CustomerConsentService) {}
