@@ -12,6 +12,7 @@ import {
 import { calculateVimshottariMahadashaPreview } from "./vimshottari-dasha";
 import { calculateChaturthamsaResearch } from "./varga-chaturthamsa.research";
 import { calculateSaptamsaResearch } from "./varga-saptamsa.research";
+import { calculateDasamsaResearch } from "./varga-dasamsa.research";
 
 const instant = "1990-05-20T09:05:00.000Z";
 
@@ -726,5 +727,18 @@ test("integrates D7 Saptamsa mapping for Lagna and all nine grahas", () => {
     assert.deepEqual(coordinate.saptamsa, expected);
     assert.equal(coordinate.saptamsa.releaseStatus, "research_only");
     assert.equal(coordinate.saptamsa.algorithm, "parashari-d7-odd-self-even-seventh-seven-equal-parts-v1");
+  }
+});
+
+test("integrates D10 Dasamsa mapping for Lagna and all nine grahas", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  for (const coordinate of [result.ascendant, ...result.planets]) {
+    const expected = calculateDasamsaResearch(
+      Math.floor(coordinate.longitudeDegrees / 30) + 1,
+      coordinate.degreesInSign,
+    );
+    assert.deepEqual(coordinate.dasamsa, expected);
+    assert.equal(coordinate.dasamsa.releaseStatus, "research_only");
+    assert.equal(coordinate.dasamsa.algorithm, "parashari-d10-odd-self-even-ninth-ten-equal-parts-v1");
   }
 });
