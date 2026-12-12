@@ -1,0 +1,103 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import {
+  CalculationContractError,
+  CalculationProvenance,
+  validateCalculationProvenance,
+} from "./calculation-contract";
+
+function validPanchang(): CalculationProvenance {
+  return {
+    calculationId: "calc-test-001",
+    schemaVersion: "1.0.0",
+    calculationVersion: "panchang-research-0.1.0",
+    profile: {
+      domain: "panchang",
+      profileId: "local-location-lahiri",
+      profileVersion: "1.0.0",
+      releaseStatus: "research_only",
+      panchangKind: "local_location",
+    },
+    utcInstant: "2024-01-01T00:00:00.000Z",
+    localInput: {
+      date: "2024-01-01",
+      time: "05:30:00",
+      timeZone: "Asia/Kolkata",
+      utcOffsetSeconds: 19800,
+    },
+    location: {
+      latitude: 26.9124,
+      longitude: 75.7873,
+      elevationMeters: 430,
+      sourceProvider: "government_registry",
+      sourceReference: "fixture:jaipur-001",
+    },
+    provider: { name: "astronomy-engine", version: "2.1.19" },
+    conventions: {
+      zodiac: "sidereal",
+      ayanamsha: "lahiri-research",
+      ayanamshaVersion: "research-v1",
+      lunarNode: "not_applicable",
+      calendarRuleSet: "local-panchang-research-v1",
+      boundaryPolicy: "transition-instant-inclusive-next-period",
+      roundingPolicy: "retain-full-precision-internally",
+    },
+    warnings: ["Research-only fixture."],
+    limitations: ["Not practitioner-approved."],
+    generatedAtUtc: "2024-01-01T00:00:01.000Z",
+  };
+}
+
+test("accepts a complete local-location Panchang provenance envelope", () => {
+  const input = validPanchang();
+  assert.equal(validateCalculationProvenance(input), input);
+});
+
+test("requires explicit Panchang profile separation", () => {
+  const input = validPanchang();
+  input.profile.panchangKind = undefined;
+  assert.throws(() => validateCalculationProvenance(input), CalculationContractError);
+});
+
+test("does not allow a Kundli profile to masquerade as a Panchang profile", () => {
+  const input = validPanchang();
+  input.profile.domain = "kundli";
+  assert.throws(() => validateCalculationProvenance(input), CalculationContractError);
+});
+
+test("rejects non-canonical UTC instants and missing local timezone", () => {
+  const badInstant = validPanchang();
+  badInstant.utcInstant = "2024-01-01T05:30:00+05:30";
+  assert.throws(() => validateCalculationProvenance(badInstant), /canonical ISO-8601 UTC/);
+
+  const badZone = validPanchang();
+  badZone.localInput.timeZone = "Mars/Olympus";
+  assert.throws(() => validateCalculationProvenance(badZone), /valid IANA timezone/);
+});
+
+test("rejects guessed or out-of-range coordinates and missing source provenance", () => {
+  const badLatitude = validPanchang();
+  badLatitude.location.latitude = 91;
+  assert.throws(() => validateCalculationProvenance(badLatitude), /Latitude/);
+
+  const missingSource = validPanchang();
+  missingSource.location.sourceReference = "";
+  assert.throws(() => validateCalculationProvenance(missingSource), /Location source reference/);
+});
+
+test("requires explicit calculation conventions and warning/limitation arrays", () => {
+  const noBoundary = validPanchang();
+  noBoundary.conventions.boundaryPolicy = "";
+  assert.throws(() => validateCalculationProvenance(noBoundary), /Boundary policy/);
+
+  const noWarnings = validPanchang();
+  (noWarnings as { warnings: unknown }).warnings = null;
+  assert.throws(() => validateCalculationProvenance(noWarnings), /Warnings and limitations/);
+});
+
+test("accepts a separately identified Rashtriya Panchang profile", () => {
+  const input = validPanchang();
+  input.profile.profileId = "rashtriya-central-station";
+  input.profile.panchangKind = "rashtriya_central_station";
+  assert.equal(validateCalculationProvenance(input).profile.panchangKind, "rashtriya_central_station");
+});
