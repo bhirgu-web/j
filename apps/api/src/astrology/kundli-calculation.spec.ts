@@ -669,3 +669,37 @@ test("Kundli research preview includes D9 Navamsa for Lagna and all nine grahas"
   assert.ok(result.planets.every((planet) => planet.navamsa.navamsaPart >= 1 && planet.navamsa.navamsaPart <= 9));
   assert.ok(result.planets.every((planet) => planet.navamsa.degreesInNavamsaSign >= 0 && planet.navamsa.degreesInNavamsaSign < 30));
 });
+
+test("integrated D9 signs match independent Swiss Ephemeris Moshier birth-chart fixture", () => {
+  // Independent Swiss Ephemeris 2.10.03 Moshier tropical positions at
+  // 1990-05-20 09:05 UTC, Jaipur, converted with this preview's explicitly
+  // versioned linearized mean-Lahiri convention. Expected D9 signs are
+  // independently derived from the classical movable/fixed/dual sign starts.
+  const result = calculateKundliResearchPreview({
+    utcInstant: "1990-05-20T09:05:00.000Z",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  });
+  const expectedD9Signs: Record<string, number> = {
+    sun: 10,       // Aquarius
+    moon: 5,       // Virgo
+    mercury: 4,    // Leo
+    venus: 10,     // Aquarius
+    mars: 2,       // Gemini
+    jupiter: 11,   // Pisces
+    saturn: 9,     // Capricorn
+    rahu: 2,       // Gemini
+    ketu: 8,       // Sagittarius
+  };
+
+  assert.equal(result.ascendant.navamsa.navamsaSignIndex, 10, "Lagna D9 should be Aquarius");
+  for (const [body, expectedSign] of Object.entries(expectedD9Signs)) {
+    const planet = result.planets.find((item) => item.body === body);
+    assert.ok(planet, `${body} missing from integrated Kundli preview`);
+    assert.equal(
+      planet.navamsa.navamsaSignIndex,
+      expectedSign,
+      `${body} D9 sign mismatch against independent reference`,
+    );
+  }
+});
