@@ -129,6 +129,8 @@ export interface KundliResearchPreview {
     southIndian: ReturnType<typeof buildKundliChartLayout>;
   };
   grahaDrishti: ReturnType<typeof calculateGrahaDrishtiResearch>;
+  grahaConjunctions: ReturnType<typeof calculateGrahaConjunctionsResearch>;
+  bhavaLordship: ReturnType<typeof calculateBhavaLordshipResearch>;
   tithi: {
     paksha: "Shukla" | "Krishna";
     number: number;
