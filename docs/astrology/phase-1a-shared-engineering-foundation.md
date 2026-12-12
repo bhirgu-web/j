@@ -72,3 +72,10 @@ The Phase 1A knowledge catalogue has an explicit role/action policy for customer
 The policy module is a pure authorization decision helper. Production API guards must call it server-side and combine it with authentication, tenant/resource ownership, consent, assignment, and rule lifecycle checks. UI visibility is never an authorization boundary.
 
 The API now includes a durable audit writer and migration `0061_astrology_knowledge_audit.sql`. The table enforces actor/action/target/outcome domains, stores correlation IDs and versions, and rejects UPDATE/DELETE through a database trigger. The writer validates events and uses parameterized INSERT only. Migration execution, live database verification, retention/archival policy, privileged-owner tamper resistance, audit querying/alerting, and end-to-end guard integration remain pending. No audit event should be accepted from a client as proof of authorization.
+
+
+## API authorization guard implementation
+
+An explicit `RequireKnowledgeAction` route decorator and `KnowledgeAuthorizationGuard` now connect the knowledge role/action policy to authenticated bearer sessions. The guard resolves the actor from the server-side AuthService (never from client-supplied role fields), maps the five portal audiences to the knowledge roles, rejects temporary-password sessions, and records allowed/denied decisions through the durable audit writer. The guard is registered in AstrologyModule for use on explicitly annotated routes.
+
+Important integration boundary: adding a guard provider does not automatically protect routes. Each knowledge endpoint must explicitly apply both the guard and its action decorator. Customer-specific chart/consultation endpoints must additionally enforce ownership, assignment and consent in their service/database query; the current guard does not independently resolve those relationships. No existing route was modified or newly exposed in this step. End-to-end guard tests, route-by-route application, database migration execution and staging verification remain pending.
