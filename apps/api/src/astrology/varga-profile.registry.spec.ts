@@ -29,6 +29,9 @@ test("keeps every mapping blocked until source and practitioner approval exist",
     } else if (profile.division === 2) {
       assert.equal(profile.mappingStatus, "implemented");
       assert.equal(profile.mappingConventionId, "parashari-d2-odd-sun-even-moon-half-sign-v1");
+    } else if (profile.division === 3) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "parashari-d3-same-fifth-ninth-equal-decans-v1");
     } else {
       assert.equal(profile.mappingStatus, "not_implemented");
       assert.equal(profile.mappingConventionId, null);
@@ -75,4 +78,16 @@ test("does not claim that a catalogue entry calculates a chart", () => {
   assert.ok(profile);
   assert.equal(profile.mappingStatus, "not_implemented");
   assert.ok(profile.limitations.some((item) => item.includes("No divisional longitude mapping")));
+});
+
+test("registers D3 implementation without approving or enabling it", () => {
+  const profile = getVargaProfile(3);
+  assert.ok(profile);
+  assert.equal(profile.status, "research_only");
+  assert.equal(profile.mappingStatus, "implemented");
+  assert.equal(profile.mappingConventionId, "parashari-d3-same-fifth-ninth-equal-decans-v1");
+  assert.equal(profile.sourceReferenceIds.length, 0);
+  assert.equal(profile.reviewerId, null);
+  assert.equal(isVargaMappingApproved(3), false);
+  assert.ok(profile.limitations.some((item) => item.includes("Source edition")));
 });
