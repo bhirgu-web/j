@@ -64,5 +64,5 @@ test("does not let customer access pass without persisted resource ownership ver
     resourceType: "kundli", resourceId: "chart-1", requiredScope: "kundli:read",
   });
   assert.equal(allowed, false);
-  assert.ok(calls.some(call => call.sql.includes("access_denied")));
+  assert.ok(calls.some(call => call.values?.includes("access_denied")));
 });
