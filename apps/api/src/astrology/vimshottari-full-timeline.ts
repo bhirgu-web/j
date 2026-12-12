@@ -9,6 +9,7 @@ import { calculateVimshottariMahadashaPreview } from "./vimshottari-dasha";
 import { calculateVimshottariAntardashaPreview } from "./vimshottari-antardasha";
 import { calculateVimshottariPratyantardashaPreview } from "./vimshottari-pratyantardasha";
 import { calculateVimshottariSookshmaPreview } from "./vimshottari-sookshma";
+import { calculateVimshottariPranaPreview } from "./vimshottari-prana";
 
 export const VIMSHOTTARI_FULL_TIMELINE_ALGORITHM =
   "vimshottari-full-nested-timeline-v1";
@@ -25,6 +26,7 @@ export interface VimshottariFullTimelinePeriod {
   antardashaPeriods: ReturnType<typeof calculateVimshottariAntardashaPreview>["periods"];
   pratyantardashaPeriods: ReturnType<typeof calculateVimshottariPratyantardashaPreview>["periods"];
   sookshmaPeriods: ReturnType<typeof calculateVimshottariSookshmaPreview>["periods"];
+  pranaPeriods: ReturnType<typeof calculateVimshottariPranaPreview>["periods"];
 }
 
 export interface VimshottariFullTimeline {
@@ -39,6 +41,7 @@ export interface VimshottariFullTimeline {
     antardasha: number;
     pratyantardasha: number;
     sookshma: number;
+    prana: number;
   };
   limitations: string[];
 }
@@ -74,14 +77,14 @@ export function calculateVimshottariFullTimeline(
       mahadasha: periods.length,
       antardasha: periods.reduce((sum, item) => sum + item.antardashaPeriods.length, 0),
       pratyantardasha: periods.reduce((sum, item) => sum + item.pratyantardashaPeriods.length, 0),
-      sookshma: periods.reduce((sum, item) => sum + item.sookshmaPeriods.length, 0),
+      sookshma: periods.reduce((sum, item) => sum + item.sookshmaPeriods.length, 0),\n      prana: periods.reduce((sum, item) => sum + item.pranaPeriods.length, 0),
     },
     limitations: [
       "Research-only full Vimshottari timeline; not exposed through customer APIs or UI.",
       "The first Mahadasha includes its full theoretical interval, including the portion before birth; use the birth preview for birth-clipped output.",
       `Uses ${mahadasha.yearLengthDays}-day years and proportional 120-year Vimshottari fractions.`,
       "Ayanamsha, Moon longitude, calendar conventions and nested boundary rules require independent Jyotish validation.",
-      "No Prana Dasha, interpretive predictions, yogas, aspects or remedial recommendations are included.",
+      "Prana periods are fully expanded under every Sookshma interval; interpretive predictions, yogas, aspects and remedial recommendations are not included.",
     ],
   };
 }
