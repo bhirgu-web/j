@@ -60,7 +60,7 @@ function geonamesRows(text: string): Map<string, Record<string, string>> {
       throw new Error(`GeoNames row ${index + 1} has ${v.length} columns; expected 19.`);
     }
     const id = v[0]?.trim();
-    if (!/^\\d+$/.test(id)) {
+    if (!/^\d+$/.test(id)) {
       throw new Error(`GeoNames row ${index + 1} has an invalid numeric place ID.`);
     }
     if (result.has(id)) {
