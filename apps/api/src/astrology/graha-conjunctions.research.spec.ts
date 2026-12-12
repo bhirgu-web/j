@@ -8,7 +8,7 @@ test("groups same-sign grahas and reports exact pairwise angular separations", (
     {graha:"mars",longitudeDegrees:2},
     {graha:"moon",longitudeDegrees:40},
     {graha:"venus",longitudeDegrees:15},
-  ], 11);
+  ], 0);
   assert.equal(result.releaseStatus,"research_only");
   assert.equal(result.conjunctions.length,1);
   assert.deepEqual(result.conjunctions[0].grahas,["sun","mars","venus"]);
