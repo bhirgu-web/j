@@ -5,7 +5,7 @@ import { calculateVimshottariSookshmaPranaPreview } from "./vimshottari-sookshma
 const input = {
   mahadashaLord:"Ketu" as const,
   mahadashaStartUtc:"2020-01-01T00:00:00.000Z",
-  mahadashaEndUtc:"2026-11-27T00:00:00.000Z",
+  mahadashaEndUtc:"2026-11-25T00:00:00.000Z",
   yearLengthDays:360,
 };
 
