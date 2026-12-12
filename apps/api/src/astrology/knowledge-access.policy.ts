@@ -78,6 +78,9 @@ export function validateKnowledgeAuditEvent(event: KnowledgeAuditEvent): Knowled
   if (!["customer", "pandit", "jyotishi", "admin", "super_admin"].includes(event.actorRole)) {
     throw new TypeError("Audit actor role is invalid.");
   }
+  const actions: readonly string[] = ["catalogue:view", "source:view", "rule:view", "rule:execute", "source:create", "rule:create", "rule:review", "rule:approve", "rule:publish", "profile:configure", "audit:view"];
+  if (!actions.includes(event.action)) throw new TypeError("Audit action is invalid.");
+  if (event.targetVersion !== undefined && (typeof event.targetVersion !== "string" || event.targetVersion.trim().length === 0 || event.targetVersion.length > 100)) throw new TypeError("Audit target version is invalid.");
   if (!["source", "rule", "profile"].includes(event.targetType)) throw new TypeError("Audit target type is invalid.");
   if (!["allowed", "denied", "completed", "rejected"].includes(event.outcome)) throw new TypeError("Audit outcome is invalid.");
   return event;
