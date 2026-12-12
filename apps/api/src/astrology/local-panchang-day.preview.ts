@@ -6,7 +6,8 @@ import { classifyKarana, classifyNityaYoga, classifyNakshatraPada, classifyPanch
 import { calculateTithiBoundaries } from "./panchang-tithi-boundaries";
 import { classifyVaraAtSunrise } from "./panchang-vara";
 import { calculateNakshatraBoundaries } from "./panchang-nakshatra-boundaries";
-import { calculateDaytimeMuhurtaIntervals } from "./daytime-muhurta-intervals.research";\nimport { calculateHoraPeriods } from "./hora-periods.research";
+import { calculateDaytimeMuhurtaIntervals } from "./daytime-muhurta-intervals.research";
+import { calculateHoraPeriods } from "./hora-periods.research";
 
 export const LOCAL_PANCHANG_DAY_ALGORITHM = "local-panchang-sunrise-snapshot-v1";
 export const LOCAL_PANCHANG_DAY_RELEASE_STATUS = "research_only" as const;
@@ -37,7 +38,8 @@ export interface LocalPanchangDayPreview {
   yoga: ReturnType<typeof classifyNityaYoga> | null;
   tithiBoundaries: ReturnType<typeof calculateTithiBoundaries> | null;
   nakshatraBoundaries: ReturnType<typeof calculateNakshatraBoundaries> | null;
-  daytimeMuhurta: ReturnType<typeof calculateDaytimeMuhurtaIntervals> | null;\n  horaPeriods: ReturnType<typeof calculateHoraPeriods> | null;
+  daytimeMuhurta: ReturnType<typeof calculateDaytimeMuhurtaIntervals> | null;
+  horaPeriods: ReturnType<typeof calculateHoraPeriods> | null;
   limitations: string[];
 }
 
@@ -98,7 +100,16 @@ export function calculateLocalPanchangDayPreview(
   const karana = classifyKarana(elongation);
   const yoga = classifyNityaYoga(sun.longitudeDegrees, moon.longitudeDegrees, instant);
   const tithiBoundaries = calculateTithiBoundaries(instant, input.timeZone);
-  const nakshatraBoundaries = calculateNakshatraBoundaries(instant, input.timeZone);\n  const daytimeMuhurta = sunset\n    ? calculateDaytimeMuhurtaIntervals(sunrise.utcInstant, sunset.utcInstant, input.timeZone)\n    : null;\n  const [year, month, day] = input.localDate.split("-").map(Number);\n  const nextLocalDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);\n  const nextSunrise = calculateLocalSunrise({ ...observer, localDate: nextLocalDate });\n  const horaPeriods = sunset && nextSunrise\n    ? calculateHoraPeriods(sunrise.utcInstant, sunset.utcInstant, nextSunrise.utcInstant, input.timeZone)\n    : null;
+  const nakshatraBoundaries = calculateNakshatraBoundaries(instant, input.timeZone);
+  const daytimeMuhurta = sunset
+    ? calculateDaytimeMuhurtaIntervals(sunrise.utcInstant, sunset.utcInstant, input.timeZone)
+    : null;
+  const [year, month, day] = input.localDate.split("-").map(Number);
+  const nextLocalDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+  const nextSunrise = calculateLocalSunrise({ ...observer, localDate: nextLocalDate });
+  const horaPeriods = sunset && nextSunrise
+    ? calculateHoraPeriods(sunrise.utcInstant, sunset.utcInstant, nextSunrise.utcInstant, input.timeZone)
+    : null;
 
   return {
     releaseStatus: LOCAL_PANCHANG_DAY_RELEASE_STATUS,
