@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculateLinearizedLahiriAyanamsha, classifySiderealCoordinate } from "./kundli-calculation";
-import { classifyKarana, classifyNityaYoga } from "./panchang-classifiers";
+import { classifyKarana, classifyNityaYoga, classifyNakshatraPada } from "./panchang-classifiers";
 
 const instant = new Date("2024-04-08T00:36:00.000Z");
 const ayanamsha = calculateLinearizedLahiriAyanamsha(instant);
@@ -187,4 +187,25 @@ test("matches multiple independent Swiss Ephemeris Moshier/Lahiri Panchang fixtu
       fixture.utc,
     );
   }
+});
+
+test("classifies nakshatra and pada using sidereal Moon longitude", () => {
+  const fixtures = [
+    { moon: 8.280290227653337, utc: "2024-04-08T00:36:00.000Z", name: "Uttara Bhadrapada", pada: 4 },
+    { moon: 1.516777143380308, utc: "1990-05-20T09:05:00.000Z", name: "Uttara Bhadrapada", pada: 2 },
+    { moon: 223.32377543840954, utc: "2000-01-01T12:00:00.000Z", name: "Swati", pada: 4 },
+    { moon: 228.83902024079333, utc: "2019-01-01T12:00:00.000Z", name: "Vishakha", pada: 2 },
+    { moon: 131.7067939458883, utc: "2025-01-15T06:30:00.000Z", name: "Ashlesha", pada: 1 },
+  ] as const;
+  for (const fixture of fixtures) {
+    const result = classifyNakshatraPada(fixture.moon, new Date(fixture.utc));
+    assert.equal(result.name, fixture.name, fixture.utc);
+    assert.equal(result.pada, fixture.pada, fixture.utc);
+    assert.ok(result.ordinal >= 1 && result.ordinal <= 27);
+  }
+});
+
+test("rejects invalid nakshatra classifier inputs", () => {
+  assert.throws(() => classifyNakshatraPada(Number.NaN, instant), /finite number/);
+  assert.throws(() => classifyNakshatraPada(10, new Date(Number.NaN)), /valid instant/);
 });
