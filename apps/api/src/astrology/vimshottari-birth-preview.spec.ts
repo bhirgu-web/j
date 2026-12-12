@@ -17,11 +17,13 @@ test("integrates all nested Dasha levels from an exact Nakshatra start", () => {
   assert.equal(result.antardashaPeriods.length, 9);
   assert.equal(result.pratyantardashaPeriods.length, 81);
   assert.equal(result.sookshmaPeriods.length, 729);
+  assert.equal(result.pranaPeriods.length, 6561);
 
   for (const periods of [
     result.antardashaPeriods,
     result.pratyantardashaPeriods,
     result.sookshmaPeriods,
+    result.pranaPeriods,
   ]) {
     assert.equal(periods[0].startUtc, birthUtc);
     assert.equal(
@@ -47,6 +49,8 @@ test("clips nested Dasha periods to birth when the starting Mahadasha is already
   assert.equal(result.antardashaPeriods[0].startUtc, birthUtc);
   assert.equal(result.pratyantardashaPeriods[0].startUtc, birthUtc);
   assert.equal(result.sookshmaPeriods[0].startUtc, birthUtc);
+  assert.equal(result.pranaPeriods[0].startUtc, birthUtc);
+  assert.equal(result.pranaPeriods.at(-1)?.endUtc, result.startingMahadasha.theoreticalEndUtc);
   // A child interval must remain inside its complete theoretical parent;
   // it need not begin at the parent's start if earlier sub-periods elapsed.
   const firstAd = result.antardashaPeriods[0];
