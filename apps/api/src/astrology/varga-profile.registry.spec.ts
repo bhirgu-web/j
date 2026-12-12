@@ -32,6 +32,9 @@ test("keeps every mapping blocked until source and practitioner approval exist",
     } else if (profile.division === 3) {
       assert.equal(profile.mappingStatus, "implemented");
       assert.equal(profile.mappingConventionId, "parashari-d3-same-fifth-ninth-equal-decans-v1");
+    } else if (profile.division === 4) {
+      assert.equal(profile.mappingStatus, "implemented");
+      assert.equal(profile.mappingConventionId, "parashari-d4-same-fourth-seventh-tenth-equal-quarters-v1");
     } else {
       assert.equal(profile.mappingStatus, "not_implemented");
       assert.equal(profile.mappingConventionId, null);
@@ -89,5 +92,17 @@ test("registers D3 implementation without approving or enabling it", () => {
   assert.equal(profile.sourceReferenceIds.length, 0);
   assert.equal(profile.reviewerId, null);
   assert.equal(isVargaMappingApproved(3), false);
+  assert.ok(profile.limitations.some((item) => item.includes("Source edition")));
+});
+
+test("registers D4 implementation without approving or enabling it", () => {
+  const profile = getVargaProfile(4);
+  assert.ok(profile);
+  assert.equal(profile.status, "research_only");
+  assert.equal(profile.mappingStatus, "implemented");
+  assert.equal(profile.mappingConventionId, "parashari-d4-same-fourth-seventh-tenth-equal-quarters-v1");
+  assert.equal(profile.sourceReferenceIds.length, 0);
+  assert.equal(profile.reviewerId, null);
+  assert.equal(isVargaMappingApproved(4), false);
   assert.ok(profile.limitations.some((item) => item.includes("Source edition")));
 });
