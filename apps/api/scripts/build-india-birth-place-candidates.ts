@@ -59,7 +59,7 @@ function geonamesRows(text: string): Map<string, Record<string, string>> {
     if (v.length < 18) continue;
     result.set(v[0], {
       id: v[0], name: v[1], latitude: v[4], longitude: v[5],
-      featureCode: v[7], countryCode: v[8], admin1: v[10],
+      featureClass: v[6], featureCode: v[7], countryCode: v[8], admin1: v[10],
       admin2: v[11], elevation: v[15], timeZone: v[17],
     });
   }
