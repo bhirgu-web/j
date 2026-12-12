@@ -107,6 +107,7 @@ test("real HTTP preview route enforces customer auth and strict body validation"
     const endpoint = `http://127.0.0.1:${address.port}/api/v1/kundli/preview`;
     const validBody = {
       birthPlaceId: "00000000-0000-4000-8000-000000000001",
+      jatakName: "Test Jatak",
       localDate: "1990-05-20",
       localTime: "14:35",
     };
