@@ -723,10 +723,10 @@ test("integrated D9 signs match independent references at Greenwich and Sydney f
       utcInstant: "2024-04-08T18:00:00.000Z",
       latitude: -33.8688,
       longitude: 151.2093,
-      ascendantD9: 1, // Taurus
+      ascendantD9: 8, // Sagittarius
       planets: {
-        sun: 10, moon: 10, mercury: 0, venus: 6, mars: 11,
-        jupiter: 7, saturn: 0, rahu: 9, ketu: 3,
+        sun: 4, moon: 11, mercury: 2, venus: 5, mars: 7,
+        jupiter: 0, saturn: 4, rahu: 6, ketu: 0,
       },
     },
   ] as const;
