@@ -58,7 +58,9 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
   const isChaturvimsamsa = item.division === 24;
   const isBhamsa = item.division === 27;
   const isTrimsamsa = item.division === 30;
-  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa || isBhamsa || isTrimsamsa;
+  const isKhavedamsa = item.division === 40;
+  const isAkshavedamsa = item.division === 45;
+  const isImplemented = isNavamsa || isHora || isDrekkana || isChaturthamsa || isSaptamsa || isDasamsa || isDwadasamsa || isShodasamsa || isVimsamsa || isChaturvimsamsa || isBhamsa || isTrimsamsa || isKhavedamsa || isAkshavedamsa;
   return {
     ...item,
     status: "research_only",
@@ -75,7 +77,9 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
       : isVimsamsa ? "parashari-d20-movable-aries-fixed-sagittarius-dual-leo-twenty-equal-parts-v1"
       : isChaturvimsamsa ? "parashari-d24-odd-leo-even-cancer-twenty-four-equal-parts-v1"
       : isBhamsa ? "parashari-d27-element-fire-aries-earth-cancer-air-libra-water-capricorn-27-equal-parts-v1"
-      : isTrimsamsa ? "parashari-d30-odd-even-unequal-five-lord-segments-v1" : null,
+      : isTrimsamsa ? "parashari-d30-odd-even-unequal-five-lord-segments-v1"
+      : isKhavedamsa ? "parashari-d40-odd-aries-even-libra-forty-equal-parts-v1"
+      : isAkshavedamsa ? "parashari-d45-movable-aries-fixed-leo-dual-sagittarius-45-equal-parts-v1" : null,
     sourceReferenceIds: [],
     reviewerId: null,
     limitations: isNavamsa
@@ -127,6 +131,16 @@ const PROFILES: readonly VargaProfile[] = SHODASHAVARGA.map((item) => {
         : isBhamsa
         ? [
             "Research-only D27 mapping: twenty-seven equal portions; fire starts from Aries, earth from Cancer, air from Libra and water from Capricorn.",
+            "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isKhavedamsa
+        ? [
+            "Research-only D40 mapping: forty equal portions; odd signs start Aries and even signs start Libra.",
+            "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
+          ]
+        : isAkshavedamsa
+        ? [
+            "Research-only D45 mapping: forty-five equal portions; movable signs start Aries, fixed signs Leo and dual signs Sagittarius.",
             "Source edition and practitioner approval are not yet recorded; not enabled for customer-facing charts or reports.",
           ]
         : isTrimsamsa
