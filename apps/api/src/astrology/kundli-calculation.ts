@@ -16,6 +16,8 @@ import { calculateVimsamsaResearch } from "./varga-vimsamsa.research";
 import { calculateChaturvimsamsaResearch } from "./varga-chaturvimsamsa.research";
 import { calculateBhamsaResearch } from "./varga-bhamsa.research";
 import { calculateTrimsamsaResearch } from "./varga-trimsamsa.research";
+import { calculateKhavedamsaResearch } from "./varga-khavedamsa.research";
+import { calculateAkshavedamsaResearch } from "./varga-akshavedamsa.research";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
 export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
@@ -80,6 +82,8 @@ type KundliPlanet = SiderealCoordinate & {
   chaturvimsamsa: ReturnType<typeof calculateChaturvimsamsaResearch>;
   bhamsa: ReturnType<typeof calculateBhamsaResearch>;
   trimsamsa: ReturnType<typeof calculateTrimsamsaResearch>;
+  khavedamsa: ReturnType<typeof calculateKhavedamsaResearch>;
+  akshavedamsa: ReturnType<typeof calculateAkshavedamsaResearch>;
   body: EphemerisBody | "rahu" | "ketu";
   motion: "direct" | "retrograde" | "stationary" | "node";
   dailyMotionDegrees?: number;
@@ -102,7 +106,7 @@ export interface KundliResearchPreview {
     positionOrigin: "geocentric";
   };
   ayanamshaDegrees: number;
-  ascendant: SiderealCoordinate & { navamsa: ReturnType<typeof calculateNavamsaResearch>; hora: ReturnType<typeof calculateHoraVargaResearch>; drekkana: ReturnType<typeof calculateDrekkanaResearch>; chaturthamsa: ReturnType<typeof calculateChaturthamsaResearch>; saptamsa: ReturnType<typeof calculateSaptamsaResearch>; dasamsa: ReturnType<typeof calculateDasamsaResearch>; dwadasamsa: ReturnType<typeof calculateDwadasamsaResearch>; shodasamsa: ReturnType<typeof calculateShodasamsaResearch>; vimsamsa: ReturnType<typeof calculateVimsamsaResearch>; chaturvimsamsa: ReturnType<typeof calculateChaturvimsamsaResearch>; bhamsa: ReturnType<typeof calculateBhamsaResearch>; trimsamsa: ReturnType<typeof calculateTrimsamsaResearch>; wholeSignHouse: 1 };
+  ascendant: SiderealCoordinate & { navamsa: ReturnType<typeof calculateNavamsaResearch>; hora: ReturnType<typeof calculateHoraVargaResearch>; drekkana: ReturnType<typeof calculateDrekkanaResearch>; chaturthamsa: ReturnType<typeof calculateChaturthamsaResearch>; saptamsa: ReturnType<typeof calculateSaptamsaResearch>; dasamsa: ReturnType<typeof calculateDasamsaResearch>; dwadasamsa: ReturnType<typeof calculateDwadasamsaResearch>; shodasamsa: ReturnType<typeof calculateShodasamsaResearch>; vimsamsa: ReturnType<typeof calculateVimsamsaResearch>; chaturvimsamsa: ReturnType<typeof calculateChaturvimsamsaResearch>; bhamsa: ReturnType<typeof calculateBhamsaResearch>; trimsamsa: ReturnType<typeof calculateTrimsamsaResearch>; khavedamsa: ReturnType<typeof calculateKhavedamsaResearch>; akshavedamsa: ReturnType<typeof calculateAkshavedamsaResearch>; wholeSignHouse: 1 };
   planets: KundliPlanet[];
   tithi: {
     paksha: "Shukla" | "Krishna";
@@ -288,6 +292,8 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       chaturvimsamsa: calculateChaturvimsamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       bhamsa: calculateBhamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       trimsamsa: calculateTrimsamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
+      khavedamsa: calculateKhavedamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
+      akshavedamsa: calculateAkshavedamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       body,
       motion: motion.status,
       ...(motion.dailyMotionDegrees === undefined ? {} : { dailyMotionDegrees: motion.dailyMotionDegrees }),
@@ -313,6 +319,8 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       chaturvimsamsa: calculateChaturvimsamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       bhamsa: calculateBhamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       trimsamsa: calculateTrimsamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
+      khavedamsa: calculateKhavedamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
+      akshavedamsa: calculateAkshavedamsaResearch(Math.floor(position.longitudeDegrees / 30) + 1, position.degreesInSign),
       body,
       motion: "node",
       wholeSignHouse: calculateWholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
@@ -359,6 +367,8 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       chaturvimsamsa: calculateChaturvimsamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
       bhamsa: calculateBhamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
       trimsamsa: calculateTrimsamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+      khavedamsa: calculateKhavedamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+      akshavedamsa: calculateAkshavedamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
       wholeSignHouse: 1,
     },
     planets,
@@ -369,7 +379,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       "Mean lunar nodes are used; true-node output is not implemented.",
       "Whole-sign houses are explicit; other bhava systems are not implemented.",
       "Nakshatra, pada, Lagna and planetary boundaries require independent golden-fixture review.",
-      "Research-only Parashari D2 Hora, D3 Drekkana, D4 Chaturthamsa, D7 Saptamsa, D9 Navamsa, D10 Dasamsa, D12 Dwadasamsa, D16 Shodasamsa, D20 Vimsamsa, D24 Chaturvimsamsa, D27 Bhamsa and D30 Trimsamsa mappings are included as research-only conventions; the other four divisional charts are not implemented.",
+      "Research-only Parashari D2 Hora, D3 Drekkana, D4 Chaturthamsa, D7 Saptamsa, D9 Navamsa, D10 Dasamsa, D12 Dwadasamsa, D16 Shodasamsa, D20 Vimsamsa, D24 Chaturvimsamsa, D27 Bhamsa, D30 Trimsamsa, D40 Khavedamsa and D45 Akshavedamsa mappings are included as research-only conventions; D60 remains unimplemented.",
       "Astronomical provider output requires cross-checking against independent ephemeris references.",
     ],
   };
