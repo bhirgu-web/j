@@ -379,7 +379,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
   };
   const grahaDrishti = calculateGrahaDrishtiResearch(
     planets.filter((planet) => planet.body !== "rahu" && planet.body !== "ketu").map((planet) => ({
-      planet: planet.body,
+      planet: planet.body as "sun" | "moon" | "mars" | "mercury" | "jupiter" | "venus" | "saturn",
       signIndex: Math.floor(planet.longitudeDegrees / 30),
     })),
     ascendantSignIndex,
