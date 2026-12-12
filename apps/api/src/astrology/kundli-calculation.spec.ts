@@ -102,6 +102,9 @@ test("research preview returns all nine grahas, Lagna, nakshatra/pada and tithi"
   assert.equal(result.ashtakavarga.releaseStatus, "research_only");
   assert.equal(result.grahaDrishti.releaseStatus, "research_only");
   assert.equal(result.grahaConjunctions.releaseStatus, "research_only");
+  assert.equal(result.bhavaLordship.releaseStatus, "research_only");
+  assert.equal(result.bhavaLordship.houses.length, 12);
+  assert.equal(result.bhavaLordship.houses[0].house, 1);
   assert.ok(result.grahaConjunctions.conjunctions.every((group) => group.grahas.length >= 2));
   assert.ok(result.grahaConjunctions.conjunctions.every((group) => group.wholeSignHouse !== null));
   assert.ok(result.grahaDrishti.aspects.every((aspect) => aspect.targetHouseFromLagna >= 1 && aspect.targetHouseFromLagna <= 12));
