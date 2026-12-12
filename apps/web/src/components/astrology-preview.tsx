@@ -68,7 +68,9 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
         <p className="astrology-research-label">Research-only preview · प्रमाणित ज्योतिषीय रिपोर्ट नहीं</p>
         {mode === "panchang" ? (() => {
           const data = result as {
-            sunrise?: { localTime?: string; utcInstant?: string } | null;\n            sunset?: { localTime?: string; utcInstant?: string } | null;\n            daylightDurationMinutes?: number | null;
+            sunrise?: { localTime?: string; utcInstant?: string } | null;
+            sunset?: { localTime?: string; utcInstant?: string } | null;
+            daylightDurationMinutes?: number | null;
             varaAtSunrise?: { name?: string; nameHi?: string; ordinal?: number } | null;
             tithiAtSunrise?: { paksha?: string; number?: number; name?: string } | null;
             tithiBoundaries?: { tithiStart?: { localDateTime?: string }; tithiEnd?: { localDateTime?: string }; durationMinutes?: number } | null;
@@ -96,7 +98,9 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
             <div className="astrology-result-grid">
               <article className="astrology-result-tile"><span>वार</span><strong>{data.varaAtSunrise?.nameHi || data.varaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
               <article className="astrology-result-tile"><span>सूर्योदय</span><strong>{data.sunrise?.localTime || "उपलब्ध नहीं"}</strong></article>
-              <article className="astrology-result-tile"><span>सूर्यास्त</span><strong>{data.sunset?.localTime || "उपलब्ध नहीं"}</strong></article>\n              <article className="astrology-result-tile"><span>अगला सूर्योदय</span><strong>{data.nextSunrise?.localTime || "—"}</strong></article>\n              <article className="astrology-result-tile"><span>दिनमान</span><strong>{typeof data.daylightDurationMinutes === "number" ? `${Math.floor(data.daylightDurationMinutes / 60)} घं ${Math.round(data.daylightDurationMinutes % 60)} मि` : "—"}</strong></article>
+              <article className="astrology-result-tile"><span>सूर्यास्त</span><strong>{data.sunset?.localTime || "उपलब्ध नहीं"}</strong></article>
+              <article className="astrology-result-tile"><span>अगला सूर्योदय</span><strong>{data.nextSunrise?.localTime || "—"}</strong></article>
+              <article className="astrology-result-tile"><span>दिनमान</span><strong>{typeof data.daylightDurationMinutes === "number" ? `${Math.floor(data.daylightDurationMinutes / 60)} घं ${Math.round(data.daylightDurationMinutes % 60)} मि` : "—"}</strong></article>
               <article className="astrology-result-tile"><span>तिथि</span><strong>{data.tithiAtSunrise ? `${data.tithiAtSunrise.paksha} ${data.tithiAtSunrise.name}` : "उपलब्ध नहीं"}</strong></article>
               <article className="astrology-result-tile"><span>करण</span><strong>{data.karanaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
               <article className="astrology-result-tile"><span>नित्य योग</span><strong>{data.yogaAtSunrise?.name || "उपलब्ध नहीं"}</strong></article>
