@@ -1,0 +1,81 @@
+export const KALA_BALA_ALGORITHM = "shadbala-kala-sourced-subcomponent-aggregation-research-v1";
+export const KALA_BALA_RELEASE_STATUS = "research_only" as const;
+
+export const KALA_BALA_COMPONENTS = [
+  "nathonnata",
+  "paksha",
+  "tribhaga",
+  "varsha",
+  "masa",
+  "vara",
+  "hora",
+  "ayana",
+] as const;
+export type KalaBalaComponent = (typeof KALA_BALA_COMPONENTS)[number];
+
+export interface KalaBalaInputComponent {
+  component: KalaBalaComponent;
+  virupas: number;
+  algorithmId: string;
+  conventionId: string;
+  sourceReferenceIds?: readonly string[];
+}
+
+export interface KalaBalaResearchResult {
+  algorithm: typeof KALA_BALA_ALGORITHM;
+  releaseStatus: typeof KALA_BALA_RELEASE_STATUS;
+  components: ReadonlyArray<KalaBalaInputComponent>;
+  totalVirupas: number;
+  totalRupas: number;
+  warnings: readonly string[];
+}
+
+/**
+ * Aggregates the eight named Kala Bala subcomponents only when each is supplied
+ * with its own algorithm and convention. No subcomponent formula is inferred.
+ */
+export function aggregateKalaBalaResearch(
+  components: readonly KalaBalaInputComponent[],
+): KalaBalaResearchResult {
+  if (!Array.isArray(components)) throw new TypeError("Kala Bala components must be an array.");
+  const byName = new Map<KalaBalaComponent, KalaBalaInputComponent>();
+  for (const item of components) {
+    if (!item || !KALA_BALA_COMPONENTS.includes(item.component)) {
+      throw new TypeError("Every Kala Bala component must use a supported component name.");
+    }
+    if (byName.has(item.component)) throw new TypeError("Duplicate Kala Bala component: " + item.component);
+    if (!Number.isFinite(item.virupas) || item.virupas < 0) {
+      throw new RangeError("Kala Bala component Virupas must be finite and non-negative.");
+    }
+    if (typeof item.algorithmId !== "string" || !item.algorithmId.trim() || item.algorithmId.length > 160) {
+      throw new TypeError("Every Kala Bala component requires a bounded algorithm ID.");
+    }
+    if (typeof item.conventionId !== "string" || !item.conventionId.trim() || item.conventionId.length > 160) {
+      throw new TypeError("Every Kala Bala component requires a bounded convention ID.");
+    }
+    if (item.sourceReferenceIds !== undefined && (!Array.isArray(item.sourceReferenceIds) ||
+      item.sourceReferenceIds.some((id: unknown) => typeof id !== "string" || !id.trim() || id.length > 160))) {
+      throw new TypeError("Kala Bala source references must be non-empty bounded IDs.");
+    }
+    byName.set(item.component, {
+      ...item,
+      sourceReferenceIds: item.sourceReferenceIds ? [...item.sourceReferenceIds] : [],
+    });
+  }
+  const missing = KALA_BALA_COMPONENTS.filter((name) => !byName.has(name));
+  if (missing.length) throw new TypeError("Missing Kala Bala components: " + missing.join(", "));
+  const ordered = KALA_BALA_COMPONENTS.map((name) => byName.get(name)!);
+  const totalVirupas = ordered.reduce((sum, item) => sum + item.virupas, 0);
+  return {
+    algorithm: KALA_BALA_ALGORITHM,
+    releaseStatus: KALA_BALA_RELEASE_STATUS,
+    components: ordered,
+    totalVirupas,
+    totalRupas: totalVirupas / 60,
+    warnings: [
+      "Research-only aggregation: Kala Bala subcomponent values are supplied, not independently calculated here.",
+      "Source editions, regional conventions and practitioner approval are required before authoritative use.",
+      ...ordered.filter((item) => !item.sourceReferenceIds?.length).map((item) => "Missing source reference for " + item.component + "."),
+    ],
+  };
+}
