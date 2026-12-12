@@ -49,7 +49,7 @@ test("preview forwards only place reference and local birth date/time, not clien
   else process.env.KUNDLI_RESEARCH_PREVIEW_ENABLED = previousGate;
   assert.deepEqual(received, {
     userId: "authenticated-user-id",
-    input: { birthPlaceId: "verified-place-id", localDate: "1990-05-20", localTime: "14:35" },
+    input: { birthPlaceId: "verified-place-id", jatakName: "Test Jatak", localDate: "1990-05-20", localTime: "14:35" },
   });
   assert.equal((result as { kundli: { releaseStatus: string } }).kundli.releaseStatus, "research_only");
 });
