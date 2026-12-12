@@ -81,6 +81,8 @@ export default async function HomePage() {
         </a>
         <nav aria-label="मुख्य नेविगेशन">
           <a href="#services">सेवाएँ</a>
+          <a href="/kundli">जन्म कुंडली</a>
+          <a href="/panchang">पंचांग</a>
           <a href="/login">ग्राहक लॉगिन</a>
           <a href="#how-it-works">कैसे काम करता है</a>
           <a href="#trust">हमारी प्राथमिकताएँ</a>
