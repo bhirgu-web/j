@@ -42,9 +42,14 @@ export class KnowledgeAuthorizationGuard implements CanActivate {
 
     if (user.must_change_password) throw new ForbiddenException("Change your temporary password before continuing.");
     const route = `${request.baseUrl ?? ""}${request.route?.path ?? ""}`;
-    const targetType = "rule" as const;
-    const targetId = String(request.params?.id ?? request.body?.id ?? route);
-    const correlationId = String(request.headers["x-correlation-id"] ?? randomUUID()).slice(0, 200);
+    // Keep audit target classification server-derived; never trust request payload fields.
+    const targetType = action.startsWith("source:") ? "source"
+      : action === "profile:configure" ? "profile" : "rule";
+    const rawTargetId = request.params?.id ?? request.body?.id ?? route;
+    const targetId = String(rawTargetId || route || "knowledge-catalogue").slice(0, 500);
+    const suppliedCorrelationId = request.headers["x-correlation-id"];
+    const correlationId = (typeof suppliedCorrelationId === "string" && suppliedCorrelationId.trim()
+      ? suppliedCorrelationId.trim() : randomUUID()).slice(0, 200);
     const eventBase = {
       eventId: randomUUID(),
       occurredAtUtc: new Date().toISOString(),
@@ -63,6 +68,7 @@ export class KnowledgeAuthorizationGuard implements CanActivate {
       throw new ForbiddenException("You do not have permission for this knowledge action.");
     }
 
+    // "allowed" records the authorization decision before handler execution, not business completion.
     await this.audit.append({ ...eventBase, outcome: "allowed", reason: "Role policy allowed this action." });
     request.knowledgeActor = { id: user.id, role };
     return true;
