@@ -17,7 +17,9 @@ const customer: PublicUser = {
 };
 const admin: PublicUser = { ...customer, roles: ["admin"], adminMfaVerifiedAt: new Date().toISOString() };
 
-function context(request: Partial<Request>, handler = () => undefined): ExecutionContext {
+type GuardRequest = Partial<Request> & { user?: PublicUser };
+
+function context(request: GuardRequest, handler = () => undefined): ExecutionContext {
   return {
     getHandler: () => handler,
     getClass: () => class TestController {},
@@ -40,7 +42,7 @@ test("AuthGuard resolves encoded session cookie and attaches database user", asy
     },
   };
   const guard = new AuthGuard(auth as never);
-  const request: Partial<Request> & { user?: PublicUser } = {
+  const request: GuardRequest = {
     headers: { cookie: "other=x; kpf_session=abc%2F123" },
   };
   assert.equal(await guard.canActivate(context(request)), true);
@@ -56,7 +58,6 @@ test("AuthGuard rejects malformed encoded cookie", async () => {
     UnauthorizedException,
   );
 });
-
 
 test("AuthGuard rejects cookie-authenticated mutations without a trusted Origin", async () => {
   const previousOrigin = process.env.WEB_ORIGIN;
@@ -88,7 +89,7 @@ test("AuthGuard permits mutations from the exact configured Origin", async () =>
   const auth = { getUserBySession: async () => customer };
   const guard = new AuthGuard(auth as never);
   try {
-    const request: Partial<Request> & { user?: PublicUser } = {
+    const request: GuardRequest = {
       method: "POST",
       headers: { origin: "https://app.example", cookie: "kpf_session=token" },
     };
@@ -119,14 +120,15 @@ test("RolesGuard rejects requests without an authenticated user", () => {
 
 test("RolesGuard rejects customer access to admin route", () => {
   const reflector = { getAllAndOverride: () => ["admin", "super_admin"] };
-  const request = { user: customer };
+  const request: GuardRequest = { user: customer };
   assert.throws(() => new RolesGuard(reflector as unknown as Reflector).canActivate(context(request)), ForbiddenException);
 });
 
 test("RolesGuard denies an administrator without recent MFA", () => {
   const reflector = { getAllAndOverride: () => ["admin", "super_admin"] };
+  const request: GuardRequest = { user: { ...admin, adminMfaVerifiedAt: null } };
   assert.throws(
-    () => new RolesGuard(reflector as unknown as Reflector).canActivate(context({ user: { ...admin, adminMfaVerifiedAt: null } })),
+    () => new RolesGuard(reflector as unknown as Reflector).canActivate(context(request)),
     ForbiddenException,
   );
 });
