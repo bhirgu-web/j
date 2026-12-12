@@ -17,12 +17,16 @@ import { EphemerisResearchService } from "./ephemeris-research.service";
 import { KnowledgeAuditService } from "./knowledge-audit.service";
 import { KnowledgeAuthorizationGuard } from "./knowledge-authorization.guard";
 import { CustomerConsentService } from "./customer-consent.service";
+import { CustomerConsentController } from "./customer-consent.controller";
+import { PractitionerAssignmentController } from "./practitioner-assignment.controller";
 
 @Module({
   imports: [AuthModule],
   controllers: [
     BirthLocationController,
     CustomerKundliController,
+    CustomerConsentController,
+    PractitionerAssignmentController,
     BirthLocationAdminController,
     PanditEphemerisResearchController,
     JyotishiEphemerisResearchController,
