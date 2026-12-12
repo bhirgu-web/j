@@ -85,7 +85,7 @@ test("rejects a malformed crosswalk row without aborting valid rows in the same 
 
 
 test("rejects a second GeoNames place mapped to the same LGD village",()=>{
- const secondGeo=geo+"\\n67890\\tExample Alias\\tExample Alias\\t\\t26.91\\t75.81\\tP\\tPPL\\tIN\\t\\t24\\t001\\t\\t\\t1000\\t\\t\\tAsia/Kolkata\\t2026-01-01";
+ const secondGeo=geo+"\n67890\tExample Alias\tExample Alias\t\t26.91\t75.81\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t\t\tAsia/Kolkata\t2026-01-01";
  const crosswalk=[
   {geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"},
   {geoname_id:"67890",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/2",reviewer_id:"reviewer-2",reviewed_at:"2026-12-12T06:01:00Z",locality_type:"village"}
