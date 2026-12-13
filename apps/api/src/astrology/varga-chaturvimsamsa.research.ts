@@ -30,7 +30,10 @@ export function calculateChaturvimsamsaResearch(
   if (!Number.isFinite(rashiDegree) || rashiDegree < 0 || rashiDegree >= 30) {
     throw new RangeError("Rashi degree must be in the half-open interval [0, 30).");
   }
-  const segmentIndex = Math.min(23, Math.floor(rashiDegree / CHATURVIMSAMSA_SEGMENT_DEGREES));
+  const scaledPosition = rashiDegree / CHATURVIMSAMSA_SEGMENT_DEGREES;
+  const nearestBoundary = Math.round(scaledPosition);
+  const stablePosition = Math.abs(scaledPosition - nearestBoundary) <= Number.EPSILON * Math.max(1, Math.abs(scaledPosition)) * 4 ? nearestBoundary : scaledPosition;
+  const segmentIndex = Math.min(23, Math.floor(stablePosition));
   const startingSign = rashiSign % 2 === 1 ? 5 : 4;
   return {
     algorithm: CHATURVIMSAMSA_ALGORITHM,
@@ -39,7 +42,7 @@ export function calculateChaturvimsamsaResearch(
     rashiDegree,
     segment: segmentIndex + 1,
     chaturvimsamsaSign: ((startingSign - 1 + segmentIndex) % 12) + 1,
-    chaturvimsamsaDegree: (rashiDegree - segmentIndex * CHATURVIMSAMSA_SEGMENT_DEGREES) * 24,
+    chaturvimsamsaDegree: (stablePosition - segmentIndex) * 30,
     startingSign,
     convention: "odd-leo_even-cancer",
   };
