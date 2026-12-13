@@ -298,3 +298,31 @@ test("local preview exposes Samvatsara only from explicit cycle index and conven
     samvatsaraCycleYearIndex: 7,
   }), /must be supplied together/);
 });
+
+
+test("validates optional calendar profile contracts before attempting location astronomy", () => {
+  const polar = {
+    localDate: "2024-06-21",
+    timeZone: "UTC",
+    latitude: 89,
+    longitude: 0,
+  };
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    ...polar,
+    lunarMonthSystem: "amanta",
+  }), /lunarMonthSystem and lunarMonthNamingConvention/);
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    ...polar,
+    lunarMonthSystem: "unknown" as any,
+    lunarMonthNamingConvention: {} as any,
+  }), /lunarMonthSystem must be amanta or purnimanta/);
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    ...polar,
+    samvatsaraCycleYearIndex: 0,
+    samvatsaraConvention: {} as any,
+  }), /integer from 1 through 60/);
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    ...polar,
+    samvatsaraConvention: {} as any,
+  }), /samvatsaraCycleYearIndex and samvatsaraConvention/);
+});
