@@ -25,7 +25,13 @@ export function calculateAkshavedamsaResearch(rashiSign: number, rashiDegree: nu
   const modalityIndex = (rashiSign - 1) % 3;
   const modality = modalityIndex === 0 ? "movable" : modalityIndex === 1 ? "fixed" : "dual";
   const startingSign = modality === "movable" ? 1 : modality === "fixed" ? 5 : 9;
-  const segmentIndex = Math.min(44, Math.floor(rashiDegree / AKSHAVEDAMSA_SEGMENT_DEGREES));
+  const scaledPosition = rashiDegree / AKSHAVEDAMSA_SEGMENT_DEGREES;
+  const nearestBoundary = Math.round(scaledPosition);
+  const stablePosition = Math.abs(scaledPosition - nearestBoundary)
+    <= Number.EPSILON * Math.max(1, Math.abs(scaledPosition)) * 4
+    ? nearestBoundary
+    : scaledPosition;
+  const segmentIndex = Math.min(44, Math.floor(stablePosition));
   return {
     algorithm: AKSHAVEDAMSA_ALGORITHM,
     releaseStatus: AKSHAVEDAMSA_RELEASE_STATUS,
