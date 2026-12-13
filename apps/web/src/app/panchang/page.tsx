@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-type Place = { id:string; localityName?:string; displayLabel:string; latitude:number; longitude:number; timeZone:string; elevationMeters?:number|null };\ntype DirectoryPlace = { id:string; displayLabel:string; localityName:string; localityNameLocal?:string|null; villageStatus:string; verificationStatus:"administrative_only"; calculationReady:false; coordinateStatus:"not_provided_by_lgd" };
+type Place = { id:string; localityName?:string; displayLabel:string; latitude:number; longitude:number; timeZone:string; elevationMeters?:number|null };
+type DirectoryPlace = { id:string; displayLabel:string; localityName:string; localityNameLocal?:string|null; villageStatus:string; verificationStatus:"administrative_only"; calculationReady:false; coordinateStatus:"not_provided_by_lgd" };
 type MonthPreview = { releaseStatus?:string; year:number; month:number; elevationMeters?:number; days:Array<{localDate:string;sunrise?:{localTime?:string}|null;vara?:{nameHi?:string;name?:string;nameEn?:string}|null;tithi?:{name?:string;paksha?:string}|null;nakshatraPada?:{name?:string;pada?:number}|null;karana?:{name?:string}|null;yoga?:{name?:string}|null;tithiBoundaries?:{tithiStart?:{localDateTime?:string};tithiEnd?:{localDateTime?:string}}|null;karanaBoundaries?:{karanaStart?:{localDateTime?:string};karanaEnd?:{localDateTime?:string}}|null;yogaBoundaries?:{yogaStart?:{localDateTime?:string};yogaEnd?:{localDateTime?:string}}|null;nakshatraBoundaries?:{nakshatraStart?:{localDateTime?:string};nakshatraEnd?:{localDateTime?:string}}|null}>; limitations?:string[] };
 type Preview = {
   releaseStatus?: string;
