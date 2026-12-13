@@ -103,5 +103,5 @@ test("adapter rejects duplicate source IDs and invalid component names", () => {
     components: result.components.map((item, index) => index === 0
       ? { ...item, component: "unknown" }
       : item),
-  } as any), /valid values and provenance/);
+  } as any), /complete research-only Kala Bala/);
 });
