@@ -36,6 +36,16 @@ test("loads persisted verified coordinates and timezone before calculating Kundl
   assert.equal(result.birth.place.longitude, 75.7873);
   assert.equal(result.kundli.releaseStatus, "research_only");
   assert.equal(result.kundli.utcInstant, result.birth.utcInstant);
+  assert.equal(result.kundli.calculationProvenance?.utcInstant, result.birth.utcInstant);
+  assert.equal(result.kundli.calculationProvenance?.localInput.date, "1990-05-20");
+  assert.equal(result.kundli.calculationProvenance?.localInput.time, "14:35:00");
+  assert.equal(result.kundli.calculationProvenance?.localInput.timeZone, "Asia/Kolkata");
+  assert.equal(result.kundli.calculationProvenance?.location.sourceProvider, "government_registry");
+  assert.equal(result.kundli.calculationProvenance?.location.sourceReference, "lgd:jaipur:123");
+  assert.equal(result.kundli.calculationProvenance?.location.latitude, verifiedPlace.latitude);
+  assert.equal(result.kundli.calculationProvenance?.location.longitude, verifiedPlace.longitude);
+  assert.match(result.kundli.calculationProvenance?.calculationId ?? "", /^[0-9a-f-]{36}$/i);
+  assert.equal(result.kundli.calculationProvenance?.profile.domain, "kundli");
 });
 
 test("rejects a missing place ID before any location lookup", async () => {
@@ -49,7 +59,7 @@ test("rejects a missing place ID before any location lookup", async () => {
   assert.equal(called, false);
 });
 
-test("does not accept client-supplied coordinates or timezone as calculation authority", async () => {
+test("does not accept client-supplied coordinates, timezone or provenance as calculation authority", async () => {
   const locations = {
     getVerifiedById: async () => verifiedPlace,
   } as never;
@@ -63,10 +73,13 @@ test("does not accept client-supplied coordinates or timezone as calculation aut
     longitude: 0,
     timeZone: "Etc/UTC",
     locationVerificationStatus: "verified",
+    provenance: { forged: true },
   } as never);
   assert.equal(result.birth.place.latitude, 26.9124);
   assert.equal(result.birth.place.longitude, 75.7873);
   assert.equal(result.birth.timeZone, "Asia/Kolkata");
+  assert.equal(result.kundli.calculationProvenance?.location.sourceReference, "lgd:jaipur:123");
+  assert.notDeepEqual(result.kundli.calculationProvenance, { forged: true });
 });
 
 test("blocks the 21st preview request in a 15-minute customer window", async () => {
