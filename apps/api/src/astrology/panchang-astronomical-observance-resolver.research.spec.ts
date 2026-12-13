@@ -35,7 +35,7 @@ function input(overrides: Record<string, unknown> = {}) {
     startUtc: "2026-12-12T18:30:00.000Z",
     endUtc: "2026-12-13T18:30:00.000Z",
     timeZone: "Asia/Kolkata",
-    startIndexes: { tithi: 10, karana: 20, yoga: 5, nakshatra: 12 },
+    startIndexes: { tithi: 11, karana: 20, yoga: 5, nakshatra: 12 },
     moments: { sunrise: "2026-12-13T01:00:00.000Z" },
     transitions,
     ...overrides,
@@ -89,7 +89,7 @@ test("supports tithi rules without a paksha restriction", () => {
   const anyPaksha: PanchangObservanceEntry = {
     ...base,
     observanceId: "tithi-any-paksha",
-    rule: { kind: "panchang_limb", limb: "tithi", index: 10, observanceMoment: "sunrise" },
+    rule: { kind: "panchang_limb", limb: "tithi", index: 11, observanceMoment: "sunrise" },
   };
   const result = resolveAstronomicalPanchangObservancesResearch([anyPaksha], input());
   assert.equal(result.resolved.length, 1);
