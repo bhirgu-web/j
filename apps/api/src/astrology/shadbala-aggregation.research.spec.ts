@@ -31,3 +31,23 @@ test("rejects incomplete, negative, non-finite and untraceable component inputs"
   assert.throws(() => aggregateShadbalaResearch({ planet: "sun", components: { ...components, drik: { ...components.drik, algorithmId: " " } } }), /algorithm identifier/);
   assert.throws(() => aggregateShadbalaResearch({ planet: "sun", components, minimumRequiredVirupas: Number.NaN }), /minimumRequiredVirupas/);
 });
+
+
+test("allows negative Drik Bala while rejecting negative values for other components", () => {
+  const result = aggregateShadbalaResearch({
+    planet: "moon",
+    components: {
+      ...components,
+      drik: { ...components.drik, virupas: -25, algorithmId: "drik-sphuta-v1" },
+    },
+  });
+  assert.equal(result.components.drik.virupas, -25);
+  assert.equal(result.totalVirupas, 175);
+  assert.throws(() => aggregateShadbalaResearch({
+    planet: "moon",
+    components: {
+      ...components,
+      sthana: { ...components.sthana, virupas: -1 },
+    },
+  }), /sthana virupas/);
+});
