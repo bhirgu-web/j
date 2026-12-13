@@ -137,11 +137,12 @@ export function resolveAstronomicalPanchangObservancesResearch(
   }> = [];
 
   for (const entry of profileEntries) {
-    if (entry.rule.kind !== "panchang_limb") continue;
-    if (entry.rule.monthSystem && entry.rule.monthSystem !== "not_applicable" &&
-        entry.rule.monthSystem !== input.monthSystem) continue;
-    const limb = entry.rule.limb;
-    const ruleMoment = entry.rule.observanceMoment;
+    const rule = entry.rule;
+    if (rule.kind !== "panchang_limb") continue;
+    if (rule.monthSystem && rule.monthSystem !== "not_applicable" &&
+        rule.monthSystem !== input.monthSystem) continue;
+    const limb = rule.limb;
+    const ruleMoment = rule.observanceMoment;
     const moments = ruleMoment === "full_day"
       ? [input.startUtc]
       : [input.moments[ruleMoment as keyof PanchangObservanceMoments]].filter((x): x is string => Boolean(x));
@@ -152,7 +153,7 @@ export function resolveAstronomicalPanchangObservancesResearch(
         if (transition.limb !== limb || Date.parse(transition.utcInstant) > momentMs) continue;
         index = advance(limb, index);
       }
-      return matchesIndex(limb, index, entry.rule.index, entry.rule.paksha);
+      return matchesIndex(limb, index, rule.index, rule.paksha);
     };
     let matchedAtUtc: string | undefined;
     if (ruleMoment === "full_day") {
