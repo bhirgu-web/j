@@ -196,3 +196,34 @@ test("normalizes customer ID before listing consent records", async () => {
   const query = calls.find(call => call.sql.includes("FROM astrology_customer_consents"));
   assert.deepEqual(query?.values, ["customer-1"]);
 });
+
+
+test("rejects invalid runtime resource type before querying or auditing", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.hasAccess({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    resourceType: "unknown" as any, resourceId: "resource-1",
+    requiredScope: undefined as any, verifiedResourceOwnerId: "customer-1",
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
+
+test("rejects missing runtime scope before authorization", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.hasAccess({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    resourceType: "kundli", resourceId: "chart-1",
+    requiredScope: undefined as any, verifiedResourceOwnerId: "customer-1",
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
+
+test("rejects practitioner role mismatch before querying consent", async () => {
+  const { service, calls } = harness();
+  await assert.rejects(() => service.hasAccess({
+    actor: { id: "pandit-1", role: "pandit" }, customerId: "customer-1",
+    practitionerRole: "jyotishi", resourceType: "kundli", resourceId: "chart-1",
+    requiredScope: "kundli:read", verifiedResourceOwnerId: "customer-1",
+  }), ForbiddenException);
+  assert.equal(calls.length, 0);
+});
