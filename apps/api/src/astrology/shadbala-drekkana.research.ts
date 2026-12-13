@@ -6,6 +6,7 @@
  * this module deliberately embeds no traditional planet/segment scores.
  */
 import type { ShadbalaPlanet } from "./shadbala-aggregation.research";
+import type { SthanaBalaSubcomponentValue } from "./shadbala-sthana.research";
 
 export const DREKKANA_BALA_ALGORITHM = "sthana-drekkana-profile-table-research-v1";
 export const DREKKANA_BALA_RELEASE_STATUS = "research_only" as const;
@@ -74,6 +75,29 @@ export function calculateDrekkanaBalaResearch(input: DrekkanaBalaResearchInput) 
       "The 10-degree segment boundary calculation does not establish that the supplied scoring table matches a classical edition or lineage.",
       "This is not complete Sthana Bala or total Shadbala.",
       ...(profile.sourceReferenceIds.length === 0 ? ["No source reference is attached to the supplied convention."] : []),
+    ],
+  };
+}
+
+
+/**
+ * Preserve the convention-derived Drekkana result when feeding Sthana Bala
+ * aggregation; no score is recomputed or silently normalized here.
+ */
+export function toSthanaDrekkanaSubcomponentValue(
+  result: ReturnType<typeof calculateDrekkanaBalaResearch>,
+): SthanaBalaSubcomponentValue {
+  if (!result || result.releaseStatus !== "research_only" ||
+      result.component !== "drekkana" || !Number.isFinite(result.virupas) || result.virupas < 0) {
+    throw new TypeError("A valid research-only Drekkana Bala result is required.");
+  }
+  return {
+    virupas: result.virupas,
+    algorithmId: result.algorithm,
+    sourceReferenceIds: [...new Set(result.sourceReferenceIds)],
+    warnings: [
+      ...result.warnings,
+      "Adapted from research-only Drekkana scoring supplied by convention; not practitioner-certified.",
     ],
   };
 }
