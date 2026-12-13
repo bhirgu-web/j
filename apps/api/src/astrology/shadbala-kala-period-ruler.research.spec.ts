@@ -4,6 +4,7 @@ import { aggregateKalaBalaResearch } from "./kala-bala.research";
 import { calculateNathonnataBalaResearch, toKalaBalaNathonnataComponent, type NathonnataBalaConvention } from "./shadbala-nathonnata.research";
 import { calculateTribhagaBalaResearch, toKalaBalaTribhagaComponent, type TribhagaBalaConvention } from "./shadbala-tribhaga.research";
 import { calculatePakshaBalaResearch, toKalaBalaPakshaComponent, type PakshaBalaConvention } from "./shadbala-paksha.research";
+import { calculateAyanaBalaResearch, toKalaBalaAyanaComponent, type AyanaBalaConvention } from "./shadbala-ayana.research";
 import {
   calculateKalaPeriodRulerBalaResearch,
   toKalaBalaPeriodRulerComponent,
@@ -70,6 +71,20 @@ test("preserves absent source provenance without upgrading release status", () =
 
 test("time-ruler adapters compose with Nathonnata and Tribhaga in Kala Bala", () => {
 
+
+  const ayanaConvention: AyanaBalaConvention = {
+    conventionId: "fixture-ayana",
+    sourceReferenceIds: ["fixture:ayana"],
+    formulas: {
+      sun: { offsetVirupas: 7, virupasPerDeclinationDegree: 0 },
+      moon: { offsetVirupas: 7, virupasPerDeclinationDegree: 0 },
+      mars: { offsetVirupas: 7, virupasPerDeclinationDegree: 0 },
+      mercury: { offsetVirupas: 7, virupasPerDeclinationDegree: 0 },
+      jupiter: { offsetVirupas: 7, virupasPerDeclinationDegree: 0 },
+      venus: { offsetVirupas: 7, virupasPerDeclinationDegree: 0 },
+      saturn: { offsetVirupas: 7, virupasPerDeclinationDegree: 0 },
+    },
+  };
   const pakshaConvention: PakshaBalaConvention = {
     conventionId: "fixture-paksha",
     sourceReferenceIds: ["fixture:paksha"],
