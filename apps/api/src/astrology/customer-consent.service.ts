@@ -266,6 +266,13 @@ export class CustomerConsentService {
         AND c.practitioner_id = a.practitioner_id
         AND c.practitioner_role = a.practitioner_role
         AND c.resource_type = a.resource_type
+        AND cardinality(c.scopes) = 1
+        AND c.scopes[1] = CASE c.resource_type
+          WHEN 'kundli' THEN 'kundli:read'
+          WHEN 'consultation' THEN 'consultation:read'
+          WHEN 'prediction' THEN 'prediction:read'
+          WHEN 'remedy' THEN 'remedy:read'
+        END
         AND (a.resource_id IS NULL OR c.resource_id IS NULL OR a.resource_id = c.resource_id)
        WHERE a.practitioner_id = $1
          AND a.practitioner_role = $2
