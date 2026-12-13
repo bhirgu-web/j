@@ -36,6 +36,10 @@ export function calculateCheshtaKendraBalaResearch(input: CheshtaKendraBalaResea
   if (!Array.isArray(refs) || refs.some((ref) => typeof ref !== "string" || !ref.trim() || ref.length > 160)) {
     throw new TypeError("sourceReferenceIds must contain non-empty bounded IDs.");
   }
+  const normalizedRefs = refs.map((ref) => ref.trim());
+  if (new Set(normalizedRefs).size !== normalizedRefs.length) {
+    throw new TypeError("sourceReferenceIds must not contain duplicates.");
+  }
 
   const foldedKendraDegrees = Math.min(input.cheshtaKendraDegrees, 360 - input.cheshtaKendraDegrees);
   const virupas = Math.max(0, Math.min(MAX_VIRUPAS, foldedKendraDegrees / 3));
@@ -56,7 +60,7 @@ export function calculateCheshtaKendraBalaResearch(input: CheshtaKendraBalaResea
     foldedKendraDegrees,
     virupas: Number(virupas.toFixed(8)),
     rupas: Number((virupas / 60).toFixed(8)),
-    sourceReferenceIds: [...refs],
+    sourceReferenceIds: normalizedRefs,
     warnings,
   };
 }
