@@ -192,12 +192,31 @@ export function validateShadbalaBirthInputContext(
 export function toNathonnataSolarPeriod(
   context: ValidatedShadbalaBirthInputContext,
 ): "day" | "night" {
-  if (!context || context.version !== SHADBALA_INPUT_CONTEXT_VERSION ||
+  if (!context || typeof context !== "object" ||
+      context.version !== SHADBALA_INPUT_CONTEXT_VERSION ||
       context.releaseStatus !== SHADBALA_INPUT_CONTEXT_STATUS) {
     throw new TypeError("A validated research-only Shadbala birth context is required.");
   }
-  if (context.birthSolarPeriod === "boundary_unresolved") {
+  const { birthUtcInstant, sunrise, sunset, birthSolarPhase, birthSolarPeriod } = context;
+  if (!isCanonicalUtc(birthUtcInstant) ||
+      !sunrise || !isCanonicalUtc(sunrise.utcInstant) ||
+      !sunset || !isCanonicalUtc(sunset.utcInstant)) {
+    throw new TypeError("Nathonnata adapter requires canonical birth, sunrise and sunset UTC instants.");
+  }
+  if (Date.parse(sunrise.utcInstant) >= Date.parse(sunset.utcInstant)) {
+    throw new RangeError("Nathonnata adapter requires sunrise before sunset.");
+  }
+  const expectedPhase = classifyBirthSolarPhase(
+    birthUtcInstant, sunrise.utcInstant, sunset.utcInstant,
+  );
+  const expectedPeriod = expectedPhase === "daytime" ? "day" :
+    expectedPhase === "before_sunrise" || expectedPhase === "after_sunset" ? "night" :
+    "boundary_unresolved";
+  if (birthSolarPhase !== expectedPhase || birthSolarPeriod !== expectedPeriod) {
+    throw new TypeError("Nathonnata adapter rejected inconsistent solar phase metadata.");
+  }
+  if (birthSolarPeriod === "boundary_unresolved") {
     throw new RangeError("Nathonnata day/night period is unresolved at the exact sunrise/sunset boundary.");
   }
-  return context.birthSolarPeriod;
+  return birthSolarPeriod;
 }
