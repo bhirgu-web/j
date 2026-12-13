@@ -1,3 +1,5 @@
+import type { ShadbalaComponentValue } from "./shadbala-aggregation.research";
+
 /**
  * Research-only Cheshta Bala from a supplied Cheshta Kendra.
  *
