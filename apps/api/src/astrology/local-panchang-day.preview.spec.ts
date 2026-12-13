@@ -43,6 +43,11 @@ test("composes sunrise-based local Panchang limbs and daily celestial events", (
   assert.ok(result.lunarMonth);
   assert.equal(result.lunarMonth?.releaseStatus, "research_only");
   assert.equal(result.lunarMonth?.monthNaming, "not_assigned");
+  assert.ok(result.lunarMonth?.fullMoon);
+  assert.ok(Date.parse(result.lunarMonth!.previousNewMoon.utcInstant) < Date.parse(result.lunarMonth!.fullMoon.utcInstant));
+  assert.ok(Date.parse(result.lunarMonth!.fullMoon.utcInstant) < Date.parse(result.lunarMonth!.nextNewMoon.utcInstant));
+  assert.ok(result.lunarMonth!.fullMoonSolarSignIndex >= 0 && result.lunarMonth!.fullMoonSolarSignIndex <= 11);
+  assert.equal(result.namedLunarMonth, null);
   assert.ok(Date.parse(result.lunarMonth!.previousNewMoon.utcInstant) < Date.parse(result.snapshotUtc!));
   assert.ok(Date.parse(result.snapshotUtc!) < Date.parse(result.lunarMonth!.nextNewMoon.utcInstant));
   assert.equal(result.choghadiya?.intervals.length, 16);
@@ -91,6 +96,7 @@ test("returns no sunrise snapshot when the local date has no sunrise", () => {
   assert.equal(result.horaPeriods, null);
   assert.equal(result.choghadiya, null);
   assert.equal(result.lunarMonth, null);
+  assert.equal(result.namedLunarMonth, null);
 });
 
 test("optionally includes all-day transitions using resolved local civil midnights", () => {
@@ -216,4 +222,46 @@ test("daily local preview rejects out-of-range explicit Choghadiya night weekday
     choghadiyaConvention: convention,
     choghadiyaNightWeekdayIndex: 7,
   }), /Sunday=0 through Saturday=6/);
+});
+
+
+test("local preview assigns a lunar month only with an explicit naming convention", () => {
+  const names = Array.from({ length: 12 }, (_, index) => ({
+    solarSignIndex: index,
+    nameEn: `Fixture month ${index + 1}`,
+    nameHi: `परीक्षण मास ${index + 1}`,
+  }));
+  const convention = {
+    conventionId: "test-lunar-month-profile-v1",
+    sourceReferenceIds: ["test-source:lunar-month-profile"],
+    namingBasis: "Test fixture mapping; not a traditional calendar claim.",
+    namesByFullMoonSolarSign: names,
+  };
+  const base = {
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  };
+  const result = calculateLocalPanchangDayPreview({
+    ...base,
+    lunarMonthSystem: "amanta",
+    lunarMonthNamingConvention: convention,
+  });
+  assert.ok(result.namedLunarMonth);
+  assert.equal(result.namedLunarMonth?.monthSystem, "amanta");
+  assert.equal(result.namedLunarMonth?.fullMoonSolarSignIndex, result.lunarMonth?.fullMoonSolarSignIndex);
+  assert.equal(result.namedLunarMonth?.releaseStatus, "research_only");
+  assert.deepEqual(result.namedLunarMonth?.sourceReferenceIds, ["test-source:lunar-month-profile"]);
+  assert.equal(result.lunarMonth?.monthNaming, "not_assigned");
+});
+
+test("local preview rejects a partially supplied lunar month naming profile", () => {
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    lunarMonthSystem: "amanta",
+  }), /must be supplied together/);
 });
