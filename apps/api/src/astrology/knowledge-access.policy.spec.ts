@@ -59,7 +59,7 @@ test("audit event requires canonical timestamp and actor/target context", () => 
     reason: "Reviewed source evidence.",
     correlationId: "request-1",
   };
-  assert.equal(validateKnowledgeAuditEvent(event), event);
+  assert.deepEqual(validateKnowledgeAuditEvent(event), event);
   assert.throws(() => validateKnowledgeAuditEvent({ ...event, occurredAtUtc: "yesterday" }), /canonical UTC/);
   assert.deepEqual(validateKnowledgeAuditEvent({ ...event, targetType: "catalogue" }), { ...event, targetType: "catalogue" });
   assert.deepEqual(validateKnowledgeAuditEvent({ ...event, targetType: "audit" }), { ...event, targetType: "audit" });
