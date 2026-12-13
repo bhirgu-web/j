@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { calculateNaisargikaBalaResearch } from "./shadbala-naisargika.research";
+import { calculateNaisargikaBalaResearch, toShadbalaNaisargikaComponentValue } from "./shadbala-naisargika.research";
 
 test("returns the seven classical natural-strength values in descending order", () => {
   const planets = ["sun","moon","venus","jupiter","mercury","mars","saturn"] as const;
@@ -20,4 +20,15 @@ test("keeps Naisargika Bala explicitly research-only and unapproved", () => {
   assert.equal(result.componentValue.virupas,result.virupas);
   assert.equal(result.componentValue.algorithmId,result.algorithm);
   assert.deepEqual(result.componentValue.sourceReferenceIds,[]);
+});
+
+
+test("adapts Naisargika Bala into Shadbala and keeps absent source provenance", () => {
+  const result = calculateNaisargikaBalaResearch("sun");
+  const adapted = toShadbalaNaisargikaComponentValue(result);
+  assert.equal(adapted.virupas, result.virupas);
+  assert.equal(adapted.algorithmId, result.algorithm);
+  assert.deepEqual(adapted.sourceReferenceIds, []);
+  assert.ok(adapted.warnings?.some((warning: string) => warning.includes("No source reference")));
+  assert.throws(() => toShadbalaNaisargikaComponentValue(null as any), /valid research-only Naisargika/);
 });
