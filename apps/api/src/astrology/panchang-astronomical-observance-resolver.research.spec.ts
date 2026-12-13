@@ -85,14 +85,13 @@ test("fails closed on invalid starting indexes and out-of-day transitions", () =
   })), /inside the local civil day/);
 });
 
-test("supports tithi rules without a paksha restriction", () => {
+test("rejects tithi observance rules that omit paksha", () => {
   const anyPaksha: PanchangObservanceEntry = {
     ...base,
     observanceId: "tithi-any-paksha",
     rule: { kind: "panchang_limb", limb: "tithi", index: 11, observanceMoment: "sunrise" },
   };
-  const result = resolveAstronomicalPanchangObservancesResearch([anyPaksha], input());
-  assert.equal(result.resolved.length, 1);
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([anyPaksha], input()), /must specify Shukla or Krishna paksha/);
 });
 
 test("rejects malformed local dates and missing transition arrays", () => {
@@ -142,7 +141,7 @@ test("treats a limb transition as effective at its exact UTC instant", () => {
   const atBoundary: PanchangObservanceEntry = {
     ...base,
     observanceId: "tithi-starts-at-boundary",
-    rule: { kind: "panchang_limb", limb: "tithi", index: 12, observanceMoment: "sunrise" },
+    rule: { kind: "panchang_limb", limb: "tithi", index: 12, paksha: "shukla", observanceMoment: "sunrise" },
   };
   const result = resolveAstronomicalPanchangObservancesResearch([atBoundary], input({
     moments: { sunrise: "2026-12-13T10:00:00.000Z" },
