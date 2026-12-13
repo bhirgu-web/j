@@ -49,13 +49,28 @@ function validateConvention(convention: PanchangDayPeriodConvention): void {
       convention.sourceReferenceIds.some((id) => typeof id !== "string" || !id.trim() || id.length > 160)) {
     throw new TypeError("sourceReferenceIds must contain non-empty bounded IDs.");
   }
-  if (!convention.segmentByWeekday || typeof convention.segmentByWeekday !== "object") {
+  if (!convention.segmentByWeekday || typeof convention.segmentByWeekday !== "object" ||
+      Array.isArray(convention.segmentByWeekday)) {
     throw new TypeError("A weekday segment table is required.");
   }
+  const weekdayKeys = Object.keys(convention.segmentByWeekday).sort();
+  if (weekdayKeys.length !== 7 || weekdayKeys.some((key, index) => key !== String(index))) {
+    throw new TypeError("segmentByWeekday must contain exactly weekday keys 0 through 6.");
+  }
+  const periodKinds = ["rahu_kaal", "yamaganda", "gulika"] as const;
   for (let weekday = 0; weekday <= 6; weekday++) {
+    if (!Object.prototype.hasOwnProperty.call(convention.segmentByWeekday, weekday)) {
+      throw new TypeError("Every weekday from Sunday=0 to Saturday=6 requires a complete segment row.");
+    }
     const row = convention.segmentByWeekday[weekday];
-    if (!row) throw new TypeError("Every weekday from Sunday=0 to Saturday=6 requires a complete segment row.");
-    for (const kind of ["rahu_kaal", "yamaganda", "gulika"] as const) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) {
+      throw new TypeError("Every weekday requires a complete segment row.");
+    }
+    const rowKeys = Object.keys(row).sort();
+    if (rowKeys.length !== periodKinds.length || rowKeys.some((key, index) => key !== [...periodKinds].sort()[index])) {
+      throw new TypeError("Each weekday row must contain exactly Rahu Kaal, Yamaganda and Gulika.");
+    }
+    for (const kind of periodKinds) {
       if (!Number.isInteger(row[kind]) || row[kind] < 1 || row[kind] > 8) {
         throw new RangeError("Each daylight period must select a segment from 1 through 8.");
       }
