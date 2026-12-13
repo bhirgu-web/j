@@ -32,6 +32,9 @@ test("does not allow public creation to bypass review and approval workflow", as
     ...entry, releaseStatus: "approved", sourceReferenceIds: ["source-1"],
     reviewerId: "reviewer-1", reviewedAtUtc: "2026-01-01T00:00:00.000Z",
   }, "admin-1"), BadRequestException);
+  await assert.rejects(() => service.create({
+    ...entry, releaseStatus: "practitioner_review",
+  }, "admin-1"), BadRequestException);
   assert.equal(called, false);
 });
 
