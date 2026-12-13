@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
+import { aggregateKalaBalaResearch } from "./kala-bala.research";
 import {
   calculateNathonnataBalaResearch,
   toKalaBalaNathonnataComponent,
@@ -70,4 +71,24 @@ test("preserves missing source provenance as a research warning", () => {
   });
   assert.ok(result.warnings.some((warning: string) => warning.includes("No source reference")));
   assert.deepEqual(toKalaBalaNathonnataComponent(result).sourceReferenceIds, []);
+});
+
+
+test("Nathonnata adapter output is accepted by complete Kala Bala aggregation", () => {
+  const nathonnata = toKalaBalaNathonnataComponent(
+    calculateNathonnataBalaResearch({ planet: "moon", solarPeriod: "day", convention }),
+  );
+  const result = aggregateKalaBalaResearch([
+    nathonnata,
+    { component: "paksha", virupas: 1, algorithmId: "fixture-paksha", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:paksha"] },
+    { component: "tribhaga", virupas: 2, algorithmId: "fixture-tribhaga", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:tribhaga"] },
+    { component: "varsha", virupas: 3, algorithmId: "fixture-varsha", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:varsha"] },
+    { component: "masa", virupas: 4, algorithmId: "fixture-masa", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:masa"] },
+    { component: "vara", virupas: 5, algorithmId: "fixture-vara", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:vara"] },
+    { component: "hora", virupas: 6, algorithmId: "fixture-hora", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:hora"] },
+    { component: "ayana", virupas: 7, algorithmId: "fixture-ayana", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:ayana"] },
+  ]);
+  assert.equal(result.components.find((item) => item.component === "nathonnata")?.virupas, nathonnata.virupas);
+  assert.equal(result.releaseStatus, "research_only");
+  assert.equal(result.totalVirupas, 48);
 });
