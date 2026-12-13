@@ -39,7 +39,7 @@ export function calculateVimsamsaResearch(
   if (!Number.isFinite(rashiDegree) || rashiDegree < 0 || rashiDegree >= 30) {
     throw new RangeError("Rashi degree must be in the half-open interval [0, 30).");
   }
-  const segmentIndex = Math.min(19, Math.floor((rashiDegree + 1e-10) / VIMSAMSA_SEGMENT_DEGREES));
+  const segmentIndex = Math.min(19, Math.floor(rashiDegree / VIMSAMSA_SEGMENT_DEGREES));
   const startingSign = startingSignForD20(rashiSign);
   return {
     algorithm: VIMSAMSA_ALGORITHM,
