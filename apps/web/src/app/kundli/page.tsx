@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-type Place = { id:string; displayLabel:string; localityName:string; districtName:string; stateProvinceName:string; countryName:string; timeZone:string };\ntype DirectoryPlace = { id:string; displayLabel:string; localityName:string; localityNameLocal?:string|null; villageStatus:string; verificationStatus:"administrative_only"; calculationReady:false; coordinateStatus:"not_provided_by_lgd" };
+type Place = { id:string; displayLabel:string; localityName:string; districtName:string; stateProvinceName:string; countryName:string; timeZone:string };
+type DirectoryPlace = { id:string; displayLabel:string; localityName:string; localityNameLocal?:string|null; villageStatus:string; verificationStatus:"administrative_only"; calculationReady:false; coordinateStatus:"not_provided_by_lgd" };
 type VargaPosition = { navamsa?:{navamsaSign:number}; hora?:{horaSign:number}; drekkana?:{drekkanaSign:number}; chaturthamsa?:{chaturthamsaSign:number}; saptamsa?:{saptamsaSign:number}; dasamsa?:{dasamsaSign:number}; dwadasamsa?:{dwadasamsaSign:number}; shodasamsa?:{shodasamsaSign:number}; vimsamsa?:{vimsamsaSign:number}; chaturvimsamsa?:{chaturvimsamsaSign:number}; bhamsa?:{bhamsaSign:number}; trimsamsa?:{trimsamsaSign:number}; khavedamsa?:{khavedamsaSign:number}; akshavedamsa?:{akshavedamsaSign:number}; shashtiamsa?:{bphsLiteralAriesSign:number;natalSignCountSign:number;birthTimeSensitivityWarning:string} };
 type SiderealPosition = VargaPosition & { sign:{nameHi:string;nameEn:string}; longitudeDegrees:number; degreesMinutesSeconds:{degrees:number;minutes:number;seconds:number}; nakshatra:string; pada:number; wholeSignHouse:number };
 type ChartLayout = { cells:Array<{cellIndex:number;houseNumber:number;signIndex:number;placements:Array<{id:string}>}> };
