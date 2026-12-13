@@ -1,6 +1,7 @@
 import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
 import { calculateLocalPanchangDayPreview } from "./local-panchang-day.preview";
 import { calculateLocalPanchangMonthPreview } from "./local-panchang-month.preview";
+import { BirthLocationService } from "./birth-location.service";
 
 export interface LocalPanchangQuery {
   localDate: string;
@@ -87,26 +88,46 @@ export function validateLocalPanchangMonthQuery(query: Record<string, unknown>) 
   return { ...location, year, month };
 }
 
+function requireVerifiedPlaceId(value: unknown): string {
+  if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    throw new TypeError("A selected verified placeId is required.");
+  }
+  return value;
+}
+
 @Controller("panchang")
 export class LocalPanchangController {
+  constructor(private readonly locations: BirthLocationService) {}
+
+  private async resolveLocation(query: Record<string, unknown>) {
+    const place = await this.locations.getVerifiedById(requireVerifiedPlaceId(query.placeId));
+    return {
+      timeZone: place.timeZone,
+      latitude: Number(place.latitude),
+      longitude: Number(place.longitude),
+      ...(place.elevationMeters === null || place.elevationMeters === undefined ? {} : { elevationMeters: Number(place.elevationMeters) }),
+    };
+  }
 
   @Get("local/month-preview")
-  monthPreview(@Query() query: Record<string, unknown>) {
+  async monthPreview(@Query() query: Record<string, unknown>) {
     try {
-      return calculateLocalPanchangMonthPreview(validateLocalPanchangMonthQuery(query));
+      const location = await this.resolveLocation(query);
+      const input = validateLocalPanchangMonthQuery({ year: query.year, month: query.month, ...location });
+      return calculateLocalPanchangMonthPreview(input);
     } catch (error) {
       throw new BadRequestException(error instanceof Error ? error.message : "Invalid Panchang month query.");
     }
   }
 
   @Get("local/day-preview")
-  dayPreview(@Query() query: Record<string, unknown>) {
-    let input: LocalPanchangQuery;
+  async dayPreview(@Query() query: Record<string, unknown>) {
     try {
-      input = validateLocalPanchangQuery(query);
+      const location = await this.resolveLocation(query);
+      const input = validateLocalPanchangQuery({ localDate: query.localDate, ...location, includeAllDayTransitions: query.includeAllDayTransitions });
+      return calculateLocalPanchangDayPreview(input);
     } catch (error) {
       throw new BadRequestException(error instanceof Error ? error.message : "Invalid Panchang query.");
     }
-    return calculateLocalPanchangDayPreview(input);
   }
 }
