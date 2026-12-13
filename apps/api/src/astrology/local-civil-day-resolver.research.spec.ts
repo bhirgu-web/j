@@ -31,3 +31,10 @@ test("rejects invalid dates and timezones", () => {
   assert.throws(() => resolveLocalCivilDayUtc("2024-02-30", "Asia/Kolkata"));
   assert.throws(() => resolveLocalCivilDayUtc("2024-04-08", "Not/AZone"));
 });
+
+test("preserves four-digit ISO years below 0100 instead of applying JavaScript's 1900 offset", () => {
+  const result = resolveLocalCivilDayUtc("0099-01-01", "Etc/UTC");
+  assert.equal(result.startUtc, "0099-01-01T00:00:00.000Z");
+  assert.equal(result.endUtc, "0099-01-02T00:00:00.000Z");
+  assert.equal(result.durationHours, 24);
+});
