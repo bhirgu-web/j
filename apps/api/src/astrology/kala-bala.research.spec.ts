@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { aggregateKalaBalaResearch, KALA_BALA_COMPONENTS } from "./kala-bala.research";
+import { aggregateKalaBalaResearch, KALA_BALA_COMPONENTS, toShadbalaKalaComponentValue } from "./kala-bala.research";
 
 const fixture = KALA_BALA_COMPONENTS.map((component, index) => ({
   component,
@@ -32,4 +32,22 @@ test("rejects invalid values and missing provenance", () => {
 test("warns when source references are absent", () => {
   const result = aggregateKalaBalaResearch(fixture.map((item) => ({ ...item, sourceReferenceIds: [] })));
   assert.equal(result.warnings.filter((warning) => warning.includes("Missing source reference")).length, 8);
+});
+
+
+test("adapts complete Kala Bala into the Shadbala component contract", () => {
+  const result = aggregateKalaBalaResearch(fixture);
+  const adapted = toShadbalaKalaComponentValue(result);
+  assert.equal(adapted.virupas, result.totalVirupas);
+  assert.equal(adapted.algorithmId, result.algorithm);
+  assert.equal(adapted.sourceReferenceIds.length, 8);
+  assert.ok(adapted.warnings?.some((warning) => warning.includes("research-only eight-part Kala Bala")));
+  assert.throws(() => toShadbalaKalaComponentValue(null as any), /complete research-only Kala Bala/);
+});
+
+test("preserves missing Kala component references in the Shadbala adapter warnings", () => {
+  const result = aggregateKalaBalaResearch(fixture.map((item) => ({ ...item, sourceReferenceIds: [] })));
+  const adapted = toShadbalaKalaComponentValue(result);
+  assert.deepEqual(adapted.sourceReferenceIds, []);
+  assert.equal(adapted.warnings?.filter((warning) => warning.includes("Missing source reference")).length, 8);
 });
