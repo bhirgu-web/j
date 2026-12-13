@@ -134,10 +134,13 @@ test("time-ruler adapters compose with Nathonnata and Tribhaga in Kala Bala", ()
   const paksha = toKalaBalaPakshaComponent(calculatePakshaBalaResearch({
     planet: "sun", paksha: "shukla", convention: pakshaConvention,
   }));
+  const ayana = toKalaBalaAyanaComponent(calculateAyanaBalaResearch({
+    planet: "sun", declinationDegrees: 0, convention: ayanaConvention,
+  }));
   const result = aggregateKalaBalaResearch([
     nathonnata, tribhaga, paksha,
     varsha, masa, vara, hora,
-    { component: "ayana", virupas: 7, algorithmId: "fixture-ayana", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:ayana"] },
+    ayana,
   ]);
   assert.equal(result.totalVirupas, 148);
   assert.equal(result.releaseStatus, "research_only");
