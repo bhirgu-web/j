@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { calculateLocalPanchangMonthPreview } from "./local-panchang-month.preview";
+
+test("returns every Gregorian date in a leap-year February without inventing sunrise data", () => {
+  const result = calculateLocalPanchangMonthPreview({
+    year: 2024,
+    month: 2,
+    timeZone: "UTC",
+    latitude: 89,
+    longitude: 0,
+  });
+  assert.equal(result.releaseStatus, "research_only");
+  assert.equal(result.days.length, 29);
+  assert.equal(result.days[0].localDate, "2024-02-01");
+  assert.equal(result.days[28].localDate, "2024-02-29");
+  assert.ok(result.days.every((day) => day.sunrise === null && day.tithi === null));
+});
+
+test("validates year, month, timezone and coordinates", () => {
+  const base = { year: 2026, month: 12, timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.8 };
+  assert.throws(() => calculateLocalPanchangMonthPreview({ ...base, year: 1800 }), /1900 through 2100/);
+  assert.throws(() => calculateLocalPanchangMonthPreview({ ...base, month: 13 }), /month/);
+  assert.throws(() => calculateLocalPanchangMonthPreview({ ...base, timeZone: "Not/AZone" }), /time zone|timezone/i);
+  assert.throws(() => calculateLocalPanchangMonthPreview({ ...base, latitude: 91 }), /latitude/);
+  assert.throws(() => calculateLocalPanchangMonthPreview({ ...base, longitude: 181 }), /longitude/);
+});
