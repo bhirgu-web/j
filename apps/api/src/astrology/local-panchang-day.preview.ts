@@ -33,6 +33,8 @@ export interface LocalPanchangDayInput {
   dayPeriodConvention?: PanchangDayPeriodConvention;
   /** Optional source-reviewed day/night sequence profile. */
   choghadiyaConvention?: ChoghadiyaConvention;
+  /** Explicit night weekday index; required when a Choghadiya profile is supplied. */
+  choghadiyaNightWeekdayIndex?: number;
 }
 
 export interface LocalPanchangDayPreview {
@@ -151,13 +153,13 @@ export function calculateLocalPanchangDayPreview(
   const [year, month, day] = input.localDate.split("-").map(Number);
   const nextLocalDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
   const nextSunrise = calculateLocalSunrise({ ...observer, localDate: nextLocalDate });
-  const choghadiyaProfile = sunset && input.choghadiyaConvention
+  const choghadiyaProfile = sunset && nextSunrise && input.choghadiyaConvention
     ? resolveChoghadiyaResearch({
         sunriseUtc: sunrise.utcInstant,
         sunsetUtc: sunset.utcInstant,
         nextSunriseUtc: nextSunrise?.utcInstant ?? "",
         dayWeekdayIndex,
-        nightWeekdayIndex: dayWeekdayIndex,
+        nightWeekdayIndex: input.choghadiyaNightWeekdayIndex as number,
         convention: input.choghadiyaConvention,
       })
     : null;
