@@ -136,3 +136,32 @@ test("rejects mismatched local civil-day boundaries and unsorted or duplicate tr
     transitions: [transitions[0], transitions[0]],
   })), /unique, valid, ordered/);
 });
+
+
+test("treats a limb transition as effective at its exact UTC instant", () => {
+  const atBoundary: PanchangObservanceEntry = {
+    ...base,
+    observanceId: "tithi-starts-at-boundary",
+    rule: { kind: "panchang_limb", limb: "tithi", index: 12, observanceMoment: "sunrise" },
+  };
+  const result = resolveAstronomicalPanchangObservancesResearch([atBoundary], input({
+    moments: { sunrise: "2026-12-13T10:00:00.000Z" },
+  }));
+  assert.equal(result.resolved.length, 1);
+  assert.equal(result.resolved[0].matchedAtUtc, "2026-12-13T10:00:00.000Z");
+});
+
+test("recognizes Krishna Paksha tithi cycle indexes without confusing them with Shukla", () => {
+  const krishnaEkadashi: PanchangObservanceEntry = {
+    ...base,
+    observanceId: "krishna-ekadashi",
+    rule: { kind: "panchang_limb", limb: "tithi", index: 11, paksha: "krishna", observanceMoment: "sunrise" },
+  };
+  const result = resolveAstronomicalPanchangObservancesResearch([krishnaEkadashi], input({
+    startIndexes: { tithi: 26, karana: 20, yoga: 5, nakshatra: 12 },
+    moments: { sunrise: "2026-12-13T01:00:00.000Z" },
+    transitions: [],
+  }));
+  assert.equal(result.resolved.length, 1);
+  assert.equal(result.resolved[0].observanceId, "krishna-ekadashi");
+});
