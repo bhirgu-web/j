@@ -1,0 +1,16 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { parseLgdAdminUnitCsv } from "./lgd-admin-unit-csv";
+test("parses district names as district entities, preserving local script",()=>{
+ const rows=parseLgdAdminUnitCsv("district_code,district_version,district_name,district_name_local\n86,5,Ajmer,अजमेर","district",{stateCode:"8",stateName:"Rajasthan"});
+ assert.equal(rows[0].unitType,"district");assert.equal(rows[0].unitCode,"86");assert.equal(rows[0].unitNameLocal,"अजमेर");assert.equal(rows[0].parentUnitCode,null);
+});
+test("parses subdistrict rows with district parent identity",()=>{
+ const rows=parseLgdAdminUnitCsv("district_code,district_name,subdistrict_code,subdistrict_version,subdistrict_name,subdistrict_name_local\n86,Ajmer,607,2,Ajmer,अजमेर","subdistrict",{stateCode:"8",stateName:"Rajasthan"});
+ assert.equal(rows[0].unitType,"subdistrict");assert.equal(rows[0].parentUnitCode,"86");assert.equal(rows[0].unitCode,"607");
+});
+test("rejects missing columns, missing state context and duplicate identities",()=>{
+ assert.throws(()=>parseLgdAdminUnitCsv("district_code,district_name\n1,A","district",{stateCode:"",stateName:""}),/Trusted state context/);
+ assert.throws(()=>parseLgdAdminUnitCsv("district_code\n1","district",{stateCode:"8",stateName:"Rajasthan"}),/Missing LGD column/);
+ assert.throws(()=>parseLgdAdminUnitCsv("district_code,district_name\n1,Ajmer\n1,Ajmer","district",{stateCode:"8",stateName:"Rajasthan"}),/Duplicate/);
+});
