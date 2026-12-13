@@ -6,8 +6,6 @@
  * ephemeris/convention adapter; this module does not derive mean/true
  * longitudes or the planet's Shighrocca.
  */
-import type { ShadbalaPlanet } from "./shadbala-aggregation.research";
-
 export const CHESHTA_KENDRA_BALA_ALGORITHM = "shadbala-cheshta-kendra-folded-angle-research-v1";
 export const CHESHTA_KENDRA_BALA_RELEASE_STATUS = "research_only" as const;
 const MAX_VIRUPAS = 60;
@@ -23,7 +21,7 @@ export interface CheshtaKendraBalaResearchInput {
 
 export function calculateCheshtaKendraBalaResearch(input: CheshtaKendraBalaResearchInput) {
   if (!input || !SUPPORTED_PLANETS.includes(input.planet)) {
-    throw new RangeError("Cheshta Kendra Bala is supported here only for Mars, Mercury, Jupiter and Venus and Saturn.");
+    throw new RangeError("Cheshta Kendra Bala is supported here only for Mars, Mercury, Jupiter, Venus and Saturn.");
   }
   if (!Number.isFinite(input.cheshtaKendraDegrees) ||
       input.cheshtaKendraDegrees < 0 || input.cheshtaKendraDegrees > 360) {
