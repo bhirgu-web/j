@@ -105,3 +105,39 @@ test("rejects ISO timestamps whose date component would be normalized by JavaScr
     sunsetUtc: "2026-02-30T18:00:00Z",
   }), /real calendar date/);
 });
+
+
+test("requires exactly seven weekday rows and exact period keys", () => {
+  const missingWeekday = { ...convention.segmentByWeekday };
+  delete missingWeekday[6];
+  assert.throws(() => resolvePanchangDayPeriodsResearch({
+    sunriseUtc: "2026-12-13T00:00:00Z",
+    sunsetUtc: "2026-12-13T12:00:00Z",
+    weekdayIndex: 0,
+    convention: { ...convention, segmentByWeekday: missingWeekday },
+  }), /exactly weekday keys 0 through 6/);
+
+  const extraPeriod = {
+    ...convention.segmentByWeekday,
+    0: { ...convention.segmentByWeekday[0], bonus_period: 1 },
+  };
+  assert.throws(() => resolvePanchangDayPeriodsResearch({
+    sunriseUtc: "2026-12-13T00:00:00Z",
+    sunsetUtc: "2026-12-13T12:00:00Z",
+    weekdayIndex: 0,
+    convention: { ...convention, segmentByWeekday: extraPeriod as any },
+  }), /exactly Rahu Kaal, Yamaganda and Gulika/);
+});
+
+test("validates malformed rows for weekdays other than the selected day", () => {
+  const malformed = {
+    ...convention.segmentByWeekday,
+    6: { ...convention.segmentByWeekday[6], rahu_kaal: 9 },
+  };
+  assert.throws(() => resolvePanchangDayPeriodsResearch({
+    sunriseUtc: "2026-12-13T00:00:00Z",
+    sunsetUtc: "2026-12-13T12:00:00Z",
+    weekdayIndex: 0,
+    convention: { ...convention, segmentByWeekday: malformed },
+  }), /segment from 1 through 8/);
+});
