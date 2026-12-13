@@ -24,7 +24,7 @@ export interface ShadbalaBirthInputContext {
   sunset: ShadbalaSolarEvent;
 }
 
-export interface ValidatedShadbalaBirthInputContext {
+export type ShadbalaBirthSolarPhase =\n  | "before_sunrise"\n  | "sunrise_boundary"\n  | "daytime"\n  | "sunset_boundary"\n  | "after_sunset";\n\nexport interface ValidatedShadbalaBirthInputContext {
   version: typeof SHADBALA_INPUT_CONTEXT_VERSION;
   releaseStatus: typeof SHADBALA_INPUT_CONTEXT_STATUS;
   birthUtcInstant: string;
