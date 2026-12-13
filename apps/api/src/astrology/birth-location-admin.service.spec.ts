@@ -20,6 +20,8 @@ function mockDatabase(submitterId: string | null = null) {
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push({ sql, values });
+      if (sql.includes("SELECT id FROM birth_place_references")) return { rows: [{ id: values[0] }], rowCount: 1 };
+      if (sql.includes("INSERT INTO birth_place_aliases")) return { rows: [{ id: "00000000-0000-4000-8000-000000000002" }], rowCount: 1 };
       if (sql.includes("INSERT INTO birth_place_references")) return { rows: [{ id: "00000000-0000-4000-8000-000000000001" }], rowCount: 1 };
       if (sql.includes("UPDATE birth_place_references")) {
         if (submitterId !== null && submitterId === values[1]) return { rows: [], rowCount: 0 };
@@ -32,6 +34,33 @@ function mockDatabase(submitterId: string | null = null) {
   const database = { getPool: () => ({ connect: async () => client }) } as never;
   return { database, calls };
 }
+
+
+test("adds a reviewed alias only to a verified place and audits the action", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  const result = await service.addReviewedAlias("reviewer-id", "00000000-0000-4000-8000-000000000001", {
+    aliasText: "दिल्ली",
+    languageCode: "hi",
+    sourceReference: "Official bilingual gazetteer, record DEL-001",
+  });
+  assert.equal(result.reviewStatus, "reviewed");
+  assert.equal(result.aliasText, "दिल्ली");
+  const insert = mock.calls.find((call) => call.sql.includes("INSERT INTO birth_place_aliases"));
+  assert.ok(insert?.sql.includes("reviewed_by_user_id"));
+  assert.equal(insert?.values[4], "reviewer-id");
+  assert.ok(mock.calls.some((call) => call.sql.includes("location.birth_alias_reviewed")));
+  assert.equal(mock.calls.at(-1)?.sql, "COMMIT");
+});
+
+test("rejects invalid alias metadata before opening a database transaction", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  await assert.rejects(() => service.addReviewedAlias("reviewer-id", "bad-id", {
+    aliasText: "Dilli", languageCode: "en", sourceReference: "gazetteer",
+  }), BadRequestException);
+  assert.equal(mock.calls.length, 0);
+});
 
 test("submits complete sourced locations as pending, records submitter and writes audit log", async () => {
   const mock = mockDatabase();
