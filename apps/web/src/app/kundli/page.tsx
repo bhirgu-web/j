@@ -13,7 +13,7 @@ type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planet
 export default function KundliPage() {
   const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]);
   const [place,setPlace]=useState<Place|null>(null); const [jatakName,setJatakName]=useState(""); const [localDate,setLocalDate]=useState(""); const [localTime,setLocalTime]=useState("");
-  const [result,setResult]=useState<KundliResult|null>(null); const [dashaLevel,setDashaLevel]=useState<DashaLevel>("antardashaPeriods"); const [division,setDivision]=useState("1"); const [chartStyle,setChartStyle]=useState<"northIndian"|"southIndian">("northIndian"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+  const [result,setResult]=useState<KundliResult|null>(null); const [dashaLevel,setDashaLevel]=useState<DashaLevel>("antardashaPeriods"); const [dashaPage,setDashaPage]=useState(0); const [division,setDivision]=useState("1"); const [chartStyle,setChartStyle]=useState<"northIndian"|"southIndian">("northIndian"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
 
   async function findPlaces() {
     setError(""); setPlace(null);
@@ -49,7 +49,7 @@ export default function KundliPage() {
 
   const dashaPeriods = result?.vimshottariBirthTimeline?.[dashaLevel] ?? [];
   const dashaLordLabel:Record<DashaLevel,string>={antardashaPeriods:"अंतर्दशा",pratyantardashaPeriods:"प्रत्यंतर दशा",sookshmaPeriods:"सूक्ष्म दशा",pranaPeriods:"प्राण दशा"};
-  const dashaLordFor=(p:DashaPeriod)=>p.antardashaLord??p.pratyantardashaLord??p.sookshmaLord??p.pranaLord??"—";
+  const dashaLordFor=(p:DashaPeriod)=>p.antardashaLord??p.pratyantardashaLord??p.sookshmaLord??p.pranaLord??"—";\n  const DASHA_PAGE_SIZE=100;\n  const dashaPageCount=Math.max(1,Math.ceil(dashaPeriods.length/DASHA_PAGE_SIZE));\n  const visibleDashaPeriods=dashaPeriods.slice(dashaPage*DASHA_PAGE_SIZE,(dashaPage+1)*DASHA_PAGE_SIZE);
 
   return <main style={{maxWidth:980,margin:"0 auto",padding:"32px 18px",color:"#30251e"}}>
     <a href="/" style={{color:"inherit",textDecoration:"none",fontWeight:700}}>ॐ कर्म फल ज्योतिष</a>
@@ -100,12 +100,12 @@ export default function KundliPage() {
           <p>प्रारम्भिक महादशा: {result.vimshottariBirthTimeline.startingMahadasha.lord} · {result.vimshottariBirthTimeline.startingMahadasha.startUtc.slice(0,10)} – {result.vimshottariBirthTimeline.startingMahadasha.endUtc.slice(0,10)}</p>
           <p>अंतर्दशा: {result.vimshottariBirthTimeline.antardashaPeriods.length} · प्रत्यंतर: {result.vimshottariBirthTimeline.pratyantardashaPeriods.length} · सूक्ष्म: {result.vimshottariBirthTimeline.sookshmaPeriods.length} · प्राण: {result.vimshottariBirthTimeline.pranaPeriods.length}</p>
           <label style={{display:"block",margin:"12px 0"}}>दशा स्तर
-            <select value={dashaLevel} onChange={e=>setDashaLevel(e.target.value as DashaLevel)} style={field}>
+            <select value={dashaLevel} onChange={e=>{setDashaLevel(e.target.value as DashaLevel);setDashaPage(0);}} style={field}>
               <option value="antardashaPeriods">अंतर्दशा</option><option value="pratyantardashaPeriods">प्रत्यंतर दशा</option><option value="sookshmaPeriods">सूक्ष्म दशा</option><option value="pranaPeriods">प्राण दशा</option>
             </select>
           </label>
           <p>{dashaLordLabel[dashaLevel]} के कुल {dashaPeriods.length} रिकॉर्ड · जन्म से प्रारम्भिक महादशा के अंतर्गत</p>
-          <div style={{overflowX:"auto",maxHeight:420,overflowY:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{[dashaLordLabel[dashaLevel],"आरम्भ (UTC)","समाप्ति (UTC)"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{dashaPeriods.map((p,i)=><tr key={i}><td style={cell}>{dashaLordFor(p)}</td><td style={cell}>{p.startUtc.slice(0,10)}</td><td style={cell}>{p.endUtc.slice(0,10)}</td></tr>)}</tbody></table></div>
+          <p>पृष्ठ {dashaPage+1} / {dashaPageCount} · इस पृष्ठ पर {visibleDashaPeriods.length} रिकॉर्ड (प्रति पृष्ठ {DASHA_PAGE_SIZE})</p>\n          <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:10}}><button type="button" onClick={()=>setDashaPage(p=>Math.max(0,p-1))} disabled={dashaPage===0} style={{...button,margin:0,opacity:dashaPage===0?0.5:1}}>पिछला पृष्ठ</button><button type="button" onClick={()=>setDashaPage(p=>Math.min(dashaPageCount-1,p+1))} disabled={dashaPage>=dashaPageCount-1} style={{...button,margin:0,opacity:dashaPage>=dashaPageCount-1?0.5:1}}>अगला पृष्ठ</button><span aria-live="polite">रिकॉर्ड {(dashaPage*DASHA_PAGE_SIZE)+1}–{Math.min((dashaPage+1)*DASHA_PAGE_SIZE,dashaPeriods.length)} / {dashaPeriods.length}</span></div>\n          <div style={{overflowX:"auto",maxHeight:420,overflowY:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{[dashaLordLabel[dashaLevel],"आरम्भ (UTC)","समाप्ति (UTC)"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{visibleDashaPeriods.map((p,i)=><tr key={(dashaPage*DASHA_PAGE_SIZE)+i}><td style={cell}>{dashaLordFor(p)}</td><td style={cell}>{p.startUtc.slice(0,10)}</td><td style={cell}>{p.endUtc.slice(0,10)}</td></tr>)}</tbody></table></div>
           <ul>{result.vimshottariBirthTimeline.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>
         </details>}
       </section>}
