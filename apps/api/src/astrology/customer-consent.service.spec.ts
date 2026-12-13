@@ -23,6 +23,9 @@ function harness(practitionerActive = true, customerActive = true) {
     getPool: () => ({ connect: async () => client }),
     query: async (sql: string, values?: unknown[]) => {
       calls.push({ sql, values });
+      if (sql.includes("FROM users WHERE id::text = $1")) {
+        return { rowCount: customerActive ? 1 : 0, rows: customerActive ? [{}] : [] };
+      }
       if (sql.includes("FROM astrology_customer_consents c") && !practitionerActive) {
         return { rowCount: 0, rows: [] };
       }
