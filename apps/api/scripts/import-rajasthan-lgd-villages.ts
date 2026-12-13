@@ -1,17 +1,15 @@
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { parseLgdVillageCsv } from "../src/astrology/lgd-village-csv";
+import { parseLgdImportArguments } from "../src/astrology/lgd-import-args";
 
 async function main() {
-  const args = process.argv.slice(2);
-  const flags = args.filter((arg) => arg.startsWith("--"));
-  const paths = args.filter((arg) => !arg.startsWith("--"));
-  const unknownFlags = flags.filter((flag) => flag !== "--apply" && flag !== "--dry-run");
-  if (unknownFlags.length) throw new Error(`Unknown option(s): ${unknownFlags.join(", ")}`);
-  if (flags.includes("--apply") && flags.includes("--dry-run")) throw new Error("Choose either --apply or --dry-run, not both.");
-  if (paths.length !== 1) throw new Error("Usage: pnpm --filter @karma-phal/api exec tsx scripts/import-rajasthan-lgd-villages.ts <builder-ready-or-raw-all-statuses.csv> [--dry-run|--apply]");
-  const apply = flags.includes("--apply");
-  const path = paths[0];
+  const { paths, apply } = parseLgdImportArguments(
+    process.argv.slice(2),
+    1,
+    "Usage: pnpm --filter @karma-phal/api exec tsx scripts/import-rajasthan-lgd-villages.ts <builder-ready-or-raw-all-statuses.csv> [--dry-run|--apply]",
+  );
+  const [path] = paths;
   const rows = parseLgdVillageCsv(readFileSync(path, "utf8"), {
     stateCode: process.env.LGD_STATE_CODE || "8",
     stateName: process.env.LGD_STATE_NAME || "Rajasthan",
