@@ -139,3 +139,37 @@ test("daily local preview resolves Rahu Kaal, Yamaganda and Gulika from an expli
   assert.equal(result.dayPeriods?.periods.gulika.segmentNumber, 6);
   assert.deepEqual(result.dayPeriods?.sourceReferenceIds, ["test-source:regional-day-periods"]);
 });
+
+
+test("daily local preview exposes a source-configured Choghadiya profile with explicit night weekday", () => {
+  const sequence = Array.from({ length: 8 }, (_, index) => ({
+    name: `period-${index + 1}`,
+    nature: "neutral" as const,
+  }));
+  const convention = {
+    conventionId: "test-jaipur-choghadiya-v1",
+    sourceReferenceIds: ["test-source:regional-choghadiya"],
+    daySequenceByWeekday: { 0: sequence, 1: sequence, 2: sequence, 3: sequence, 4: sequence, 5: sequence, 6: sequence },
+    nightSequenceByWeekday: { 0: sequence, 1: sequence, 2: sequence, 3: sequence, 4: sequence, 5: sequence, 6: sequence },
+  };
+  const input = {
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    choghadiyaConvention: convention,
+    choghadiyaNightWeekdayIndex: 2,
+  };
+  const result = calculateLocalPanchangDayPreview(input);
+  assert.ok(result.choghadiyaProfile);
+  assert.equal(result.choghadiyaProfile?.releaseStatus, "research_only");
+  assert.equal(result.choghadiyaProfile?.dayWeekdayIndex, 1);
+  assert.equal(result.choghadiyaProfile?.nightWeekdayIndex, 2);
+  assert.equal(result.choghadiyaProfile?.day.length, 8);
+  assert.equal(result.choghadiyaProfile?.night.length, 8);
+  assert.deepEqual(result.choghadiyaProfile?.sourceReferenceIds, ["test-source:regional-choghadiya"]);
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    ...input,
+    choghadiyaNightWeekdayIndex: undefined,
+  }), /explicit Choghadiya nightWeekdayIndex/);
+});
