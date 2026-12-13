@@ -3,11 +3,14 @@ import test from "node:test";
 import { ForbiddenException } from "@nestjs/common";
 import { CustomerConsentService } from "./customer-consent.service";
 
-function harness() {
+function harness(practitionerActive = true) {
   const calls: Array<{ sql: string; values?: unknown[] }> = [];
   const client = {
     query: async (sql: string, values?: unknown[]) => {
       calls.push({ sql, values });
+      if (sql.includes("JOIN pandit_profiles") || sql.includes("JOIN jyotishi_profiles")) {
+        return { rowCount: practitionerActive ? 1 : 0, rows: practitionerActive ? [{}] : [] };
+      }
       if (sql.includes("RETURNING practitioner_id")) return { rowCount: 0, rows: [] };
       return { rowCount: 1, rows: [] };
     },
@@ -17,6 +20,9 @@ function harness() {
     getPool: () => ({ connect: async () => client }),
     query: async (sql: string, values?: unknown[]) => {
       calls.push({ sql, values });
+      if (sql.includes("FROM astrology_customer_consents c") && !practitionerActive) {
+        return { rowCount: 0, rows: [] };
+      }
       return { rowCount: 1, rows: [{}] };
     },
   };
@@ -31,6 +37,17 @@ test("only the authenticated customer can grant consent for their own account", 
     scopes: ["kundli:read"], purpose: "Requested chart consultation",
   }), ForbiddenException);
   assert.equal(calls.length, 0);
+});
+
+test("refuses consent when the target practitioner is not verified and active", async () => {
+  const { service, calls } = harness(false);
+  await assert.rejects(() => service.grantConsent({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    scopes: ["kundli:read"], purpose: "Requested chart consultation",
+  }), /Verified and active practitioner account was not found/);
+  assert.equal(calls.some(call => call.sql.includes("INSERT INTO astrology_customer_consents")), false);
+  assert.equal(calls[calls.length - 1].sql, "ROLLBACK");
 });
 
 test("grant writes consent and audit atomically in one transaction", async () => {
@@ -123,6 +140,16 @@ test("assigned customer listing rejects role/session mismatch", async () => {
   assert.equal(calls.length, 0);
 });
 
+
+test("practitioner access is denied when their account/profile is no longer active", async () => {
+  const { service } = harness(false);
+  const allowed = await service.hasAccess({
+    actor: { id: "pandit-1", role: "pandit" }, customerId: "customer-1",
+    practitionerRole: "pandit", resourceType: "kundli", resourceId: "chart-1",
+    requiredScope: "kundli:read", verifiedResourceOwnerId: "customer-1",
+  });
+  assert.equal(allowed, false);
+});
 
 test("practitioner access query requires an assignment that is already effective", async () => {
   const { service, calls } = harness();
