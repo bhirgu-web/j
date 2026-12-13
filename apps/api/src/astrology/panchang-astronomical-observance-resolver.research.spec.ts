@@ -94,3 +94,12 @@ test("supports tithi rules without a paksha restriction", () => {
   const result = resolveAstronomicalPanchangObservancesResearch([anyPaksha], input());
   assert.equal(result.resolved.length, 1);
 });
+
+test("rejects malformed local dates and missing transition arrays", () => {
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    localDate: "2026-02-30",
+  })), /valid ISO calendar date/);
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    transitions: null,
+  })), /transitions must be an array/);
+});
