@@ -109,3 +109,12 @@ test("rejects blank runtime actor, customer and resource identifiers", () => {
   assert.equal(canAccessAstrologyCustomerResource({ ...base, customerId: "" }), false);
   assert.equal(canAccessAstrologyCustomerResource({ ...base, resourceId: " " }), false);
 });
+
+test("fails closed when a runtime consent object contains multiple scopes", () => {
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, consent: { ...consent, scopes: ["kundli:read", "prediction:read"] as any },
+  }), false);
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, consent: { ...consent, scopes: null as any },
+  }), false);
+});
