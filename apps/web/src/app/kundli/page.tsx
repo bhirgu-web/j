@@ -87,7 +87,7 @@ export default function KundliPage() {
     </section>
     {error&&<p role="alert" style={{padding:12,background:"#fff0ed",color:"#a32920",borderRadius:8}}>{error}</p>}
     {result&&<section style={{marginTop:24,border:"1px solid #e7dccb",borderRadius:14,padding:18}}>
-      <h2 style={{fontSize:24}}>कुंडली परिणाम</h2>{jatakName.trim()&&<p>जातक: <strong>{jatakName.trim()}</strong></p>}<p style={{fontSize:12,color:"#8a6736"}}>RESEARCH PREVIEW — प्रमाणित अंतिम फलादेश नहीं</p>
+      <h2 style={{fontSize:24}}>कुंडली परिणाम</h2><p style={{padding:12,background:"#f5f1e8",borderRadius:8}}>जन्म स्थान: <strong>{place?.displayLabel || [place?.localityName,place?.districtName,place?.stateProvinceName,place?.countryName].filter(Boolean).join(", ") || "स्थान उपलब्ध नहीं"}</strong>{place?.timeZone ? ` · ${place.timeZone}` : ""}</p>{jatakName.trim()&&<p>जातक: <strong>{jatakName.trim()}</strong></p>}<p style={{fontSize:12,color:"#8a6736"}}>RESEARCH PREVIEW — प्रमाणित अंतिम फलादेश नहीं</p>
       <p><strong>लग्न:</strong> {result.ascendant?.sign?.nameHi} ({result.ascendant?.sign?.nameEn}) · नक्षत्र {result.ascendant?.nakshatra} · पाद {result.ascendant?.pada}</p>
       <label style={{display:"block",margin:"18px 0 10px"}}>चार्ट शैली
         <select value={chartStyle} onChange={e=>setChartStyle(e.target.value as "northIndian"|"southIndian")} style={field}>
