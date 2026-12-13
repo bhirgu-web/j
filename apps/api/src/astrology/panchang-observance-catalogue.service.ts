@@ -37,7 +37,7 @@ export class PanchangObservanceCatalogueService {
   }
 
   private nextPatchVersion(version: string): string {
-    const match = /^(\\d+)\\.(\\d+)\\.(\\d+)$/.exec(version);
+    const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
     if (!match) throw new BadRequestException("Stored catalogue version is invalid.");
     const patch = Number(match[3]);
     if (!Number.isSafeInteger(patch) || patch >= Number.MAX_SAFE_INTEGER) {
