@@ -66,7 +66,7 @@ export function toShadbalaCheshtaComponentValue(
   result: ReturnType<typeof calculateCheshtaKendraBalaResearch>,
 ): ShadbalaComponentValue {
   if (!result || result.releaseStatus !== "research_only" ||
-      !(result.component !== "cheshta") || !Number.isFinite(result.virupas) || result.virupas < 0) {
+      result.component !== "cheshta" || !Number.isFinite(result.virupas) || result.virupas < 0) {
     throw new TypeError("A valid research-only Cheshta Bala result is required.");
   }
   const sourceReferenceIds = [...new Set(result.sourceReferenceIds)];
