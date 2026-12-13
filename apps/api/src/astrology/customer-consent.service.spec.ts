@@ -109,6 +109,8 @@ test("assigned customer listing is scoped to authenticated practitioner and acti
   assert.match(query!.sql, /a\.assigned_at_utc <= now\(\)/);
   assert.match(query!.sql, /COALESCE\(a\.resource_id, c\.resource_id\) AS resource_id/);
   assert.match(query!.sql, /a\.resource_id IS NULL OR c\.resource_id IS NULL OR a\.resource_id = c\.resource_id/);
+  assert.match(query!.sql, /a\.resource_id IS NULL OR a\.resource_id=\$5/);
+  assert.match(query!.sql, /c\.resource_id IS NULL OR c\.resource_id=\$5/);
   for (const privateField of ["phone", "email", "birth_date", "birth_time", "birth_place", "address"]) {
     assert.equal(query!.sql.toLowerCase().includes(privateField), false, `query must not expose ${privateField}`);
   }
