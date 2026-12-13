@@ -14,6 +14,8 @@ test("astronomical provider returns finite geocentric tropical positions for sup
     assert.equal(result.frame, "geocentric_true_ecliptic_of_date");
     assert.equal(result.zodiac, "tropical");
     assert.equal(result.provider, "astronomy-engine");
+    assert.equal(result.providerVersion, "2.1.19");
+    assert.equal(result.aberrationCorrected, body !== "moon");
   }
 });
 
@@ -25,4 +27,12 @@ test("astronomical provider rejects invalid dates", () => {
 
 test("astronomical provider rejects unsupported runtime body identifiers", () => {
   assert.throws(() => calculateGeocentricTropicalLongitude("pluto" as never, instant), TypeError);
+});
+
+
+test("astronomical provider remains close to the J2000 solar longitude reference", () => {
+  const result = calculateGeocentricTropicalLongitude("sun", instant);
+  // Approximate apparent geocentric tropical solar longitude at J2000. This
+  // broad independent reference catches gross frame/sign/time regressions.
+  assert.ok(result.longitudeDegrees > 280.3 && result.longitudeDegrees < 280.5);
 });
