@@ -90,7 +90,7 @@ export function toShadbalaDigComponentValue(
   result: ReturnType<typeof calculateDigBalaResearch>,
 ): ShadbalaComponentValue {
   if (!result || result.releaseStatus !== "research_only" ||
-      !(result.component !== "dig") || !Number.isFinite(result.virupas) || result.virupas < 0) {
+      result.component !== "dig" || !Number.isFinite(result.virupas) || result.virupas < 0) {
     throw new TypeError("A valid research-only Dig Bala result is required.");
   }
   const sourceReferenceIds = [...new Set(result.sourceReferenceIds)];
