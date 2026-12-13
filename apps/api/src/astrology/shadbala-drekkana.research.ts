@@ -6,7 +6,7 @@
  * this module deliberately embeds no traditional planet/segment scores.
  */
 import type { ShadbalaPlanet } from "./shadbala-aggregation.research";
-import type { SthanaBalaSubcomponentValue } from "./shadbala-sthana.research";
+import type { SthanaBalaSubcomponentValue } from "./shadbala-sthana-aggregation.research";
 
 export const DREKKANA_BALA_ALGORITHM = "sthana-drekkana-profile-table-research-v1";
 export const DREKKANA_BALA_RELEASE_STATUS = "research_only" as const;
