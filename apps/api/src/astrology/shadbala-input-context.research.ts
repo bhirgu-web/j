@@ -24,7 +24,14 @@ export interface ShadbalaBirthInputContext {
   sunset: ShadbalaSolarEvent;
 }
 
-export type ShadbalaBirthSolarPhase =\n  | "before_sunrise"\n  | "sunrise_boundary"\n  | "daytime"\n  | "sunset_boundary"\n  | "after_sunset";\n\nexport interface ValidatedShadbalaBirthInputContext {
+export type ShadbalaBirthSolarPhase =
+  | "before_sunrise"
+  | "sunrise_boundary"
+  | "daytime"
+  | "sunset_boundary"
+  | "after_sunset";
+
+export interface ValidatedShadbalaBirthInputContext {
   version: typeof SHADBALA_INPUT_CONTEXT_VERSION;
   releaseStatus: typeof SHADBALA_INPUT_CONTEXT_STATUS;
   birthUtcInstant: string;
@@ -34,6 +41,7 @@ export type ShadbalaBirthSolarPhase =\n  | "before_sunrise"\n  | "sunrise_bounda
   profileVersion: string;
   sunrise: ShadbalaSolarEvent;
   sunset: ShadbalaSolarEvent;
+  birthSolarPhase: ShadbalaBirthSolarPhase;
   limitations: string[];
 }
 
@@ -92,6 +100,21 @@ function validateSolarEvent(
   };
 }
 
+function classifyBirthSolarPhase(
+  birthUtcInstant: string,
+  sunriseUtcInstant: string,
+  sunsetUtcInstant: string,
+): ShadbalaBirthSolarPhase {
+  const birth = Date.parse(birthUtcInstant);
+  const sunrise = Date.parse(sunriseUtcInstant);
+  const sunset = Date.parse(sunsetUtcInstant);
+  if (birth < sunrise) return "before_sunrise";
+  if (birth === sunrise) return "sunrise_boundary";
+  if (birth < sunset) return "daytime";
+  if (birth === sunset) return "sunset_boundary";
+  return "after_sunset";
+}
+
 /**
  * Validates the original local birth-time provenance and source-backed local
  * sunrise/sunset events needed before a Kala Bala calculator can be selected.
@@ -132,6 +155,11 @@ export function validateShadbalaBirthInputContext(
     profileVersion: provenance.profile.profileVersion,
     sunrise,
     sunset,
+    birthSolarPhase: classifyBirthSolarPhase(
+      provenance.utcInstant,
+      sunrise.utcInstant,
+      sunset.utcInstant,
+    ),
     limitations: [
       "This contract validates inputs only; it does not calculate Kala Bala or any other Shadbala component.",
       "Sunrise and sunset must be independently calculated and source-backed for the exact birth location and local date.",
