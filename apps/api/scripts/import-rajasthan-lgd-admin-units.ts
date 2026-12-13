@@ -49,7 +49,7 @@ async function main(){
    [JSON.stringify(batch.map(x=>({unit_type:x.unitType,state_code:x.stateCode,state_name:x.stateName,district_code:x.districtCode,district_name:x.districtName,unit_code:x.unitCode,parent_unit_code:x.parentUnitCode,unit_name:x.unitName,unit_name_local:x.unitNameLocal,unit_version:x.unitVersion}))),datasetVersion,datasetLicense,sourceReference,actorId]);upserted+=res.rowCount??0;
  }
  await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,metadata) VALUES($1,'location.lgd_admin_units_imported','birth_place_admin_units',$2)",
- [actorId,JSON.stringify({districts:districts.length,subdistricts:subdistricts.length,inserted,datasetVersion,sourceReference,datasetLicense,calculationReady:false})]);
+ [actorId,JSON.stringify({districts:districts.length,subdistricts:subdistricts.length,upserted,datasetVersion,sourceReference,datasetLicense,calculationReady:false})]);
  await client.query("COMMIT");console.log("Upserted "+upserted+" changed/new administrative-only district/subdistrict records; unchanged identities were left untouched. No coordinates or calculation readiness were assigned.");
  }catch(e){await client.query("ROLLBACK");throw e;}finally{client.release();}}finally{await pool.end();}
 }
