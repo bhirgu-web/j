@@ -33,6 +33,10 @@ test("search returns only verified locations with full hierarchy labels and alia
   assert.match(mock.calls[0].sql, /alias_text ILIKE/);
   assert.equal(mock.calls[0].values[0], "%Dilli%");
   assert.equal(mock.calls[0].values[1], "IN");
+  assert.match(mock.calls[1].sql, /FROM birth_place_directory/);
+  assert.match(mock.calls[1].sql, /village_name_local/);
+  assert.equal(result.directoryMatches[0].calculationReady, false);
+  assert.equal(result.directoryMatches[0].verificationStatus, "administrative_only");
 });
 
 test("rejects short search text and invalid filters", async () => {
