@@ -68,12 +68,13 @@ test("does not assume birth must occur between sunrise and sunset", () => {
     ...fixture,
     provenance: {
       ...fixture.provenance,
-      utcInstant: "1990-05-20T18:30:00.000Z",
-      localInput: { ...fixture.provenance.localInput, time: "1990-05-21T00:00:00Z" },
+      utcInstant: "1990-05-20T17:30:00.000Z",
+      localInput: { ...fixture.provenance.localInput, time: "23:00:00" },
     },
   };
-  // A different local civil date/instant pair is intentionally rejected by the shared provenance validator.
-  assert.throws(() => validateShadbalaBirthInputContext(nightBirth as any), /does not match/);
+  const result = validateShadbalaBirthInputContext(nightBirth);
+  assert.equal(result.localBirth.time, "23:00:00");
+  assert.ok(Date.parse(result.birthUtcInstant) > Date.parse(result.sunset.utcInstant));
 });
 
 test("rejects Panchang provenance for a Kundli Shadbala birth context", () => {
