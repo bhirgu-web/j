@@ -16,19 +16,21 @@ function mockDatabase(rows: unknown[] = []) {
   };
 }
 
-test("search returns only verified locations with full hierarchy labels", async () => {
+test("search returns only verified locations with full hierarchy labels and alias matching", async () => {
   const row = {
     id: "00000000-0000-4000-8000-000000000001",
-    localityName: "Jaipur", subdistrictName: "Sanganer", districtName: "Jaipur",
-    stateProvinceName: "Rajasthan", countryName: "India",
+    localityName: "New Delhi", subdistrictName: "New Delhi", districtName: "New Delhi",
+    stateProvinceName: "Delhi", countryName: "India",
   };
   const mock = mockDatabase([row]);
   const service = new BirthLocationService(mock.database);
-  const result = await service.search({ q: "  Jai   pur ", countryCode: "in" });
+  const result = await service.search({ q: "  Dilli ", countryCode: "in" });
   assert.equal(result.requiresExplicitSelection, true);
-  assert.equal(result.results[0].displayLabel, "Jaipur, Sanganer, Jaipur, Rajasthan, India");
+  assert.equal(result.results[0].displayLabel, "New Delhi, New Delhi, New Delhi, Delhi, India");
   assert.match(mock.calls[0].sql, /verification_status = 'verified'/);
-  assert.equal(mock.calls[0].values[0], "%Jai pur%");
+  assert.match(mock.calls[0].sql, /birth_place_aliases/);
+  assert.match(mock.calls[0].sql, /alias_text ILIKE/);
+  assert.equal(mock.calls[0].values[0], "%Dilli%");
   assert.equal(mock.calls[0].values[1], "IN");
 });
 
