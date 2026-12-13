@@ -51,3 +51,14 @@ test("preserves missing Kala component references in the Shadbala adapter warnin
   assert.deepEqual(adapted.sourceReferenceIds, []);
   assert.equal(adapted.warnings?.filter((warning) => warning.includes("Missing source reference")).length, 8);
 });
+
+
+test("rejects incomplete or duplicate Kala components at the Shadbala adapter boundary", () => {
+  const result = aggregateKalaBalaResearch(fixture);
+  assert.throws(() => toShadbalaKalaComponentValue({
+    ...result, components: result.components.slice(1),
+  } as any), /complete research-only Kala Bala/);
+  assert.throws(() => toShadbalaKalaComponentValue({
+    ...result, components: [...result.components.slice(0, 7), result.components[0]],
+  } as any), /complete research-only Kala Bala/);
+});
