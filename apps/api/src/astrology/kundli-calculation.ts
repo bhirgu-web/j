@@ -1,4 +1,5 @@
 import * as Astronomy from "astronomy-engine";
+import { validateCalculationProvenance, type CalculationProvenance } from "./calculation-contract";
 import {
   calculateGeocentricTropicalLongitude,
   EphemerisBody,
@@ -72,6 +73,8 @@ export interface KundliResearchInput {
   latitude: number;
   longitude: number;
   runtimeVersions?: { node: string | null; icu: string | null; timeZoneDatabase: string | null };
+  /** Optional, explicitly resolved source-backed birth metadata. */
+  provenance?: CalculationProvenance;
 }
 
 export interface SiderealCoordinate {
@@ -113,6 +116,8 @@ type KundliPlanet = SiderealCoordinate & {
 
 export interface KundliResearchPreview {
   releaseStatus: "research_only";
+  /** Present only when caller supplies and validates original birth provenance. */
+  calculationProvenance?: CalculationProvenance;
   engineVersion: string;
   provider: "astronomy-engine";
   providerVersion: "2.1.19";
@@ -360,6 +365,14 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     throw new TypeError("Longitude must be between -180 and 180 degrees.");
   }
 
+  if (input.provenance !== undefined) {
+    const provenance = validateCalculationProvenance(input.provenance);
+    if (provenance.profile.domain !== "kundli" || provenance.utcInstant !== input.utcInstant ||
+        provenance.location.latitude !== input.latitude || provenance.location.longitude !== input.longitude) {
+      throw new TypeError("Kundli provenance must match the calculation instant and resolved coordinates exactly.");
+    }
+  }
+
   const ayanamshaDegrees = calculateLinearizedLahiriAyanamsha(instant);
   const tropicalAscendant = calculateTropicalAscendant(instant, input.latitude, input.longitude);
   const ascendant = classifySiderealCoordinate(tropicalAscendant - ayanamshaDegrees);
@@ -519,6 +532,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
 
   return {
     releaseStatus: "research_only",
+    ...(input.provenance === undefined ? {} : { calculationProvenance: input.provenance }),
     engineVersion: KUNDLI_ENGINE_VERSION,
     provider: "astronomy-engine",
     providerVersion: "2.1.19",
