@@ -92,3 +92,20 @@ test("broad assignment and broad consent are limited to the explicitly granted r
     resourceType: "prediction", requiredScope: "prediction:read",
   }), false);
 });
+
+
+test("fails closed for unsupported runtime roles and resource types", () => {
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, actorRole: "unknown" as any,
+  }), false);
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, resourceType: "unknown" as any, requiredScope: undefined as any,
+    actorRole: "customer", actorId: "cust-1",
+  }), false);
+});
+
+test("rejects blank runtime actor, customer and resource identifiers", () => {
+  assert.equal(canAccessAstrologyCustomerResource({ ...base, actorId: "   " }), false);
+  assert.equal(canAccessAstrologyCustomerResource({ ...base, customerId: "" }), false);
+  assert.equal(canAccessAstrologyCustomerResource({ ...base, resourceId: " " }), false);
+});
