@@ -18,6 +18,7 @@ import { resolvePanchangDayPeriodsResearch, type PanchangDayPeriodConvention } f
 import { resolveChoghadiyaResearch, type ChoghadiyaConvention } from "./panchang-choghadiya.research";
 import { resolvePanchangLunarMonthNamingResearch, type LunarMonthNamingConvention } from "./panchang-lunar-month.naming.research";
 import type { PanchangLunarMonthSystem } from "./panchang-lunar-month.naming.research";
+import { resolveSamvatsaraResearch, type SamvatsaraConvention } from "./panchang-samvatsara.research";
 
 export const LOCAL_PANCHANG_DAY_ALGORITHM = "local-panchang-sunrise-snapshot-v1";
 export const LOCAL_PANCHANG_DAY_RELEASE_STATUS = "research_only" as const;
@@ -40,6 +41,9 @@ export interface LocalPanchangDayInput {
   /** Explicit month convention; omitted means the month remains unnamed. */
   lunarMonthSystem?: PanchangLunarMonthSystem;
   lunarMonthNamingConvention?: LunarMonthNamingConvention;
+  /** Caller-supplied cycle index; calendar-era boundary conversion is deliberately not inferred. */
+  samvatsaraCycleYearIndex?: number;
+  samvatsaraConvention?: SamvatsaraConvention;
 }
 
 export interface LocalPanchangDayPreview {
@@ -69,6 +73,7 @@ export interface LocalPanchangDayPreview {
   choghadiyaProfile: ReturnType<typeof resolveChoghadiyaResearch> | null;
   lunarMonth: ReturnType<typeof calculatePanchangLunationResearch> | null;
   namedLunarMonth: ReturnType<typeof resolvePanchangLunarMonthNamingResearch> | null;
+  samvatsara: ReturnType<typeof resolveSamvatsaraResearch> | null;
   limitations: string[];
 }
 
@@ -125,6 +130,7 @@ export function calculateLocalPanchangDayPreview(
       choghadiyaProfile: null,
       lunarMonth: null,
       namedLunarMonth: null,
+      samvatsara: null,
       limitations: [
         "No sunrise was found on this local civil date; sunrise-based Panchang limbs are not calculated.",
         "Research-only preview; not enabled for customer-facing Panchang.",
@@ -195,6 +201,17 @@ export function calculateLocalPanchangDayPreview(
       })
     : null;
 
+  if ((input.samvatsaraCycleYearIndex !== undefined && !input.samvatsaraConvention) ||
+      (input.samvatsaraCycleYearIndex === undefined && input.samvatsaraConvention)) {
+    throw new TypeError("samvatsaraCycleYearIndex and samvatsaraConvention must be supplied together.");
+  }
+  const samvatsara = input.samvatsaraCycleYearIndex !== undefined && input.samvatsaraConvention
+    ? resolveSamvatsaraResearch({
+        cycleYearIndex: input.samvatsaraCycleYearIndex,
+        convention: input.samvatsaraConvention,
+      })
+    : null;
+
   return {
     releaseStatus: LOCAL_PANCHANG_DAY_RELEASE_STATUS,
     algorithm: LOCAL_PANCHANG_DAY_ALGORITHM,
@@ -222,10 +239,11 @@ export function calculateLocalPanchangDayPreview(
     choghadiyaProfile,
     lunarMonth,
     namedLunarMonth,
+    samvatsara,
     limitations: [
       "Tithi, Nakshatra, Karana and Yoga are evaluated at local sunrise; adjacent transition boundaries for all four limbs are research estimates.",
       "Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent ephemeris and tradition validation.",
-      "Lunar month boundary, full-moon solar sign and solar-ingress research are included; a named month is returned only when an explicit Amanta/Purnimanta convention is supplied. Samvatsara, festivals, vrat and auspicious muhurta are not completed; daytime Rahu Kaal, Yamaganda and Gulika require an explicitly supplied regional day-period convention, while planetary Hora and Choghadiya use separate research-only conventions.",
+      "Lunar month boundary, full-moon solar sign and solar-ingress research are included; a named month is returned only when an explicit Amanta/Purnimanta convention is supplied. Samvatsara is returned only with an explicit caller-supplied 60-year cycle index and convention; era/year-boundary conversion, festivals, vrat and auspicious muhurta are not completed; daytime Rahu Kaal, Yamaganda and Gulika require an explicitly supplied regional day-period convention, while planetary Hora and Choghadiya use separate research-only conventions.",
       "Moonrise/Moonset horizon convention requires independent validation against authoritative local references.",
       "Research-only local-location Panchang; not a Rashtriya Panchang profile.",
     ],
