@@ -141,3 +141,12 @@ test("validates malformed rows for weekdays other than the selected day", () => 
     convention: { ...convention, segmentByWeekday: malformed },
   }), /segment from 1 through 8/);
 });
+
+test("rejects duplicate day-period source references after trimming", () => {
+  assert.throws(() => resolvePanchangDayPeriodsResearch({
+    sunriseUtc: "2026-12-13T00:00:00Z",
+    sunsetUtc: "2026-12-13T12:00:00Z",
+    weekdayIndex: 0,
+    convention: { ...convention, sourceReferenceIds: ["source-a", " source-a "] },
+  }), /unique after trimming/);
+});
