@@ -12,7 +12,7 @@ export const SHADBALA_READINESS_COMPONENTS = [
 ] as const;
 export type ShadbalaReadinessComponent = (typeof SHADBALA_READINESS_COMPONENTS)[number];
 
-const REQUIREMENTS: Record<ShadbalaReadinessComponent, string[]> = {
+const CLASSICAL_PLANETS: readonly ShadbalaPlanet[] = [\n  "sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn",\n];\n\nconst REQUIREMENTS: Record<ShadbalaReadinessComponent, string[]> = {
   sthana: [
     "A versioned, practitioner-reviewed Sthana Bala scoring convention.",
     "Validated Uccha, Saptavargaja, Ojhayugma, Kendradi and Drekkana inputs with source provenance.",
