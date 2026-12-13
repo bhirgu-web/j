@@ -42,6 +42,9 @@ function validateConvention(convention: SamvatsaraConvention): void {
       convention.sourceReferenceIds.some((id) => typeof id !== "string" || !id.trim() || id.length > 160)) {
     throw new TypeError("A convention requires non-empty bounded source reference IDs.");
   }
+  if (new Set(convention.sourceReferenceIds).size !== convention.sourceReferenceIds.length) {
+    throw new TypeError("Samvatsara source reference IDs must be unique.");
+  }
   if (!Array.isArray(convention.names) || convention.names.length !== 60) {
     throw new RangeError("A Samvatsara convention must provide exactly 60 names.");
   }
