@@ -49,6 +49,7 @@ export class BirthLocationService {
             OR p.subdistrict_name ILIKE $1 ESCAPE E'\\\\'
             OR p.district_name ILIKE $1 ESCAPE E'\\\\'
             OR p.state_province_name ILIKE $1 ESCAPE E'\\\\'
+            OR p.country_name ILIKE $1 ESCAPE E'\\\\'
             OR EXISTS (
               SELECT 1 FROM birth_place_aliases a
                WHERE a.birth_place_id = p.id
