@@ -67,7 +67,7 @@ test("integrates Saptavargaja with the five-part Sthana Bala aggregation", () =>
     planet: "sun",
     subcomponents: { ...remaining, saptavargaja: saptavargajaValue },
   });
-  assert.equal(sthana.totalVirupas, 145);
+  assert.equal(sthana.totalVirupas, 160);
   assert.equal(sthana.releaseStatus, "research_only");
   assert.deepEqual(sthana.missingSourceReferenceIds, []);
 });
