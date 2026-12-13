@@ -68,7 +68,7 @@ test("keeps missing source provenance explicit rather than claiming approval", (
     planet: "saturn", longitudeWithinSignDegrees: 20,
     convention: { ...convention, sourceReferenceIds: [] },
   });
-  assert.ok(result.warnings.some((warning) => warning.includes("No source reference")));
+  assert.ok(result.warnings.some((warning: string) => warning.includes("No source reference")));
 });
 
 
@@ -80,6 +80,6 @@ test("adapts the exact score and provenance into the Sthana Bala contract", () =
   assert.equal(value.virupas, result.virupas);
   assert.equal(value.algorithmId, result.algorithm);
   assert.deepEqual(value.sourceReferenceIds, ["fixture:drekkana"]);
-  assert.ok(value.warnings?.some((warning) => warning.includes("not practitioner-certified")));
+  assert.ok(value.warnings?.some((warning: string) => warning.includes("not practitioner-certified")));
   assert.throws(() => toSthanaDrekkanaSubcomponentValue(null as any), /valid research-only Drekkana Bala result/);
 });
