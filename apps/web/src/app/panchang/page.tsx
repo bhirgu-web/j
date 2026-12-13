@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 type Place = { id:string; displayLabel:string; latitude:number; longitude:number; timeZone:string; elevationMeters?:number|null };
+type MonthPreview = { releaseStatus?:string; year:number; month:number; days:Array<{localDate:string;sunrise?:{localTime?:string}|null;vara?:{nameHi?:string;name?:string}|null;tithi?:{name?:string;paksha?:string}|null;nakshatraPada?:{name?:string;pada?:number}|null;karana?:{name?:string}|null;yoga?:{name?:string}|null}>; limitations?:string[] };
 type Preview = {
   releaseStatus?: string;
   localDate?: string;
@@ -26,7 +27,7 @@ export default function PanchangPage() {
   const [timeZone, setTimeZone] = useState("Asia/Kolkata");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null); const [monthPreview,setMonthPreview]=useState<MonthPreview|null>(null); const [monthBusy,setMonthBusy]=useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -46,6 +47,13 @@ export default function PanchangPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Panchang सेवा उपलब्ध नहीं है।");
     } finally { setBusy(false); }
+  }
+
+  async function calculateMonth() {
+    if(!selectedPlace || !calendarMonth) return;
+    const [year,month]=calendarMonth.split("-").map(Number);
+    setMonthBusy(true);setError("");setMonthPreview(null);setPreview(null);
+    try { const query=new URLSearchParams({year:String(year),month:String(month),timeZone,latitude,longitude}); const response=await fetch("/api/panchang/local/month-preview?"+query.toString(),{cache:"no-store"}); const data=await response.json(); if(!response.ok) throw new Error(data.message||"मासिक पंचांग नहीं मिल सका।"); setMonthPreview(data); } catch(e) { setError(e instanceof Error?e.message:"मासिक पंचांग सेवा उपलब्ध नहीं है।"); } finally { setMonthBusy(false); }
   }
 
   const activeMonth=calendarMonth || localDate.slice(0,7) || new Date().toISOString().slice(0,7);
@@ -92,6 +100,8 @@ export default function PanchangPage() {
         {calendarCells.map((day,index)=>day===0?<div key={"blank-"+index}/>:<button key={day} onClick={()=>{setLocalDate(`${activeMonth}-${String(day).padStart(2,"0")}`);setPreview(null);}} style={{padding:9,border:"1px solid #e7dccb",borderRadius:7,background:localDate===`${activeMonth}-${String(day).padStart(2,"0")}`?"#6e4b2f":"#fff",color:localDate===`${activeMonth}-${String(day).padStart(2,"0")}`?"white":"#30251e"}}>{day}</button>)}
       </div>
     </section>
+    <button onClick={calculateMonth} disabled={monthBusy || !selectedPlace || !calendarMonth} style={button}>{monthBusy?"मासिक गणना हो रही है…":"पूरे महीने का पंचांग देखें"}</button>
+    {monthPreview&&<div style={{overflowX:"auto",marginTop:12}}><p>Research-only मासिक सूर्योदय-स्नैपशॉट · {monthPreview.days.length} दिन</p><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr>{["तारीख","वार","तिथि","नक्षत्र","योग","करण","सूर्योदय"].map(x=><th key={x} style={monthCell}>{x}</th>)}</tr></thead><tbody>{monthPreview.days.map(day=><tr key={day.localDate}><td style={monthCell}>{day.localDate.slice(-2)}</td><td style={monthCell}>{day.vara?.nameHi||day.vara?.name||"—"}</td><td style={monthCell}>{day.tithi?`${day.tithi.paksha||""} ${day.tithi.name||""}`:"—"}</td><td style={monthCell}>{day.nakshatraPada?`${day.nakshatraPada.name||""} (${day.nakshatraPada.pada||"—"})`:"—"}</td><td style={monthCell}>{day.yoga?.name||"—"}</td><td style={monthCell}>{day.karana?.name||"—"}</td><td style={monthCell}>{day.sunrise?.localTime||"—"}</td></tr>)}</tbody></table><ul>{monthPreview.limitations?.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
     <button onClick={calculate} disabled={busy || !selectedPlace || !localDate || !latitude || !longitude || !timeZone.trim()} style={button}>{busy ? "गणना हो रही है…" : "पंचांग देखें"}</button>
     {error && <p role="alert" style={{padding:12,background:"#fff0ed",color:"#a32920",borderRadius:8}}>{error}</p>}
     {preview && <section style={{marginTop:24,border:"1px solid #e7dccb",borderRadius:14,padding:18}}>
@@ -109,6 +119,7 @@ export default function PanchangPage() {
   </main>;
 }
 
+const monthCell: React.CSSProperties = {padding:8,border:"1px solid #e7dccb",textAlign:"left",verticalAlign:"top"};
 const placeButton: React.CSSProperties = {padding:12,border:"1px solid #e7dccb",borderRadius:8,background:"#fff",color:"#30251e",cursor:"pointer"};
 const field: React.CSSProperties = {display:"block",width:"100%",padding:12,marginTop:6,border:"1px solid #d9cdbb",borderRadius:8,background:"white",fontSize:16};
 const button: React.CSSProperties = {margin:"18px 0",padding:"12px 22px",border:0,borderRadius:9,background:"#6e4b2f",color:"white",fontWeight:700,cursor:"pointer"};
