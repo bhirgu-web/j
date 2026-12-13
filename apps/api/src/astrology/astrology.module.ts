@@ -21,6 +21,8 @@ import { CustomerConsentService } from "./customer-consent.service";
 import { CustomerConsentController } from "./customer-consent.controller";
 import { PractitionerAssignmentController } from "./practitioner-assignment.controller";
 import { PractitionerAssignedCustomersController } from "./practitioner-assigned-customers.controller";
+import { PanchangObservanceCatalogueController } from "./panchang-observance-catalogue.controller";
+import { PanchangObservanceCatalogueService } from "./panchang-observance-catalogue.service";
 
 @Module({
   imports: [AuthModule],
@@ -31,13 +33,14 @@ import { PractitionerAssignedCustomersController } from "./practitioner-assigned
     CustomerConsentController,
     PractitionerAssignmentController,
     PractitionerAssignedCustomersController,
+    PanchangObservanceCatalogueController,
     BirthLocationAdminController,
     PanditEphemerisResearchController,
     JyotishiEphemerisResearchController,
     AdminEphemerisResearchController,
     SuperAdminEphemerisResearchController,
   ],
-  providers: [BirthLocationService, BirthKundliService, BirthLocationAdminService, EphemerisResearchService, KnowledgeAuditService, KnowledgeAuthorizationGuard, CustomerConsentService, AdminPermissionGuard],
+  providers: [BirthLocationService, BirthKundliService, BirthLocationAdminService, EphemerisResearchService, KnowledgeAuditService, KnowledgeAuthorizationGuard, CustomerConsentService, PanchangObservanceCatalogueService, AdminPermissionGuard],
   exports: [BirthLocationService, BirthKundliService, EphemerisResearchService, KnowledgeAuditService, KnowledgeAuthorizationGuard, CustomerConsentService],
 })
 export class AstrologyModule {}
