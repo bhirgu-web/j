@@ -25,6 +25,10 @@ function optionalResourceId(value: unknown): string | null {
   if (value === undefined || value === null) return null;
   return requiredText(value, "resourceId");
 }
+function optionalCorrelationId(value: unknown): string {
+  if (value === undefined || value === null) return randomUUID();
+  return requiredText(value, "correlationId", 128);
+}
 function validateResource(resourceType: unknown, practitionerRole: unknown): asserts resourceType is AstrologyResourceType {
   if (!RESOURCE_TYPES.has(resourceType as AstrologyResourceType) ||
       !PRACTITIONER_ROLES.has(practitionerRole as PractitionerRole))
@@ -43,7 +47,8 @@ export class CustomerConsentService {
       await client.query("COMMIT");
       return result;
     } catch (error) {
-      await client.query("ROLLBACK");
+      // Preserve the original operation error if rollback itself also fails.
+      try { await client.query("ROLLBACK"); } catch { /* original error remains authoritative */ }
       throw error;
     } finally {
       client.release();
@@ -54,13 +59,15 @@ export class CustomerConsentService {
     practitionerId: string | null, resourceType: AstrologyResourceType, resourceId: string | null,
     scope: string | null, outcome: "allowed" | "denied" | "completed", reason: string,
     correlationId: string): Promise<void> {
+    const safeCorrelationId = requiredText(correlationId, "correlationId", 128);
+    const safeReason = requiredText(reason, "audit reason", 500);
     await client.query(
       `INSERT INTO astrology_consent_audit_events
        (event_id, occurred_at_utc, actor_id, actor_role, action, customer_id, practitioner_id,
         resource_type, resource_id, scope, outcome, reason, correlation_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
       [randomUUID(), iso(new Date()), actor.id, actor.role, action, customerId, practitionerId,
-        resourceType, resourceId, scope, outcome, reason.slice(0, 500), correlationId],
+        resourceType, resourceId, scope, outcome, safeReason, safeCorrelationId],
     );
   }
 
@@ -114,7 +121,7 @@ export class CustomerConsentService {
         (!input.expiresAtUtc || !Number.isFinite(expires!.getTime()) ||
          expires!.toISOString() !== input.expiresAtUtc || expires! <= now))
       throw new ForbiddenException("Consent expiry must be a future timestamp.");
-    const id = randomUUID(), correlationId = input.correlationId || randomUUID();
+    const id = randomUUID(), correlationId = optionalCorrelationId(input.correlationId);
     await this.transaction(async client => {
       await client.query(
         `INSERT INTO astrology_customer_consents
@@ -146,7 +153,7 @@ export class CustomerConsentService {
       if (!result.rowCount) throw new NotFoundException("Active consent was not found.");
       const row = result.rows[0];
       await this.audit(client, input.actor, "consent_revoked", input.customerId, row.practitioner_id,
-        row.resource_type, row.resource_id, row.scope, "completed", input.reason, input.correlationId || randomUUID());
+        row.resource_type, row.resource_id, row.scope, "completed", input.reason, optionalCorrelationId(input.correlationId));
       return { consentId: input.consentId, status: "revoked" as const };
     });
   }
@@ -172,7 +179,7 @@ export class CustomerConsentService {
           resourceId, input.actor.id, iso(new Date())],
       );
       await this.audit(client, input.actor, "assignment_created", input.customerId, input.practitionerId,
-        input.resourceType, input.resourceId ?? null, null, "completed", input.reason, input.correlationId || randomUUID());
+        input.resourceType, input.resourceId ?? null, null, "completed", input.reason, optionalCorrelationId(input.correlationId));
     });
     return { assignmentId: id, status: "active" as const };
   }
@@ -192,7 +199,7 @@ export class CustomerConsentService {
       if (!result.rowCount) throw new NotFoundException("Active assignment was not found.");
       const row = result.rows[0];
       await this.audit(client, input.actor, "assignment_ended", row.customer_id, row.practitioner_id,
-        row.resource_type, row.resource_id, null, "completed", input.reason, input.correlationId || randomUUID());
+        row.resource_type, row.resource_id, null, "completed", input.reason, optionalCorrelationId(input.correlationId));
       return { assignmentId: input.assignmentId, status: "ended" as const };
     });
   }
@@ -296,7 +303,7 @@ export class CustomerConsentService {
       input.actor.role === "pandit" || input.actor.role === "jyotishi" ? input.actor.id : null,
       input.resourceType, input.resourceId, input.requiredScope,
       allowed ? "allowed" : "denied", "Scoped customer resource access decision",
-      input.correlationId || randomUUID()));
+      optionalCorrelationId(input.correlationId)));
     return allowed;
   }
 }
