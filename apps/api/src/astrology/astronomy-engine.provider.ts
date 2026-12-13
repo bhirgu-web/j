@@ -32,6 +32,9 @@ function normalizeDegrees(value: number): number {
  * are separate versioned layers.
  */
 export function calculateGeocentricTropicalLongitude(body: EphemerisBody, instant: Date): TropicalLongitude {
+  if (!["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"].includes(body)) {
+    throw new TypeError("A supported ephemeris body is required.");
+  }
   if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) {
     throw new TypeError("A valid UTC Date instant is required.");
   }
