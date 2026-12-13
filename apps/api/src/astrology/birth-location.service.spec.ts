@@ -29,6 +29,7 @@ test("search returns only verified locations with full hierarchy labels and alia
   assert.equal(result.results[0].displayLabel, "New Delhi, New Delhi, New Delhi, Delhi, India");
   assert.match(mock.calls[0].sql, /verification_status = 'verified'/);
   assert.match(mock.calls[0].sql, /birth_place_aliases/);
+  assert.match(mock.calls[0].sql, /p\.country_name ILIKE/);
   assert.match(mock.calls[0].sql, /alias_text ILIKE/);
   assert.equal(mock.calls[0].values[0], "%Dilli%");
   assert.equal(mock.calls[0].values[1], "IN");
