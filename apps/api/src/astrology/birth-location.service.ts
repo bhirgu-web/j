@@ -33,7 +33,7 @@ export class BirthLocationService {
     if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > MAX_RESULTS) {
       throw new BadRequestException(`Result limit must be between 1 and ${MAX_RESULTS}.`);
     }
-    const pattern = `%${query.replace(/[\\\\%_]/g, "\\query.replace(/[\\\\%_]/g, "\\\\$&")")}%`;
+    const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
     const result = await this.database.query(
       `SELECT p.id, p.locality_name AS "localityName", p.locality_type AS "localityType",
               p.subdistrict_name AS "subdistrictName", p.district_name AS "districtName",
