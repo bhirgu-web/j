@@ -80,7 +80,7 @@ export class PanchangObservanceCatalogueService {
         }
         next = validatePanchangObservanceEntry({
           ...current, version: nextVersion, releaseStatus: "practitioner_review",
-          sourceReferenceIds: [...sourceReferenceIds], reviewerId: actor.id, reviewedAtUtc: now,
+          sourceReferenceIds: [...sourceReferenceIds], reviewerId: actor.id, reviewedAtUtc: now, approvedBy: null, approvedAtUtc: null,
         });
       } else {
         if (actor.role !== "super_admin") throw new BadRequestException("Only Super Admin can approve catalogue entries.");
@@ -91,6 +91,7 @@ export class PanchangObservanceCatalogueService {
         next = validatePanchangObservanceEntry({
           ...current, version: nextVersion, releaseStatus: "approved",
           sourceReferenceIds: [...new Set([...current.sourceReferenceIds, ...sourceReferenceIds])],
+          approvedBy: actor.id, approvedAtUtc: now,
         });
       }
       await client.query(
