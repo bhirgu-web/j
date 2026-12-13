@@ -194,3 +194,25 @@ test("requires paksha for tithi observances and rejects paksha on other limbs", 
     ...base, rule: { kind: "panchang_limb", limb: "nakshatra", index: 1, paksha: "shukla", observanceMoment: "sunrise" },
   }), /Paksha is valid only/);
 });
+
+
+test("rejects whitespace, oversized and duplicate observance source references", () => {
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base, sourceReferenceIds: [" source-ekadashi"],
+  }), /trimmed, non-empty identifiers/);
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base, sourceReferenceIds: ["x".repeat(161)],
+  }), /trimmed, non-empty identifiers/);
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base, sourceReferenceIds: ["source-ekadashi", "source-ekadashi"],
+  }), /must be unique/);
+});
+
+test("rejects empty or non-text observance limitations", () => {
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base, limitations: ["   "],
+  }), /limitations must be an array/);
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base, limitations: [42],
+  }), /limitations must be an array/);
+});
