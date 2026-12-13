@@ -36,3 +36,12 @@ test("rejects invalid instants, timezone and non-positive daylight duration", ()
   assert.throws(() => calculateDaytimeMuhurtaIntervals("2024-04-07T12:30:00.000Z", "2024-04-07T00:30:00.000Z", "Asia/Kolkata"), /Sunset must follow sunrise/);
   assert.throws(() => calculateDaytimeMuhurtaIntervals("2024-04-07T00:30:00.000Z", "2024-04-07T12:30:00.000Z", "Not/AZone"), /IANA timezone/);
 });
+
+
+test("rejects impossible calendar dates in UTC sunrise boundaries", () => {
+  assert.throws(() => calculateDaytimeMuhurtaIntervals(
+    "2026-02-30T06:00:00Z",
+    "2026-02-30T18:00:00Z",
+    "Asia/Kolkata",
+  ), /real calendar date/);
+});
