@@ -123,3 +123,16 @@ test("rejects an ambiguous local midnight during a DST fall-back transition", ()
     longitude: -82.3666,
   }), /Local midnight is ambiguous/);
 });
+
+
+test("rejects missing or malformed local civil date and timezone values", () => {
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "" as any, timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
+  }), /localDate must use YYYY-MM-DD/);
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "2024-04-08", timeZone: "   " as any, latitude: 26.9, longitude: 75.7,
+  }), /non-empty IANA timezone/);
+  assert.throws(() => calculateLocalSunrise({
+    localDate: null as any, timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
+  }), /localDate must use YYYY-MM-DD/);
+});
