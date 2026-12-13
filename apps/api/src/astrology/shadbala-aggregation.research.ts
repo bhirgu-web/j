@@ -61,10 +61,11 @@ export function aggregateShadbalaResearch(input: ShadbalaPlanetInput): ShadbalaR
     if (!value || !Number.isFinite(value.virupas) || (component !== "drik" && value.virupas < 0)) {
       throw new RangeError(component + (component === "drik" ? " virupas must be finite." : " virupas must be a finite non-negative number."));
     }
-    if (typeof value.algorithmId !== "string" || value.algorithmId.trim().length === 0) {
-      throw new TypeError(component + " requires an algorithm identifier.");
+    if (typeof value.algorithmId !== "string" || value.algorithmId.trim().length === 0 || value.algorithmId.length > 160) {
+      throw new TypeError(component + " requires a non-empty algorithm identifier of at most 160 characters.");
     }
-    if (!Array.isArray(value.sourceReferenceIds)) {
+    const algorithmId = value.algorithmId.trim();
+    if (!Array.isArray(value.sourceReferenceIds) || value.sourceReferenceIds.length > 50) {
       throw new TypeError(component + " sourceReferenceIds must be an array.");
     }
     const normalizedRefs = value.sourceReferenceIds.map((ref) => {
@@ -77,7 +78,7 @@ export function aggregateShadbalaResearch(input: ShadbalaPlanetInput): ShadbalaR
       throw new TypeError(component + " source references must not contain duplicates.");
     }
     if (value.warnings !== undefined) {
-      if (!Array.isArray(value.warnings) ||
+      if (!Array.isArray(value.warnings) || value.warnings.length > 50 ||
           value.warnings.some((warning) => typeof warning !== "string" || !warning.trim() || warning.length > 500)) {
         throw new TypeError(component + " warnings must be non-empty bounded strings.");
       }
@@ -91,7 +92,7 @@ export function aggregateShadbalaResearch(input: ShadbalaPlanetInput): ShadbalaR
     components[component] = {
       virupas: value.virupas,
       rupas: value.virupas / 60,
-      algorithmId: value.algorithmId,
+      algorithmId,
       sourceReferenceIds: normalizedRefs,
       ...(value.warnings ? { warnings: [...value.warnings] } : {}),
     };
