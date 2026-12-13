@@ -95,6 +95,53 @@ export class BirthLocationAdminService {
     }
   }
 
+
+  async addReviewedAlias(actorId: string, placeId: string, input: { aliasText?: unknown; languageCode?: unknown; sourceReference?: unknown }) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(placeId)) {
+      throw new BadRequestException("A valid birth location reference ID is required.");
+    }
+    if (typeof input.aliasText !== "string") throw new BadRequestException("Alternate place name is required.");
+    const aliasText = input.aliasText.trim().replace(/\\s+/g, " ");
+    if (aliasText.length < 2 || aliasText.length > 160) throw new BadRequestException("Alternate place name must contain 2 to 160 characters.");
+    if (typeof input.languageCode !== "string" || !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(input.languageCode.trim())) {
+      throw new BadRequestException("Language code must be a supported lowercase language tag, optionally with uppercase region.");
+    }
+    if (typeof input.sourceReference !== "string" || input.sourceReference.trim().length < 2 || input.sourceReference.trim().length > 500) {
+      throw new BadRequestException("Alias source reference must contain 2 to 500 characters.");
+    }
+    const languageCode = input.languageCode.trim();
+    const sourceReference = input.sourceReference.trim();
+    const client = await this.database.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const place = await client.query(
+        "SELECT id FROM birth_place_references WHERE id = $1 AND verification_status = 'verified' FOR UPDATE",
+        [placeId],
+      );
+      if (!place.rowCount) throw new NotFoundException("Only an independently verified place can receive a searchable alias.");
+      const inserted = await client.query(
+        `INSERT INTO birth_place_aliases (birth_place_id, alias_text, language_code, source_reference, reviewed_by_user_id, reviewed_at)
+         VALUES ($1,$2,$3,$4,$5,now())
+         RETURNING id`,
+        [placeId, aliasText, languageCode, sourceReference, actorId],
+      );
+      await client.query(
+        "INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'location.birth_alias_reviewed','birth_place_reference',$2,$3)",
+        [actorId, placeId, JSON.stringify({ aliasId: inserted.rows[0].id, aliasText, languageCode, sourceReference })],
+      );
+      await client.query("COMMIT");
+      return { id: inserted.rows[0].id, birthPlaceId: placeId, aliasText, languageCode, reviewedBy: actorId, reviewStatus: "reviewed" };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+        throw new ConflictException("This alternate name is already registered for the selected place and language.");
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async verify(actorId: string, id: string, input: { verificationNotes?: unknown; verificationChecks?: unknown }) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
       throw new BadRequestException("A valid birth location reference ID is required.");
