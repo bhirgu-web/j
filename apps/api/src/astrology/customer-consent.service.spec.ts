@@ -300,3 +300,28 @@ test("validates correlation IDs before revoke, assignment and access database op
     assert.equal(calls.length, 0);
   }
 });
+
+test("administrator cannot assign a customer to an inactive or unverified practitioner", async () => {
+  const { service, calls } = harness(false);
+  await assert.rejects(() => service.createAssignment({
+    actor: { id: "admin-1", role: "admin" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    reason: "Approved assignment",
+  }), /Verified and active practitioner account was not found/);
+  assert.ok(calls.some(call => call.sql.includes("FROM users u") && call.sql.includes("pandit_profiles")));
+  assert.equal(calls.some(call => call.sql.includes("INSERT INTO astrology_practitioner_assignments")), false);
+  assert.equal(calls[calls.length - 1].sql, "ROLLBACK");
+});
+
+test("assignment creation verifies the customer account is active before inserting", async () => {
+  const { service, calls } = harness();
+  await service.createAssignment({
+    actor: { id: "admin-1", role: "admin" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    reason: "Approved assignment",
+  });
+  const customerCheck = calls.find(call => call.sql.includes("FROM users WHERE id::text = $1"));
+  assert.ok(customerCheck);
+  assert.match(customerCheck!.sql, /status = 'active'/);
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO astrology_practitioner_assignments")));
+});
