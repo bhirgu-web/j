@@ -133,3 +133,54 @@ test("rejects oversized or malformed warning and limitation metadata", () => {
   longWarning.warnings = ["x".repeat(1001)];
   assert.throws(() => validateCalculationProvenance(longWarning), /warnings entries must be non-empty strings/);
 });
+
+
+test("rejects nonexistent wall-clock times during a daylight-saving spring gap", () => {
+  const input = validPanchang();
+  input.utcInstant = "2024-03-10T07:30:00.000Z";
+  input.localInput = {
+    date: "2024-03-10",
+    time: "02:30:00",
+    timeZone: "America/New_York",
+    utcOffsetSeconds: -18000,
+  };
+  assert.throws(
+    () => validateCalculationProvenance(input),
+    /does not match the supplied UTC instant/,
+  );
+});
+
+test("uses the explicit UTC offset to distinguish repeated daylight-saving fall-back times", () => {
+  const daylightOccurrence = validPanchang();
+  daylightOccurrence.utcInstant = "2024-11-03T05:30:00.000Z";
+  daylightOccurrence.localInput = {
+    date: "2024-11-03",
+    time: "01:30:00",
+    timeZone: "America/New_York",
+    utcOffsetSeconds: -14400,
+  };
+  assert.equal(validateCalculationProvenance(daylightOccurrence), daylightOccurrence);
+
+  const standardOccurrence = validPanchang();
+  standardOccurrence.utcInstant = "2024-11-03T06:30:00.000Z";
+  standardOccurrence.localInput = {
+    date: "2024-11-03",
+    time: "01:30:00",
+    timeZone: "America/New_York",
+    utcOffsetSeconds: -18000,
+  };
+  assert.equal(validateCalculationProvenance(standardOccurrence), standardOccurrence);
+
+  const wrongOccurrenceOffset = validPanchang();
+  wrongOccurrenceOffset.utcInstant = "2024-11-03T06:30:00.000Z";
+  wrongOccurrenceOffset.localInput = {
+    date: "2024-11-03",
+    time: "01:30:00",
+    timeZone: "America/New_York",
+    utcOffsetSeconds: -14400,
+  };
+  assert.throws(
+    () => validateCalculationProvenance(wrongOccurrenceOffset),
+    /offset does not match/,
+  );
+});
