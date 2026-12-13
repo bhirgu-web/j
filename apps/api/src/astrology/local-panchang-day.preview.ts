@@ -14,6 +14,7 @@ import { calculateChoghadiya } from "./choghadiya-periods.research";
 import { calculatePanchangLunationResearch } from "./panchang-lunation.research";
 import { resolveLocalCivilDayUtc } from "./local-civil-day-resolver.research";
 import { enumeratePanchangDayTransitionsResearch } from "./panchang-day-transition-enumerator.research";
+import { resolvePanchangDayPeriodsResearch, type PanchangDayPeriodConvention } from "./panchang-daylight-segments.research";
 
 export const LOCAL_PANCHANG_DAY_ALGORITHM = "local-panchang-sunrise-snapshot-v1";
 export const LOCAL_PANCHANG_DAY_RELEASE_STATUS = "research_only" as const;
@@ -27,6 +28,8 @@ export interface LocalPanchangDayInput {
   heightAboveGroundMeters?: number;
   /** Opt-in because full-day transition enumeration is computationally heavier. */
   includeAllDayTransitions?: boolean;
+  /** Optional source-reviewed regional table; omitted periods remain unresolved. */
+  dayPeriodConvention?: PanchangDayPeriodConvention;
 }
 
 export interface LocalPanchangDayPreview {
@@ -50,6 +53,7 @@ export interface LocalPanchangDayPreview {
   yogaBoundaries: ReturnType<typeof calculateYogaBoundaries> | null;
   nakshatraBoundaries: ReturnType<typeof calculateNakshatraBoundaries> | null;
   daytimeMuhurta: ReturnType<typeof calculateDaytimeMuhurtaIntervals> | null;
+  dayPeriods: ReturnType<typeof resolvePanchangDayPeriodsResearch> | null;
   horaPeriods: ReturnType<typeof calculateHoraPeriods> | null;
   choghadiya: ReturnType<typeof calculateChoghadiya> | null;
   lunarMonth: ReturnType<typeof calculatePanchangLunationResearch> | null;
@@ -103,6 +107,7 @@ export function calculateLocalPanchangDayPreview(
       yogaBoundaries: null,
       nakshatraBoundaries: null,
       daytimeMuhurta: null,
+      dayPeriods: null,
       horaPeriods: null,
       choghadiya: null,
       lunarMonth: null,
@@ -115,6 +120,15 @@ export function calculateLocalPanchangDayPreview(
 
   const instant = new Date(sunrise.utcInstant);
   const vara = classifyVaraAtSunrise(sunrise.utcInstant, input.timeZone);
+  const dayWeekdayIndex = new Date(`${input.localDate}T00:00:00.000Z`).getUTCDay();
+  const dayPeriods = sunset && input.dayPeriodConvention
+    ? resolvePanchangDayPeriodsResearch({
+        sunriseUtc: sunrise.utcInstant,
+        sunsetUtc: sunset.utcInstant,
+        weekdayIndex: dayWeekdayIndex,
+        convention: input.dayPeriodConvention,
+      })
+    : null;
   const sun = calculateGeocentricTropicalLongitude("sun", instant);
   const moon = calculateGeocentricTropicalLongitude("moon", instant);
   const elongation = ((moon.longitudeDegrees - sun.longitudeDegrees) % 360 + 360) % 360;
@@ -161,13 +175,14 @@ export function calculateLocalPanchangDayPreview(
     yogaBoundaries,
     nakshatraBoundaries,
     daytimeMuhurta,
+    dayPeriods,
     horaPeriods,
     choghadiya,
     lunarMonth,
     limitations: [
       "Tithi, Nakshatra, Karana and Yoga are evaluated at local sunrise; adjacent transition boundaries for all four limbs are research estimates.",
       "Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent ephemeris and tradition validation.",
-      "Lunar month boundary and solar-ingress research is included, but month naming, samvatsara, festivals, vrat and auspicious muhurta are not completed; daytime Rahu Kaal, Yamaganda and Gulika and planetary Hora and Choghadiya use separate research-only conventions.",
+      "Lunar month boundary and solar-ingress research is included, but month naming, samvatsara, festivals, vrat and auspicious muhurta are not completed; daytime Rahu Kaal, Yamaganda and Gulika require an explicitly supplied regional day-period convention, while planetary Hora and Choghadiya use separate research-only conventions.",
       "Moonrise/Moonset horizon convention requires independent validation against authoritative local references.",
       "Research-only local-location Panchang; not a Rashtriya Panchang profile.",
     ],
