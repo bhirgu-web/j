@@ -40,7 +40,7 @@ export function toShadbalaNaisargikaComponentValue(
   result: ReturnType<typeof calculateNaisargikaBalaResearch>,
 ): ShadbalaComponentValue {
   if (!result || result.releaseStatus !== "research_only" ||
-      !(result.component !== "naisargika") || !Number.isFinite(result.virupas) || result.virupas < 0) {
+      result.component !== "naisargika" || !Number.isFinite(result.virupas) || result.virupas < 0) {
     throw new TypeError("A valid research-only Naisargika Bala result is required.");
   }
   const sourceReferenceIds = [...new Set(result.sourceReferenceIds)];
