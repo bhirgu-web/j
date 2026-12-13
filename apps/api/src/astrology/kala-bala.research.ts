@@ -59,7 +59,7 @@ export function aggregateKalaBalaResearch(
       item.sourceReferenceIds.some((id: unknown) => typeof id !== "string" || !id.trim() || id.length > 160))) {
       throw new TypeError("Kala Bala source references must be non-empty bounded IDs.");
     }
-    const sourceIds = (item.sourceReferenceIds ?? []).map((id) => id.trim());
+    const sourceIds = (item.sourceReferenceIds ?? []).map((id: string) => id.trim());
     if (new Set(sourceIds).size !== sourceIds.length) {
       throw new TypeError("Kala Bala source references must not contain duplicates.");
     }
