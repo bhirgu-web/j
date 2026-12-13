@@ -26,15 +26,26 @@ async function main() {
     const client=await pool.connect();
     try {
       await client.query("BEGIN"); let inserted=0;
-      for (const row of rows) {
+      // Batch inserts keep the 50k+ village pilot practical and avoid one round-trip per village.
+      for (let offset=0; offset<rows.length; offset+=1000) {
+        const batch=rows.slice(offset,offset+1000).map((row)=>({
+          state_code:row.stateCode,state_name:row.stateName,district_code:row.districtCode,district_name:row.districtName,
+          subdistrict_code:row.subdistrictCode,subdistrict_name:row.subdistrictName,village_code:row.villageCode,
+          village_name:row.villageName,village_name_local:row.villageNameLocal,village_status:row.villageStatus,
+          village_version:row.villageVersion,
+        }));
         const result=await client.query(
           `INSERT INTO birth_place_directory
            (source_provider,state_code,state_name,district_code,district_name,subdistrict_code,subdistrict_name,
             village_code,village_name,village_name_local,village_status,village_version,dataset_version,dataset_license,source_reference,imported_by_user_id)
-           VALUES ('lgd',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+           SELECT 'lgd',x.state_code,x.state_name,x.district_code,x.district_name,x.subdistrict_code,x.subdistrict_name,
+                  x.village_code,x.village_name,x.village_name_local,x.village_status,x.village_version,$2,$3,$4,$5
+             FROM jsonb_to_recordset($1::jsonb) AS x(
+               state_code text,state_name text,district_code text,district_name text,
+               subdistrict_code text,subdistrict_name text,village_code text,village_name text,
+               village_name_local text,village_status text,village_version text)
            ON CONFLICT (source_provider,state_code,village_code) DO NOTHING`,
-          [row.stateCode,row.stateName,row.districtCode,row.districtName,row.subdistrictCode,row.subdistrictName,
-           row.villageCode,row.villageName,row.villageNameLocal,row.villageStatus,row.villageVersion,datasetVersion,datasetLicense,sourceReference,actorId]);
+          [JSON.stringify(batch),datasetVersion,datasetLicense,sourceReference,actorId]);
         inserted+=result.rowCount??0;
       }
       await client.query("INSERT INTO audit_logs (actor_user_id,action,entity_type,metadata) VALUES ($1,'location.lgd_directory_imported','birth_place_directory',$2)",
