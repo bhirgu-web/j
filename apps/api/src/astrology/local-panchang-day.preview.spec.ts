@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculateLocalPanchangDayPreview } from "./local-panchang-day.preview";
+import { calculateLocalSunrise } from "./local-sunrise";
 
 test("composes sunrise-based local Panchang limbs and daily celestial events", () => {
   const result = calculateLocalPanchangDayPreview({
