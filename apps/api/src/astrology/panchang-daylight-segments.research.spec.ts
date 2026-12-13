@@ -97,3 +97,11 @@ test("keeps absent source references visible without approving the result", () =
   assert.deepEqual(result.sourceReferenceIds, []);
   assert.equal(result.releaseStatus, "research_only");
 });
+
+
+test("rejects ISO timestamps whose date component would be normalized by JavaScript", () => {
+  assert.throws(() => calculatePanchangDaylightSegmentsResearch({
+    sunriseUtc: "2026-02-30T06:00:00Z",
+    sunsetUtc: "2026-02-30T18:00:00Z",
+  }), /real calendar date/);
+});
