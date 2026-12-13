@@ -76,7 +76,7 @@ test("district and subdistrict matches are typed administrative records, not vil
     calls.push(sql);
     return { rows: calls.length === 3 ? [{
       id: "00000000-0000-4000-8000-000000000002", placeType: "district",
-      localityName: "Jaipur", districtName: "Jaipur", stateProvinceName: "Rajasthan",
+      localityName: "Jaipur", districtName: "Jaipur", stateProvinceName: "Rajasthan", countryName: "India",
     }] : [] };
   } } as never;
   const service = new BirthLocationService(database);
