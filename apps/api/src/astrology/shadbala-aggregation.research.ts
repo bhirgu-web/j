@@ -43,8 +43,14 @@ export function aggregateShadbalaResearch(input: ShadbalaPlanetInput): ShadbalaR
   if (!input || !["sun","moon","mars","mercury","jupiter","venus","saturn"].includes(input.planet)) {
     throw new RangeError("A supported classical planet is required.");
   }
-  if (!input.components || typeof input.components !== "object") {
+  if (!input.components || typeof input.components !== "object" || Array.isArray(input.components)) {
     throw new TypeError("All six Shadbala components are required.");
+  }
+  const suppliedKeys = Object.keys(input.components).sort();
+  const expectedKeys = [...SHADBALA_COMPONENTS].sort();
+  if (suppliedKeys.length !== expectedKeys.length ||
+      suppliedKeys.some((key, index) => key !== expectedKeys[index])) {
+    throw new TypeError("Exactly the six supported Shadbala component keys are required.");
   }
   const components = {} as ShadbalaResult["components"];
   const missingSourceReferenceIds: string[] = [];
@@ -61,19 +67,32 @@ export function aggregateShadbalaResearch(input: ShadbalaPlanetInput): ShadbalaR
     if (!Array.isArray(value.sourceReferenceIds)) {
       throw new TypeError(component + " sourceReferenceIds must be an array.");
     }
-    for (const ref of value.sourceReferenceIds) {
-      if (typeof ref !== "string" || ref.trim().length === 0) {
-        throw new TypeError(component + " source references must be non-empty strings.");
+    const normalizedRefs = value.sourceReferenceIds.map((ref) => {
+      if (typeof ref !== "string" || ref.trim().length === 0 || ref.length > 200) {
+        throw new TypeError(component + " source references must be non-empty bounded strings.");
       }
+      return ref.trim();
+    });
+    if (new Set(normalizedRefs).size !== normalizedRefs.length) {
+      throw new TypeError(component + " source references must not contain duplicates.");
     }
-    if (Array.isArray(value.warnings)) warnings.push(...value.warnings.map(String));
-    if (value.sourceReferenceIds.length === 0) missingSourceReferenceIds.push(component);
+    if (value.warnings !== undefined) {
+      if (!Array.isArray(value.warnings) ||
+          value.warnings.some((warning) => typeof warning !== "string" || !warning.trim() || warning.length > 500)) {
+        throw new TypeError(component + " warnings must be non-empty bounded strings.");
+      }
+      warnings.push(...value.warnings);
+    }
+    if (normalizedRefs.length === 0) missingSourceReferenceIds.push(component);
     totalVirupas += value.virupas;
+    if (!Number.isFinite(totalVirupas)) {
+      throw new RangeError("The combined Shadbala total must remain finite.");
+    }
     components[component] = {
       virupas: value.virupas,
       rupas: value.virupas / 60,
       algorithmId: value.algorithmId,
-      sourceReferenceIds: [...value.sourceReferenceIds],
+      sourceReferenceIds: normalizedRefs,
       ...(value.warnings ? { warnings: [...value.warnings] } : {}),
     };
   }
