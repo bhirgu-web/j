@@ -14,7 +14,7 @@ test("returns every Gregorian date in a leap-year February without inventing sun
   assert.equal(result.days.length, 29);
   assert.equal(result.days[0].localDate, "2024-02-01");
   assert.equal(result.days[28].localDate, "2024-02-29");
-  assert.ok(result.days.every((day) => day.sunrise === null && day.tithi === null));
+  assert.ok(result.days.every((day) => day.sunrise === null && day.tithi === null && day.tithiBoundaries === null && day.karanaBoundaries === null && day.yogaBoundaries === null && day.nakshatraBoundaries === null));
 });
 
 test("validates year, month, timezone and coordinates", () => {
@@ -39,4 +39,10 @@ test("retains the observer elevation used by the monthly sunrise calculations", 
   assert.equal(result.elevationMeters, 430);
   assert.equal(result.days.length, 30);
   assert.ok(result.days.every((day) => day.sunrise === null || day.sunrise.algorithm === "astronomy-engine-search-rise-set-v1"));
+  assert.ok(result.days.every((day) => day.sunrise === null || (
+    day.tithiBoundaries?.tithiStart.utcInstant && day.tithiBoundaries.tithiEnd.utcInstant &&
+    day.karanaBoundaries?.karanaStart.utcInstant && day.karanaBoundaries.karanaEnd.utcInstant &&
+    day.yogaBoundaries?.yogaStart.utcInstant && day.yogaBoundaries.yogaEnd.utcInstant &&
+    day.nakshatraBoundaries?.nakshatraStart.utcInstant && day.nakshatraBoundaries.nakshatraEnd.utcInstant
+  )));
 });
