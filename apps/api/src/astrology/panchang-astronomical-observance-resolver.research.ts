@@ -94,7 +94,6 @@ export function resolveAstronomicalPanchangObservancesResearch(
 ) {
   if (!Array.isArray(entries)) throw new TypeError("Observance entries must be an array.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.localDate) ||
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.localDate) ||
       new Date(input.localDate + "T00:00:00.000Z").toISOString().slice(0, 10) !== input.localDate) {
     throw new TypeError("localDate must be a valid ISO calendar date.");
   }
