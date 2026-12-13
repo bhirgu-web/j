@@ -61,6 +61,8 @@ export function validateLocalPanchangMonthQuery(query: Record<string, unknown>) 
   }
   const year = Number(yearRaw);
   const month = Number(monthRaw);
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new RangeError("year must be an integer from 1900 through 2100.");
+  if (!Number.isInteger(month) || month < 1 || month > 12) throw new RangeError("month must be an integer from 1 through 12.");
   const location = validateLocalPanchangQuery({
     localDate: Number.isInteger(year) && Number.isInteger(month)
       ? `${year}-${String(month).padStart(2, "0")}-01`
