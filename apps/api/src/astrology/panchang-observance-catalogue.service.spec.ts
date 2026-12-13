@@ -30,7 +30,8 @@ test("does not allow public creation to bypass review and approval workflow", as
   const service = new PanchangObservanceCatalogueService(db as never);
   await assert.rejects(() => service.create({
     ...entry, releaseStatus: "approved", sourceReferenceIds: ["source-1"],
-    reviewerId: "reviewer-1", reviewedAtUtc: "2026-01-01T00:00:00.000Z",
+    reviewerId: "reviewer-1", reviewedAtUtc: "2026-01-01T00:00:00.000Z", approvedBy: "super-admin-1",
+    approvedAtUtc: "2026-01-02T00:00:00.000Z",
   }, "admin-1"), BadRequestException);
   await assert.rejects(() => service.create({
     ...entry, releaseStatus: "practitioner_review",
