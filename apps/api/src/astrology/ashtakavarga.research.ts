@@ -73,6 +73,7 @@ export interface AshtakavargaResult {
   contributors: Record<Contributor, number>;
   bhinnashtakavarga: Record<Planet, number[]>;
   sarvashtakavarga: number[];
+  bhinnashtakavargaByHouseFromLagna: Record<Planet, number[]>;
   planetTotals: Record<Planet, number>;
   sarvaTotal: number;
   houseScoresFromLagna: number[];
@@ -109,6 +110,10 @@ export function calculateAshtakavargaResearch(input: AshtakavargaInput): Ashtaka
   const sarvaTotal = sarvashtakavarga.reduce((sum, score) => sum + score, 0);
   if (sarvaTotal !== 337) throw new Error("Sarvashtakavarga total integrity failure: expected 337, got " + sarvaTotal + ".");
   const ascendantSign = input.signs.lagna;
+  const bhinnashtakavargaByHouseFromLagna = Object.fromEntries(
+    ASHTAKAVARGA_PLANETS.map((planet) => [planet, Array.from({ length: 12 }, (_, house) =>
+      bhinnashtakavarga[planet][(ascendantSign + house) % 12])]),
+  ) as Record<Planet, number[]>;
   const houseScoresFromLagna = Array.from({ length: 12 }, (_, house) =>
     sarvashtakavarga[(ascendantSign + house) % 12]);
   return {
@@ -118,13 +123,14 @@ export function calculateAshtakavargaResearch(input: AshtakavargaInput): Ashtaka
     contributors: { ...input.signs },
     bhinnashtakavarga,
     sarvashtakavarga,
+    bhinnashtakavargaByHouseFromLagna,
     planetTotals,
     sarvaTotal,
     houseScoresFromLagna,
     limitations: [
       "Research-only Parashari table profile; source edition, chapter/verse locator and practitioner approval are pending.",
       "Uses seven planetary BAV tables; eight contributors are the seven classical planets plus Lagna. Rahu/Ketu are excluded.",
-      "Returns unmodified BAV and SAV; Trikona Shodhana, Ekadhipatya Shodhana, Pinda and transit judgement are not implemented.",
+      "Returns unmodified sign-wise BAV/SAV and Lagna-relative house views; Trikona Shodhana, Ekadhipatya Shodhana, Pinda and transit judgement are not implemented.",
       "SAV is the seven planetary BAV sum (337 bindus); no Lagna-only eighth table is produced in this profile.",
     ],
   };
