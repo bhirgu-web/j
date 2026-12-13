@@ -58,3 +58,24 @@ export function calculateCheshtaKendraBalaResearch(input: CheshtaKendraBalaResea
     warnings,
   };
 }
+
+
+export function toShadbalaCheshtaComponentValue(
+  result: ReturnType<typeof calculateCheshtaKendraBalaResearch>,
+): ShadbalaComponentValue {
+  if (!result || result.releaseStatus !== "research_only" ||
+      !(result.component !== "cheshta") || !Number.isFinite(result.virupas) || result.virupas < 0) {
+    throw new TypeError("A valid research-only Cheshta Bala result is required.");
+  }
+  const sourceReferenceIds = [...new Set(result.sourceReferenceIds)];
+  return {
+    virupas: result.virupas,
+    algorithmId: result.algorithm,
+    sourceReferenceIds,
+    warnings: [
+      ...result.warnings,
+      "Adapted from research-only Cheshta Bala; source-edition and practitioner validation remain outstanding.",
+      ...(sourceReferenceIds.length === 0 ? ["No source reference is attached to the Cheshta Bala result."] : []),
+    ],
+  };
+}
