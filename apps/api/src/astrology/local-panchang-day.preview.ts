@@ -87,6 +87,20 @@ export function calculateLocalPanchangDayPreview(
   input: LocalPanchangDayInput,
 ): LocalPanchangDayPreview {
   if (!input || typeof input !== "object") throw new TypeError("Local Panchang input is required.");
+  if (input.includeAllDayTransitions !== undefined && typeof input.includeAllDayTransitions !== "boolean") {
+    throw new TypeError("includeAllDayTransitions must be a boolean.");
+  }
+  if (input.choghadiyaConvention !== undefined && input.choghadiyaNightWeekdayIndex === undefined) {
+    throw new TypeError("An explicit Choghadiya nightWeekdayIndex is required with a profile.");
+  }
+  if (input.choghadiyaNightWeekdayIndex !== undefined &&
+      (!Number.isInteger(input.choghadiyaNightWeekdayIndex) ||
+       input.choghadiyaNightWeekdayIndex < 0 || input.choghadiyaNightWeekdayIndex > 6)) {
+    throw new RangeError("Choghadiya nightWeekdayIndex must be Sunday=0 through Saturday=6.");
+  }
+  if (input.choghadiyaConvention === undefined && input.choghadiyaNightWeekdayIndex !== undefined) {
+    throw new TypeError("choghadiyaNightWeekdayIndex requires a Choghadiya convention.");
+  }
   if ((input.lunarMonthSystem !== undefined && !input.lunarMonthNamingConvention) ||
       (input.lunarMonthSystem === undefined && input.lunarMonthNamingConvention)) {
     throw new TypeError("lunarMonthSystem and lunarMonthNamingConvention must be supplied together.");
@@ -183,9 +197,6 @@ export function calculateLocalPanchangDayPreview(
   const [year, month, day] = input.localDate.split("-").map(Number);
   const nextLocalDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
   const nextSunrise = calculateLocalSunrise({ ...observer, localDate: nextLocalDate });
-  if (input.choghadiyaConvention && !Number.isInteger(input.choghadiyaNightWeekdayIndex)) {
-    throw new TypeError("An explicit Choghadiya nightWeekdayIndex is required with a profile.");
-  }
   const choghadiyaProfile = sunset && nextSunrise && input.choghadiyaConvention
     ? resolveChoghadiyaResearch({
         sunriseUtc: sunrise.utcInstant,
