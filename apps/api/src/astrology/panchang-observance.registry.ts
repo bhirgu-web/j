@@ -98,10 +98,15 @@ export function validatePanchangObservanceEntry(
     throw new RangeError("Unsupported observance release status.");
   }
   if (!Array.isArray(entry.sourceReferenceIds) ||
-      entry.sourceReferenceIds.some((ref) => typeof ref !== "string" || !ref.trim())) {
-    throw new TypeError("sourceReferenceIds must contain non-empty strings.");
+      entry.sourceReferenceIds.some((ref) =>
+        typeof ref !== "string" || !ref.trim() || ref !== ref.trim() || ref.length > 160)) {
+    throw new TypeError("sourceReferenceIds must contain trimmed, non-empty identifiers up to 160 characters.");
   }
-  if (!Array.isArray(entry.limitations)) {
+  if (new Set(entry.sourceReferenceIds).size !== entry.sourceReferenceIds.length) {
+    throw new TypeError("sourceReferenceIds must be unique.");
+  }
+  if (!Array.isArray(entry.limitations) ||
+      entry.limitations.some((item) => typeof item !== "string" || !item.trim())) {
     throw new TypeError("limitations must be an array.");
   }
 
@@ -176,8 +181,8 @@ export function validatePanchangObservanceEntry(
     nameEn: entry.nameEn.trim(),
     nameHi: entry.nameHi.trim(),
     regionCodes: [...new Set(entry.regionCodes)],
-    sourceReferenceIds: [...new Set(entry.sourceReferenceIds)],
-    limitations: [...entry.limitations],
+    sourceReferenceIds: [...entry.sourceReferenceIds],
+    limitations: entry.limitations.map((item) => item.trim()),
   };
 }
 
