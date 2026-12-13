@@ -72,7 +72,7 @@ export class BirthLocationService {
          FROM birth_place_directory
         WHERE ($2::text IS NULL OR lower(district_name) = lower($2))
           AND (lower(village_name) LIKE lower($1) ESCAPE E'\\\\'
-            OR lower(coalesce(village_name_local, '')) LIKE lower($1) ESCAPE E'\\\\'
+            OR (village_name_local IS NOT NULL AND lower(village_name_local) LIKE lower($1) ESCAPE E'\\\\')
             OR lower(subdistrict_name) LIKE lower($1) ESCAPE E'\\\\'
             OR lower(district_name) LIKE lower($1) ESCAPE E'\\\\'
             OR lower(state_name) LIKE lower($1) ESCAPE E'\\\\')
