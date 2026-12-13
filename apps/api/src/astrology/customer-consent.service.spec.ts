@@ -87,6 +87,30 @@ test("does not let customer access pass without persisted resource ownership ver
   assert.ok(calls.some(call => call.values?.includes("access_denied")));
 });
 
+test("allows customer self-access only while the authenticated customer account is active", async () => {
+  const { service, calls } = harness();
+  const allowed = await service.hasAccess({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    resourceType: "kundli", resourceId: "chart-1", requiredScope: "kundli:read",
+    verifiedResourceOwnerId: "customer-1",
+  });
+  assert.equal(allowed, true);
+  const accountCheck = calls.find(call => call.sql.includes("FROM users WHERE id::text = $1"));
+  assert.ok(accountCheck);
+  assert.deepEqual(accountCheck?.values, ["customer-1"]);
+});
+
+test("denies customer self-access when the authenticated customer account is inactive", async () => {
+  const { service, calls } = harness(true, false);
+  const allowed = await service.hasAccess({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    resourceType: "kundli", resourceId: "chart-1", requiredScope: "kundli:read",
+    verifiedResourceOwnerId: "customer-1",
+  });
+  assert.equal(allowed, false);
+  assert.ok(calls.some(call => call.values?.includes("access_denied")));
+});
+
 test("denies practitioner access until the persisted resource owner is verified", async () => {
   const { service } = harness();
   const allowed = await service.hasAccess({
