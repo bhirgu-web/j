@@ -18,6 +18,8 @@ const base: PanchangObservanceEntry = {
   sourceReferenceIds: ["reviewed-source"],
   reviewerId: "reviewer-1",
   reviewedAtUtc: "2026-12-12T12:00:00Z",
+  approvedBy: "approver-1",
+  approvedAtUtc: "2026-12-12T13:00:00Z",
   limitations: [],
 };
 
