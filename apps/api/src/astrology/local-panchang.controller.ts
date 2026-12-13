@@ -76,6 +76,7 @@ export function validateLocalPanchangMonthQuery(query: Record<string, unknown>) 
     timeZone: query.timeZone,
     latitude: query.latitude,
     longitude: query.longitude,
+    elevationMeters: query.elevationMeters,
   });
   return { ...location, year, month };
 }
