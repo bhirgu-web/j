@@ -62,11 +62,37 @@ export class BirthLocationService {
         LIMIT $5`,
       [pattern, countryCode, district, query, requestedLimit],
     );
+    const directory = await this.database.query(
+      `SELECT id, village_name AS "localityName", village_name_local AS "localityNameLocal",
+              subdistrict_name AS "subdistrictName", district_name AS "districtName",
+              state_name AS "stateProvinceName", 'India' AS "countryName", 'IN' AS "countryCode",
+              village_code AS "sourcePlaceId", village_status AS "villageStatus",
+              state_code AS "stateCode", district_code AS "districtCode", subdistrict_code AS "subdistrictCode",
+              dataset_version AS "datasetVersion"
+         FROM birth_place_directory
+        WHERE ($2::text IS NULL OR lower(district_name) = lower($2))
+          AND (village_name ILIKE $1 ESCAPE E'\\\\'
+            OR coalesce(village_name_local, '') ILIKE $1 ESCAPE E'\\\\'
+            OR subdistrict_name ILIKE $1 ESCAPE E'\\\\'
+            OR district_name ILIKE $1 ESCAPE E'\\\\'
+            OR state_name ILIKE $1 ESCAPE E'\\\\')
+        ORDER BY CASE WHEN lower(village_name) = lower($3) THEN 0 ELSE 1 END,
+                 village_name, district_name, subdistrict_name
+        LIMIT $4`,
+      [pattern, district, query, requestedLimit],
+    );
     return {
       query,
       results: result.rows.map((row) => ({
         ...row,
         displayLabel: Array.isArray(row.administrativeHierarchy) ? row.administrativeHierarchy.map((item: { name: string }) => item.name).join(", ") : [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].filter(Boolean).join(", "),
+      })),
+      directoryMatches: directory.rows.map((row) => ({
+        ...row,
+        displayLabel: [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].filter(Boolean).join(", "),
+        verificationStatus: "administrative_only" as const,
+        calculationReady: false as const,
+        coordinateStatus: "not_provided_by_lgd" as const,
       })),
       requiresExplicitSelection: true,
     };
