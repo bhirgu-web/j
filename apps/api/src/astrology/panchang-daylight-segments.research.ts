@@ -49,6 +49,10 @@ function validateConvention(convention: PanchangDayPeriodConvention): void {
       convention.sourceReferenceIds.some((id) => typeof id !== "string" || !id.trim() || id.length > 160)) {
     throw new TypeError("sourceReferenceIds must contain non-empty bounded IDs.");
   }
+  const normalizedSourceIds = convention.sourceReferenceIds.map((id) => id.trim());
+  if (new Set(normalizedSourceIds).size !== normalizedSourceIds.length) {
+    throw new TypeError("sourceReferenceIds must be unique after trimming.");
+  }
   if (!convention.segmentByWeekday || typeof convention.segmentByWeekday !== "object" ||
       Array.isArray(convention.segmentByWeekday)) {
     throw new TypeError("A weekday segment table is required.");
@@ -136,7 +140,7 @@ export function resolvePanchangDayPeriodsResearch(input: PanchangDayPeriodResear
     conventionId: input.convention.conventionId.trim(),
     weekdayIndex: input.weekdayIndex,
     periods,
-    sourceReferenceIds: [...input.convention.sourceReferenceIds],
+    sourceReferenceIds: input.convention.sourceReferenceIds.map((id) => id.trim()),
     warnings: [
       ...daylight.warnings,
       "Rahu Kaal, Yamaganda and Gulika segment indices are supplied by a versioned convention; this resolver does not assert a universal regional table.",
