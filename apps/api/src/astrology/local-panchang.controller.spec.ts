@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateLocalPanchangMonthQuery, validateLocalPanchangQuery, validateVerifiedPlaceId } from "./local-panchang.controller";
+import { LocalPanchangController, validateLocalPanchangMonthQuery, validateLocalPanchangQuery, validateVerifiedPlaceId } from "./local-panchang.controller";
 
 const valid = {
   localDate: "2026-12-12",
@@ -100,4 +100,28 @@ test("requires an explicit UUID reference to a verified place record", () => {
   assert.throws(() => validateVerifiedPlaceId(undefined), /verified placeId/);
   assert.throws(() => validateVerifiedPlaceId("Jaipur"), /verified placeId/);
   assert.throws(() => validateVerifiedPlaceId("00000000-0000-0000-0000-000000000000"), /verified placeId/);
+});
+
+
+test("daily Panchang resolves coordinates and timezone from the persisted place, not query values", async () => {
+  const placeId = "00000000-0000-4000-8000-000000000001";
+  const calls: string[] = [];
+  const controller = new LocalPanchangController({
+    getVerifiedById: async (id: string) => {
+      calls.push(id);
+      return { id: placeId, timeZone: "Asia/Kolkata", latitude: 26.9124, longitude: 75.7873, elevationMeters: 430 };
+    },
+  } as never);
+  const result = await controller.dayPreview({
+    placeId,
+    localDate: "2026-12-12",
+    timeZone: "Etc/UTC",
+    latitude: "0",
+    longitude: "0",
+    elevationMeters: "0",
+  });
+  assert.deepEqual(calls, [placeId]);
+  assert.equal(result.timeZone, "Asia/Kolkata");
+  assert.equal(result.localDate, "2026-12-12");
+  assert.equal(result.releaseStatus, "research_only");
 });
