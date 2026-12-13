@@ -10,7 +10,7 @@ export interface LgdCsvOptions { stateCode?: string; stateName?: string; }
 
 /** RFC-4180-style record parser: commas and line breaks inside quoted fields are preserved. */
 function parseCsvRecords(contents: string): string[][] {
-  const input=contents.replace(/^\\uFEFF/,"");
+  const input=contents.replace(/^\uFEFF/,"");
   const records:string[][]=[]; let fields:string[]=[]; let value=""; let quoted=false; let closedQuote=false;
   const pushField=()=>{fields.push(value);value="";closedQuote=false;};
   const pushRecord=()=>{pushField();if(fields.some((field)=>field.length>0))records.push(fields);fields=[];};
@@ -22,13 +22,13 @@ function parseCsvRecords(contents: string): string[][] {
       else value+=c;
       continue;
     }
-    if(closedQuote&&c!==","&&c!=="\\r"&&c!=="\\n"&&c!==" "&&c!=="\\t")throw new Error("Malformed CSV: unexpected character after closing quote.");
+    if(closedQuote&&c!==","&&c!=="\r"&&c!=="\n"&&c!==" "&&c!=="\t")throw new Error("Malformed CSV: unexpected character after closing quote.");
     if(c==='"'){
       if(value.length>0||closedQuote)throw new Error("Malformed CSV: quote inside unquoted field.");
       quoted=true;
     }else if(c===",")pushField();
-    else if(c==="\\n")pushRecord();
-    else if(c==="\\r"){if(input[i+1]==="\\n")i++;pushRecord();}
+    else if(c==="\n")pushRecord();
+    else if(c==="\r"){if(input[i+1]==="\n")i++;pushRecord();}
     else if(!closedQuote)value+=c;
   }
   if(quoted)throw new Error("Malformed CSV: unterminated quoted field.");
