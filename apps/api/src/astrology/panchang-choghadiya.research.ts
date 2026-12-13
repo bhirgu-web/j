@@ -76,6 +76,25 @@ function validateSequence(sequence: ChoghadiyaEntry[] | undefined, field: string
   }
 }
 
+function validateWeekdaySequences(
+  table: Record<number, ChoghadiyaEntry[]> | undefined,
+  field: string,
+): void {
+  if (!table || typeof table !== "object" || Array.isArray(table)) {
+    throw new TypeError(`${field} must define all seven weekday sequences.`);
+  }
+  const keys = Object.keys(table).sort();
+  if (keys.length !== 7 || keys.some((key, index) => key !== String(index))) {
+    throw new TypeError(`${field} must contain exactly weekday keys 0 through 6.`);
+  }
+  for (let weekday = 0; weekday <= 6; weekday++) {
+    if (!Object.prototype.hasOwnProperty.call(table, weekday)) {
+      throw new TypeError(`${field} must define every weekday from Sunday=0 through Saturday=6.`);
+    }
+    validateSequence(table[weekday], `${field}[${weekday}]`);
+  }
+}
+
 export function resolveChoghadiyaResearch(input: ChoghadiyaResearchInput) {
   const sunrise = instant(input?.sunriseUtc, "sunriseUtc");
   const sunset = instant(input?.sunsetUtc, "sunsetUtc");
@@ -96,10 +115,10 @@ export function resolveChoghadiyaResearch(input: ChoghadiyaResearchInput) {
       profile.sourceReferenceIds.some((id) => typeof id !== "string" || !id.trim() || id.length > 160)) {
     throw new TypeError("sourceReferenceIds must contain non-empty bounded IDs.");
   }
-  const daySequence = profile.daySequenceByWeekday?.[input.dayWeekdayIndex];
-  const nightSequence = profile.nightSequenceByWeekday?.[input.nightWeekdayIndex];
-  validateSequence(daySequence, "daySequence");
-  validateSequence(nightSequence, "nightSequence");
+  validateWeekdaySequences(profile.daySequenceByWeekday, "daySequenceByWeekday");
+  validateWeekdaySequences(profile.nightSequenceByWeekday, "nightSequenceByWeekday");
+  const daySequence = profile.daySequenceByWeekday[input.dayWeekdayIndex];
+  const nightSequence = profile.nightSequenceByWeekday[input.nightWeekdayIndex];
 
   return {
     algorithm: PANCHANG_CHOGHADIYA_ALGORITHM,
