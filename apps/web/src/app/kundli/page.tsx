@@ -21,13 +21,13 @@ const shadbalaComponentLabels: Record<"sthana"|"dig"|"kala"|"cheshta"|"naisargik
 };
 
 export default function KundliPage() {
-  const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]);
+  const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]); const [hasSearchedPlaces,setHasSearchedPlaces]=useState(false);
   const [place,setPlace]=useState<Place|null>(null); const [jatakName,setJatakName]=useState(""); const [localDate,setLocalDate]=useState(""); const [localTime,setLocalTime]=useState("");
   const [result,setResult]=useState<KundliResult|null>(null); const [dashaLevel,setDashaLevel]=useState<DashaLevel>("antardashaPeriods"); const [dashaPage,setDashaPage]=useState(0); const [division,setDivision]=useState("1"); const [d60Convention,setD60Convention]=useState<"bphs"|"natal">("bphs"); const [chartStyle,setChartStyle]=useState<"northIndian"|"southIndian">("northIndian"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
 
   async function findPlaces() {
-    setError(""); setPlace(null);
-    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(search),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"जन्म स्थान खोज नहीं सका।"); setPlaces(d.results||[]); }
+    setError(""); setPlace(null); setPlaces([]); setHasSearchedPlaces(false);
+    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(search),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"जन्म स्थान खोज नहीं सका।"); setPlaces(d.results||[]); setHasSearchedPlaces(true); }
     catch(e){setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।");}
   }
   async function calculate() {
@@ -76,7 +76,7 @@ export default function KundliPage() {
     <section style={{border:"1px solid #e7dccb",borderRadius:14,padding:18,marginTop:22}}>
       <label>जन्म स्थान खोजें<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="गाँव, शहर या जिला" style={field}/></label>
       <button onClick={findPlaces} disabled={search.trim().length<2} style={button}>स्थान खोजें</button>
-      {places.length>0&&<div style={{display:"grid",gap:8,marginTop:8}}>{places.map(p=><button key={p.id} onClick={()=>{setPlace(p);setPlaces([]);setResult(null);setError("");setDivision("1");setDashaPage(0);}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel}</button>)}</div>}
+      {places.length>0&&<div style={{display:"grid",gap:8,marginTop:8}} aria-label="सत्यापित जन्म स्थान परिणाम">{places.map(p=><button key={p.id} onClick={()=>{setPlace(p);setPlaces([]);setHasSearchedPlaces(false);setResult(null);setError("");setDivision("1");setDashaPage(0);}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel}</button>)}</div>}{hasSearchedPlaces&&places.length===0&&!place&&<p role="status" style={{padding:12,marginTop:8,border:"1px solid #e8c9c2",background:"#fff5f2",color:"#793c35",borderRadius:8,lineHeight:1.6}}>“{search.trim()}” के लिए verified स्थान नहीं मिला। अभी स्थान निर्देशिका में पर्याप्त सत्यापित शहर/कस्बे उपलब्ध नहीं हैं। दूसरे नाम या हिंदी/अंग्रेज़ी वर्तनी से खोजें; नए स्थान को Admin द्वारा स्रोत-जाँच और स्वतंत्र सत्यापन के बाद ही गणना के लिए उपलब्ध कराया जा सकता है।</p>}
       {place&&<p role="status" style={{padding:10,background:"#f5f1e8",borderRadius:8}}>चुना गया स्थान: <strong>{place.displayLabel}</strong> · {place.timeZone}</p>}
       <label style={{display:"block",marginTop:16}}>जातक का नाम (वैकल्पिक)<input value={jatakName} onChange={e=>setJatakName(e.target.value)} maxLength={100} placeholder="जातक का नाम" style={field}/></label>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:16}}>
