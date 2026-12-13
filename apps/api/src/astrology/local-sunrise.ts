@@ -102,6 +102,12 @@ function formatLocalTime(instant: Date, timeZone: string): string {
  */
 export function calculateLocalSunrise(input: LocalSunriseInput): LocalSunriseResult | null {
   if (!input || typeof input !== "object") throw new TypeError("Sunrise input is required.");
+  if (typeof input.localDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.localDate)) {
+    throw new TypeError("localDate must use YYYY-MM-DD format.");
+  }
+  if (typeof input.timeZone !== "string" || input.timeZone.trim().length === 0) {
+    throw new TypeError("A non-empty IANA timezone is required.");
+  }
   if (!Number.isFinite(input.latitude) || input.latitude < -90 || input.latitude > 90) {
     throw new TypeError("Latitude must be between -90 and 90 degrees.");
   }
