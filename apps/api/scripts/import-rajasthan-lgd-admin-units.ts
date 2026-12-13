@@ -26,7 +26,7 @@ async function main(){
    SELECT 'lgd',x.unit_type,x.state_code,x.state_name,x.district_code,x.district_name,x.unit_code,x.parent_unit_code,x.unit_name,x.unit_name_local,x.unit_version,$2,$3,$4
    FROM jsonb_to_recordset($1::jsonb) AS x(unit_type text,state_code text,state_name text,district_code text,district_name text,unit_code text,parent_unit_code text,unit_name text,unit_name_local text,unit_version text)
    ON CONFLICT(source_provider,state_code,unit_type,unit_code) DO NOTHING`,
-   [JSON.stringify(batch.map(x=>({...x}))),datasetVersion,sourceReference,actorId]);inserted+=res.rowCount??0;
+   [JSON.stringify(batch.map(x=>({unit_type:x.unitType,state_code:x.stateCode,state_name:x.stateName,district_code:x.districtCode,district_name:x.districtName,unit_code:x.unitCode,parent_unit_code:x.parentUnitCode,unit_name:x.unitName,unit_name_local:x.unitNameLocal,unit_version:x.unitVersion}))),datasetVersion,sourceReference,actorId]);inserted+=res.rowCount??0;
  }
  await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,metadata) VALUES($1,'location.lgd_admin_units_imported','birth_place_admin_units',$2)",
  [actorId,JSON.stringify({districts:districts.length,subdistricts:subdistricts.length,inserted,datasetVersion,sourceReference,calculationReady:false})]);
