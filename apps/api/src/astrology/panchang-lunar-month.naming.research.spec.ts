@@ -139,3 +139,14 @@ test("requires provenance and never silently applies a default month convention"
     solarIngressSignIndices: [2], convention,
   }), /amanta or purnimanta/);
 });
+
+
+test("rejects duplicate lunar-month source provenance IDs", () => {
+  assert.throws(() => resolvePanchangLunarMonthNamingResearch({
+    monthSystem: "amanta",
+    fullMoonSolarSignIndex: 0,
+    solarIngressCount: 1,
+    solarIngressSignIndices: [1],
+    convention: { ...convention, sourceReferenceIds: ["source:lunar-month", "source:lunar-month"] },
+  }), /source reference IDs must be unique/);
+});
