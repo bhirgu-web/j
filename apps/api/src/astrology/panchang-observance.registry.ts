@@ -81,7 +81,11 @@ function validUtc(value: string): boolean {
 export function validatePanchangObservanceEntry(
   entry: PanchangObservanceEntry,
 ): PanchangObservanceEntry {
-  if (!entry || typeof entry !== "object") throw new TypeError("Observance entry is required.");
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new TypeError("Observance entry is required.");
+  const allowedEntryKeys = new Set(["observanceId", "version", "nameEn", "nameHi", "profileKind", "regionCodes", "rule", "releaseStatus", "sourceReferenceIds", "reviewerId", "reviewedAtUtc", "limitations"]);
+  if (Object.keys(entry).some((key) => !allowedEntryKeys.has(key))) {
+    throw new TypeError("Observance entry contains unsupported fields.");
+  }
   const id = requiredText(entry.observanceId, "observanceId");
   if (!ID_PATTERN.test(id)) throw new TypeError("observanceId has an invalid format.");
   if (!VERSION_PATTERN.test(entry.version)) throw new TypeError("version must use semantic x.y.z format.");
@@ -111,7 +115,17 @@ export function validatePanchangObservanceEntry(
   }
 
   const rule = entry.rule;
-  if (!rule || typeof rule !== "object") throw new TypeError("A date rule is required.");
+  if (!rule || typeof rule !== "object" || Array.isArray(rule)) throw new TypeError("A date rule is required.");
+  const allowedRuleKeys: Record<string, readonly string[]> = {
+    panchang_limb: ["kind", "limb", "index", "paksha", "observanceMoment", "monthSystem"],
+    solar_ingress: ["kind", "signIndex", "observanceMoment"],
+    fixed_gregorian: ["kind", "month", "day"],
+    manually_verified_date: ["kind", "localDate", "verificationNote"],
+  };
+  const ruleKeys = allowedRuleKeys[rule.kind];
+  if (!ruleKeys || Object.keys(rule).some((key) => !ruleKeys.includes(key))) {
+    throw new TypeError("Date rule contains unsupported fields or kind.");
+  }
   switch (rule.kind) {
     case "panchang_limb":
       if (!["tithi", "nakshatra", "yoga", "karana"].includes(rule.limb)) {
