@@ -39,7 +39,7 @@ export function calculateBhamsaResearch(
   }
   const elementIndex = (rashiSign - 1) % 4;
   const profile = ELEMENT_STARTS[elementIndex];
-  const segmentIndex = Math.min(26, Math.floor((rashiDegree + 1e-10) / BHAMSA_SEGMENT_DEGREES));
+  const segmentIndex = Math.min(26, Math.floor(rashiDegree / BHAMSA_SEGMENT_DEGREES));
   return {
     algorithm: BHAMSA_ALGORITHM,
     releaseStatus: BHAMSA_RELEASE_STATUS,
