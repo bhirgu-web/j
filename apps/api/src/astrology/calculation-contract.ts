@@ -165,8 +165,25 @@ export function validateCalculationProvenance(input: CalculationProvenance): Cal
   requiredText(input.location.sourceReference, "Location source reference");
   requiredText(input.provider?.name, "Calculation provider");
   requiredText(input.provider?.version, "Calculation provider version");
-  requiredText(input.conventions?.boundaryPolicy, "Boundary policy");
-  requiredText(input.conventions?.roundingPolicy, "Rounding policy");
+  if (!input.conventions || typeof input.conventions !== "object") {
+    throw new CalculationContractError("Calculation conventions are required.");
+  }
+  if (input.conventions.zodiac !== undefined && !["tropical", "sidereal"].includes(input.conventions.zodiac)) {
+    throw new CalculationContractError("Zodiac convention must be tropical or sidereal.");
+  }
+  if (input.conventions.lunarNode !== undefined && !["mean", "true", "not_applicable"].includes(input.conventions.lunarNode)) {
+    throw new CalculationContractError("Lunar-node convention must be mean, true or not_applicable.");
+  }
+  for (const [field, value] of [
+    ["Ayanamsha", input.conventions.ayanamsha],
+    ["Ayanamsha version", input.conventions.ayanamshaVersion],
+    ["House system", input.conventions.houseSystem],
+    ["Calendar rule set", input.conventions.calendarRuleSet],
+  ] as const) {
+    if (value !== undefined) requiredText(value, field);
+  }
+  requiredText(input.conventions.boundaryPolicy, "Boundary policy");
+  requiredText(input.conventions.roundingPolicy, "Rounding policy");
   if (!Array.isArray(input.warnings) || !Array.isArray(input.limitations)) {
     throw new CalculationContractError("Warnings and limitations must be explicit arrays (empty when none apply).");
   }
