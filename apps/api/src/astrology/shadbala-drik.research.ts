@@ -6,7 +6,7 @@
  * the selected quarter/full-weight rule only; it does not calculate aspects
  * or decide a planet's temporary/functional beneficence.
  */
-import type { ShadbalaPlanet } from "./shadbala-aggregation.research";
+import type { ShadbalaPlanet, ShadbalaComponentValue } from "./shadbala-aggregation.research";
 
 export const DRIK_BALA_ALGORITHM = "shadbala-drik-quarter-weighted-sphuta-input-research-v1";
 export const DRIK_BALA_RELEASE_STATUS = "research_only" as const;
@@ -88,5 +88,26 @@ export function calculateDrikBalaResearch(input: DrikBalaResearchInput) {
     virupas: Number(virupas.toFixed(8)),
     rupas: Number((virupas / 60).toFixed(8)),
     warnings,
+  };
+}
+
+
+export function toShadbalaDrikComponentValue(
+  result: ReturnType<typeof calculateDrikBalaResearch>,
+): ShadbalaComponentValue {
+  if (!result || result.releaseStatus !== "research_only" ||
+      !(result.targetPlanet !== undefined) || !Number.isFinite(result.virupas)) {
+    throw new TypeError("A valid research-only Drik Bala result is required.");
+  }
+  const sourceReferenceIds = [...new Set(result.contributions.flatMap((item) => item.sourceReferenceIds))];
+  return {
+    virupas: result.virupas,
+    algorithmId: result.algorithm,
+    sourceReferenceIds,
+    warnings: [
+      ...result.warnings,
+      "Adapted from research-only Drik Bala; source-edition and practitioner validation remain outstanding.",
+      ...(sourceReferenceIds.length === 0 ? ["No source reference is attached to the Drik Bala result."] : []),
+    ],
   };
 }
