@@ -174,6 +174,22 @@ test("integrates D2 Hora mapping for Lagna and all nine grahas", () => {
   }
 });
 
+test("exposes only per-graha research Naisargika Bala and never fabricates a six-part Shadbala total", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  const classical = result.planets.filter((planet) => planet.body !== "rahu" && planet.body !== "ketu");
+  assert.equal(classical.length, 7);
+  for (const planet of classical) {
+    assert.equal(planet.naisargikaBala?.releaseStatus, "research_only");
+    assert.equal(planet.naisargikaBala?.component, "naisargika");
+    assert.ok(Number.isFinite(planet.naisargikaBala?.virupas));
+    assert.equal("shadbala" in planet, false);
+    assert.equal("shadbalaTotalVirupas" in planet, false);
+  }
+  for (const node of result.planets.filter((planet) => planet.body === "rahu" || planet.body === "ketu")) {
+    assert.equal(node.naisargikaBala, undefined);
+  }
+});
+
 test("research preview rejects invalid timestamps and coordinates", () => {
   assert.throws(() => calculateKundliResearchPreview({ utcInstant: "not-a-date", latitude: 0, longitude: 0 }), /ISO-8601/);
   assert.throws(() => calculateKundliResearchPreview({ utcInstant: instant, latitude: 91, longitude: 0 }), /Latitude/);
