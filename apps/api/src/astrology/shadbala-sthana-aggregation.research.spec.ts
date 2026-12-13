@@ -28,7 +28,7 @@ test("surfaces missing source references without claiming approval", () => {
 test("rejects missing, out-of-range, malformed and non-finite subcomponent values", () => {
   assert.throws(() => aggregateSthanaBalaResearch({ planet: "rahu" as any, subcomponents }), /classical Shadbala planet/);
   assert.throws(() => aggregateSthanaBalaResearch({ planet: "sun", subcomponents: { ...subcomponents, ojhayugma: undefined } as any }), /ojhayugma virupas/);
-  assert.throws(() => aggregateSthanaBalaResearch({ planet: "sun", subcomponents: { ...subcomponents, uccha: { ...subcomponents.uccha, virupas: 61 } } }), /uccha virupas/);
+  assert.throws(() => aggregateSthanaBalaResearch({ planet: "sun", subcomponents: { ...subcomponents, uccha: { ...subcomponents.uccha, virupas: -1 } } }), /uccha virupas/);
   assert.throws(() => aggregateSthanaBalaResearch({ planet: "sun", subcomponents: { ...subcomponents, kendradi: { ...subcomponents.kendradi, virupas: Number.NaN } } }), /kendradi virupas/);
   assert.throws(() => aggregateSthanaBalaResearch({ planet: "sun", subcomponents: { ...subcomponents, saptavargaja: { ...subcomponents.saptavargaja, algorithmId: " " } } }), /algorithm identifier/);
 });
