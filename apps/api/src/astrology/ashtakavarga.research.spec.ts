@@ -37,3 +37,13 @@ test("rejects missing or invalid contributor placements", () => {
   assert.throws(() => calculateAshtakavargaResearch({ signs: { ...signs, lagna: -1 } }), /lagna sign/);
   assert.throws(() => calculateAshtakavargaResearch({ signs: { ...signs, sun: 1.5 } }), /sun sign/);
 });
+
+test("provides each planet BAV in Lagna-relative house order", () => {
+  const result = calculateAshtakavargaResearch({ signs });
+  for (const planet of Object.keys(result.bhinnashtakavarga) as Array<keyof typeof result.bhinnashtakavarga>) {
+    assert.deepEqual(
+      result.bhinnashtakavargaByHouseFromLagna[planet],
+      Array.from({ length: 12 }, (_, house) => result.bhinnashtakavarga[planet][(signs.lagna + house) % 12]),
+    );
+  }
+});
