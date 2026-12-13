@@ -1,3 +1,5 @@
+import type { ShadbalaComponentValue } from "./shadbala-aggregation.research";
+
 export const KALA_BALA_ALGORITHM = "shadbala-kala-sourced-subcomponent-aggregation-research-v1";
 export const KALA_BALA_RELEASE_STATUS = "research_only" as const;
 
@@ -76,6 +78,35 @@ export function aggregateKalaBalaResearch(
       "Research-only aggregation: Kala Bala subcomponent values are supplied, not independently calculated here.",
       "Source editions, regional conventions and practitioner approval are required before authoritative use.",
       ...ordered.filter((item) => !item.sourceReferenceIds?.length).map((item) => "Missing source reference for " + item.component + "."),
+    ],
+  };
+}
+
+
+/**
+ * Adapts the complete eight-part Kala Bala result to the six-part Shadbala
+ * contract. Missing source references remain in warnings; research status
+ * is preserved and no classical approval is inferred.
+ */
+export function toShadbalaKalaComponentValue(
+  result: KalaBalaResearchResult,
+): ShadbalaComponentValue {
+  if (!result || result.releaseStatus !== "research_only" ||
+      !Number.isFinite(result.totalVirupas) ||
+      !Array.isArray(result.components) ||
+      result.components.length !== KALA_BALA_COMPONENTS.length) {
+    throw new TypeError("A complete research-only Kala Bala result is required.");
+  }
+  const sourceReferenceIds = [...new Set(
+    result.components.flatMap((item) => item.sourceReferenceIds ?? []),
+  )];
+  return {
+    virupas: result.totalVirupas,
+    algorithmId: result.algorithm,
+    sourceReferenceIds,
+    warnings: [
+      ...result.warnings,
+      "Adapted from research-only eight-part Kala Bala; component formula and tradition approval remain outstanding.",
     ],
   };
 }
