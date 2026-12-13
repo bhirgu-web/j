@@ -56,7 +56,9 @@ export default function PanchangPage() {
     try { const query=new URLSearchParams({year:String(year),month:String(month),timeZone,latitude,longitude,...(selectedPlace.elevationMeters==null?{}:{elevationMeters:String(selectedPlace.elevationMeters)})}); const response=await fetch("/api/panchang/local/month-preview?"+query.toString(),{cache:"no-store"}); const data=await response.json(); if(!response.ok) throw new Error(data.message||"मासिक पंचांग नहीं मिल सका।"); setMonthPreview(data); } catch(e) { setError(e instanceof Error?e.message:"मासिक पंचांग सेवा उपलब्ध नहीं है।"); } finally { setMonthBusy(false); }
   }
 
-  const activeMonth=calendarMonth || localDate.slice(0,7) || new Date().toISOString().slice(0,7);
+  const browserLocalNow = new Date();
+  const browserLocalMonth = `${browserLocalNow.getFullYear()}-${String(browserLocalNow.getMonth()+1).padStart(2,"0")}`;
+  const activeMonth=calendarMonth || localDate.slice(0,7) || browserLocalMonth;
   const [calendarYear,calendarMonthNumber]=activeMonth.split("-").map(Number);
   const calendarOffset=new Date(Date.UTC(calendarYear,calendarMonthNumber-1,1)).getUTCDay();
   const daysInMonth=new Date(Date.UTC(calendarYear,calendarMonthNumber,0)).getUTCDate();
