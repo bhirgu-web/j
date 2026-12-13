@@ -18,6 +18,7 @@ const base: PanchangObservanceEntry = {
     kind: "panchang_limb",
     limb: "tithi",
     index: 11,
+    paksha: "shukla",
     observanceMoment: "sunrise",
     monthSystem: "amanta",
   },
@@ -182,4 +183,14 @@ test("rejects invalid date, profile and region in observance date queries", () =
   assert.throws(() => listDateAnchoredPanchangObservances([base], {
     localDate: "2026-12-13", profileKind: "rashtriya_central_station", regionCode: "rajasthan",
   }), /regionCode/);
+});
+
+test("requires paksha for tithi observances and rejects paksha on other limbs", () => {
+  const { paksha: _paksha, ...withoutPaksha } = base.rule as Extract<PanchangObservanceEntry["rule"], { kind: "panchang_limb" }>;
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base, rule: withoutPaksha,
+  }), /must specify Shukla or Krishna paksha/);
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base, rule: { kind: "panchang_limb", limb: "nakshatra", index: 1, paksha: "shukla", observanceMoment: "sunrise" },
+  }), /Paksha is valid only/);
 });
