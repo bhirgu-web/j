@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateCheshtaKendraBalaResearch } from "./shadbala-cheshta-kendra.research";
+import { calculateCheshtaKendraBalaResearch, toShadbalaCheshtaComponentValue } from "./shadbala-cheshta-kendra.research";
 
 test("calculates folded Cheshta Kendra Bala from 0 to 60 Virupas", () => {
   assert.equal(calculateCheshtaKendraBalaResearch({
@@ -49,4 +49,17 @@ test("rejects Sun and Moon substitutions, invalid angles and missing convention"
   assert.throws(() => calculateCheshtaKendraBalaResearch({
     planet: "mars", cheshtaKendraDegrees: 90, conventionId: " ",
   }), /conventionId/);
+});
+
+
+test("adapts Cheshta Kendra Bala into the Shadbala component contract", () => {
+  const result = calculateCheshtaKendraBalaResearch({
+    planet: "mars", cheshtaKendraDegrees: 90, conventionId: "fixture-cheshta-v1",
+    sourceReferenceIds: ["fixture:cheshta"],
+  });
+  const adapted = toShadbalaCheshtaComponentValue(result);
+  assert.equal(adapted.virupas, result.virupas);
+  assert.equal(adapted.algorithmId, result.algorithm);
+  assert.deepEqual(adapted.sourceReferenceIds, ["fixture:cheshta"]);
+  assert.throws(() => toShadbalaCheshtaComponentValue(null as any), /valid research-only Cheshta/);
 });
