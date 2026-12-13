@@ -27,19 +27,30 @@ async function main(){
  if(!databaseUrl||!actorId)throw new Error("DATABASE_URL and active LOCATION_IMPORT_ACTOR_USER_ID are required.");
  const pool=new Pool({connectionString:databaseUrl,max:1});
  try{const actor=await pool.query("SELECT id FROM users WHERE id=$1 AND status='active'",[actorId]);if(!actor.rowCount)throw new Error("Import actor must be active.");
- const client=await pool.connect();try{await client.query("BEGIN");let inserted=0;
+ const client=await pool.connect();try{await client.query("BEGIN");let upserted=0;
  for(const batchRows of [districts,subdistricts])for(let offset=0;offset<batchRows.length;offset+=500){
   const batch=batchRows.slice(offset,offset+500);
   const res=await client.query(`INSERT INTO birth_place_admin_units
    (source_provider,unit_type,state_code,state_name,district_code,district_name,unit_code,parent_unit_code,unit_name,unit_name_local,unit_version,dataset_version,dataset_license,source_reference,imported_by_user_id)
    SELECT 'lgd',x.unit_type,x.state_code,x.state_name,x.district_code,x.district_name,x.unit_code,x.parent_unit_code,x.unit_name,x.unit_name_local,x.unit_version,$2,$3,$4,$5
    FROM jsonb_to_recordset($1::jsonb) AS x(unit_type text,state_code text,state_name text,district_code text,district_name text,unit_code text,parent_unit_code text,unit_name text,unit_name_local text,unit_version text)
-   ON CONFLICT(source_provider,state_code,unit_type,unit_code) DO NOTHING`,
-   [JSON.stringify(batch.map(x=>({unit_type:x.unitType,state_code:x.stateCode,state_name:x.stateName,district_code:x.districtCode,district_name:x.districtName,unit_code:x.unitCode,parent_unit_code:x.parentUnitCode,unit_name:x.unitName,unit_name_local:x.unitNameLocal,unit_version:x.unitVersion}))),datasetVersion,datasetLicense,sourceReference,actorId]);inserted+=res.rowCount??0;
+   ON CONFLICT(source_provider,state_code,unit_type,unit_code) DO UPDATE SET
+    state_name=EXCLUDED.state_name,district_code=EXCLUDED.district_code,district_name=EXCLUDED.district_name,
+    parent_unit_code=EXCLUDED.parent_unit_code,unit_name=EXCLUDED.unit_name,unit_name_local=EXCLUDED.unit_name_local,
+    unit_version=EXCLUDED.unit_version,dataset_version=EXCLUDED.dataset_version,dataset_license=EXCLUDED.dataset_license,
+    source_reference=EXCLUDED.source_reference,imported_by_user_id=EXCLUDED.imported_by_user_id,imported_at=now()
+   WHERE (birth_place_admin_units.state_name,birth_place_admin_units.district_code,birth_place_admin_units.district_name,
+          birth_place_admin_units.parent_unit_code,birth_place_admin_units.unit_name,birth_place_admin_units.unit_name_local,
+          birth_place_admin_units.unit_version,birth_place_admin_units.dataset_version,birth_place_admin_units.dataset_license,
+          birth_place_admin_units.source_reference)
+     IS DISTINCT FROM
+         (EXCLUDED.state_name,EXCLUDED.district_code,EXCLUDED.district_name,EXCLUDED.parent_unit_code,EXCLUDED.unit_name,
+          EXCLUDED.unit_name_local,EXCLUDED.unit_version,EXCLUDED.dataset_version,EXCLUDED.dataset_license,EXCLUDED.source_reference)`,
+   [JSON.stringify(batch.map(x=>({unit_type:x.unitType,state_code:x.stateCode,state_name:x.stateName,district_code:x.districtCode,district_name:x.districtName,unit_code:x.unitCode,parent_unit_code:x.parentUnitCode,unit_name:x.unitName,unit_name_local:x.unitNameLocal,unit_version:x.unitVersion}))),datasetVersion,datasetLicense,sourceReference,actorId]);upserted+=res.rowCount??0;
  }
  await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,metadata) VALUES($1,'location.lgd_admin_units_imported','birth_place_admin_units',$2)",
  [actorId,JSON.stringify({districts:districts.length,subdistricts:subdistricts.length,inserted,datasetVersion,sourceReference,datasetLicense,calculationReady:false})]);
- await client.query("COMMIT");console.log("Imported "+inserted+" administrative-only district/subdistrict records; no coordinates or calculation readiness were assigned.");
+ await client.query("COMMIT");console.log("Upserted "+upserted+" changed/new administrative-only district/subdistrict records; unchanged identities were left untouched. No coordinates or calculation readiness were assigned.");
  }catch(e){await client.query("ROLLBACK");throw e;}finally{client.release();}}finally{await pool.end();}
 }
 main().catch(e=>{console.error("LGD admin-unit import failed:",e);process.exitCode=1;});
