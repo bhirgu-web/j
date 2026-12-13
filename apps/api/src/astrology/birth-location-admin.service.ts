@@ -40,6 +40,7 @@ export class BirthLocationAdminService {
               state_province_name AS "stateProvinceName", country_name AS "countryName",
               country_code AS "countryCode", latitude, longitude, elevation_meters AS "elevationMeters",
               time_zone AS "timeZone", source_provider AS "sourceProvider", source_place_id AS "sourcePlaceId",
+              source_dataset_version AS "sourceDatasetVersion", source_dataset_license AS "sourceDatasetLicense",
               administrative_hierarchy AS "administrativeHierarchy", source_evidence_url AS "sourceEvidenceUrl",
               submitted_by_user_id AS "submittedByUserId", created_at AS "createdAt"
          FROM birth_place_references
