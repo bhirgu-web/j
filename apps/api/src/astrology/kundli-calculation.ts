@@ -134,6 +134,12 @@ export interface KundliResearchPreview {
     northIndian: ReturnType<typeof buildKundliChartLayout>;
     southIndian: ReturnType<typeof buildKundliChartLayout>;
   };
+  vargaChartLayouts: Record<string, {
+    northIndian: ReturnType<typeof buildKundliChartLayout>;
+    southIndian: ReturnType<typeof buildKundliChartLayout>;
+    alternateNorthIndian?: ReturnType<typeof buildKundliChartLayout>;
+    alternateSouthIndian?: ReturnType<typeof buildKundliChartLayout>;
+  }>;
   grahaDrishti: ReturnType<typeof calculateGrahaDrishtiResearch>;
   grahaConjunctions: ReturnType<typeof calculateGrahaConjunctionsResearch>;
   bhavaLordship: ReturnType<typeof calculateBhavaLordshipResearch>;
@@ -146,6 +152,56 @@ export interface KundliResearchPreview {
     elongationDegrees: number;
   };
   limitations: string[];
+}
+
+
+type VargaChartDivision = 1 | 2 | 3 | 4 | 7 | 9 | 10 | 12 | 16 | 20 | 24 | 27 | 30 | 40 | 45 | 60;
+
+function getVargaChartCoordinate(
+  position: SiderealCoordinate & Record<string, unknown>,
+  division: VargaChartDivision,
+  d60Convention: "bphs" | "natal" = "bphs",
+): { signIndex: number; longitudeDegrees: number } {
+  if (division === 1) {
+    return {
+      signIndex: Math.floor(position.longitudeDegrees / 30),
+      longitudeDegrees: position.longitudeDegrees,
+    };
+  }
+  const keys: Record<Exclude<VargaChartDivision, 1 | 60>, [string, string]> = {
+    2: ["horaSign", "horaDegree"],
+    3: ["drekkanaSign", "drekkanaDegree"],
+    4: ["chaturthamsaSign", "chaturthamsaDegree"],
+    7: ["saptamsaSign", "saptamsaDegree"],
+    9: ["navamsaSign", "navamsaDegree"],
+    10: ["dasamsaSign", "dasamsaDegree"],
+    12: ["dwadasamsaSign", "dwadasamsaDegree"],
+    16: ["shodasamsaSign", "shodasamsaDegree"],
+    20: ["vimsamsaSign", "vimsamsaDegree"],
+    24: ["chaturvimsamsaSign", "chaturvimsamsaDegree"],
+    27: ["bhamsaSign", "bhamsaDegree"],
+    30: ["trimsamsaSign", "trimsamsaDegree"],
+    40: ["khavedamsaSign", "khavedamsaDegree"],
+    45: ["akshavedamsaSign", "akshavedamsaDegree"],
+  };
+  const signKey = division === 60
+    ? (d60Convention === "bphs" ? "bphsLiteralAriesSign" : "natalSignCountSign")
+    : keys[division][0];
+  const degreeKey = division === 60 ? "segmentDegree" : keys[division][1];
+  const sourceKey = division === 1 ? "" : ({
+    2:"hora",3:"drekkana",4:"chaturthamsa",7:"saptamsa",9:"navamsa",10:"dasamsa",
+    12:"dwadasamsa",16:"shodasamsa",20:"vimsamsa",24:"chaturvimsamsa",27:"bhamsa",
+    30:"trimsamsa",40:"khavedamsa",45:"akshavedamsa",60:"shashtiamsa",
+  } as Record<number,string>)[division];
+  const value = position[sourceKey] as Record<string, unknown> | undefined;
+  const sign = value?.[signKey];
+  const degree = value?.[degreeKey];
+  if (!Number.isInteger(sign) || Number(sign) < 1 || Number(sign) > 12 ||
+      !Number.isFinite(degree) || Number(degree) < 0 || Number(degree) >= 30) {
+    throw new TypeError("Missing or invalid D" + division + " chart coordinate (" + signKey + ").");
+  }
+  const signIndex = Number(sign) - 1;
+  return { signIndex, longitudeDegrees: signIndex * 30 + Number(degree) };
 }
 
 function normalizeDegrees(value: number): number {
@@ -391,6 +447,28 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     northIndian: buildKundliChartLayout("north_indian", ascendantSignIndex, chartPlacements),
     southIndian: buildKundliChartLayout("south_indian", ascendantSignIndex, chartPlacements),
   };
+  const vargaChartLayouts = Object.fromEntries(
+    ([1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60] as const).map((division) => {
+      const buildForConvention = (d60Convention: "bphs" | "natal" = "bphs") => {
+        const positions = [
+          { id: "Lagna", position: ascendant as SiderealCoordinate & Record<string, unknown> },
+          ...planets.map((planet) => ({ id: planet.body, position: planet as SiderealCoordinate & Record<string, unknown> })),
+        ].map(({ id, position }) => {
+          const coordinate = getVargaChartCoordinate(position, division, d60Convention);
+          return { id, ...coordinate };
+        });
+        const lagnaSignIndex = positions[0].signIndex;
+        return {
+          northIndian: buildKundliChartLayout("north_indian", lagnaSignIndex, positions),
+          southIndian: buildKundliChartLayout("south_indian", lagnaSignIndex, positions),
+        };
+      };
+      const primary = buildForConvention("bphs");
+      return [String(division), division === 60
+        ? { ...primary, alternateNorthIndian: buildForConvention("natal").northIndian, alternateSouthIndian: buildForConvention("natal").southIndian }
+        : primary];
+    }),
+  ) as KundliResearchPreview["vargaChartLayouts"];
   const grahaDrishti = calculateGrahaDrishtiResearch(
     planets.filter((planet) => planet.body !== "rahu" && planet.body !== "ketu").map((planet) => ({
       planet: planet.body as "sun" | "moon" | "mars" | "mercury" | "jupiter" | "venus" | "saturn",
@@ -464,6 +542,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     planets,
     ashtakavarga,
     chartLayouts,
+    vargaChartLayouts,
     grahaDrishti,
     grahaConjunctions,
     bhavaLordship,
