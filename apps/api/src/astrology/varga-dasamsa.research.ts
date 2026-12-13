@@ -27,7 +27,7 @@ export function calculateDasamsaResearch(rashiSign: number, rashiDegree: number)
   if (!Number.isFinite(rashiDegree) || rashiDegree < 0 || rashiDegree >= 30) {
     throw new RangeError("Rashi degree must be in the half-open interval [0, 30).");
   }
-  const segmentIndex = Math.min(9, Math.floor((rashiDegree + 1e-10) / DASAMSA_SEGMENT_DEGREES));
+  const segmentIndex = Math.min(9, Math.floor(rashiDegree / DASAMSA_SEGMENT_DEGREES));
   const startingSign = rashiSign % 2 === 1 ? rashiSign : ((rashiSign - 1 + 8) % 12) + 1;
   return {
     algorithm: DASAMSA_ALGORITHM,
