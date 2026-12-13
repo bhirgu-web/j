@@ -98,10 +98,10 @@ export function parseLgdVillageCsv(contents: string, options: LgdCsvOptions = {}
 }
 
 test("rejects conflicting district names and subdistrict parent mappings", () => {
-  const conflictingDistrict = builderHeader + '\\n1,A,2,Tehsil,3,Jaipur,8,Rajasthan,,Inhabitant,1\\n2,B,4,Tehsil,3,Jaipur Rural,8,Rajasthan,,Inhabitant,1';
+  const conflictingDistrict = builderHeader + '\n1,A,2,Tehsil,3,Jaipur,8,Rajasthan,,Inhabitant,1\n2,B,4,Tehsil,3,Jaipur Rural,8,Rajasthan,,Inhabitant,1';
   const districtRows = parseLgdVillageCsv(conflictingDistrict);
   assert.throws(() => validateLgdVillageHierarchy(districtRows), /district 3 has conflicting names/);
-  const conflictingParent = builderHeader + '\\n1,A,2,Tehsil,3,Jaipur,8,Rajasthan,,Inhabitant,1\\n2,B,2,Other Tehsil,4,Ajmer,8,Rajasthan,,Inhabitant,1';
+  const conflictingParent = builderHeader + '\n1,A,2,Tehsil,3,Jaipur,8,Rajasthan,,Inhabitant,1\n2,B,2,Other Tehsil,4,Ajmer,8,Rajasthan,,Inhabitant,1';
   const subdistrictRows = parseLgdVillageCsv(conflictingParent);
   assert.throws(() => validateLgdVillageHierarchy(subdistrictRows), /subdistrict 2 has conflicting parent or name/);
 });
