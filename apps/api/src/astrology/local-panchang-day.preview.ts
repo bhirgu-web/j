@@ -87,6 +87,19 @@ export function calculateLocalPanchangDayPreview(
   input: LocalPanchangDayInput,
 ): LocalPanchangDayPreview {
   if (!input || typeof input !== "object") throw new TypeError("Local Panchang input is required.");
+  if ((input.lunarMonthSystem !== undefined && !input.lunarMonthNamingConvention) ||
+      (input.lunarMonthSystem === undefined && input.lunarMonthNamingConvention)) {
+    throw new TypeError("lunarMonthSystem and lunarMonthNamingConvention must be supplied together.");
+  }
+  if (input.lunarMonthSystem !== undefined &&
+      input.lunarMonthSystem !== "amanta" && input.lunarMonthSystem !== "purnimanta") {
+    throw new RangeError("lunarMonthSystem must be amanta or purnimanta.");
+  }
+  if (input.samvatsaraCycleYearIndex !== undefined &&
+      (!Number.isInteger(input.samvatsaraCycleYearIndex) ||
+       input.samvatsaraCycleYearIndex < 1 || input.samvatsaraCycleYearIndex > 60)) {
+    throw new RangeError("samvatsaraCycleYearIndex must be an integer from 1 through 60.");
+  }
   const observer = {
     localDate: input.localDate,
     timeZone: input.timeZone,
@@ -187,10 +200,6 @@ export function calculateLocalPanchangDayPreview(
     ? calculateChoghadiya(sunrise.utcInstant, sunset.utcInstant, nextSunrise.utcInstant, input.timeZone)
     : null;
   const lunarMonth = calculatePanchangLunationResearch(instant, input.timeZone);
-  if ((input.lunarMonthSystem && !input.lunarMonthNamingConvention) ||
-      (!input.lunarMonthSystem && input.lunarMonthNamingConvention)) {
-    throw new TypeError("lunarMonthSystem and lunarMonthNamingConvention must be supplied together.");
-  }
   const namedLunarMonth = input.lunarMonthSystem && input.lunarMonthNamingConvention
     ? resolvePanchangLunarMonthNamingResearch({
         monthSystem: input.lunarMonthSystem,
