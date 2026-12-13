@@ -59,7 +59,7 @@ export default function KundliPage() {
     <section style={{border:"1px solid #e7dccb",borderRadius:14,padding:18,marginTop:22}}>
       <label>जन्म स्थान खोजें<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="गाँव, शहर या जिला" style={field}/></label>
       <button onClick={findPlaces} disabled={search.trim().length<2} style={button}>स्थान खोजें</button>
-      {places.length>0&&<div style={{display:"grid",gap:8,marginTop:8}}>{places.map(p=><button key={p.id} onClick={()=>{setPlace(p);setPlaces([]);}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel}</button>)}</div>}
+      {places.length>0&&<div style={{display:"grid",gap:8,marginTop:8}}>{places.map(p=><button key={p.id} onClick={()=>{setPlace(p);setPlaces([]);setResult(null);setError("");setDivision("1");}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel}</button>)}</div>}
       {place&&<p role="status" style={{padding:10,background:"#f5f1e8",borderRadius:8}}>चुना गया स्थान: <strong>{place.displayLabel}</strong> · {place.timeZone}</p>}
       <label style={{display:"block",marginTop:16}}>जातक का नाम (वैकल्पिक)<input value={jatakName} onChange={e=>setJatakName(e.target.value)} maxLength={100} placeholder="जातक का नाम" style={field}/></label>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:16}}>
