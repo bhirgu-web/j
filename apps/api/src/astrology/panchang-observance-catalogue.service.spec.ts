@@ -8,7 +8,7 @@ const entry: PanchangObservanceEntry = {
   observanceId: "ekadashi", version: "1.0.0", nameEn: "Ekadashi", nameHi: "एकादशी",
   profileKind: "local_location", regionCodes: ["IN-RJ"],
   rule: { kind: "panchang_limb", limb: "tithi", index: 11, paksha: "shukla", observanceMoment: "sunrise" },
-  releaseStatus: "research_only", sourceReferenceIds: [], reviewerId: null, reviewedAtUtc: null,
+  releaseStatus: "research_only", sourceReferenceIds: [], reviewerId: null, reviewedAtUtc: null, approvedBy: null, approvedAtUtc: null,
   limitations: ["Research-only; not a verified calendar rule."],
 };
 
@@ -93,7 +93,7 @@ test("approval requires a different Super Admin from the creator and reviewer", 
   const reviewed: PanchangObservanceEntry = {
     ...entry, version: "1.0.1", releaseStatus: "practitioner_review",
     sourceReferenceIds: ["source-book:chapter-1"], reviewerId: "reviewer-1",
-    reviewedAtUtc: "2026-12-13T12:00:00.000Z",
+    reviewedAtUtc: "2026-12-13T12:00:00.000Z", approvedBy: null, approvedAtUtc: null,
   };
   const calls: string[] = [];
   const client = {
@@ -110,6 +110,8 @@ test("approval requires a different Super Admin from the creator and reviewer", 
   assert.equal(approved.version, "1.0.2");
   assert.equal(approved.releaseStatus, "approved");
   assert.equal(approved.reviewerId, "reviewer-1");
+  assert.equal(approved.approvedBy, "super-approver-1");
+  assert.ok(approved.approvedAtUtc);
   assert.deepEqual(approved.sourceReferenceIds, ["source-book:chapter-1", "source-gov:calendar"]);
   assert.equal(calls.at(-1), "COMMIT");
 });
