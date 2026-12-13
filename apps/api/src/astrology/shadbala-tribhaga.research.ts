@@ -49,13 +49,29 @@ export function calculateTribhagaBalaResearch(input: TribhagaBalaResearchInput) 
       profile.sourceReferenceIds.some((ref) => typeof ref !== "string" || !ref.trim() || ref.length > 160)) {
     throw new TypeError("sourceReferenceIds must contain non-empty bounded IDs.");
   }
-  if (!profile.scores || typeof profile.scores !== "object") {
+  const normalizedSources = profile.sourceReferenceIds.map((ref) => ref.trim());
+  if (new Set(normalizedSources).size !== normalizedSources.length) {
+    throw new TypeError("sourceReferenceIds must not contain duplicates.");
+  }
+  if (!profile.scores || typeof profile.scores !== "object" || Array.isArray(profile.scores)) {
     throw new TypeError("A complete six-segment planet score table is required.");
+  }
+  const segmentKeys = Object.keys(profile.scores).sort();
+  const expectedSegments = [...SEGMENTS].sort();
+  if (segmentKeys.length !== expectedSegments.length ||
+      segmentKeys.some((key, index) => key !== expectedSegments[index])) {
+    throw new TypeError("Exactly the six supported Tribhaga segment keys are required.");
   }
   for (const segment of SEGMENTS) {
     const row = profile.scores[segment];
-    if (!row || typeof row !== "object") {
+    if (!row || typeof row !== "object" || Array.isArray(row)) {
       throw new TypeError("Every day/night third requires a complete planet score row.");
+    }
+    const planetKeys = Object.keys(row).sort();
+    const expectedPlanets = [...PLANETS].sort();
+    if (planetKeys.length !== expectedPlanets.length ||
+        planetKeys.some((key, index) => key !== expectedPlanets[index])) {
+      throw new TypeError("Every Tribhaga row must contain exactly the seven classical planets.");
     }
     for (const planet of PLANETS) {
       if (!Number.isFinite(row[planet]) || row[planet] < 0) {
@@ -74,7 +90,7 @@ export function calculateTribhagaBalaResearch(input: TribhagaBalaResearchInput) 
     conventionId: profile.conventionId.trim(),
     virupas: Number(virupas.toFixed(8)),
     rupas: Number((virupas / 60).toFixed(8)),
-    sourceReferenceIds: [...profile.sourceReferenceIds],
+    sourceReferenceIds: normalizedSources,
     warnings: [
       "Research-only Tribhaga Bala adapter; the solar third is supplied by the caller.",
       "Solar day/night thirds must be derived from the selected location's sunrise and sunset instants, not fixed clock hours.",
