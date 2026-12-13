@@ -6,7 +6,7 @@
  * This keeps house-point selection separate from the strength calculation.
  * Source edition and practitioner approval are intentionally not implied.
  */
-import type { ShadbalaPlanet } from "./shadbala-aggregation.research";
+import type { ShadbalaPlanet, ShadbalaComponentValue } from "./shadbala-aggregation.research";
 
 export const DIG_BALA_ALGORITHM = "dig-bala-antipodal-directional-points-research-v1";
 export const DIG_BALA_RELEASE_STATUS = "research_only" as const;
@@ -82,5 +82,26 @@ export function calculateDigBalaResearch(input: DigBalaResearchInput) {
       warnings,
     },
     warnings,
+  };
+}
+
+
+export function toShadbalaDigComponentValue(
+  result: ReturnType<typeof calculateDigBalaResearch>,
+): ShadbalaComponentValue {
+  if (!result || result.releaseStatus !== "research_only" ||
+      !(result.component !== "dig") || !Number.isFinite(result.virupas) || result.virupas < 0) {
+    throw new TypeError("A valid research-only Dig Bala result is required.");
+  }
+  const sourceReferenceIds = [...new Set(result.sourceReferenceIds)];
+  return {
+    virupas: result.virupas,
+    algorithmId: result.algorithm,
+    sourceReferenceIds,
+    warnings: [
+      ...result.warnings,
+      "Adapted from research-only Dig Bala; source-edition and practitioner validation remain outstanding.",
+      ...(sourceReferenceIds.length === 0 ? ["No source reference is attached to the Dig Bala result."] : []),
+    ],
   };
 }
