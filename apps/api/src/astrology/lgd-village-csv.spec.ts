@@ -4,24 +4,28 @@ import { parseLgdVillageCsv } from "./lgd-village-csv";
 const builderHeader = "village_code,village_name,subdistrict_code,subdistrict_name,district_code,district_name,state_code,state_name,village_name_local,village_status,village_version";
 const rawHeader = "district_code,district_name,subdistrict_code,subdistrict_name,village_code,village_version,village_name,village_name_local,village_status,census_2001_code,census_2011_code,remark";
 
-test("parses Rajasthan builder CSV and retains Hindi/local names", () => {
+test("parses builder CSV and retains Hindi/local names", () => {
   const rows = parseLgdVillageCsv(builderHeader + '\n80387,Achrol,547,Amber,102,Jaipur,8,Rajasthan,आछरोल,Inhabitant,1');
   assert.equal(rows.length,1); assert.equal(rows[0].villageCode,"80387");
   assert.equal(rows[0].villageNameLocal,"आछरोल"); assert.equal(rows[0].stateCode,"8");
 });
-test("parses the full normalized LGD schema with trusted state context and preserves every status", () => {
-  const csv = rawHeader + '\n86,Ajmer,607,Ajmer,946426,1,Aagla Kankar,आगला कांकड,Inhabitant,,,\n86,Ajmer,607,Ajmer,946427,1,Empty Village,,Un-Inhabitant,,,';
+test("parses raw normalized CSV with trusted state context and preserves statuses", () => {
+  const csv = rawHeader + '\r\n86,Ajmer,607,Ajmer,946426,1,Aagla Kankar,आगला कांकड,Inhabitant,,,\r\n86,Ajmer,607,Ajmer,946427,1,Empty Village,,Un-Inhabitant,,,';
   const rows = parseLgdVillageCsv(csv, { stateCode: "8", stateName: "Rajasthan" });
   assert.equal(rows.length, 2); assert.equal(rows[0].stateName, "Rajasthan");
   assert.equal(rows[1].villageStatus, "Un-Inhabitant");
+});
+test("strips a UTF-8 BOM and parses LF input", () => {
+  const csv = "\uFEFF" + builderHeader + '\n1,Achrol,2,Amber,3,Jaipur,8,Rajasthan,,Inhabitant,1\n';
+  assert.equal(parseLgdVillageCsv(csv)[0].villageCode, "1");
 });
 test("supports quoted commas and escaped quotes", () => {
   const rows = parseLgdVillageCsv(builderHeader + '\n1,"A, ""B""",2,Tehsil,3,District,8,Rajasthan,,Inhabitant,1');
   assert.equal(rows[0].villageName,'A, "B"');
 });
-test("rejects missing headers, missing state context, invalid status and duplicate LGD identities", () => {
+test("rejects missing headers, missing state context, invalid status and duplicate identities", () => {
   assert.throws(() => parseLgdVillageCsv("village_code,village_name\n1,A"), /missing required column/);
-  assert.throws(() => parseLgdVillageCsv(rawHeader + '\n86,Ajmer,607,Ajmer,1,1,A,,Inhabitant,,,') , /trusted stateCode/);
+  assert.throws(() => parseLgdVillageCsv(rawHeader + '\n86,Ajmer,607,Ajmer,1,1,A,,Inhabitant,,,'), /trusted stateCode/);
   assert.throws(() => parseLgdVillageCsv(builderHeader + '\n1,A,2,T,3,D,8,Rajasthan,,Unknown,1'), /unsupported village status/);
   assert.throws(() => parseLgdVillageCsv(builderHeader + '\n1,A,2,T,3,D,8,Rajasthan,,Inhabitant,1\n1,B,2,T,3,D,8,Rajasthan,,Inhabitant,1'), /duplicate LGD village identity/);
 });
