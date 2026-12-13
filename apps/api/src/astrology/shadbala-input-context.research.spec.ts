@@ -59,7 +59,8 @@ test("validates reproducible birth civil-time and source-backed solar context", 
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.birthUtcInstant, fixture.provenance.utcInstant);
   assert.equal(result.localBirth.timeZone, "Asia/Kolkata");
-  assert.equal(result.sunrise.sourceReferenceIds[0], "fixture:sunrise");\n  assert.equal(result.birthSolarPhase, "daytime");
+  assert.equal(result.sunrise.sourceReferenceIds[0], "fixture:sunrise");
+  assert.equal(result.birthSolarPhase, "daytime");
   assert.ok(result.limitations.some((item) => item.includes("does not calculate Kala Bala")));
 });
 
@@ -75,6 +76,7 @@ test("does not assume birth must occur between sunrise and sunset", () => {
   const result = validateShadbalaBirthInputContext(nightBirth);
   assert.equal(result.localBirth.time, "23:00:00");
   assert.ok(Date.parse(result.birthUtcInstant) > Date.parse(result.sunset.utcInstant));
+  assert.equal(result.birthSolarPhase, "after_sunset");
 });
 
 test("rejects Panchang provenance for a Kundli Shadbala birth context", () => {
