@@ -94,7 +94,9 @@ export function toShadbalaKalaComponentValue(
   if (!result || result.releaseStatus !== "research_only" ||
       !Number.isFinite(result.totalVirupas) ||
       !Array.isArray(result.components) ||
-      result.components.length !== KALA_BALA_COMPONENTS.length) {
+      result.components.length !== KALA_BALA_COMPONENTS.length ||
+      new Set(result.components.map((item) => item.component)).size !== KALA_BALA_COMPONENTS.length ||
+      !KALA_BALA_COMPONENTS.every((name) => result.components.some((item) => item.component === name))) {
     throw new TypeError("A complete research-only Kala Bala result is required.");
   }
   const sourceReferenceIds = [...new Set(
