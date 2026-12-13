@@ -47,42 +47,41 @@ export function enumeratePanchangDayTransitionsResearch(
   new Intl.DateTimeFormat("en", { timeZone: input.timeZone }).format(start);
 
   const transitions: PanchangDayTransition[] = [];
-  const specifications = [
+  const specifications: Array<{
+    limb: PanchangTransitionLimb;
+    nextBoundary: (anchor: Date, timeZone: string) => {
+      utcInstant: string;
+      localDateTime: string;
+      boundaryDegrees: number;
+    };
+  }> = [
     {
-      limb: "tithi" as const,
-      calculate: calculateTithiBoundaries,
-      getEnd: (value: ReturnType<typeof calculateTithiBoundaries>) => ({
-        utcInstant: value.tithiEnd.utcInstant,
-        localDateTime: value.tithiEnd.localDateTime,
-        boundaryDegrees: value.tithiEnd.boundaryElongationDegrees,
-      }),
+      limb: "tithi",
+      nextBoundary: (anchor, zone) => {
+        const value = calculateTithiBoundaries(anchor, zone).tithiEnd;
+        return { utcInstant: value.utcInstant, localDateTime: value.localDateTime, boundaryDegrees: value.boundaryElongationDegrees };
+      },
     },
     {
-      limb: "karana" as const,
-      calculate: calculateKaranaBoundaries,
-      getEnd: (value: ReturnType<typeof calculateKaranaBoundaries>) => ({
-        utcInstant: value.karanaEnd.utcInstant,
-        localDateTime: value.karanaEnd.localDateTime,
-        boundaryDegrees: value.karanaEnd.boundaryElongationDegrees,
-      }),
+      limb: "karana",
+      nextBoundary: (anchor, zone) => {
+        const value = calculateKaranaBoundaries(anchor, zone).karanaEnd;
+        return { utcInstant: value.utcInstant, localDateTime: value.localDateTime, boundaryDegrees: value.boundaryElongationDegrees };
+      },
     },
     {
-      limb: "yoga" as const,
-      calculate: calculateYogaBoundaries,
-      getEnd: (value: ReturnType<typeof calculateYogaBoundaries>) => ({
-        utcInstant: value.yogaEnd.utcInstant,
-        localDateTime: value.yogaEnd.localDateTime,
-        boundaryDegrees: value.yogaEnd.boundarySumDegrees,
-      }),
+      limb: "yoga",
+      nextBoundary: (anchor, zone) => {
+        const value = calculateYogaBoundaries(anchor, zone).yogaEnd;
+        return { utcInstant: value.utcInstant, localDateTime: value.localDateTime, boundaryDegrees: value.boundarySumDegrees };
+      },
     },
     {
-      limb: "nakshatra" as const,
-      calculate: calculateNakshatraBoundaries,
-      getEnd: (value: ReturnType<typeof calculateNakshatraBoundaries>) => ({
-        utcInstant: value.nakshatraEnd.utcInstant,
-        localDateTime: value.nakshatraEnd.localDateTime,
-        boundaryDegrees: value.nakshatraEnd.siderealLongitudeDegrees,
-      }),
+      limb: "nakshatra",
+      nextBoundary: (anchor, zone) => {
+        const value = calculateNakshatraBoundaries(anchor, zone).nakshatraEnd;
+        return { utcInstant: value.utcInstant, localDateTime: value.localDateTime, boundaryDegrees: value.siderealLongitudeDegrees };
+      },
     },
   ];
 
@@ -95,7 +94,7 @@ export function enumeratePanchangDayTransitionsResearch(
         throw new RangeError("Transition enumeration exceeded its per-limb safety limit.");
       }
       const anchor = new Date(Math.min(cursor + 1000, end.getTime()));
-      const boundary = specification.getEnd(specification.calculate(anchor, input.timeZone));
+      const boundary = specification.nextBoundary(anchor, input.timeZone);
       const boundaryMs = Date.parse(boundary.utcInstant);
       if (!Number.isFinite(boundaryMs) || boundaryMs <= cursor) {
         throw new RangeError("A calculated transition did not advance the UTC cursor.");
