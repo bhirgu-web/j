@@ -96,7 +96,7 @@ export function toShadbalaDrikComponentValue(
   result: ReturnType<typeof calculateDrikBalaResearch>,
 ): ShadbalaComponentValue {
   if (!result || result.releaseStatus !== "research_only" ||
-      !(result.targetPlanet !== undefined) || !Number.isFinite(result.virupas)) {
+      result.component !== "drik" || !Number.isFinite(result.virupas)) {
     throw new TypeError("A valid research-only Drik Bala result is required.");
   }
   const sourceReferenceIds = [...new Set(result.contributions.flatMap((item) => item.sourceReferenceIds))];
