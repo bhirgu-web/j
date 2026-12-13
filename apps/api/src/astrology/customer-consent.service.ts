@@ -259,6 +259,8 @@ export class CustomerConsentService {
        JOIN users u ON u.id::text = a.practitioner_id AND u.status = 'active'
        LEFT JOIN pandit_profiles pp ON pp.user_id = u.id
        LEFT JOIN jyotishi_profiles jp ON jp.user_id = u.id
+       JOIN users customer_account
+         ON customer_account.id::text = a.customer_id AND customer_account.status = 'active'
        JOIN astrology_customer_consents c
          ON c.customer_id = a.customer_id
         AND c.practitioner_id = a.practitioner_id
@@ -319,6 +321,8 @@ export class CustomerConsentService {
       const result = await this.database.query(
         `SELECT 1
          FROM astrology_customer_consents c
+         JOIN users customer_account
+           ON customer_account.id::text = c.customer_id AND customer_account.status = 'active'
          JOIN users u ON u.id::text = c.practitioner_id AND u.status = 'active'
          LEFT JOIN pandit_profiles pp ON pp.user_id = u.id
          LEFT JOIN jyotishi_profiles jp ON jp.user_id = u.id
