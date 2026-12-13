@@ -216,3 +216,12 @@ test("rejects empty or non-text observance limitations", () => {
     ...base, limitations: [42] as unknown as string[],
   }), /limitations must be an array/);
 });
+
+test("rejects unknown top-level and date-rule fields", () => {
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base, clientApproved: true,
+  } as PanchangObservanceEntry), /unsupported fields/);
+  assert.throws(() => validatePanchangObservanceEntry({
+    ...base, rule: { ...base.rule, hiddenOverride: true },
+  } as PanchangObservanceEntry), /unsupported fields or kind/);
+});
