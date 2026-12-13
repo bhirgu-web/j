@@ -286,3 +286,22 @@ test("requires explicit approved/enabled status, verified mapping, source and re
   assert.equal(isVargaProfileApproved({ ...base, status: "approved", mappingStatus: "verified", sourceReferenceIds: ["source:1"], reviewerId: "reviewer:1" }), true);
   assert.equal(isVargaProfileApproved(undefined), false);
 });
+
+
+test("rejects blank or malformed Varga approval provenance", () => {
+  const base = getVargaProfile(9)!;
+  const approved = {
+    ...base,
+    status: "approved" as const,
+    mappingStatus: "verified" as const,
+    mappingConventionId: "parashari-d9-reviewed-v1",
+    sourceReferenceIds: ["source:edition:1"],
+    reviewerId: "reviewer:1",
+  };
+  assert.equal(isVargaProfileApproved({ ...approved, mappingConventionId: " " }), false);
+  assert.equal(isVargaProfileApproved({ ...approved, reviewerId: " " }), false);
+  assert.equal(isVargaProfileApproved({ ...approved, sourceReferenceIds: [" "] }), false);
+  assert.equal(isVargaProfileApproved({ ...approved, sourceReferenceIds: ["" ] }), false);
+  assert.equal(isVargaProfileApproved({ ...approved, sourceReferenceIds: [] }), false);
+  assert.equal(isVargaProfileApproved({ ...approved, sourceReferenceIds: null as any }), false);
+});
