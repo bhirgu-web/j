@@ -98,6 +98,18 @@ export function resolveAstronomicalPanchangObservancesResearch(
     throw new TypeError("localDate must be a valid ISO calendar date.");
   }
   if (!Array.isArray(input.transitions)) throw new TypeError("transitions must be an array.");
+  if (input.profileKind !== "local_location" && input.profileKind !== "rashtriya_central_station") {
+    throw new TypeError("A supported Panchang profile kind is required.");
+  }
+  if (input.monthSystem !== undefined && !["amanta", "purnimanta", "solar", "not_applicable"].includes(input.monthSystem)) {
+    throw new TypeError("Unsupported monthSystem.");
+  }
+  if (input.includeNonApproved !== undefined && typeof input.includeNonApproved !== "boolean") {
+    throw new TypeError("includeNonApproved must be a boolean when supplied.");
+  }
+  if (!input.startIndexes || typeof input.startIndexes !== "object" || Array.isArray(input.startIndexes)) {
+    throw new TypeError("startIndexes must be an object containing all limb indexes.");
+  }
   if (!input.moments || typeof input.moments !== "object" || Array.isArray(input.moments)) {
     throw new TypeError("Resolved observance moments are required.");
   }
