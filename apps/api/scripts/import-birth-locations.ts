@@ -21,6 +21,7 @@ function parseRows(path: string): ValidRow[] {
     const identity = `${row.sourceProvider}:${row.sourcePlaceId.trim()}`;
     if (seen.has(identity)) throw new Error(`Line ${index + 1}: duplicate source identity ${identity}.`);
     seen.add(identity);
+    if (typeof row.elevationMeters !== "number" || !Number.isFinite(row.elevationMeters)) throw new Error(`Line ${index + 1}: sourced elevationMeters is required; zero must be an explicit source value, not a default.`);
     if (typeof row.sourceEvidenceUrl !== "string") throw new Error(`Line ${index + 1}: sourceEvidenceUrl is required.`);
     let evidence: URL;
     try { evidence = new URL(row.sourceEvidenceUrl); } catch { throw new Error(`Line ${index + 1}: sourceEvidenceUrl must be a valid URL.`); }
