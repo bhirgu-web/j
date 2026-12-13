@@ -94,3 +94,14 @@ test("adapts Dig Bala into the Shadbala component contract", () => {
   assert.ok(adapted.warnings?.some((warning: string) => warning.includes("practitioner validation")));
   assert.throws(() => toShadbalaDigComponentValue(null as any), /valid research-only Dig Bala/);
 });
+
+test("rejects duplicate and oversized Dig Bala source references", () => {
+  assert.throws(() => calculateDigBalaResearch({
+    planet: "sun", planetLongitudeDegrees: 0, ...points,
+    sourceReferenceIds: ["src:a", "src:a"],
+  }), /must not contain duplicates/);
+  assert.throws(() => calculateDigBalaResearch({
+    planet: "sun", planetLongitudeDegrees: 0, ...points,
+    sourceReferenceIds: ["x".repeat(161)],
+  }), /bounded strings/);
+});
