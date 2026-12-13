@@ -23,7 +23,7 @@ type Preview = {
 };
 
 export default function PanchangPage() {
-  const [placeQuery,setPlaceQuery]=useState(""); const [places,setPlaces]=useState<Place[]>([]); const [selectedPlace,setSelectedPlace]=useState<Place|null>(null);
+  const [placeQuery,setPlaceQuery]=useState(""); const [places,setPlaces]=useState<Place[]>([]); const [selectedPlace,setSelectedPlace]=useState<Place|null>(null); const [hasSearchedPlaces,setHasSearchedPlaces]=useState(false);
   const [localDate, setLocalDate] = useState(""); const [calendarMonth,setCalendarMonth]=useState("");
   const [timeZone, setTimeZone] = useState("Asia/Kolkata");
   const [latitude, setLatitude] = useState("");
@@ -33,8 +33,8 @@ export default function PanchangPage() {
   const [error, setError] = useState("");
 
   async function searchPlaces() {
-    setError(""); setPreview(null);
-    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(placeQuery),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"स्थान खोज उपलब्ध नहीं है।"); setPlaces(d.results||[]); } catch(e) { setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।"); }
+    setError(""); setPreview(null); setSelectedPlace(null); setPlaces([]); setHasSearchedPlaces(false);
+    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(placeQuery),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"स्थान खोज उपलब्ध नहीं है।"); setPlaces(d.results||[]); setHasSearchedPlaces(true); } catch(e) { setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।"); }
   }
 
   async function calculate() {
@@ -83,9 +83,9 @@ export default function PanchangPage() {
     <h1 style={{fontSize:34,margin:"8px 0"}}>स्थानीय पंचांग</h1>
     <p style={{color:"#766b61",lineHeight:1.7}}>अपनी तारीख और सत्यापित स्थान चुनें। परिणाम चुने गए स्थान के स्थानीय समय के अनुसार होगा। राष्ट्रीय पंचांग एक अलग प्रोफ़ाइल है।</p><p><a href="/panchang/rashtriya" style={{color:"#6e4b2f",fontWeight:700}}>राष्ट्रीय पंचांग प्रोफ़ाइल देखें →</a></p>
     <section style={{marginTop:22}}>
-      <label>स्थान खोजें (verified location directory)<input value={placeQuery} onChange={e=>{setPlaceQuery(e.target.value);setSelectedPlace(null);setPlaces([]);setPreview(null);setMonthPreview(null);setLatitude("");setLongitude("");setTimeZone("Asia/Kolkata");setError("");}} placeholder="शहर, कस्बा या जिला" style={field}/></label>
+      <label>स्थान खोजें (verified location directory)<input value={placeQuery} onChange={e=>{setPlaceQuery(e.target.value);setSelectedPlace(null);setPlaces([]);setHasSearchedPlaces(false);setPreview(null);setMonthPreview(null);setLatitude("");setLongitude("");setTimeZone("Asia/Kolkata");setError("");}} placeholder="शहर, कस्बा या जिला" style={field}/></label>
       <button onClick={searchPlaces} disabled={placeQuery.trim().length<2} style={button}>स्थान खोजें</button>
-      {places.length>0&&<div style={{display:"grid",gap:8}}>{places.map(p=><button key={p.id} onClick={()=>{setSelectedPlace(p);setPlaces([]);setPreview(null);setMonthPreview(null);setTimeZone(p.timeZone);setLatitude(String(p.latitude));setLongitude(String(p.longitude));}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel} · {p.timeZone}</button>)}</div>}
+      {places.length>0&&<div style={{display:"grid",gap:8}} aria-label="सत्यापित स्थान परिणाम">{places.map(p=><button key={p.id} onClick={()=>{setSelectedPlace(p);setPlaces([]);setHasSearchedPlaces(false);setPreview(null);setMonthPreview(null);setTimeZone(p.timeZone);setLatitude(String(p.latitude));setLongitude(String(p.longitude));}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel} · {p.timeZone}</button>)}</div>}{hasSearchedPlaces&&places.length===0&&!selectedPlace&&<p role="status" style={{padding:12,border:"1px solid #e8c9c2",background:"#fff5f2",color:"#793c35",lineHeight:1.6}}>“{placeQuery.trim()}” के लिए अभी कोई सत्यापित स्थान उपलब्ध नहीं है। शहर के साथ जिला या राज्य लिखकर फिर खोजें। यदि स्थान सूची में नहीं है, तो उसे Admin द्वारा स्रोत-जाँच और स्वतंत्र सत्यापन के बाद ही उपलब्ध कराया जा सकता है।</p>}
       {selectedPlace&&<p role="status" style={{padding:10,background:"#f5f1e8",borderRadius:8}}>चुना गया स्थान: <strong>{selectedPlace.displayLabel}</strong></p>}
     </section>
     <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:22}}>
