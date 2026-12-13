@@ -69,3 +69,13 @@ test("LGD directory search includes Hindi names and applies district filter inde
   assert.equal(mock.calls[1].values[1], "Jaipur");
   assert.equal(result.directoryMatches.length, 0);
 });
+
+test("district and subdistrict matches are typed administrative records, not villages", async () => {
+  const mock = mockDatabase([]);
+  const service = new BirthLocationService(mock.database);
+  const result = await service.search({ q: "Jaipur" });
+  assert.match(mock.calls[2].sql, /FROM birth_place_admin_units/);
+  assert.match(mock.calls[2].sql, /unit_type/);
+  assert.match(mock.calls[2].sql, /unit_name_local/);
+  assert.equal(result.administrativeMatches.length, 0);
+});
