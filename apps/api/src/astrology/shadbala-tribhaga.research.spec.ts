@@ -74,3 +74,32 @@ test("keeps missing source provenance explicit", () => {
   assert.ok(result.warnings.some((warning: string) => warning.includes("No source reference")));
   assert.deepEqual(toKalaBalaTribhagaComponent(result).sourceReferenceIds, []);
 });
+
+
+test("requires exact segment and planet keys, rejecting extras", () => {
+  assert.throws(() => calculateTribhagaBalaResearch({
+    planet: "sun", solarSegment: "day_first",
+    convention: { ...convention, scores: { ...convention.scores, extra: convention.scores.day_first } as any },
+  }), /Exactly the six supported/);
+  assert.throws(() => calculateTribhagaBalaResearch({
+    planet: "sun", solarSegment: "day_first",
+    convention: {
+      ...convention,
+      scores: { ...convention.scores, day_middle: { ...convention.scores.day_middle, ketu: 0 } as any },
+    },
+  }), /exactly the seven classical planets/);
+});
+
+test("rejects duplicate source IDs and array-shaped score rows", () => {
+  assert.throws(() => calculateTribhagaBalaResearch({
+    planet: "sun", solarSegment: "day_first",
+    convention: { ...convention, sourceReferenceIds: ["src:x", "src:x"] },
+  }), /must not contain duplicates/);
+  assert.throws(() => calculateTribhagaBalaResearch({
+    planet: "sun", solarSegment: "day_first",
+    convention: {
+      ...convention,
+      scores: { ...convention.scores, night_last: [1, 2, 3] as any },
+    },
+  }), /complete planet score row/);
+});
