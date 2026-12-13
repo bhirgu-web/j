@@ -62,3 +62,20 @@ test("rejects incomplete or duplicate Kala components at the Shadbala adapter bo
     ...result, components: [...result.components.slice(0, 7), result.components[0]],
   } as any), /complete research-only Kala Bala/);
 });
+
+
+test("rejects tampered totals and invalid component provenance at the Shadbala adapter boundary", () => {
+  const result = aggregateKalaBalaResearch(fixture);
+  assert.throws(() => toShadbalaKalaComponentValue({
+    ...result, totalVirupas: result.totalVirupas + 1,
+  }), /totals must equal/);
+  assert.throws(() => toShadbalaKalaComponentValue({
+    ...result, totalRupas: result.totalRupas + 1,
+  }), /totals must equal/);
+  assert.throws(() => toShadbalaKalaComponentValue({
+    ...result,
+    components: result.components.map((item, index) => index === 0
+      ? { ...item, algorithmId: " " }
+      : item),
+  }), /valid values and provenance/);
+});
