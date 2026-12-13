@@ -28,7 +28,12 @@ const cases = [
 test("D45 floating-point generated exact boundaries remain on the new segment", () => {
   for (let i = 1; i < 45; i += 1) {
     const degree = i * AKSHAVEDAMSA_SEGMENT_DEGREES;
-    assert.equal(calculateAkshavedamsaResearch(1, degree).segment, i + 1, "D45 boundary " + i);
+    const exact = calculateAkshavedamsaResearch(1, degree);
+    assert.equal(exact.segment, i + 1, "D45 boundary " + i);
+    assert.equal(exact.akshavedamsaDegree, 0, "D45 boundary degree " + i);
+    const before = calculateAkshavedamsaResearch(1, degree - 1e-11);
+    assert.equal(before.segment, i, "D45 immediately before boundary " + i);
+    assert.ok(before.akshavedamsaDegree > 0 && before.akshavedamsaDegree < 30);
   }
 });
 
