@@ -1,5 +1,8 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
+import { aggregateKalaBalaResearch } from "./kala-bala.research";
+import { calculateNathonnataBalaResearch, toKalaBalaNathonnataComponent, type NathonnataBalaConvention } from "./shadbala-nathonnata.research";
+import { calculateTribhagaBalaResearch, toKalaBalaTribhagaComponent, type TribhagaBalaConvention } from "./shadbala-tribhaga.research";
 import {
   calculateKalaPeriodRulerBalaResearch,
   toKalaBalaPeriodRulerComponent,
@@ -61,4 +64,54 @@ test("preserves absent source provenance without upgrading release status", () =
   });
   assert.ok(result.warnings.some((warning: string) => warning.includes("No source reference")));
   assert.deepEqual(toKalaBalaPeriodRulerComponent(result).sourceReferenceIds, []);
+});
+
+
+test("time-ruler adapters compose with Nathonnata and Tribhaga in Kala Bala", () => {
+  const nathonnataConvention: NathonnataBalaConvention = {
+    conventionId: "fixture-nathonnata",
+    sourceReferenceIds: ["fixture:nathonnata"],
+    scores: {
+      day: { sun: 10, moon: 20, mars: 30, mercury: 40, jupiter: 50, venus: 60, saturn: 70 },
+      night: { sun: 70, moon: 60, mars: 50, mercury: 40, jupiter: 30, venus: 20, saturn: 10 },
+    },
+  };
+  const tribhagaConvention: TribhagaBalaConvention = {
+    conventionId: "fixture-tribhaga",
+    sourceReferenceIds: ["fixture:tribhaga"],
+    scores: {
+      day_first: { sun: 1, moon: 2, mars: 3, mercury: 4, jupiter: 5, venus: 6, saturn: 7 },
+      day_middle: { sun: 1, moon: 2, mars: 3, mercury: 4, jupiter: 5, venus: 6, saturn: 7 },
+      day_last: { sun: 1, moon: 2, mars: 3, mercury: 4, jupiter: 5, venus: 6, saturn: 7 },
+      night_first: { sun: 1, moon: 2, mars: 3, mercury: 4, jupiter: 5, venus: 6, saturn: 7 },
+      night_middle: { sun: 1, moon: 2, mars: 3, mercury: 4, jupiter: 5, venus: 6, saturn: 7 },
+      night_last: { sun: 1, moon: 2, mars: 3, mercury: 4, jupiter: 5, venus: 6, saturn: 7 },
+    },
+  };
+  const nathonnata = toKalaBalaNathonnataComponent(calculateNathonnataBalaResearch({
+    planet: "sun", solarPeriod: "day", convention: nathonnataConvention,
+  }));
+  const tribhaga = toKalaBalaTribhagaComponent(calculateTribhagaBalaResearch({
+    planet: "venus", solarSegment: "day_first", convention: tribhagaConvention,
+  }));
+  const varsha = toKalaBalaPeriodRulerComponent(calculateKalaPeriodRulerBalaResearch({
+    component: "varsha", rulerId: "year-ruler-a", convention,
+  }));
+  const masa = toKalaBalaPeriodRulerComponent(calculateKalaPeriodRulerBalaResearch({
+    component: "masa", rulerId: "month-ruler-b", convention,
+  }));
+  const vara = toKalaBalaPeriodRulerComponent(calculateKalaPeriodRulerBalaResearch({
+    component: "vara", rulerId: "weekday-ruler-c", convention,
+  }));
+  const hora = toKalaBalaPeriodRulerComponent(calculateKalaPeriodRulerBalaResearch({
+    component: "hora", rulerId: "hora-ruler-d", convention,
+  }));
+  const result = aggregateKalaBalaResearch([
+    nathonnata, tribhaga,
+    { component: "paksha", virupas: 5, algorithmId: "fixture-paksha", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:paksha"] },
+    varsha, masa, vara, hora,
+    { component: "ayana", virupas: 7, algorithmId: "fixture-ayana", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:ayana"] },
+  ]);
+  assert.equal(result.totalVirupas, 148);
+  assert.equal(result.releaseStatus, "research_only");
 });
