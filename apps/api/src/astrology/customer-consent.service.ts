@@ -332,7 +332,7 @@ export class CustomerConsentService {
           AND (a.resource_id IS NULL OR a.resource_id=$5)
          WHERE c.customer_id=$1 AND c.practitioner_id=$2 AND c.practitioner_role=$3
            AND c.resource_type=$4 AND (c.resource_id IS NULL OR c.resource_id=$5)
-           AND c.status='granted' AND c.scopes @> ARRAY[$6]::text[]
+           AND c.status='granted' AND cardinality(c.scopes)=1 AND c.scopes[1]=$6
            AND (c.expires_at_utc IS NULL OR c.expires_at_utc > $7)
            AND c.granted_at_utc <= $7 AND c.revoked_at_utc IS NULL
            AND ((c.practitioner_role = 'pandit' AND pp.verification_status IN ('verified','active'))
