@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { calculateDrekkanaBalaResearch, type DrekkanaBalaConvention } from "./shadbala-drekkana.research";
+import { calculateDrekkanaBalaResearch, toSthanaDrekkanaSubcomponentValue, type DrekkanaBalaConvention } from "./shadbala-drekkana.research";
 
 const convention: DrekkanaBalaConvention = {
   conventionId: "fixture-drekkana-v1",
@@ -69,4 +69,17 @@ test("keeps missing source provenance explicit rather than claiming approval", (
     convention: { ...convention, sourceReferenceIds: [] },
   });
   assert.ok(result.warnings.some((warning) => warning.includes("No source reference")));
+});
+
+
+test("adapts the exact score and provenance into the Sthana Bala contract", () => {
+  const result = calculateDrekkanaBalaResearch({
+    planet: "mars", longitudeWithinSignDegrees: 12, convention,
+  });
+  const value = toSthanaDrekkanaSubcomponentValue(result);
+  assert.equal(value.virupas, result.virupas);
+  assert.equal(value.algorithmId, result.algorithm);
+  assert.deepEqual(value.sourceReferenceIds, ["fixture:drekkana"]);
+  assert.ok(value.warnings?.some((warning) => warning.includes("not practitioner-certified")));
+  assert.throws(() => toSthanaDrekkanaSubcomponentValue(null as any), /valid research-only Drekkana Bala result/);
 });
