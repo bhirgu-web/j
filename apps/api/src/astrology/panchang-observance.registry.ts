@@ -194,3 +194,54 @@ export function createPanchangObservanceRegistry(entries: readonly PanchangObser
     },
   };
 }
+
+
+export interface PanchangObservanceDateQuery {
+  localDate: string;
+  profileKind: PanchangObservanceProfileKind;
+  regionCode: string;
+  includeNonApproved?: boolean;
+}
+
+/**
+ * Resolves only date-anchored catalogue entries (fixed Gregorian and
+ * manually verified dates). Astronomical limb/solar-ingress rules are not
+ * guessed from a date string and must be evaluated by their own engines.
+ */
+export function listDateAnchoredPanchangObservances(
+  entries: readonly PanchangObservanceEntry[],
+  query: PanchangObservanceDateQuery,
+) {
+  if (!Array.isArray(entries)) throw new TypeError("Observance entries must be an array.");
+  if (!query || !validCalendarDate(query.localDate)) {
+    throw new TypeError("A valid ISO localDate is required.");
+  }
+  if (!["local_location", "rashtriya_central_station"].includes(query.profileKind)) {
+    throw new RangeError("A supported Panchang profile kind is required.");
+  }
+  if (typeof query.regionCode !== "string" || !/^[A-Z]{2}(?:-[A-Z0-9]{1,8})?$/.test(query.regionCode)) {
+    throw new TypeError("A valid uppercase regionCode is required.");
+  }
+  const [year, month, day] = query.localDate.split("-").map(Number);
+  return entries
+    .map(validatePanchangObservanceEntry)
+    .filter((entry) => {
+      if (entry.profileKind !== query.profileKind || !entry.regionCodes.includes(query.regionCode)) return false;
+      if (!query.includeNonApproved && entry.releaseStatus !== "approved") return false;
+      if (entry.rule.kind === "manually_verified_date") return entry.rule.localDate === query.localDate;
+      if (entry.rule.kind === "fixed_gregorian") return entry.rule.month === month && entry.rule.day === day;
+      return false;
+    })
+    .map((entry) => ({
+      observanceId: entry.observanceId,
+      version: entry.version,
+      nameEn: entry.nameEn,
+      nameHi: entry.nameHi,
+      profileKind: entry.profileKind,
+      regionCodes: [...entry.regionCodes],
+      releaseStatus: entry.releaseStatus,
+      sourceReferenceIds: [...entry.sourceReferenceIds],
+      ruleKind: entry.rule.kind,
+      limitations: [...entry.limitations],
+    }));
+}
