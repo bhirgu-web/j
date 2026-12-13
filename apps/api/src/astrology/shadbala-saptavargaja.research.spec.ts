@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { calculateSaptavargajaBalaResearch, SAPTAVARGAJA_VARGAS } from "./shadbala-saptavargaja.research";
+import { calculateSaptavargajaBalaResearch, SAPTAVARGAJA_VARGAS, toSthanaSaptavargajaSubcomponentValue } from "./shadbala-saptavargaja.research";
 
 const vargas = Object.fromEntries(SAPTAVARGAJA_VARGAS.map((name, index) => [
   name,
@@ -33,4 +33,17 @@ test("rejects missing vargas, negative values and malformed provenance", () => {
   assert.throws(() => calculateSaptavargajaBalaResearch({ planet: "sun", conventionId: "v1", vargas: { ...vargas, D2: { ...vargas.D2, virupas: -1 } } }), /D2 virupas/);
   assert.throws(() => calculateSaptavargajaBalaResearch({ planet: "sun", conventionId: " ", vargas }), /conventionId/);
   assert.throws(() => calculateSaptavargajaBalaResearch({ planet: "sun", conventionId: "v1", vargas: { ...vargas, D12: { ...vargas.D12, algorithmId: "" } } }), /algorithm identifier/);
+});
+
+
+test("adapts Saptavargaja output to Sthana Bala while preserving source warnings", () => {
+  const result = calculateSaptavargajaBalaResearch({
+    planet: "mercury",
+    conventionId: "fixture-v1",
+    vargas: { ...vargas, D30: { ...vargas.D30, sourceReferenceIds: [] } },
+  });
+  const adapted = toSthanaSaptavargajaSubcomponentValue(result);
+  assert.equal(adapted.virupas, result.totalVirupas);
+  assert.equal(adapted.algorithmId, result.algorithm);
+  assert.ok(adapted.warnings.some((warning) => warning.includes("D30")));
 });
