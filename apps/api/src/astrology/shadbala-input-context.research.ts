@@ -182,3 +182,22 @@ export function validateShadbalaBirthInputContext(
     ],
   };
 }
+
+
+/**
+ * Adapts validated solar context to the Nathonnata day/night input.
+ * Exact sunrise/sunset instants are intentionally rejected until a selected
+ * tradition defines their boundary treatment.
+ */
+export function toNathonnataSolarPeriod(
+  context: ValidatedShadbalaBirthInputContext,
+): "day" | "night" {
+  if (!context || context.version !== SHADBALA_INPUT_CONTEXT_VERSION ||
+      context.releaseStatus !== SHADBALA_INPUT_CONTEXT_STATUS) {
+    throw new TypeError("A validated research-only Shadbala birth context is required.");
+  }
+  if (context.birthSolarPeriod === "boundary_unresolved") {
+    throw new RangeError("Nathonnata day/night period is unresolved at the exact sunrise/sunset boundary.");
+  }
+  return context.birthSolarPeriod;
+}
