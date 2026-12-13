@@ -25,3 +25,18 @@ test("validates year, month, timezone and coordinates", () => {
   assert.throws(() => calculateLocalPanchangMonthPreview({ ...base, latitude: 91 }), /latitude/);
   assert.throws(() => calculateLocalPanchangMonthPreview({ ...base, longitude: 181 }), /longitude/);
 });
+
+
+test("retains the observer elevation used by the monthly sunrise calculations", () => {
+  const result = calculateLocalPanchangMonthPreview({
+    year: 2024,
+    month: 4,
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    elevationMeters: 430,
+  });
+  assert.equal(result.elevationMeters, 430);
+  assert.equal(result.days.length, 30);
+  assert.ok(result.days.every((day) => day.sunrise === null || day.sunrise.algorithm === "astronomy-engine-search-rise-set-v1"));
+});
