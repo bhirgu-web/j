@@ -43,8 +43,17 @@ export function calculateDrekkanaBalaResearch(input: DrekkanaBalaResearchInput) 
       profile.sourceReferenceIds.some((ref) => typeof ref !== "string" || !ref.trim() || ref.length > 160)) {
     throw new TypeError("sourceReferenceIds must contain non-empty bounded IDs.");
   }
-  if (!profile.scores || typeof profile.scores !== "object") {
+  if (!profile.scores || typeof profile.scores !== "object" || Array.isArray(profile.scores)) {
     throw new TypeError("A complete planet-by-Drekkana score table is required.");
+  }
+  const scoreKeys = Object.keys(profile.scores).sort();
+  const expectedKeys = [...PLANETS].sort();
+  if (scoreKeys.length !== expectedKeys.length ||
+      scoreKeys.some((key, index) => key !== expectedKeys[index])) {
+    throw new TypeError("The Drekkana score table must contain exactly the seven supported classical planets.");
+  }
+  if (new Set(profile.sourceReferenceIds).size !== profile.sourceReferenceIds.length) {
+    throw new TypeError("sourceReferenceIds must not contain duplicate IDs.");
   }
 
   for (const planet of PLANETS) {
