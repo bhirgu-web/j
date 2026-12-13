@@ -326,3 +326,74 @@ test("validates optional calendar profile contracts before attempting location a
     samvatsaraConvention: {} as any,
   }), /samvatsaraCycleYearIndex and samvatsaraConvention/);
 });
+
+
+test("daily preview keeps solar and lunar events on the requested local civil date", () => {
+  const input = {
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    elevationMeters: 430,
+  };
+  const result = calculateLocalPanchangDayPreview(input);
+  assert.ok(result.sunrise);
+  assert.ok(result.sunset);
+  assert.equal(result.snapshotUtc, result.sunrise?.utcInstant);
+  assert.ok(Date.parse(result.sunrise!.utcInstant) < Date.parse(result.sunset!.utcInstant));
+
+  const localDateOf = (utcInstant: string) => new Intl.DateTimeFormat("en-CA", {
+    timeZone: input.timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(utcInstant));
+
+  assert.equal(localDateOf(result.sunrise!.utcInstant), input.localDate);
+  assert.equal(localDateOf(result.sunset!.utcInstant), input.localDate);
+  for (const event of [result.moonrise, result.moonset]) {
+    if (event) assert.equal(localDateOf(event.utcInstant), input.localDate);
+  }
+});
+
+test("daily preview never emits daylight periods without both solar boundaries", () => {
+  const row = { rahu_kaal: 2, yamaganda: 4, gulika: 6 };
+  const result = calculateLocalPanchangDayPreview({
+    localDate: "2024-06-21",
+    timeZone: "UTC",
+    latitude: 89,
+    longitude: 0,
+    dayPeriodConvention: {
+      conventionId: "test-polar-day-periods-v1",
+      sourceReferenceIds: ["test-source:polar-day-periods"],
+      segmentByWeekday: {
+        0: row, 1: row, 2: row, 3: row, 4: row, 5: row, 6: row,
+      },
+    },
+  });
+  assert.equal(result.sunrise, null);
+  assert.equal(result.sunset, null);
+  assert.equal(result.dayPeriods, null);
+  assert.equal(result.daytimeMuhurta, null);
+});
+
+test("all-day transition enumeration is bounded by the resolved local civil day", () => {
+  const result = calculateLocalPanchangDayPreview({
+    localDate: "2024-03-10",
+    timeZone: "America/New_York",
+    latitude: 40.7128,
+    longitude: -74.006,
+    includeAllDayTransitions: true,
+  });
+  assert.ok(result.dayTransitions);
+  assert.equal(result.dayTransitions?.startUtc, "2024-03-10T05:00:00.000Z");
+  assert.equal(result.dayTransitions?.endUtc, "2024-03-11T04:00:00.000Z");
+  assert.equal(
+    Date.parse(result.dayTransitions!.endUtc) - Date.parse(result.dayTransitions!.startUtc),
+    23 * 60 * 60 * 1000,
+  );
+  for (const transition of result.dayTransitions!.transitions) {
+    assert.ok(Date.parse(transition.utcInstant) >= Date.parse(result.dayTransitions!.startUtc));
+    assert.ok(Date.parse(transition.utcInstant) < Date.parse(result.dayTransitions!.endUtc));
+  }
+});
