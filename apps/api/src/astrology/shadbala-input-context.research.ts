@@ -1,0 +1,143 @@
+/**
+ * Research-only birth-context contract for Shadbala input preparation.
+ *
+ * This validates reproducibility and temporal context. It does not calculate
+ * any Bala component, infer sunrise/sunset, or approve a classical convention.
+ */
+import {
+  validateCalculationProvenance,
+  type CalculationProvenance,
+} from "./calculation-contract";
+
+export const SHADBALA_INPUT_CONTEXT_VERSION = "shadbala-input-context-v1";
+export const SHADBALA_INPUT_CONTEXT_STATUS = "research_only" as const;
+
+export interface ShadbalaSolarEvent {
+  utcInstant: string;
+  algorithmId: string;
+  sourceReferenceIds: string[];
+}
+
+export interface ShadbalaBirthInputContext {
+  provenance: CalculationProvenance;
+  sunrise: ShadbalaSolarEvent;
+  sunset: ShadbalaSolarEvent;
+}
+
+export interface ValidatedShadbalaBirthInputContext {
+  version: typeof SHADBALA_INPUT_CONTEXT_VERSION;
+  releaseStatus: typeof SHADBALA_INPUT_CONTEXT_STATUS;
+  birthUtcInstant: string;
+  localBirth: CalculationProvenance["localInput"];
+  location: CalculationProvenance["location"];
+  profileId: string;
+  profileVersion: string;
+  sunrise: ShadbalaSolarEvent;
+  sunset: ShadbalaSolarEvent;
+  limitations: string[];
+}
+
+function isCanonicalUtc(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString() === value;
+}
+
+function validateSolarEvent(
+  event: ShadbalaSolarEvent,
+  name: "sunrise" | "sunset",
+  localDate: string,
+  timeZone: string,
+): ShadbalaSolarEvent {
+  if (!event || typeof event !== "object" || Array.isArray(event)) {
+    throw new TypeError(name + " event is required.");
+  }
+  if (!isCanonicalUtc(event.utcInstant)) {
+    throw new TypeError(name + " must be a canonical ISO-8601 UTC instant.");
+  }
+  if (typeof event.algorithmId !== "string" || !event.algorithmId.trim() || event.algorithmId.length > 160) {
+    throw new TypeError(name + " requires a bounded algorithm identifier.");
+  }
+  if (!Array.isArray(event.sourceReferenceIds) || event.sourceReferenceIds.length === 0 || event.sourceReferenceIds.length > 50) {
+    throw new TypeError(name + " requires one or more source reference IDs.");
+  }
+  const refs = event.sourceReferenceIds.map((ref) => {
+    if (typeof ref !== "string" || !ref.trim() || ref.length > 200) {
+      throw new TypeError(name + " source reference IDs must be non-empty bounded strings.");
+    }
+    return ref.trim();
+  });
+  if (new Set(refs).size !== refs.length) {
+    throw new TypeError(name + " source reference IDs must be unique.");
+  }
+
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    });
+  } catch {
+    throw new TypeError("A valid IANA timezone is required for solar event validation.");
+  }
+  const parts = formatter.formatToParts(new Date(event.utcInstant));
+  const part = (key: string) => parts.find((item) => item.type === key)?.value ?? "";
+  const eventDate = part("year") + "-" + part("month") + "-" + part("day");
+  if (eventDate !== localDate) {
+    throw new RangeError(name + " must fall within the birth local civil date.");
+  }
+  return {
+    utcInstant: event.utcInstant,
+    algorithmId: event.algorithmId.trim(),
+    sourceReferenceIds: refs,
+  };
+}
+
+/**
+ * Validates the original local birth-time provenance and source-backed local
+ * sunrise/sunset events needed before a Kala Bala calculator can be selected.
+ */
+export function validateShadbalaBirthInputContext(
+  input: ShadbalaBirthInputContext,
+): ValidatedShadbalaBirthInputContext {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new TypeError("Shadbala birth input context is required.");
+  }
+  const provenance = validateCalculationProvenance(input.provenance);
+  if (provenance.profile.domain !== "kundli") {
+    throw new TypeError("Shadbala birth context requires a Kundli calculation profile.");
+  }
+  const sunrise = validateSolarEvent(
+    input.sunrise,
+    "sunrise",
+    provenance.localInput.date,
+    provenance.localInput.timeZone,
+  );
+  const sunset = validateSolarEvent(
+    input.sunset,
+    "sunset",
+    provenance.localInput.date,
+    provenance.localInput.timeZone,
+  );
+  if (Date.parse(sunrise.utcInstant) >= Date.parse(sunset.utcInstant)) {
+    throw new RangeError("Sunrise must occur before sunset for the declared local civil date.");
+  }
+
+  return {
+    version: SHADBALA_INPUT_CONTEXT_VERSION,
+    releaseStatus: SHADBALA_INPUT_CONTEXT_STATUS,
+    birthUtcInstant: provenance.utcInstant,
+    localBirth: { ...provenance.localInput },
+    location: { ...provenance.location },
+    profileId: provenance.profile.profileId,
+    profileVersion: provenance.profile.profileVersion,
+    sunrise,
+    sunset,
+    limitations: [
+      "This contract validates inputs only; it does not calculate Kala Bala or any other Shadbala component.",
+      "Sunrise and sunset must be independently calculated and source-backed for the exact birth location and local date.",
+      "The birth may occur before sunrise or after sunset; no daytime assumption is made.",
+      "No classical scoring convention, minimum strength threshold, or practitioner approval is implied.",
+      "Research-only; not suitable for customer-facing strength totals.",
+    ],
+  };
+}
