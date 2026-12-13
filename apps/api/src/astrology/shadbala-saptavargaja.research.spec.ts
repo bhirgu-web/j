@@ -1,0 +1,36 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { calculateSaptavargajaBalaResearch, SAPTAVARGAJA_VARGAS } from "./shadbala-saptavargaja.research";
+
+const vargas = Object.fromEntries(SAPTAVARGAJA_VARGAS.map((name, index) => [
+  name,
+  { virupas: (index + 1) * 5, dignityCode: "fixture_dignity_" + name, algorithmId: "fixture-" + name, sourceReferenceIds: ["fixture:" + name] },
+])) as any;
+
+test("aggregates exactly the seven declared vargas and converts Virupas to Rupas", () => {
+  const result = calculateSaptavargajaBalaResearch({ planet: "jupiter", conventionId: "fixture-v1", vargas });
+  assert.equal(result.releaseStatus, "research_only");
+  assert.equal(result.totalVirupas, 140);
+  assert.equal(result.totalRupas, 140 / 60);
+  assert.deepEqual(Object.keys(result.vargas), [...SAPTAVARGAJA_VARGAS]);
+  assert.deepEqual(result.missingSourceReferenceIds, []);
+});
+
+test("preserves missing source references and convention warnings", () => {
+  const result = calculateSaptavargajaBalaResearch({
+    planet: "venus",
+    conventionId: "fixture-v1",
+    vargas: { ...vargas, D9: { ...vargas.D9, sourceReferenceIds: [], warnings: ["review D9 source"] } },
+  });
+  assert.deepEqual(result.missingSourceReferenceIds, ["D9"]);
+  assert.ok(result.warnings.some((warning) => warning.includes("review D9 source")));
+  assert.ok(result.warnings.some((warning) => warning.includes("D9")));
+});
+
+test("rejects missing vargas, negative values and malformed provenance", () => {
+  assert.throws(() => calculateSaptavargajaBalaResearch({ planet: "rahu" as any, conventionId: "v1", vargas }), /classical Shadbala planet/);
+  assert.throws(() => calculateSaptavargajaBalaResearch({ planet: "sun", conventionId: "v1", vargas: { ...vargas, D7: undefined } as any }), /D7 virupas/);
+  assert.throws(() => calculateSaptavargajaBalaResearch({ planet: "sun", conventionId: "v1", vargas: { ...vargas, D2: { ...vargas.D2, virupas: -1 } } }), /D2 virupas/);
+  assert.throws(() => calculateSaptavargajaBalaResearch({ planet: "sun", conventionId: " ", vargas }), /conventionId/);
+  assert.throws(() => calculateSaptavargajaBalaResearch({ planet: "sun", conventionId: "v1", vargas: { ...vargas, D12: { ...vargas.D12, algorithmId: "" } } }), /algorithm identifier/);
+});
