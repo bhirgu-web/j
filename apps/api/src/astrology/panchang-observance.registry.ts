@@ -51,6 +51,8 @@ export interface PanchangObservanceEntry {
   sourceReferenceIds: readonly string[];
   reviewerId: string | null;
   reviewedAtUtc: string | null;
+  approvedBy: string | null;
+  approvedAtUtc: string | null;
   limitations: readonly string[];
 }
 
@@ -82,7 +84,7 @@ export function validatePanchangObservanceEntry(
   entry: PanchangObservanceEntry,
 ): PanchangObservanceEntry {
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new TypeError("Observance entry is required.");
-  const allowedEntryKeys = new Set(["observanceId", "version", "nameEn", "nameHi", "profileKind", "regionCodes", "rule", "releaseStatus", "sourceReferenceIds", "reviewerId", "reviewedAtUtc", "limitations"]);
+  const allowedEntryKeys = new Set(["observanceId", "version", "nameEn", "nameHi", "profileKind", "regionCodes", "rule", "releaseStatus", "sourceReferenceIds", "reviewerId", "reviewedAtUtc", "approvedBy", "approvedAtUtc", "limitations"]);
   if (Object.keys(entry).some((key) => !allowedEntryKeys.has(key))) {
     throw new TypeError("Observance entry contains unsupported fields.");
   }
@@ -181,9 +183,14 @@ export function validatePanchangObservanceEntry(
       throw new TypeError("Approved observances require at least one source reference.");
     }
     requiredText(entry.reviewerId, "reviewerId");
+    requiredText(entry.approvedBy, "approvedBy");
+    if (entry.approvedBy === entry.reviewerId) throw new TypeError("Approver must be different from reviewer.");
+    if (typeof entry.approvedAtUtc !== "string" || !validUtc(entry.approvedAtUtc)) throw new TypeError("Approved observances require a canonical UTC approval timestamp.");
     if (typeof entry.reviewedAtUtc !== "string" || !validUtc(entry.reviewedAtUtc)) {
       throw new TypeError("Approved observances require a canonical UTC review timestamp.");
     }
+  } else if (entry.approvedBy != null || entry.approvedAtUtc != null) {
+    throw new TypeError("Approval metadata is allowed only for approved observances.");
   } else if (entry.reviewedAtUtc !== null && entry.reviewedAtUtc !== undefined &&
              (typeof entry.reviewedAtUtc !== "string" || !validUtc(entry.reviewedAtUtc))) {
     throw new TypeError("reviewedAtUtc must be a canonical UTC timestamp.");
