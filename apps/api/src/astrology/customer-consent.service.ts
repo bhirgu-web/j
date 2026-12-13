@@ -247,33 +247,48 @@ export class CustomerConsentService {
     /** Set only after the resource query has verified its persisted owner. */
     verifiedResourceOwnerId?: string; correlationId?: string;
   }): Promise<boolean> {
+    // Validate all runtime input before querying protected records or writing an audit event.
+    requiredText(input?.actor?.id, "actorId");
+    requiredText(input?.customerId, "customerId");
+    requiredText(input?.resourceId, "resourceId");
+    if (!["customer", "pandit", "jyotishi", "admin", "super_admin"].includes(input.actor.role)) {
+      throw new ForbiddenException("A supported authenticated actor role is required.");
+    }
+    if (!RESOURCE_TYPES.has(input.resourceType)) {
+      throw new ForbiddenException("A supported astrology resource type is required.");
+    }
+    if (input.requiredScope !== SCOPE_BY_RESOURCE[input.resourceType]) {
+      throw new ForbiddenException("The requested scope does not match the resource type.");
+    }
+    if (input.verifiedResourceOwnerId !== undefined) {
+      requiredText(input.verifiedResourceOwnerId, "verifiedResourceOwnerId");
+    }
+    if ((input.actor.role === "pandit" || input.actor.role === "jyotishi") &&
+        input.practitionerRole !== input.actor.role) {
+      throw new ForbiddenException("Practitioner role must match the authenticated session.");
+    }
     const now = new Date();
     let allowed = input.verifiedResourceOwnerId === input.customerId &&
-      input.actor.role === "customer" && input.actor.id === input.customerId &&
-      input.requiredScope === SCOPE_BY_RESOURCE[input.resourceType];
-    if (input.requiredScope !== SCOPE_BY_RESOURCE[input.resourceType]) allowed = false;
+      input.actor.role === "customer" && input.actor.id === input.customerId;
     if (input.verifiedResourceOwnerId === input.customerId &&
-        (input.actor.role === "pandit" || input.actor.role === "jyotishi") &&
-        input.requiredScope === SCOPE_BY_RESOURCE[input.resourceType]) {
-      if (input.practitionerRole === input.actor.role) {
-        const result = await this.database.query(
-          `SELECT 1
-           FROM astrology_customer_consents c
-           JOIN astrology_practitioner_assignments a
-             ON a.customer_id=c.customer_id AND a.practitioner_id=c.practitioner_id
-            AND a.practitioner_role=c.practitioner_role AND a.resource_type=c.resource_type
-            AND (a.resource_id IS NULL OR a.resource_id=$5)
-           WHERE c.customer_id=$1 AND c.practitioner_id=$2 AND c.practitioner_role=$3
-             AND c.resource_type=$4 AND (c.resource_id IS NULL OR c.resource_id=$5)
-             AND c.status='granted' AND c.scopes @> ARRAY[$6]::text[]
-             AND (c.expires_at_utc IS NULL OR c.expires_at_utc > $7)
-             AND c.granted_at_utc <= $7 AND c.revoked_at_utc IS NULL
-             AND a.ended_at_utc IS NULL AND a.assigned_at_utc <= $7 LIMIT 1`,
-          [input.customerId, input.actor.id, input.actor.role, input.resourceType,
-            input.resourceId, input.requiredScope, iso(now)],
-        );
-        allowed = (result.rowCount ?? 0) > 0;
-      }
+        (input.actor.role === "pandit" || input.actor.role === "jyotishi")) {
+      const result = await this.database.query(
+        `SELECT 1
+         FROM astrology_customer_consents c
+         JOIN astrology_practitioner_assignments a
+           ON a.customer_id=c.customer_id AND a.practitioner_id=c.practitioner_id
+          AND a.practitioner_role=c.practitioner_role AND a.resource_type=c.resource_type
+          AND (a.resource_id IS NULL OR a.resource_id=$5)
+         WHERE c.customer_id=$1 AND c.practitioner_id=$2 AND c.practitioner_role=$3
+           AND c.resource_type=$4 AND (c.resource_id IS NULL OR c.resource_id=$5)
+           AND c.status='granted' AND c.scopes @> ARRAY[$6]::text[]
+           AND (c.expires_at_utc IS NULL OR c.expires_at_utc > $7)
+           AND c.granted_at_utc <= $7 AND c.revoked_at_utc IS NULL
+           AND a.ended_at_utc IS NULL AND a.assigned_at_utc <= $7 LIMIT 1`,
+        [input.customerId, input.actor.id, input.actor.role, input.resourceType,
+          input.resourceId, input.requiredScope, iso(now)],
+      );
+      allowed = (result.rowCount ?? 0) > 0;
     }
     // Admin access is deliberately not granted by this practitioner-consent service.
     await this.transaction(client => this.audit(client, input.actor,
