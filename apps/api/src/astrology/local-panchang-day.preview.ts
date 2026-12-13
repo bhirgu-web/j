@@ -12,7 +12,6 @@ import { calculateDaytimeMuhurtaIntervals } from "./daytime-muhurta-intervals.re
 import { calculateHoraPeriods } from "./hora-periods.research";
 import { calculateChoghadiya } from "./choghadiya-periods.research";
 import { calculatePanchangLunationResearch } from "./panchang-lunation.research";
-import { resolveLocalCivilDayUtc } from "./local-civil-day-resolver.research";
 import { enumeratePanchangDayTransitionsResearch } from "./panchang-day-transition-enumerator.research";
 import { resolvePanchangDayPeriodsResearch, type PanchangDayPeriodConvention } from "./panchang-daylight-segments.research";
 import { resolveChoghadiyaResearch, type ChoghadiyaConvention } from "./panchang-choghadiya.research";
@@ -126,9 +125,6 @@ export function calculateLocalPanchangDayPreview(
     elevationMeters: input.elevationMeters,
     heightAboveGroundMeters: input.heightAboveGroundMeters,
   };
-  const dayTransitions = input.includeAllDayTransitions
-    ? enumeratePanchangDayTransitionsResearch(resolveLocalCivilDayUtc(input.localDate, input.timeZone))
-    : null;
   const sunrise = calculateLocalSunrise(observer);
   const sunset = calculateLocalSunset(observer);
   const moonEvents = calculateLocalMoonEvents(observer);
@@ -197,6 +193,13 @@ export function calculateLocalPanchangDayPreview(
   const [year, month, day] = input.localDate.split("-").map(Number);
   const nextLocalDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
   const nextSunrise = calculateLocalSunrise({ ...observer, localDate: nextLocalDate });
+  const dayTransitions = input.includeAllDayTransitions && nextSunrise
+    ? enumeratePanchangDayTransitionsResearch({
+        startUtc: sunrise.utcInstant,
+        endUtc: nextSunrise.utcInstant,
+        timeZone: input.timeZone,
+      })
+    : null;
   const choghadiyaProfile = sunset && nextSunrise && input.choghadiyaConvention
     ? resolveChoghadiyaResearch({
         sunriseUtc: sunrise.utcInstant,
