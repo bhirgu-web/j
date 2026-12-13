@@ -9,7 +9,7 @@ type ChartLayout = { cells:Array<{cellIndex:number;houseNumber:number;signIndex:
 type DashaPeriod = {lord?:string;antardashaLord?:string;pratyantardashaLord?:string;sookshmaLord?:string;pranaLord?:string;startUtc:string;endUtc:string;durationDays?:number;balanceAtBirthDays?:number|null};
 type DashaLevel = "antardashaPeriods"|"pratyantardashaPeriods"|"sookshmaPeriods"|"pranaPeriods";
 type ShadbalaReadiness = {releaseStatus:"research_only";status:"not_calculated";isComplete:false;missingComponents:Array<"sthana"|"dig"|"kala"|"cheshta"|"naisargika"|"drik">;components:Record<"sthana"|"dig"|"kala"|"cheshta"|"naisargika"|"drik",{status:"blocked";missingRequirements:string[]}>;totalVirupas:null;totalRupas:null;warnings:string[]};
-type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planets?:Array<SiderealPosition & {body:string;motion:string;dignity?:{status?:string};naisargikaBala?:{virupas:number;rupas:number;warnings:string[]};shadbalaReadiness?:ShadbalaReadiness}>; chartLayouts?:{northIndian?:ChartLayout;southIndian?:ChartLayout}; vimshottariAtBirth?:{periods:DashaPeriod[];startingLord:string;balanceAtBirthDays:number;yearLengthDays:number}; vimshottariBirthTimeline?:{startingMahadasha:{lord:string;startUtc:string;endUtc:string};antardashaPeriods:DashaPeriod[];pratyantardashaPeriods:DashaPeriod[];sookshmaPeriods:DashaPeriod[];pranaPeriods:DashaPeriod[];limitations:string[]}; ashtakavarga?:{bhinnashtakavarga:Record<string,number[]>;sarvashtakavarga:number[];bhinnashtakavargaByHouseFromLagna?:Record<string,number[]>;planetTotals:Record<string,number>;sarvaTotal:number;limitations:string[]}; limitations?:string[] };
+type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planets?:Array<SiderealPosition & {body:string;motion:string;dignity?:{status?:string};naisargikaBala?:{virupas:number;rupas:number;warnings:string[]};shadbalaReadiness?:ShadbalaReadiness}>; chartLayouts?:{northIndian?:ChartLayout;southIndian?:ChartLayout}; vargaChartLayouts?:Record<string,{northIndian?:ChartLayout;southIndian?:ChartLayout;alternateNorthIndian?:ChartLayout;alternateSouthIndian?:ChartLayout}>; vimshottariAtBirth?:{periods:DashaPeriod[];startingLord:string;balanceAtBirthDays:number;yearLengthDays:number}; vimshottariBirthTimeline?:{startingMahadasha:{lord:string;startUtc:string;endUtc:string};antardashaPeriods:DashaPeriod[];pratyantardashaPeriods:DashaPeriod[];sookshmaPeriods:DashaPeriod[];pranaPeriods:DashaPeriod[];limitations:string[]}; ashtakavarga?:{bhinnashtakavarga:Record<string,number[]>;sarvashtakavarga:number[];bhinnashtakavargaByHouseFromLagna?:Record<string,number[]>;planetTotals:Record<string,number>;sarvaTotal:number;limitations:string[]}; limitations?:string[] };
 
 const shadbalaComponentLabels: Record<"sthana"|"dig"|"kala"|"cheshta"|"naisargika"|"drik", string> = {
   sthana: "स्थान बल",
@@ -23,7 +23,7 @@ const shadbalaComponentLabels: Record<"sthana"|"dig"|"kala"|"cheshta"|"naisargik
 export default function KundliPage() {
   const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]);
   const [place,setPlace]=useState<Place|null>(null); const [jatakName,setJatakName]=useState(""); const [localDate,setLocalDate]=useState(""); const [localTime,setLocalTime]=useState("");
-  const [result,setResult]=useState<KundliResult|null>(null); const [dashaLevel,setDashaLevel]=useState<DashaLevel>("antardashaPeriods"); const [dashaPage,setDashaPage]=useState(0); const [division,setDivision]=useState("1"); const [chartStyle,setChartStyle]=useState<"northIndian"|"southIndian">("northIndian"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+  const [result,setResult]=useState<KundliResult|null>(null); const [dashaLevel,setDashaLevel]=useState<DashaLevel>("antardashaPeriods"); const [dashaPage,setDashaPage]=useState(0); const [division,setDivision]=useState("1"); const [d60Convention,setD60Convention]=useState<"bphs"|"natal">("bphs"); const [chartStyle,setChartStyle]=useState<"northIndian"|"southIndian">("northIndian"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
 
   async function findPlaces() {
     setError(""); setPlace(null);
@@ -57,6 +57,10 @@ export default function KundliPage() {
     return Number.isInteger(value)&&value>=1&&value<=12?[value]:[];
   }
 
+  const selectedVargaLayouts = result?.vargaChartLayouts?.[division];
+  const activeChartLayout = Number(division)===1 ? result?.chartLayouts?.[chartStyle] : Number(division)===60
+    ? (d60Convention==="bphs" ? selectedVargaLayouts?.[chartStyle] : (chartStyle==="northIndian" ? selectedVargaLayouts?.alternateNorthIndian : selectedVargaLayouts?.alternateSouthIndian))
+    : selectedVargaLayouts?.[chartStyle];
   const dashaPeriods = result?.vimshottariBirthTimeline?.[dashaLevel] ?? [];
   const dashaLordLabel:Record<DashaLevel,string>={antardashaPeriods:"अंतर्दशा",pratyantardashaPeriods:"प्रत्यंतर दशा",sookshmaPeriods:"सूक्ष्म दशा",pranaPeriods:"प्राण दशा"};
   const dashaLordFor=(p:DashaPeriod)=>p.antardashaLord??p.pratyantardashaLord??p.sookshmaLord??p.pranaLord??"—";
@@ -91,8 +95,13 @@ export default function KundliPage() {
           <option value="southIndian">दक्षिण भारतीय (राशि-आधारित)</option>
         </select>
       </label>
-      {result.chartLayouts?.[chartStyle]&&<div aria-label="कुंडली चार्ट" style={{display:"grid",gridTemplateColumns:`repeat(${chartStyle==="northIndian"?3:4},minmax(0,1fr))`,gap:4,margin:"14px 0"}}>
-        {result.chartLayouts[chartStyle]!.cells.map(cell=><div key={cell.cellIndex} style={{minHeight:78,border:"1px solid #cdbb9e",borderRadius:5,padding:6,background:cell.houseNumber===1?"#f5ead8":"#fffdf9",fontSize:12}}>
+      {Number(division)===60&&<label style={{display:"block",margin:"10px 0"}}>D60 गणना परंपरा
+        <select value={d60Convention} onChange={e=>setD60Convention(e.target.value as "bphs"|"natal")} style={field}>
+          <option value="bphs">BPHS literal Aries-based</option><option value="natal">Natal-sign-count alternative</option>
+        </select>
+      </label>}
+      {activeChartLayout&&<div aria-label={`D${division} कुंडली चार्ट`} style={{display:"grid",gridTemplateColumns:`repeat(${chartStyle==="northIndian"?3:4},minmax(0,1fr))`,gap:4,margin:"14px 0"}}>
+        {activeChartLayout.cells.map(cell=><div key={cell.cellIndex} style={{minHeight:78,border:"1px solid #cdbb9e",borderRadius:5,padding:6,background:cell.houseNumber===1?"#f5ead8":"#fffdf9",fontSize:12}}>
           {cell.houseNumber>0?<><strong>{chartStyle==="northIndian"?"भाव "+cell.houseNumber:"राशि "+signNames[cell.signIndex]}</strong><div>{cell.placements.map(p=>p.id).join(", ")||"—"}</div><small>{chartStyle==="southIndian"?"भाव "+cell.houseNumber:"राशि "+signNames[cell.signIndex]}</small></>:""}
         </div>)}
       </div>}
