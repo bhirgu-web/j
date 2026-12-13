@@ -95,6 +95,10 @@ export function calculateLocalPanchangDayPreview(
       input.lunarMonthSystem !== "amanta" && input.lunarMonthSystem !== "purnimanta") {
     throw new RangeError("lunarMonthSystem must be amanta or purnimanta.");
   }
+  if ((input.samvatsaraCycleYearIndex !== undefined && !input.samvatsaraConvention) ||
+      (input.samvatsaraCycleYearIndex === undefined && input.samvatsaraConvention)) {
+    throw new TypeError("samvatsaraCycleYearIndex and samvatsaraConvention must be supplied together.");
+  }
   if (input.samvatsaraCycleYearIndex !== undefined &&
       (!Number.isInteger(input.samvatsaraCycleYearIndex) ||
        input.samvatsaraCycleYearIndex < 1 || input.samvatsaraCycleYearIndex > 60)) {
