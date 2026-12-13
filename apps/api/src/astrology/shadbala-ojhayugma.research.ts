@@ -7,6 +7,7 @@
  * explicit profile; it does not invent a classical scoring convention.
  */
 import type { ShadbalaPlanet } from "./shadbala-aggregation.research";
+import type { SthanaBalaSubcomponentValue } from "./shadbala-sthana-aggregation.research";
 
 export const OJHAYUGMA_BALA_ALGORITHM = "sthana-ojhayugma-profile-table-research-v1";
 export const OJHAYUGMA_BALA_RELEASE_STATUS = "research_only" as const;
@@ -87,5 +88,21 @@ export function calculateOjhayugmaBalaResearch(input: OjhayugmaBalaResearchInput
     rupas: Number((virupas / 60).toFixed(8)),
     sourceReferenceIds: [...profile.sourceReferenceIds],
     warnings,
+  };
+}
+
+
+export function toSthanaOjhayugmaSubcomponentValue(
+  result: ReturnType<typeof calculateOjhayugmaBalaResearch>,
+): SthanaBalaSubcomponentValue {
+  if (!result || result.releaseStatus !== "research_only" ||
+      result.component !== "ojhayugma" || !Number.isFinite(result.virupas) || result.virupas < 0) {
+    throw new TypeError("A valid research-only Ojhayugma Bala result is required.");
+  }
+  return {
+    virupas: result.virupas,
+    algorithmId: result.algorithm,
+    sourceReferenceIds: [...new Set(result.sourceReferenceIds)],
+    warnings: [...result.warnings, "Adapted from research-only Ojhayugma Bala; scoring convention is not practitioner-certified."],
   };
 }
