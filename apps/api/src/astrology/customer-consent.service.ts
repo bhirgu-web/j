@@ -143,6 +143,7 @@ export class CustomerConsentService {
       throw new ForbiddenException("Only the customer can revoke their own consent.");
     requiredText(input.consentId, "consentId");
     requiredText(input.reason, "reason");
+    const correlationId = optionalCorrelationId(input.correlationId);
     return this.transaction(async client => {
       const result = await client.query(
         `UPDATE astrology_customer_consents SET status='revoked', revoked_at_utc=$1
@@ -169,6 +170,7 @@ export class CustomerConsentService {
     requiredText(input.reason, "reason");
     validateResource(input.resourceType, input.practitionerRole);
     const resourceId = optionalResourceId(input.resourceId);
+    const correlationId = optionalCorrelationId(input.correlationId);
     const id = randomUUID();
     await this.transaction(async client => {
       await client.query(
@@ -179,7 +181,7 @@ export class CustomerConsentService {
           resourceId, input.actor.id, iso(new Date())],
       );
       await this.audit(client, input.actor, "assignment_created", input.customerId, input.practitionerId,
-        input.resourceType, input.resourceId ?? null, null, "completed", input.reason, optionalCorrelationId(input.correlationId));
+        input.resourceType, resourceId, null, "completed", input.reason, correlationId);
     });
     return { assignmentId: id, status: "active" as const };
   }
@@ -189,6 +191,7 @@ export class CustomerConsentService {
       throw new ForbiddenException("Only authorized administrators can end practitioner assignments.");
     requiredText(input.assignmentId, "assignmentId");
     requiredText(input.reason, "reason");
+    const correlationId = optionalCorrelationId(input.correlationId);
     return this.transaction(async client => {
       const result = await client.query(
         `UPDATE astrology_practitioner_assignments SET ended_at_utc=$1
@@ -199,7 +202,7 @@ export class CustomerConsentService {
       if (!result.rowCount) throw new NotFoundException("Active assignment was not found.");
       const row = result.rows[0];
       await this.audit(client, input.actor, "assignment_ended", row.customer_id, row.practitioner_id,
-        row.resource_type, row.resource_id, null, "completed", input.reason, optionalCorrelationId(input.correlationId));
+        row.resource_type, row.resource_id, null, "completed", input.reason, correlationId);
       return { assignmentId: input.assignmentId, status: "ended" as const };
     });
   }
@@ -274,6 +277,7 @@ export class CustomerConsentService {
         input.practitionerRole !== input.actor.role) {
       throw new ForbiddenException("Practitioner role must match the authenticated session.");
     }
+    const correlationId = optionalCorrelationId(input.correlationId);
     const now = new Date();
     let allowed = input.verifiedResourceOwnerId === input.customerId &&
       input.actor.role === "customer" && input.actor.id === input.customerId;
@@ -303,7 +307,7 @@ export class CustomerConsentService {
       input.actor.role === "pandit" || input.actor.role === "jyotishi" ? input.actor.id : null,
       input.resourceType, input.resourceId, input.requiredScope,
       allowed ? "allowed" : "denied", "Scoped customer resource access decision",
-      optionalCorrelationId(input.correlationId)));
+      correlationId));
     return allowed;
   }
 }
