@@ -1,3 +1,5 @@
+import type { SthanaBalaSubcomponentValue } from "./shadbala-sthana-aggregation.research";
+
 /**
  * Research-only Kendradi Bala from a supplied whole-sign house number.
  * The caller is responsible for deriving the house under the selected
