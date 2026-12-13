@@ -40,7 +40,8 @@ export default function PanchangPage() {
   async function calculate() {
     setBusy(true); setError(""); setPreview(null);
     try {
-      const query = new URLSearchParams({ localDate, timeZone, latitude, longitude, includeAllDayTransitions: "true", ...(selectedPlace?.elevationMeters==null?{}:{elevationMeters:String(selectedPlace.elevationMeters)}) });
+      if (!selectedPlace) throw new Error("पहले सत्यापित स्थान चुनें।");
+      const query = new URLSearchParams({ localDate, placeId: selectedPlace.id, includeAllDayTransitions: "true" });
       const response = await fetch("/api/panchang/local/day-preview?" + query.toString(), { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Panchang गणना नहीं हो सकी।");
@@ -54,7 +55,7 @@ export default function PanchangPage() {
     if(!selectedPlace || !calendarMonth) return;
     const [year,month]=calendarMonth.split("-").map(Number);
     setMonthBusy(true);setError("");setMonthPreview(null);setPreview(null);
-    try { const query=new URLSearchParams({year:String(year),month:String(month),timeZone,latitude,longitude,...(selectedPlace.elevationMeters==null?{}:{elevationMeters:String(selectedPlace.elevationMeters)})}); const response=await fetch("/api/panchang/local/month-preview?"+query.toString(),{cache:"no-store"}); const data=await response.json(); if(!response.ok) throw new Error(data.message||"मासिक पंचांग नहीं मिल सका।"); setMonthPreview(data); } catch(e) { setError(e instanceof Error?e.message:"मासिक पंचांग सेवा उपलब्ध नहीं है।"); } finally { setMonthBusy(false); }
+    try { const query=new URLSearchParams({year:String(year),month:String(month),placeId:selectedPlace.id}); const response=await fetch("/api/panchang/local/month-preview?"+query.toString(),{cache:"no-store"}); const data=await response.json(); if(!response.ok) throw new Error(data.message||"मासिक पंचांग नहीं मिल सका।"); setMonthPreview(data); } catch(e) { setError(e instanceof Error?e.message:"मासिक पंचांग सेवा उपलब्ध नहीं है।"); } finally { setMonthBusy(false); }
   }
 
   const browserLocalNow = new Date();
