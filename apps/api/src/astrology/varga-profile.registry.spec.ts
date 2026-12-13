@@ -305,3 +305,24 @@ test("rejects blank or malformed Varga approval provenance", () => {
   assert.equal(isVargaProfileApproved({ ...approved, sourceReferenceIds: [] }), false);
   assert.equal(isVargaProfileApproved({ ...approved, sourceReferenceIds: null as any }), false);
 });
+
+
+test("rejects duplicate and oversized Varga approval source references", () => {
+  const base = getVargaProfile(9)!;
+  const approved = {
+    ...base,
+    status: "approved" as const,
+    mappingStatus: "verified" as const,
+    mappingConventionId: "parashari-d9-reviewed-v1",
+    reviewerId: "reviewer:1",
+  };
+  assert.equal(isVargaProfileApproved({
+    ...approved, sourceReferenceIds: ["source:1", " source:1 "],
+  }), false);
+  assert.equal(isVargaProfileApproved({
+    ...approved, sourceReferenceIds: ["x".repeat(161)],
+  }), false);
+  assert.equal(isVargaProfileApproved({
+    ...approved, sourceReferenceIds: ["source:1", 7 as any],
+  }), false);
+});
