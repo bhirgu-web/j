@@ -29,6 +29,12 @@ function parseUtcInstant(value: string, field: string): number {
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
     throw new TypeError(`${field} must be an ISO-8601 timestamp with an explicit UTC offset.`);
   }
+  const datePart = value.slice(0, 10);
+  const [year, month, day] = datePart.split("-").map(Number);
+  const calendarDate = new Date(Date.UTC(year, month - 1, day));
+  if (calendarDate.getUTCFullYear() !== year || calendarDate.getUTCMonth() !== month - 1 || calendarDate.getUTCDate() !== day) {
+    throw new RangeError(`${field} must contain a real calendar date.`);
+  }
   const parsed = Date.parse(value);
   if (!Number.isFinite(parsed)) throw new RangeError(`${field} must be a valid instant.`);
   return parsed;
