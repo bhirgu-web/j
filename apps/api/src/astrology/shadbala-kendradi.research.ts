@@ -52,3 +52,19 @@ export function calculateKendradiBalaResearch(input: KendradiBalaResearchInput) 
     ],
   };
 }
+
+
+export function toSthanaKendradiSubcomponentValue(
+  result: ReturnType<typeof calculateKendradiBalaResearch>,
+): SthanaBalaSubcomponentValue {
+  if (!result || result.releaseStatus !== "research_only" ||
+      result.component !== "kendradi" || !Number.isFinite(result.virupas) || result.virupas < 0) {
+    throw new TypeError("A valid research-only Kendradi Bala result is required.");
+  }
+  return {
+    virupas: result.virupas,
+    algorithmId: result.algorithm,
+    sourceReferenceIds: [...new Set(result.sourceReferenceIds)],
+    warnings: [...result.warnings, "Adapted from research-only Kendradi Bala; house derivation convention is not practitioner-certified."],
+  };
+}
