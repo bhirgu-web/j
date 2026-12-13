@@ -926,3 +926,21 @@ test("integrates dual-convention D60 for Lagna and all nine grahas", () => {
     assert.match(coordinate.shashtiamsa.birthTimeSensitivityWarning, /birth-time sensitive/);
   }
 });
+
+
+test("builds both chart styles for all sixteen divisional charts and both D60 conventions", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  const divisions = ["1", "2", "3", "4", "7", "9", "10", "12", "16", "20", "24", "27", "30", "40", "45", "60"];
+  for (const division of divisions) {
+    const layouts = result.vargaChartLayouts[division];
+    assert.ok(layouts, `missing D${division} layouts`);
+    assert.equal(layouts.northIndian.cells.length, 12);
+    assert.equal(layouts.southIndian.cells.length, 16);
+    assert.equal(layouts.northIndian.cells.flatMap((cell) => cell.placements).length, 10);
+    assert.equal(layouts.southIndian.cells.flatMap((cell) => cell.placements).length, 10);
+  }
+  assert.ok(result.vargaChartLayouts["60"].alternateNorthIndian);
+  assert.ok(result.vargaChartLayouts["60"].alternateSouthIndian);
+  assert.equal(result.vargaChartLayouts["60"].alternateNorthIndian?.cells.flatMap((cell) => cell.placements).length, 10);
+  assert.equal(result.vargaChartLayouts["60"].alternateSouthIndian?.cells.flatMap((cell) => cell.placements).length, 10);
+});
