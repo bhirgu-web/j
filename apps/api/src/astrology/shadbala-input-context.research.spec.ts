@@ -167,3 +167,19 @@ test("classifies solar boundary instants without silently assigning a Bala score
   assert.throws(() => toNathonnataSolarPeriod(atSunrise), /unresolved at the exact/);
   assert.throws(() => toNathonnataSolarPeriod(atSunset), /unresolved at the exact/);
 });
+
+test("rejects forged or internally inconsistent Nathonnata solar metadata", () => {
+  const valid = validateShadbalaBirthInputContext(fixture);
+  assert.throws(() => toNathonnataSolarPeriod({
+    ...valid,
+    birthSolarPhase: "after_sunset",
+  } as any), /inconsistent solar phase metadata/);
+  assert.throws(() => toNathonnataSolarPeriod({
+    ...valid,
+    birthSolarPeriod: "night",
+  } as any), /inconsistent solar phase metadata/);
+  assert.throws(() => toNathonnataSolarPeriod({
+    ...valid,
+    sunrise: { ...valid.sunrise, utcInstant: "invalid" },
+  } as any), /canonical birth, sunrise and sunset/);
+});
