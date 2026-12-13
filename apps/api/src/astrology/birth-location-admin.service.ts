@@ -101,7 +101,7 @@ export class BirthLocationAdminService {
       throw new BadRequestException("A valid birth location reference ID is required.");
     }
     if (typeof input.aliasText !== "string") throw new BadRequestException("Alternate place name is required.");
-    const aliasText = input.aliasText.trim().replace(/\\s+/g, " ");
+    const aliasText = input.aliasText.trim().replace(/\s+/g, " ");
     if (aliasText.length < 2 || aliasText.length > 160) throw new BadRequestException("Alternate place name must contain 2 to 160 characters.");
     if (typeof input.languageCode !== "string" || !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(input.languageCode.trim())) {
       throw new BadRequestException("Language code must be a supported lowercase language tag, optionally with uppercase region.");
