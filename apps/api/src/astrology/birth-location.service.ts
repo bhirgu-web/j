@@ -114,6 +114,7 @@ export class BirthLocationService {
       })),
       administrativeMatches: administrative.rows.map((row) => ({
         ...row,
+        placeType: row.placeType as "district" | "subdistrict" | "local_body",
         displayLabel: [row.localityName, row.districtName, row.stateProvinceName, row.countryName].filter(Boolean).join(", "),
         verificationStatus: "administrative_only" as const,
         calculationReady: false as const,
