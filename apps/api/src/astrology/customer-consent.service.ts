@@ -55,6 +55,30 @@ export class CustomerConsentService {
     }
   }
 
+  private async assertActiveCustomer(client: PoolClient, customerId: string): Promise<void> {
+    const result = await client.query(
+      `SELECT 1 FROM users WHERE id::text = $1 AND status = 'active' LIMIT 1`,
+      [customerId],
+    );
+    if (!result.rowCount) throw new NotFoundException("Active customer account was not found.");
+  }
+
+  private async assertActivePractitioner(
+    client: PoolClient, practitionerId: string, role: PractitionerRole,
+  ): Promise<void> {
+    const query = role === "pandit"
+      ? `SELECT 1 FROM users u
+         JOIN pandit_profiles p ON p.user_id = u.id
+         WHERE u.id::text = $1 AND u.status = 'active'
+           AND p.verification_status IN ('verified', 'active') LIMIT 1`
+      : `SELECT 1 FROM users u
+         JOIN jyotishi_profiles p ON p.user_id = u.id
+         WHERE u.id::text = $1 AND u.status = 'active'
+           AND p.verification_status IN ('verified', 'active') LIMIT 1`;
+    const result = await client.query(query, [practitionerId]);
+    if (!result.rowCount) throw new NotFoundException("Verified and active practitioner account was not found.");
+  }
+
   private async audit(client: PoolClient, actor: Actor, action: AuditAction, customerId: string,
     practitionerId: string | null, resourceType: AstrologyResourceType, resourceId: string | null,
     scope: string | null, outcome: "allowed" | "denied" | "completed", reason: string,
@@ -123,6 +147,7 @@ export class CustomerConsentService {
       throw new ForbiddenException("Consent expiry must be a future timestamp.");
     const id = randomUUID(), correlationId = optionalCorrelationId(input.correlationId);
     await this.transaction(async client => {
+      await this.assertActivePractitioner(client, input.practitionerId, input.practitionerRole);
       await client.query(
         `INSERT INTO astrology_customer_consents
          (consent_id, customer_id, practitioner_id, practitioner_role, resource_type, resource_id,
@@ -173,6 +198,8 @@ export class CustomerConsentService {
     const correlationId = optionalCorrelationId(input.correlationId);
     const id = randomUUID();
     await this.transaction(async client => {
+      await this.assertActiveCustomer(client, input.customerId);
+      await this.assertActivePractitioner(client, input.practitionerId, input.practitionerRole);
       await client.query(
         `INSERT INTO astrology_practitioner_assignments
          (assignment_id, customer_id, practitioner_id, practitioner_role, resource_type, resource_id, assigned_by, assigned_at_utc)
