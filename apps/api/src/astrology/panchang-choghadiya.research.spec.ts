@@ -144,3 +144,14 @@ test("validates every weekday sequence, including currently unselected weekdays"
     convention: { ...convention, daySequenceByWeekday: malformed },
   }), /exactly eight/);
 });
+
+test("rejects duplicate Choghadiya source references after trimming", () => {
+  assert.throws(() => resolveChoghadiyaResearch({
+    sunriseUtc: "2026-12-13T00:00:00Z",
+    sunsetUtc: "2026-12-13T12:00:00Z",
+    nextSunriseUtc: "2026-12-14T00:00:00Z",
+    dayWeekdayIndex: 0,
+    nightWeekdayIndex: 0,
+    convention: { ...convention, sourceReferenceIds: ["source-a", " source-a "] },
+  }), /unique after trimming/);
+});
