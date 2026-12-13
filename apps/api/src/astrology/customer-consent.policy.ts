@@ -61,7 +61,8 @@ export function canAccessAstrologyCustomerResource(request: CustomerResourceAcce
   if (consent.customerId !== request.customerId || consent.practitionerId !== request.actorId ||
       consent.practitionerRole !== request.actorRole || consent.resourceType !== request.resourceType ||
       (consent.resourceId !== null && consent.resourceId !== request.resourceId) ||
-      consent.status !== "granted" || !consent.scopes.includes(request.requiredScope)) return false;
+      consent.status !== "granted" || !Array.isArray(consent.scopes) ||
+      consent.scopes.length !== 1 || consent.scopes[0] !== expectedScope[request.resourceType]) return false;
   if (assignment.customerId !== request.customerId || assignment.practitionerId !== request.actorId ||
       assignment.practitionerRole !== request.actorRole || assignment.resourceType !== request.resourceType ||
       (assignment.resourceId !== null && assignment.resourceId !== request.resourceId) ||
