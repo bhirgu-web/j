@@ -39,8 +39,8 @@ export function aggregateSthanaBalaResearch(input: SthanaBalaResearchInput) {
 
   for (const name of STHANA_BALA_SUBCOMPONENTS) {
     const value = input.subcomponents[name];
-    if (!value || !Number.isFinite(value.virupas) || value.virupas < 0 || value.virupas > 60) {
-      throw new RangeError(name + " virupas must be a finite value from 0 through 60.");
+    if (!value || !Number.isFinite(value.virupas) || value.virupas < 0) {
+      throw new RangeError(name + " virupas must be a finite non-negative value; component-specific maxima belong to its versioned scoring convention.");
     }
     if (typeof value.algorithmId !== "string" || !value.algorithmId.trim() || value.algorithmId.length > 160) {
       throw new TypeError(name + " requires a bounded algorithm identifier.");
@@ -76,7 +76,7 @@ export function aggregateSthanaBalaResearch(input: SthanaBalaResearchInput) {
     warnings,
     limitations: [
       "Aggregation only; no Uccha, Saptavargaja, Ojhayugma, Kendradi or Drekkana formula is calculated here.",
-      "Each supplied subcomponent is bounded to 0–60 Virupas; its formula and classical convention require separate source validation.",
+      "No universal maximum is imposed by this aggregator because component scoring ranges must be defined by their versioned classical convention.",
       "Missing source references are surfaced and do not imply classical approval.",
       "Research-only; this result is not a complete Shadbala calculation.",
     ],
