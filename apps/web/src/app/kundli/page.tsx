@@ -99,6 +99,7 @@ export default function KundliPage() {
         <h3 style={{fontSize:18,marginTop:0}}>षड्बल गणना की तैयारी</h3>
         <p style={{fontSize:13,color:"#8a6736"}}>यह अभी शोध-स्थिति है, गणना किया हुआ षड्बल नहीं। सभी छह घटक प्रमाणित inputs और स्वीकृत पद्धति मिलने तक अवरुद्ध हैं; कुल Virupas/Rupas जानबूझकर उपलब्ध नहीं हैं।</p>
         <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{["ग्रह","स्थिति","अपूर्ण घटक","कुल Virupas"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{result.planets.filter(p=>p.shadbalaReadiness).map(p=><tr key={p.body}><td style={cell}>{p.body}</td><td style={cell}>गणना नहीं हुई · शोध</td><td style={cell}>{p.shadbalaReadiness!.missingComponents.join(", ")}</td><td style={cell}>—</td></tr>)}</tbody></table></div>
+        <details style={{marginTop:10}}><summary>हर घटक की आवश्यकताएँ देखें</summary>{result.planets.filter(p=>p.shadbalaReadiness).map(p=><div key={p.body} style={{marginTop:10}}><strong>{p.body}</strong><ul>{Object.entries(p.shadbalaReadiness!.components).map(([component,readiness])=><li key={component}><strong>{component}</strong>: {readiness.missingRequirements.join(" ")}</li>)}</ul></div>)}</details>
       </section>}
       {Number(division)===60&&<p style={{fontSize:12,color:"#8a6736"}}>दोनों D60 signs क्रमशः BPHS literal Aries-based और natal-sign-count conventions हैं।</p>}
       {result.vimshottariAtBirth&&<section style={{marginTop:22,borderTop:"1px solid #e7dccb",paddingTop:16}}>
