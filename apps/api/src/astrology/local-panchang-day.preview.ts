@@ -155,7 +155,7 @@ export function calculateLocalPanchangDayPreview(
     choghadiya,
     lunarMonth,
     limitations: [
-      "Tithi, Nakshatra, Karana and Yoga are evaluated at local sunrise; transition boundaries are supplied for Tithi and Nakshatra.",
+      "Tithi, Nakshatra, Karana and Yoga are evaluated at local sunrise; adjacent transition boundaries for all four limbs are research estimates.",
       "Yoga uses the preliminary linearized Lahiri ayanamsha and requires independent ephemeris and tradition validation.",
       "Lunar month boundary and solar-ingress research is included, but month naming, samvatsara, festivals, vrat and auspicious muhurta are not completed; daytime Rahu Kaal, Yamaganda and Gulika and planetary Hora and Choghadiya use separate research-only conventions.",
       "Moonrise/Moonset horizon convention requires independent validation against authoritative local references.",
