@@ -14,3 +14,9 @@ test("rejects missing columns, missing state context and duplicate identities",(
  assert.throws(()=>parseLgdAdminUnitCsv("district_code\n1","district",{stateCode:"8",stateName:"Rajasthan"}),/Missing LGD column/);
  assert.throws(()=>parseLgdAdminUnitCsv("district_code,district_name\n1,Ajmer\n1,Ajmer","district",{stateCode:"8",stateName:"Rajasthan"}),/Duplicate/);
 });
+
+test("supports quoted multiline administrative names and rejects malformed quotes",()=>{
+ const rows=parseLgdAdminUnitCsv('district_code,district_name\n86,"Ajmer\nRural"',"district",{stateCode:"8",stateName:"Rajasthan"});
+ assert.equal(rows[0].unitName,"Ajmer\nRural");
+ assert.throws(()=>parseLgdAdminUnitCsv('district_code,district_name\n86,Aj"mer',"district",{stateCode:"8",stateName:"Rajasthan"}),/Malformed CSV/);
+});
