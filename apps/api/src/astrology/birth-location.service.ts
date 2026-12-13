@@ -46,8 +46,8 @@ export class BirthLocationService {
           AND ($2::char(2) IS NULL OR p.country_code = $2)
           AND ($3::text IS NULL OR lower(p.district_name) = lower($3))
           AND (p.locality_name ILIKE $1 ESCAPE E'\\\\'
-            OR p.subdistrict_name ILIKE $1 ESCAPE E'\\\\'
-            OR p.district_name ILIKE $1 ESCAPE E'\\\\'
+            OR p.lower(subdistrict_name) LIKE lower($1) ESCAPE E'\\\\'
+            OR p.lower(district_name) LIKE lower($1) ESCAPE E'\\\\'
             OR p.state_province_name ILIKE $1 ESCAPE E'\\\\'
             OR p.country_name ILIKE $1 ESCAPE E'\\\\'
             OR EXISTS (
@@ -71,11 +71,11 @@ export class BirthLocationService {
               dataset_version AS "datasetVersion"
          FROM birth_place_directory
         WHERE ($2::text IS NULL OR lower(district_name) = lower($2))
-          AND (village_name ILIKE $1 ESCAPE E'\\\\'
-            OR coalesce(village_name_local, '') ILIKE $1 ESCAPE E'\\\\'
-            OR subdistrict_name ILIKE $1 ESCAPE E'\\\\'
-            OR district_name ILIKE $1 ESCAPE E'\\\\'
-            OR state_name ILIKE $1 ESCAPE E'\\\\')
+          AND (lower(village_name) LIKE lower($1) ESCAPE E'\\\\'
+            OR lower(coalesce(village_name_local, '')) LIKE lower($1) ESCAPE E'\\\\'
+            OR lower(subdistrict_name) LIKE lower($1) ESCAPE E'\\\\'
+            OR lower(district_name) LIKE lower($1) ESCAPE E'\\\\'
+            OR lower(state_name) LIKE lower($1) ESCAPE E'\\\\')
         ORDER BY CASE WHEN lower(village_name) = lower($3) THEN 0 ELSE 1 END,
                  village_name, district_name, subdistrict_name
         LIMIT $4`,
