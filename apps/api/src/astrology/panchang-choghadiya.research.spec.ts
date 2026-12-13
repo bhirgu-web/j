@@ -95,3 +95,15 @@ test("rejects incomplete sequences and malformed provenance", () => {
     convention: { ...convention, sourceReferenceIds: [" "] },
   }), /sourceReferenceIds/);
 });
+
+
+test("rejects ISO timestamps whose date component would be normalized by JavaScript", () => {
+  assert.throws(() => resolveChoghadiyaResearch({
+    sunriseUtc: "2026-02-30T06:00:00Z",
+    sunsetUtc: "2026-02-30T18:00:00Z",
+    nextSunriseUtc: "2026-03-01T06:00:00Z",
+    dayWeekdayIndex: 0,
+    nightWeekdayIndex: 0,
+    convention,
+  }), /real calendar date/);
+});
