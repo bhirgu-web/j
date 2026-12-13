@@ -50,8 +50,8 @@ export function calculateDrekkanaBalaResearch(input: DrekkanaBalaResearchInput) 
   for (const planet of PLANETS) {
     const scores = profile.scores[planet];
     if (!Array.isArray(scores) || scores.length !== 3 ||
-        scores.some((score) => !Number.isFinite(score) || score < 0 || score > 60)) {
-      throw new RangeError("Every planet requires exactly three finite scores from 0 through 60 Virupas.");
+        scores.some((score) => !Number.isFinite(score) || score < 0)) {
+      throw new RangeError("Every planet requires exactly three finite non-negative scores; maxima belong to the versioned scoring convention.");
     }
   }
 
