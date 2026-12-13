@@ -103,6 +103,12 @@ test("accepts a separately identified Rashtriya Panchang profile", () => {
 });
 
 
+test("accepts fractional UTC milliseconds when local civil input is second-precision", () => {
+  const input = validPanchang();
+  input.utcInstant = "2024-01-01T00:00:00.500Z";
+  assert.equal(validateCalculationProvenance(input).utcInstant, input.utcInstant);
+});
+
 test("rejects a local civil time or offset inconsistent with the canonical UTC instant", () => {
   const wrongWallClock = validPanchang();
   wrongWallClock.localInput.time = "06:30:00";
