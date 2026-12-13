@@ -2,6 +2,10 @@ import { calculateGeocentricTropicalLongitude } from "./astronomy-engine.provide
 import { calculateLocalSunrise } from "./local-sunrise";
 import { classifyKarana, classifyNityaYoga, classifyNakshatraPada, classifyPanchangTithi } from "./panchang-classifiers";
 import { classifyVaraAtSunrise } from "./panchang-vara";
+import { calculateTithiBoundaries } from "./panchang-tithi-boundaries";
+import { calculateKaranaBoundaries } from "./panchang-karana-boundaries";
+import { calculateYogaBoundaries } from "./panchang-yoga-boundaries";
+import { calculateNakshatraBoundaries } from "./panchang-nakshatra-boundaries";
 
 export const LOCAL_PANCHANG_MONTH_ALGORITHM = "local-panchang-month-sunrise-snapshot-research-v1";
 export const LOCAL_PANCHANG_MONTH_RELEASE_STATUS = "research_only" as const;
@@ -61,6 +65,10 @@ export function calculateLocalPanchangMonthPreview(input: LocalPanchangMonthInpu
         nakshatraPada: null,
         karana: null,
         yoga: null,
+        tithiBoundaries: null,
+        karanaBoundaries: null,
+        yogaBoundaries: null,
+        nakshatraBoundaries: null,
         limitations: ["No sunrise was found for this local civil date; sunrise-based limbs are unavailable."],
       });
       continue;
@@ -78,6 +86,10 @@ export function calculateLocalPanchangMonthPreview(input: LocalPanchangMonthInpu
       nakshatraPada: classifyNakshatraPada(moon.longitudeDegrees, instant),
       karana: classifyKarana(elongation),
       yoga: classifyNityaYoga(sun.longitudeDegrees, moon.longitudeDegrees, instant),
+      tithiBoundaries: calculateTithiBoundaries(instant, input.timeZone),
+      karanaBoundaries: calculateKaranaBoundaries(instant, input.timeZone),
+      yogaBoundaries: calculateYogaBoundaries(instant, input.timeZone),
+      nakshatraBoundaries: calculateNakshatraBoundaries(instant, input.timeZone),
       limitations: ["Sunrise snapshot only; transition boundaries, festivals, vrat, lunar month naming and muhurta are not included in this monthly grid."],
     });
   }
@@ -93,7 +105,7 @@ export function calculateLocalPanchangMonthPreview(input: LocalPanchangMonthInpu
     days,
     limitations: [
       "Research-only monthly local-location calendar; not a Rashtriya Panchang.",
-      "Daily limbs are sampled at local sunrise and may change during the civil day.",
+      "Daily limbs are sampled at local sunrise; adjacent Tithi, Karana, Yoga and Nakshatra transition instants are included as research estimates.",
       "No festival/vrat date is inferred by this compact month preview.",
     ],
   };
