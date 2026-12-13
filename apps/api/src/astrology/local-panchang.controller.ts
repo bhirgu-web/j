@@ -100,7 +100,7 @@ export class LocalPanchangController {
   constructor(private readonly locations: BirthLocationService) {}
 
   private async resolveLocation(query: Record<string, unknown>) {
-    const place = await this.locations.getVerifiedById(validateVerifiedPlaceId(query.placeId));
+    const place = await this.locations.getVerifiedById(validateVerifiedPlaceId(query.placeId)) as unknown as { timeZone: string; latitude: number | string; longitude: number | string; elevationMeters?: number | string | null };
     return {
       timeZone: place.timeZone,
       latitude: Number(place.latitude),
