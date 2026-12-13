@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-type Place = { id:string; localityName?:string; displayLabel:string; latitude:number; longitude:number; timeZone:string; elevationMeters?:number|null };
+type Place = { id:string; localityName?:string; displayLabel:string; latitude:number; longitude:number; timeZone:string; elevationMeters?:number|null };\ntype DirectoryPlace = { id:string; displayLabel:string; localityName:string; localityNameLocal?:string|null; villageStatus:string; verificationStatus:"administrative_only"; calculationReady:false; coordinateStatus:"not_provided_by_lgd" };
 type MonthPreview = { releaseStatus?:string; year:number; month:number; elevationMeters?:number; days:Array<{localDate:string;sunrise?:{localTime?:string}|null;vara?:{nameHi?:string;name?:string;nameEn?:string}|null;tithi?:{name?:string;paksha?:string}|null;nakshatraPada?:{name?:string;pada?:number}|null;karana?:{name?:string}|null;yoga?:{name?:string}|null;tithiBoundaries?:{tithiStart?:{localDateTime?:string};tithiEnd?:{localDateTime?:string}}|null;karanaBoundaries?:{karanaStart?:{localDateTime?:string};karanaEnd?:{localDateTime?:string}}|null;yogaBoundaries?:{yogaStart?:{localDateTime?:string};yogaEnd?:{localDateTime?:string}}|null;nakshatraBoundaries?:{nakshatraStart?:{localDateTime?:string};nakshatraEnd?:{localDateTime?:string}}|null}>; limitations?:string[] };
 type Preview = {
   releaseStatus?: string;
@@ -23,7 +23,7 @@ type Preview = {
 };
 
 export default function PanchangPage() {
-  const [placeQuery,setPlaceQuery]=useState(""); const [places,setPlaces]=useState<Place[]>([]); const [selectedPlace,setSelectedPlace]=useState<Place|null>(null); const [hasSearchedPlaces,setHasSearchedPlaces]=useState(false);
+  const [placeQuery,setPlaceQuery]=useState(""); const [places,setPlaces]=useState<Place[]>([]); const [directoryMatches,setDirectoryMatches]=useState<DirectoryPlace[]>([]); const [selectedPlace,setSelectedPlace]=useState<Place|null>(null); const [hasSearchedPlaces,setHasSearchedPlaces]=useState(false);
   const [localDate, setLocalDate] = useState(""); const [calendarMonth,setCalendarMonth]=useState("");
   const [timeZone, setTimeZone] = useState("Asia/Kolkata");
   const [latitude, setLatitude] = useState("");
@@ -33,8 +33,8 @@ export default function PanchangPage() {
   const [error, setError] = useState("");
 
   async function searchPlaces() {
-    setError(""); setPreview(null); setSelectedPlace(null); setPlaces([]); setHasSearchedPlaces(false);
-    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(placeQuery),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"स्थान खोज उपलब्ध नहीं है।"); setPlaces(d.results||[]); setHasSearchedPlaces(true); } catch(e) { setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।"); }
+    setError(""); setPreview(null); setSelectedPlace(null); setPlaces([]); setDirectoryMatches([]); setHasSearchedPlaces(false);
+    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(placeQuery),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"स्थान खोज उपलब्ध नहीं है।"); setPlaces(d.results||[]); setDirectoryMatches(d.directoryMatches||[]); setHasSearchedPlaces(true); } catch(e) { setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।"); }
   }
 
   async function calculate() {
@@ -85,7 +85,7 @@ export default function PanchangPage() {
     <section style={{marginTop:22}}>
       <label>स्थान खोजें (verified location directory)<input value={placeQuery} onChange={e=>{setPlaceQuery(e.target.value);setSelectedPlace(null);setPlaces([]);setHasSearchedPlaces(false);setPreview(null);setMonthPreview(null);setLatitude("");setLongitude("");setTimeZone("Asia/Kolkata");setError("");}} placeholder="शहर, कस्बा या जिला" style={field}/></label>
       <button onClick={searchPlaces} disabled={placeQuery.trim().length<2} style={button}>स्थान खोजें</button>
-      {places.length>0&&<div style={{display:"grid",gap:8}} aria-label="सत्यापित स्थान परिणाम">{places.map(p=><button key={p.id} onClick={()=>{setSelectedPlace(p);setPlaces([]);setHasSearchedPlaces(false);setPreview(null);setMonthPreview(null);setTimeZone(p.timeZone);setLatitude(String(p.latitude));setLongitude(String(p.longitude));}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel} · {p.timeZone}</button>)}</div>}{hasSearchedPlaces&&places.length===0&&!selectedPlace&&<p role="status" style={{padding:12,border:"1px solid #e8c9c2",background:"#fff5f2",color:"#793c35",lineHeight:1.6}}>“{placeQuery.trim()}” के लिए अभी कोई सत्यापित स्थान उपलब्ध नहीं है। शहर के साथ जिला या राज्य लिखकर फिर खोजें। यदि स्थान सूची में नहीं है, तो उसे Admin द्वारा स्रोत-जाँच और स्वतंत्र सत्यापन के बाद ही उपलब्ध कराया जा सकता है।</p>}
+      {places.length>0&&<div style={{display:"grid",gap:8}} aria-label="सत्यापित स्थान परिणाम">{places.map(p=><button key={p.id} onClick={()=>{setSelectedPlace(p);setPlaces([]);setHasSearchedPlaces(false);setPreview(null);setMonthPreview(null);setTimeZone(p.timeZone);setLatitude(String(p.latitude));setLongitude(String(p.longitude));}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel} · {p.timeZone}</button>)}</div>}{directoryMatches.length>0&&<div style={{marginTop:12,padding:12,border:"1px solid #e7dccb",borderRadius:8}} aria-label="LGD प्रशासनिक स्थान परिणाम"><strong>LGD गाँव निर्देशिका · पंचांग गणना के लिए अभी सत्यापित नहीं</strong><p style={{fontSize:13,color:"#766b61"}}>ये सरकारी प्रशासनिक नाम/code हैं। निर्देशांक, ऊँचाई और timezone अभी सत्यापित नहीं हैं; इसलिए अभी इनका स्थानीय पंचांग नहीं निकाला जा सकता।</p>{directoryMatches.map(p=><div key={p.id} style={{padding:"8px 0",borderTop:"1px solid #eee4d7"}}><strong>{p.localityNameLocal||p.localityName}</strong><div style={{fontSize:13}}>{p.displayLabel}</div><small>{p.villageStatus} · LGD · coordinate verification pending</small></div>)}</div>}{hasSearchedPlaces&&places.length===0&&!selectedPlace&&<p role="status" style={{padding:12,border:"1px solid #e8c9c2",background:"#fff5f2",color:"#793c35",lineHeight:1.6}}>“{placeQuery.trim()}” के लिए अभी कोई सत्यापित स्थान उपलब्ध नहीं है। शहर के साथ जिला या राज्य लिखकर फिर खोजें। यदि स्थान सूची में नहीं है, तो उसे Admin द्वारा स्रोत-जाँच और स्वतंत्र सत्यापन के बाद ही उपलब्ध कराया जा सकता है।</p>}
       {selectedPlace&&<p role="status" style={{padding:10,background:"#f5f1e8",borderRadius:8}}>चुना गया स्थान: <strong>{selectedPlace.displayLabel}</strong></p>}
     </section>
     <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:22}}>
