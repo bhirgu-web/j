@@ -380,25 +380,43 @@ test("daily preview never emits daylight periods without both solar boundaries",
   assert.equal(result.daytimeMuhurta, null);
 });
 
-test("all-day transition enumeration is bounded by the resolved local civil day", () => {
-  const result = calculateLocalPanchangDayPreview({
+test("all-day transition enumeration follows the local sunrise-to-next-sunrise Panchang day", () => {
+  const input = {
     localDate: "2024-03-10",
     timeZone: "America/New_York",
     latitude: 40.7128,
     longitude: -74.006,
+  };
+  const result = calculateLocalPanchangDayPreview({
+    ...input,
     includeAllDayTransitions: true,
   });
+  const nextSunrise = calculateLocalSunrise({
+    ...input,
+    localDate: "2024-03-11",
+  });
+  assert.ok(result.sunrise);
+  assert.ok(nextSunrise);
   assert.ok(result.dayTransitions);
-  assert.equal(result.dayTransitions?.startUtc, "2024-03-10T05:00:00.000Z");
-  assert.equal(result.dayTransitions?.endUtc, "2024-03-11T04:00:00.000Z");
-  assert.equal(
-    Date.parse(result.dayTransitions!.endUtc) - Date.parse(result.dayTransitions!.startUtc),
-    23 * 60 * 60 * 1000,
-  );
+  assert.equal(result.dayTransitions?.startUtc, result.sunrise?.utcInstant);
+  assert.equal(result.dayTransitions?.endUtc, nextSunrise?.utcInstant);
+  assert.ok(Date.parse(result.dayTransitions!.endUtc) > Date.parse(result.dayTransitions!.startUtc));
   for (const transition of result.dayTransitions!.transitions) {
-    assert.ok(Date.parse(transition.utcInstant) >= Date.parse(result.dayTransitions!.startUtc));
-    assert.ok(Date.parse(transition.utcInstant) < Date.parse(result.dayTransitions!.endUtc));
+    assert.ok(Date.parse(transition.utcInstant) > Date.parse(result.dayTransitions!.startUtc));
+    assert.ok(Date.parse(transition.utcInstant) <= Date.parse(result.dayTransitions!.endUtc));
   }
+});
+
+test("all-day transition enumeration remains unresolved when sunrise is unavailable", () => {
+  const result = calculateLocalPanchangDayPreview({
+    localDate: "2024-06-21",
+    timeZone: "UTC",
+    latitude: 89,
+    longitude: 0,
+    includeAllDayTransitions: true,
+  });
+  assert.equal(result.sunrise, null);
+  assert.equal(result.dayTransitions, null);
 });
 
 
