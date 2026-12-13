@@ -183,13 +183,18 @@ export function getVargaProfile(division: number): VargaProfile | undefined {
 }
 
 export function isVargaProfileApproved(profile: VargaProfile | null | undefined): boolean {
-  return Boolean(
-    profile &&
-    (profile.status === "approved" || profile.status === "enabled") &&
-    profile.mappingStatus === "verified" &&
-    profile.mappingConventionId &&
-    profile.sourceReferenceIds.length > 0 &&
-    profile.reviewerId,
+  if (!profile || (profile.status !== "approved" && profile.status !== "enabled") ||
+      profile.mappingStatus !== "verified" ||
+      typeof profile.mappingConventionId !== "string" ||
+      !profile.mappingConventionId.trim() ||
+      typeof profile.reviewerId !== "string" ||
+      !profile.reviewerId.trim() ||
+      !Array.isArray(profile.sourceReferenceIds) ||
+      profile.sourceReferenceIds.length === 0) {
+    return false;
+  }
+  return profile.sourceReferenceIds.every(
+    (sourceId) => typeof sourceId === "string" && sourceId.trim().length > 0,
   );
 }
 
