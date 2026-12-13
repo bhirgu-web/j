@@ -106,7 +106,7 @@ export function toShadbalaKalaComponentValue(
         typeof item.algorithmId !== "string" || !item.algorithmId.trim() ||
         typeof item.conventionId !== "string" || !item.conventionId.trim() ||
         (item.sourceReferenceIds !== undefined && (!Array.isArray(item.sourceReferenceIds) ||
-          item.sourceReferenceIds.some((id) => typeof id !== "string" || !id.trim())))) {
+          item.sourceReferenceIds.some((id: string) => typeof id !== "string" || !id.trim())))) {
       throw new TypeError("Every Kala Bala component must retain valid values and provenance.");
     }
   }
