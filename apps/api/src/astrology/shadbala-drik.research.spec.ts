@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateDrikBalaResearch } from "./shadbala-drik.research";
+import { calculateDrikBalaResearch, toShadbalaDrikComponentValue } from "./shadbala-drik.research";
 
 test("adds quarter benefic, subtracts quarter malefic and adds full Mercury/Jupiter aspect", () => {
   const result = calculateDrikBalaResearch({
@@ -46,4 +46,19 @@ test("validates planets, aspect values and full-weight classification", () => {
     conventionId: "test-v1",
     receivedAspects: [{ aspectingPlanet: "venus", sphutaDrishtiVirupas: 20, nature: "mercury_jupiter_full" }],
   }), /reserved/);
+});
+
+
+test("adapts negative Drik Bala into the Shadbala component contract", () => {
+  const result = calculateDrikBalaResearch({
+    targetPlanet: "saturn",
+    conventionId: "fixture-drik-v1",
+    receivedAspects: [{ aspectingPlanet: "mars", sphutaDrishtiVirupas: 20, nature: "malefic", sourceReferenceIds: ["fixture:drik"] }],
+  });
+  const adapted = toShadbalaDrikComponentValue(result);
+  assert.equal(result.virupas, -5);
+  assert.equal(adapted.virupas, -5);
+  assert.equal(adapted.algorithmId, result.algorithm);
+  assert.deepEqual(adapted.sourceReferenceIds, ["fixture:drik"]);
+  assert.throws(() => toShadbalaDrikComponentValue(null as any), /valid research-only Drik Bala/);
 });
