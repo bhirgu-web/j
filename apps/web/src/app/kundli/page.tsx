@@ -6,13 +6,14 @@ type Place = { id:string; displayLabel:string; localityName:string; districtName
 type VargaPosition = { navamsa?:{navamsaSign:number}; hora?:{horaSign:number}; drekkana?:{drekkanaSign:number}; chaturthamsa?:{chaturthamsaSign:number}; saptamsa?:{saptamsaSign:number}; dasamsa?:{dasamsaSign:number}; dwadasamsa?:{dwadasamsaSign:number}; shodasamsa?:{shodasamsaSign:number}; vimsamsa?:{vimsamsaSign:number}; chaturvimsamsa?:{chaturvimsamsaSign:number}; bhamsa?:{bhamsaSign:number}; trimsamsa?:{trimsamsaSign:number}; khavedamsa?:{khavedamsaSign:number}; akshavedamsa?:{akshavedamsaSign:number}; shashtiamsa?:{bphsLiteralAriesSign:number;natalSignCountSign:number;birthTimeSensitivityWarning:string} };
 type SiderealPosition = VargaPosition & { sign:{nameHi:string;nameEn:string}; longitudeDegrees:number; degreesMinutesSeconds:{degrees:number;minutes:number;seconds:number}; nakshatra:string; pada:number; wholeSignHouse:number };
 type ChartLayout = { cells:Array<{cellIndex:number;houseNumber:number;signIndex:number;placements:Array<{id:string}>}> };
-type DashaPeriod = {lord?:string;antardashaLord?:string;startUtc:string;endUtc:string;durationDays?:number;balanceAtBirthDays?:number|null};
-type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planets?:Array<SiderealPosition & {body:string;motion:string;dignity?:{status?:string};naisargikaBala?:{virupas:number;rupas:number;warnings:string[]}}>; chartLayouts?:{northIndian?:ChartLayout;southIndian?:ChartLayout}; vimshottariAtBirth?:{periods:DashaPeriod[];startingLord:string;balanceAtBirthDays:number;yearLengthDays:number}; vimshottariBirthTimeline?:{startingMahadasha:{lord:string;startUtc:string;endUtc:string};antardashaPeriods:DashaPeriod[];pratyantardashaPeriods:unknown[];sookshmaPeriods:unknown[];pranaPeriods:unknown[];limitations:string[]}; ashtakavarga?:{bhinnashtakavarga:Record<string,number[]>;sarvashtakavarga:number[];planetTotals:Record<string,number>;sarvaTotal:number;limitations:string[]}; limitations?:string[] };
+type DashaPeriod = {lord?:string;antardashaLord?:string;pratyantardashaLord?:string;sookshmaLord?:string;pranaLord?:string;startUtc:string;endUtc:string;durationDays?:number;balanceAtBirthDays?:number|null};
+type DashaLevel = "antardashaPeriods"|"pratyantardashaPeriods"|"sookshmaPeriods"|"pranaPeriods";
+type KundliResult = { releaseStatus?:string; ascendant?:SiderealPosition; planets?:Array<SiderealPosition & {body:string;motion:string;dignity?:{status?:string};naisargikaBala?:{virupas:number;rupas:number;warnings:string[]}}>; chartLayouts?:{northIndian?:ChartLayout;southIndian?:ChartLayout}; vimshottariAtBirth?:{periods:DashaPeriod[];startingLord:string;balanceAtBirthDays:number;yearLengthDays:number}; vimshottariBirthTimeline?:{startingMahadasha:{lord:string;startUtc:string;endUtc:string};antardashaPeriods:DashaPeriod[];pratyantardashaPeriods:DashaPeriod[];sookshmaPeriods:DashaPeriod[];pranaPeriods:DashaPeriod[];limitations:string[]}; ashtakavarga?:{bhinnashtakavarga:Record<string,number[]>;sarvashtakavarga:number[];planetTotals:Record<string,number>;sarvaTotal:number;limitations:string[]}; limitations?:string[] };
 
 export default function KundliPage() {
   const [search,setSearch]=useState(""); const [places,setPlaces]=useState<Place[]>([]);
   const [place,setPlace]=useState<Place|null>(null); const [jatakName,setJatakName]=useState(""); const [localDate,setLocalDate]=useState(""); const [localTime,setLocalTime]=useState("");
-  const [result,setResult]=useState<KundliResult|null>(null); const [division,setDivision]=useState("1"); const [chartStyle,setChartStyle]=useState<"northIndian"|"southIndian">("northIndian"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+  const [result,setResult]=useState<KundliResult|null>(null); const [dashaLevel,setDashaLevel]=useState<DashaLevel>("antardashaPeriods"); const [division,setDivision]=useState("1"); const [chartStyle,setChartStyle]=useState<"northIndian"|"southIndian">("northIndian"); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
 
   async function findPlaces() {
     setError(""); setPlace(null);
@@ -45,6 +46,10 @@ export default function KundliPage() {
     const value=prop ? Number((item as unknown as Record<string,unknown>)[prop]) : NaN;
     return Number.isInteger(value)&&value>=1&&value<=12?[value]:[];
   }
+
+  const dashaPeriods = result?.vimshottariBirthTimeline?.[dashaLevel] ?? [];
+  const dashaLordLabel:Record<DashaLevel,string>={antardashaPeriods:"अंतर्दशा",pratyantardashaPeriods:"प्रत्यंतर दशा",sookshmaPeriods:"सूक्ष्म दशा",pranaPeriods:"प्राण दशा"};
+  const dashaLordFor=(p:DashaPeriod)=>p.antardashaLord??p.pratyantardashaLord??p.sookshmaLord??p.pranaLord??"—";
 
   return <main style={{maxWidth:980,margin:"0 auto",padding:"32px 18px",color:"#30251e"}}>
     <a href="/" style={{color:"inherit",textDecoration:"none",fontWeight:700}}>ॐ कर्म फल ज्योतिष</a>
@@ -94,7 +99,13 @@ export default function KundliPage() {
         {result.vimshottariBirthTimeline&&<details style={{marginTop:12}}><summary>जन्म-प्रारम्भिक महादशा के अंतर्दशा से प्राण तक विवरण</summary>
           <p>प्रारम्भिक महादशा: {result.vimshottariBirthTimeline.startingMahadasha.lord} · {result.vimshottariBirthTimeline.startingMahadasha.startUtc.slice(0,10)} – {result.vimshottariBirthTimeline.startingMahadasha.endUtc.slice(0,10)}</p>
           <p>अंतर्दशा: {result.vimshottariBirthTimeline.antardashaPeriods.length} · प्रत्यंतर: {result.vimshottariBirthTimeline.pratyantardashaPeriods.length} · सूक्ष्म: {result.vimshottariBirthTimeline.sookshmaPeriods.length} · प्राण: {result.vimshottariBirthTimeline.pranaPeriods.length}</p>
-          <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{["अंतर्दशा","आरम्भ (UTC)","समाप्ति (UTC)"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{result.vimshottariBirthTimeline.antardashaPeriods.map((p,i)=><tr key={i}><td style={cell}>{p.antardashaLord}</td><td style={cell}>{p.startUtc.slice(0,10)}</td><td style={cell}>{p.endUtc.slice(0,10)}</td></tr>)}</tbody></table></div>
+          <label style={{display:"block",margin:"12px 0"}}>दशा स्तर
+            <select value={dashaLevel} onChange={e=>setDashaLevel(e.target.value as DashaLevel)} style={field}>
+              <option value="antardashaPeriods">अंतर्दशा</option><option value="pratyantardashaPeriods">प्रत्यंतर दशा</option><option value="sookshmaPeriods">सूक्ष्म दशा</option><option value="pranaPeriods">प्राण दशा</option>
+            </select>
+          </label>
+          <p>{dashaLordLabel[dashaLevel]} के कुल {dashaPeriods.length} रिकॉर्ड · जन्म से प्रारम्भिक महादशा के अंतर्गत</p>
+          <div style={{overflowX:"auto",maxHeight:420,overflowY:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{[dashaLordLabel[dashaLevel],"आरम्भ (UTC)","समाप्ति (UTC)"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{dashaPeriods.map((p,i)=><tr key={i}><td style={cell}>{dashaLordFor(p)}</td><td style={cell}>{p.startUtc.slice(0,10)}</td><td style={cell}>{p.endUtc.slice(0,10)}</td></tr>)}</tbody></table></div>
           <ul>{result.vimshottariBirthTimeline.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>
         </details>}
       </section>}
