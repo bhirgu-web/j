@@ -21,3 +21,8 @@ test("astronomical provider rejects invalid dates", () => {
   assert.throws(() => calculateGeocentricTropicalLongitude("sun", new Date(Number.NaN)), TypeError);
   assert.throws(() => calculateGeocentricTropicalLongitude("sun", null as never), TypeError);
 });
+
+
+test("astronomical provider rejects unsupported runtime body identifiers", () => {
+  assert.throws(() => calculateGeocentricTropicalLongitude("pluto" as never, instant), TypeError);
+});
