@@ -112,3 +112,29 @@ test("rejects weak verification notes", async () => {
   await assert.rejects(() => service.verify("super-admin-id", "00000000-0000-4000-8000-000000000001", { verificationNotes: "looks fine" }), BadRequestException);
   assert.equal(mock.calls.length, 0);
 });
+
+
+test("rolls back location verification if the audit event cannot be written", async () => {
+  const calls: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql.includes("INSERT INTO audit_logs")) throw new Error("audit storage unavailable");
+      if (sql.includes("UPDATE birth_place_references")) {
+        return { rows: [{ id: "00000000-0000-4000-8000-000000000001", locality_name: "Jaipur", subdistrict_name: "Sanganer", district_name: "Jaipur", state_province_name: "Rajasthan", country_name: "India" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const database = { getPool: () => ({ connect: async () => client }) } as never;
+  const service = new BirthLocationAdminService(database);
+  await assert.rejects(() => service.verify("independent-reviewer", "00000000-0000-4000-8000-000000000001", {
+    verificationNotes: "Independent source cross-check completed for all geographic fields.",
+    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true },
+  }), /audit storage unavailable/);
+  assert.equal(calls[0], "BEGIN");
+  assert.ok(calls.some(sql => sql.includes("UPDATE birth_place_references")));
+  assert.ok(calls.some(sql => sql.includes("INSERT INTO audit_logs")));
+  assert.equal(calls.at(-1), "ROLLBACK");
+});
