@@ -176,3 +176,21 @@ test("rejects malformed, unsupported and out-of-day supplied moments even when a
     moments: { sunrise: "2026-12-13T01:00:00.000Z", dawn: "2026-12-13T00:30:00.000Z" } as never,
   })), /Unsupported observance moment/);
 });
+
+test("rejects unsupported profile and month-system runtime values", () => {
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    profileKind: "global" as never,
+  })), /supported Panchang profile kind/);
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    monthSystem: "sidereal" as never,
+  })), /Unsupported monthSystem/);
+});
+
+test("requires boolean includeNonApproved and an object of starting indexes", () => {
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    includeNonApproved: "false" as never,
+  })), /includeNonApproved must be a boolean/);
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    startIndexes: [] as never,
+  })), /startIndexes must be an object/);
+});
