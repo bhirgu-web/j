@@ -71,7 +71,7 @@ export default function PanchangPage() {
     <h1 style={{fontSize:34,margin:"8px 0"}}>स्थानीय पंचांग</h1>
     <p style={{color:"#766b61",lineHeight:1.7}}>अपनी तारीख और सत्यापित स्थान चुनें। परिणाम चुने गए स्थान के स्थानीय समय के अनुसार होगा। राष्ट्रीय पंचांग एक अलग प्रोफ़ाइल है।</p><p><a href="/panchang/rashtriya" style={{color:"#6e4b2f",fontWeight:700}}>राष्ट्रीय पंचांग प्रोफ़ाइल देखें →</a></p>
     <section style={{marginTop:22}}>
-      <label>स्थान खोजें (verified location directory)<input value={placeQuery} onChange={e=>{setPlaceQuery(e.target.value);setSelectedPlace(null);}} placeholder="शहर, कस्बा या जिला" style={field}/></label>
+      <label>स्थान खोजें (verified location directory)<input value={placeQuery} onChange={e=>{setPlaceQuery(e.target.value);setSelectedPlace(null);setPlaces([]);setPreview(null);setLatitude("");setLongitude("");setTimeZone("Asia/Kolkata");setError("");}} placeholder="शहर, कस्बा या जिला" style={field}/></label>
       <button onClick={searchPlaces} disabled={placeQuery.trim().length<2} style={button}>स्थान खोजें</button>
       {places.length>0&&<div style={{display:"grid",gap:8}}>{places.map(p=><button key={p.id} onClick={()=>{setSelectedPlace(p);setPlaces([]);setPreview(null);setTimeZone(p.timeZone);setLatitude(String(p.latitude));setLongitude(String(p.longitude));}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel} · {p.timeZone}</button>)}</div>}
       {selectedPlace&&<p role="status" style={{padding:10,background:"#f5f1e8",borderRadius:8}}>चुना गया स्थान: <strong>{selectedPlace.displayLabel}</strong></p>}
