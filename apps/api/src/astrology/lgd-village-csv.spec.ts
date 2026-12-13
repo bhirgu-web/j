@@ -29,3 +29,10 @@ test("rejects missing headers, missing state context, invalid status and duplica
   assert.throws(() => parseLgdVillageCsv(builderHeader + '\n1,A,2,T,3,D,8,Rajasthan,,Unknown,1'), /unsupported village status/);
   assert.throws(() => parseLgdVillageCsv(builderHeader + '\n1,A,2,T,3,D,8,Rajasthan,,Inhabitant,1\n1,B,2,T,3,D,8,Rajasthan,,Inhabitant,1'), /duplicate LGD village identity/);
 });
+
+test("supports quoted multiline names and rejects malformed quote placement", () => {
+  const rows = parseLgdVillageCsv(builderHeader + '\n1,"Village\nName",2,Tehsil,3,District,8,Rajasthan,,Inhabitant,1');
+  assert.equal(rows[0].villageName, "Village\nName");
+  assert.throws(() => parseLgdVillageCsv(builderHeader + '\n1,Vi"llage,2,Tehsil,3,District,8,Rajasthan,,Inhabitant,1'), /Malformed CSV/);
+  assert.throws(() => parseLgdVillageCsv(builderHeader + '\n1,"Village"x,2,Tehsil,3,District,8,Rajasthan,,Inhabitant,1'), /Malformed CSV/);
+});
