@@ -89,6 +89,7 @@ export function calculateLocalPanchangMonthPreview(input: LocalPanchangMonthInpu
     timeZone: input.timeZone,
     latitude: input.latitude,
     longitude: input.longitude,
+    ...(input.elevationMeters === undefined ? {} : { elevationMeters: input.elevationMeters }),
     days,
     limitations: [
       "Research-only monthly local-location calendar; not a Rashtriya Panchang.",
