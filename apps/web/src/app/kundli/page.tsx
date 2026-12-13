@@ -49,7 +49,10 @@ export default function KundliPage() {
 
   const dashaPeriods = result?.vimshottariBirthTimeline?.[dashaLevel] ?? [];
   const dashaLordLabel:Record<DashaLevel,string>={antardashaPeriods:"अंतर्दशा",pratyantardashaPeriods:"प्रत्यंतर दशा",sookshmaPeriods:"सूक्ष्म दशा",pranaPeriods:"प्राण दशा"};
-  const dashaLordFor=(p:DashaPeriod)=>p.antardashaLord??p.pratyantardashaLord??p.sookshmaLord??p.pranaLord??"—";\n  const DASHA_PAGE_SIZE=100;\n  const dashaPageCount=Math.max(1,Math.ceil(dashaPeriods.length/DASHA_PAGE_SIZE));\n  const visibleDashaPeriods=dashaPeriods.slice(dashaPage*DASHA_PAGE_SIZE,(dashaPage+1)*DASHA_PAGE_SIZE);
+  const dashaLordFor=(p:DashaPeriod)=>p.antardashaLord??p.pratyantardashaLord??p.sookshmaLord??p.pranaLord??"—";
+  const DASHA_PAGE_SIZE=100;
+  const dashaPageCount=Math.max(1,Math.ceil(dashaPeriods.length/DASHA_PAGE_SIZE));
+  const visibleDashaPeriods=dashaPeriods.slice(dashaPage*DASHA_PAGE_SIZE,(dashaPage+1)*DASHA_PAGE_SIZE);
 
   return <main style={{maxWidth:980,margin:"0 auto",padding:"32px 18px",color:"#30251e"}}>
     <a href="/" style={{color:"inherit",textDecoration:"none",fontWeight:700}}>ॐ कर्म फल ज्योतिष</a>
@@ -105,7 +108,9 @@ export default function KundliPage() {
             </select>
           </label>
           <p>{dashaLordLabel[dashaLevel]} के कुल {dashaPeriods.length} रिकॉर्ड · जन्म से प्रारम्भिक महादशा के अंतर्गत</p>
-          <p>पृष्ठ {dashaPage+1} / {dashaPageCount} · इस पृष्ठ पर {visibleDashaPeriods.length} रिकॉर्ड (प्रति पृष्ठ {DASHA_PAGE_SIZE})</p>\n          <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:10}}><button type="button" onClick={()=>setDashaPage(p=>Math.max(0,p-1))} disabled={dashaPage===0} style={{...button,margin:0,opacity:dashaPage===0?0.5:1}}>पिछला पृष्ठ</button><button type="button" onClick={()=>setDashaPage(p=>Math.min(dashaPageCount-1,p+1))} disabled={dashaPage>=dashaPageCount-1} style={{...button,margin:0,opacity:dashaPage>=dashaPageCount-1?0.5:1}}>अगला पृष्ठ</button><span aria-live="polite">रिकॉर्ड {(dashaPage*DASHA_PAGE_SIZE)+1}–{Math.min((dashaPage+1)*DASHA_PAGE_SIZE,dashaPeriods.length)} / {dashaPeriods.length}</span></div>\n          <div style={{overflowX:"auto",maxHeight:420,overflowY:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{[dashaLordLabel[dashaLevel],"आरम्भ (UTC)","समाप्ति (UTC)"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{visibleDashaPeriods.map((p,i)=><tr key={(dashaPage*DASHA_PAGE_SIZE)+i}><td style={cell}>{dashaLordFor(p)}</td><td style={cell}>{p.startUtc.slice(0,10)}</td><td style={cell}>{p.endUtc.slice(0,10)}</td></tr>)}</tbody></table></div>
+          <p>पृष्ठ {dashaPage+1} / {dashaPageCount} · इस पृष्ठ पर {visibleDashaPeriods.length} रिकॉर्ड (प्रति पृष्ठ {DASHA_PAGE_SIZE})</p>
+          <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:10}}><button type="button" onClick={()=>setDashaPage(p=>Math.max(0,p-1))} disabled={dashaPage===0} style={{...button,margin:0,opacity:dashaPage===0?0.5:1}}>पिछला पृष्ठ</button><button type="button" onClick={()=>setDashaPage(p=>Math.min(dashaPageCount-1,p+1))} disabled={dashaPage>=dashaPageCount-1} style={{...button,margin:0,opacity:dashaPage>=dashaPageCount-1?0.5:1}}>अगला पृष्ठ</button><span aria-live="polite">रिकॉर्ड {(dashaPage*DASHA_PAGE_SIZE)+1}–{Math.min((dashaPage+1)*DASHA_PAGE_SIZE,dashaPeriods.length)} / {dashaPeriods.length}</span></div>
+          <div style={{overflowX:"auto",maxHeight:420,overflowY:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr>{[dashaLordLabel[dashaLevel],"आरम्भ (UTC)","समाप्ति (UTC)"].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{visibleDashaPeriods.map((p,i)=><tr key={(dashaPage*DASHA_PAGE_SIZE)+i}><td style={cell}>{dashaLordFor(p)}</td><td style={cell}>{p.startUtc.slice(0,10)}</td><td style={cell}>{p.endUtc.slice(0,10)}</td></tr>)}</tbody></table></div>
           <ul>{result.vimshottariBirthTimeline.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul>
         </details>}
       </section>}
