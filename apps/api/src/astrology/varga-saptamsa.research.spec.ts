@@ -25,3 +25,9 @@ test("rejects invalid signs and degrees", () => {
   assert.throws(() => calculateSaptamsaResearch(1, 30), /half-open interval/);
   assert.throws(() => calculateSaptamsaResearch(1, Number.NaN), /half-open interval/);
 });
+
+
+test("does not move a value just below a D7 boundary into the next segment", () => {
+  const justBelow = SAPTAMSA_SEGMENT_DEGREES - 1e-11;
+  assert.equal(calculateSaptamsaResearch(3, justBelow).segment, 1);
+});
