@@ -8,6 +8,7 @@ export interface LocalPanchangQuery {
   latitude: number;
   longitude: number;
   elevationMeters?: number;
+  includeAllDayTransitions?: boolean;
 }
 
 export function validateLocalPanchangQuery(query: Record<string, unknown>): LocalPanchangQuery {
@@ -24,6 +25,11 @@ export function validateLocalPanchangQuery(query: Record<string, unknown>): Loca
   }
   const latitude = Number(latitudeRaw);
   const longitude = Number(longitudeRaw);
+  const transitionsRaw = query.includeAllDayTransitions;
+  if (transitionsRaw !== undefined && transitionsRaw !== "true" && transitionsRaw !== "false" && transitionsRaw !== true && transitionsRaw !== false) {
+    throw new TypeError("includeAllDayTransitions must be true or false when supplied.");
+  }
+  const includeAllDayTransitions = transitionsRaw === true || transitionsRaw === "true";
   const elevationRaw = query.elevationMeters;
   const elevationMeters = elevationRaw === undefined || elevationRaw === null || String(elevationRaw).trim() === "" ? undefined : Number(elevationRaw);
   if (typeof localDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
@@ -51,7 +57,7 @@ export function validateLocalPanchangQuery(query: Record<string, unknown>): Loca
   if (elevationMeters !== undefined && (!Number.isFinite(elevationMeters) || elevationMeters < -500 || elevationMeters > 9000)) {
     throw new RangeError("elevationMeters must be between -500 and 9000 when supplied.");
   }
-  return { localDate, timeZone, latitude, longitude, ...(elevationMeters === undefined ? {} : { elevationMeters }) };
+  return { localDate, timeZone, latitude, longitude, ...(elevationMeters === undefined ? {} : { elevationMeters }), ...(includeAllDayTransitions ? { includeAllDayTransitions: true } : {}) };
 }
 
 
