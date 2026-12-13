@@ -12,6 +12,8 @@ import { calculateDaytimeMuhurtaIntervals } from "./daytime-muhurta-intervals.re
 import { calculateHoraPeriods } from "./hora-periods.research";
 import { calculateChoghadiya } from "./choghadiya-periods.research";
 import { calculatePanchangLunationResearch } from "./panchang-lunation.research";
+import { resolveLocalCivilDayUtc } from "./local-civil-day-resolver.research";
+import { enumeratePanchangDayTransitionsResearch } from "./panchang-day-transition-enumerator.research";
 
 export const LOCAL_PANCHANG_DAY_ALGORITHM = "local-panchang-sunrise-snapshot-v1";
 export const LOCAL_PANCHANG_DAY_RELEASE_STATUS = "research_only" as const;
@@ -23,6 +25,8 @@ export interface LocalPanchangDayInput {
   longitude: number;
   elevationMeters?: number;
   heightAboveGroundMeters?: number;
+  /** Opt-in because full-day transition enumeration is computationally heavier. */
+  includeAllDayTransitions?: boolean;
 }
 
 export interface LocalPanchangDayPreview {
@@ -35,6 +39,7 @@ export interface LocalPanchangDayPreview {
   moonrise: ReturnType<typeof calculateLocalMoonEvents>["moonrise"];
   moonset: ReturnType<typeof calculateLocalMoonEvents>["moonset"];
   snapshotUtc: string | null;
+  dayTransitions: ReturnType<typeof enumeratePanchangDayTransitionsResearch> | null;
   vara: ReturnType<typeof classifyVaraAtSunrise> | null;
   tithi: ReturnType<typeof classifyPanchangTithi> | null;
   nakshatraPada: ReturnType<typeof classifyNakshatraPada> | null;
@@ -69,6 +74,9 @@ export function calculateLocalPanchangDayPreview(
     elevationMeters: input.elevationMeters,
     heightAboveGroundMeters: input.heightAboveGroundMeters,
   };
+  const dayTransitions = input.includeAllDayTransitions
+    ? enumeratePanchangDayTransitionsResearch(resolveLocalCivilDayUtc(input.localDate, input.timeZone))
+    : null;
   const sunrise = calculateLocalSunrise(observer);
   const sunset = calculateLocalSunset(observer);
   const moonEvents = calculateLocalMoonEvents(observer);
@@ -84,6 +92,7 @@ export function calculateLocalPanchangDayPreview(
       moonrise: moonEvents.moonrise,
       moonset: moonEvents.moonset,
       snapshotUtc: null,
+      dayTransitions,
       vara: null,
       tithi: null,
       nakshatraPada: null,
@@ -141,6 +150,7 @@ export function calculateLocalPanchangDayPreview(
     moonrise: moonEvents.moonrise,
     moonset: moonEvents.moonset,
     snapshotUtc: instant.toISOString(),
+    dayTransitions,
     vara,
     tithi,
     nakshatraPada,
