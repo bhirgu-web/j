@@ -91,7 +91,7 @@ export function calculateLocalPanchangMonthPreview(input: LocalPanchangMonthInpu
       karanaBoundaries: calculateKaranaBoundaries(instant, input.timeZone),
       yogaBoundaries: calculateYogaBoundaries(instant, input.timeZone),
       nakshatraBoundaries: calculateNakshatraBoundaries(instant, input.timeZone),
-      limitations: ["Sunrise snapshot only; transition boundaries, festivals, vrat, lunar month naming and muhurta are not included in this monthly grid."],
+      limitations: ["Sunrise snapshot only; adjacent Tithi, Karana, Yoga and Nakshatra transition boundaries are shown, but all transitions throughout the civil day are not enumerated.", "Festivals, vrat, lunar month naming and muhurta are not included in this monthly grid."],
     });
   }
   return {
