@@ -4,6 +4,7 @@
  * graha-specific exaltation points are hard-coded by this calculator.
  */
 import type { ShadbalaPlanet } from "./shadbala-aggregation.research";
+import type { SthanaBalaSubcomponentValue } from "./shadbala-sthana-aggregation.research";
 
 export const UCHCHA_BALA_ALGORITHM = "sthana-uchcha-antipodal-distance-research-v1";
 export const UCHCHA_BALA_RELEASE_STATUS = "research_only" as const;
@@ -58,5 +59,21 @@ export function calculateUchchaBalaResearch(input: UchchaBalaResearchInput) {
     rupas: Number((virupas / 60).toFixed(8)),
     sourceReferenceIds: [...refs],
     warnings,
+  };
+}
+
+
+export function toSthanaUcchaSubcomponentValue(
+  result: ReturnType<typeof calculateUchchaBalaResearch>,
+): SthanaBalaSubcomponentValue {
+  if (!result || result.releaseStatus !== "research_only" ||
+      result.subcomponent !== "sthana_uccha" || !Number.isFinite(result.virupas) || result.virupas < 0) {
+    throw new TypeError("A valid research-only Uccha Bala result is required.");
+  }
+  return {
+    virupas: result.virupas,
+    algorithmId: result.algorithm,
+    sourceReferenceIds: [...new Set(result.sourceReferenceIds)],
+    warnings: [...result.warnings, "Adapted from research-only Uccha Bala; exaltation convention is not practitioner-certified."],
   };
 }
