@@ -11,12 +11,20 @@ export interface ResolvedLocalCivilDay {
   durationHours: number;
 }
 
+function utcCalendarDate(year: number, monthIndex: number, day: number): Date {
+  // Date.UTC treats years 0..99 as 1900..1999; setUTCFullYear preserves ISO years.
+  const date = new Date(0);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(year, monthIndex, day);
+  return date;
+}
+
 function parseDate(value: string): { year: number; month: number; day: number } {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new TypeError("localDate must use YYYY-MM-DD.");
   }
   const [year, month, day] = value.split("-").map(Number);
-  const check = new Date(Date.UTC(year, month - 1, day));
+  const check = utcCalendarDate(year, month - 1, day);
   if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
     throw new TypeError("localDate must be a real calendar date.");
   }
@@ -37,7 +45,7 @@ function formatParts(instant: Date, timeZone: string) {
 
 function resolveUniqueMidnight(localDate: string, timeZone: string): Date {
   const { year, month, day } = parseDate(localDate);
-  const nominalUtc = Date.UTC(year, month - 1, day);
+  const nominalUtc = utcCalendarDate(year, month - 1, day).getTime();
   const offsets = new Set<number>();
   // Sample offsets around the target date so DST/offset changes near midnight
   // are considered without assuming the offset from the current date.
@@ -72,7 +80,7 @@ export function resolveLocalCivilDayUtc(localDate: string, timeZone: string): Re
   }
   // Validate the timezone before resolving either boundary.
   new Intl.DateTimeFormat("en", { timeZone }).format(new Date());
-  const nextLocalDate = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + 1))
+  const nextLocalDate = utcCalendarDate(parsed.year, parsed.month - 1, parsed.day + 1)
     .toISOString().slice(0, 10);
   const start = resolveUniqueMidnight(localDate, timeZone);
   const end = resolveUniqueMidnight(nextLocalDate, timeZone);
