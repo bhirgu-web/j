@@ -223,5 +223,5 @@ test("rejects unknown top-level and date-rule fields", () => {
   } as PanchangObservanceEntry), /unsupported fields/);
   assert.throws(() => validatePanchangObservanceEntry({
     ...base, rule: { ...base.rule, hiddenOverride: true },
-  } as PanchangObservanceEntry), /unsupported fields or kind/);
+  } as unknown as PanchangObservanceEntry), /unsupported fields or kind/);
 });
