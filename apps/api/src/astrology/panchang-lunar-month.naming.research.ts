@@ -46,6 +46,9 @@ function validateConvention(convention: LunarMonthNamingConvention): void {
       convention.sourceReferenceIds.some((id) => typeof id !== "string" || !id.trim() || id.length > 160)) {
     throw new TypeError("A lunar month convention requires source reference IDs.");
   }
+  if (new Set(convention.sourceReferenceIds).size !== convention.sourceReferenceIds.length) {
+    throw new TypeError("Lunar month source reference IDs must be unique.");
+  }
   if (!Array.isArray(convention.namesByFullMoonSolarSign) || convention.namesByFullMoonSolarSign.length !== 12) {
     throw new RangeError("The naming convention must provide exactly 12 solar-sign month names.");
   }
