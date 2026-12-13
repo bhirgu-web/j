@@ -109,8 +109,6 @@ test("assigned customer listing is scoped to authenticated practitioner and acti
   assert.match(query!.sql, /a\.assigned_at_utc <= now\(\)/);
   assert.match(query!.sql, /COALESCE\(a\.resource_id, c\.resource_id\) AS resource_id/);
   assert.match(query!.sql, /a\.resource_id IS NULL OR c\.resource_id IS NULL OR a\.resource_id = c\.resource_id/);
-  assert.match(query!.sql, /a\.resource_id IS NULL OR a\.resource_id=\$5/);
-  assert.match(query!.sql, /c\.resource_id IS NULL OR c\.resource_id=\$5/);
   for (const privateField of ["phone", "email", "birth_date", "birth_time", "birth_place", "address"]) {
     assert.equal(query!.sql.toLowerCase().includes(privateField), false, `query must not expose ${privateField}`);
   }
@@ -136,6 +134,8 @@ test("practitioner access query requires an assignment that is already effective
   const query = calls.find(call => call.sql.includes("FROM astrology_customer_consents c"));
   assert.ok(query);
   assert.match(query!.sql, /a\.assigned_at_utc <= \$7/);
+  assert.match(query!.sql, /a\.resource_id IS NULL OR a\.resource_id\s*=\s*\$5/);
+  assert.match(query!.sql, /c\.resource_id IS NULL OR c\.resource_id\s*=\s*\$5/);
   assert.deepEqual(query!.values?.slice(0, 6), ["customer-1", "pandit-1", "pandit", "kundli", "chart-1", "kundli:read"]);
   assert.equal(typeof query!.values?.[6], "string");
   assert.ok(Number.isFinite(Date.parse(query!.values?.[6] as string)));
