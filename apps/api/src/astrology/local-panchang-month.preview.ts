@@ -7,7 +7,7 @@ import { calculateKaranaBoundaries } from "./panchang-karana-boundaries";
 import { calculateYogaBoundaries } from "./panchang-yoga-boundaries";
 import { calculateNakshatraBoundaries } from "./panchang-nakshatra-boundaries";
 
-export const LOCAL_PANCHANG_MONTH_ALGORITHM = "local-panchang-month-sunrise-snapshot-research-v1";
+export const LOCAL_PANCHANG_MONTH_ALGORITHM = "local-panchang-month-sunrise-snapshot-research-v2";
 export const LOCAL_PANCHANG_MONTH_RELEASE_STATUS = "research_only" as const;
 
 export interface LocalPanchangMonthInput {
