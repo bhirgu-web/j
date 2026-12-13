@@ -134,6 +134,18 @@ test("rejects mismatched birth instant, offset and missing original local civil 
   }), /valid IANA timezone/);
 });
 
+test("classifies a pre-sunrise birth on the same local civil date", () => {
+  const beforeSunrise = validateShadbalaBirthInputContext({
+    ...fixture,
+    provenance: {
+      ...fixture.provenance,
+      utcInstant: "1990-05-20T00:00:00.000Z",
+      localInput: { ...fixture.provenance.localInput, time: "05:30:00" },
+    },
+  });
+  assert.equal(beforeSunrise.birthSolarPhase, "before_sunrise");
+});
+
 test("classifies solar boundary instants without silently assigning a Bala score", () => {
   const atSunrise = validateShadbalaBirthInputContext({
     ...fixture,
