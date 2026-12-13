@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateLocalPanchangMonthQuery, validateLocalPanchangQuery } from "./local-panchang.controller";
+import { validateLocalPanchangMonthQuery, validateLocalPanchangQuery, validateVerifiedPlaceId } from "./local-panchang.controller";
 
 const valid = {
   localDate: "2026-12-12",
@@ -91,4 +91,13 @@ test("accepts an explicit opt-in for all-day Panchang transition enumeration", (
   assert.equal(validateLocalPanchangQuery({ ...valid, includeAllDayTransitions: "true" }).includeAllDayTransitions, true);
   assert.equal(validateLocalPanchangQuery({ ...valid, includeAllDayTransitions: "false" }).includeAllDayTransitions, undefined);
   assert.throws(() => validateLocalPanchangQuery({ ...valid, includeAllDayTransitions: "yes" }), /includeAllDayTransitions/);
+});
+
+
+test("requires an explicit UUID reference to a verified place record", () => {
+  const placeId = "00000000-0000-4000-8000-000000000001";
+  assert.equal(validateVerifiedPlaceId(placeId), placeId);
+  assert.throws(() => validateVerifiedPlaceId(undefined), /verified placeId/);
+  assert.throws(() => validateVerifiedPlaceId("Jaipur"), /verified placeId/);
+  assert.throws(() => validateVerifiedPlaceId("00000000-0000-0000-0000-000000000000"), /verified placeId/);
 });
