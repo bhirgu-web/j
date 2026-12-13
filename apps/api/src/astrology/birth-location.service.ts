@@ -81,6 +81,24 @@ export class BirthLocationService {
         LIMIT $4`,
       [pattern, district, query, requestedLimit],
     );
+    const administrative = await this.database.query(
+      `SELECT id, unit_type AS "placeType", unit_name AS "localityName",
+              unit_name_local AS "localityNameLocal", district_name AS "districtName",
+              state_name AS "stateProvinceName", 'India' AS "countryName", 'IN' AS "countryCode",
+              unit_code AS "sourcePlaceId", parent_unit_code AS "parentUnitCode",
+              dataset_version AS "datasetVersion"
+         FROM birth_place_admin_units
+        WHERE ($2::text IS NULL OR lower(district_name) = lower($2) OR (unit_type = 'district' AND lower(unit_name) = lower($2)))
+          AND (lower(unit_name) LIKE lower($1) ESCAPE E'\\\\'
+            OR (unit_name_local IS NOT NULL AND lower(unit_name_local) LIKE lower($1) ESCAPE E'\\\\')
+            OR lower(COALESCE(district_name,'')) LIKE lower($1) ESCAPE E'\\\\'
+            OR lower(state_name) LIKE lower($1) ESCAPE E'\\\\')
+        ORDER BY CASE WHEN lower(unit_name) = lower($3) THEN 0 ELSE 1 END,
+                 CASE unit_type WHEN 'district' THEN 0 WHEN 'local_body' THEN 1 ELSE 2 END,
+                 unit_name
+        LIMIT $4`,
+      [pattern, district, query, requestedLimit],
+    );
     return {
       query,
       results: result.rows.map((row) => ({
@@ -90,6 +108,13 @@ export class BirthLocationService {
       directoryMatches: directory.rows.map((row) => ({
         ...row,
         displayLabel: [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].filter(Boolean).join(", "),
+        verificationStatus: "administrative_only" as const,
+        calculationReady: false as const,
+        coordinateStatus: "not_provided_by_lgd" as const,
+      })),
+      administrativeMatches: administrative.rows.map((row) => ({
+        ...row,
+        displayLabel: [row.localityName, row.districtName, row.stateProvinceName, row.countryName].filter(Boolean).join(", "),
         verificationStatus: "administrative_only" as const,
         calculationReady: false as const,
         coordinateStatus: "not_provided_by_lgd" as const,
