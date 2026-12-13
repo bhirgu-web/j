@@ -35,7 +35,7 @@ export interface VargaProfile {
   mappingStatus: "not_implemented" | "implemented" | "verified";
   mappingConventionId: string | null;
   sourceReferenceIds: readonly string[];
-  reviewerId: null;
+  reviewerId: string | null;
   limitations: readonly string[];
 }
 
@@ -182,14 +182,17 @@ export function getVargaProfile(division: number): VargaProfile | undefined {
   return PROFILES.find((profile) => profile.division === division);
 }
 
-export function isVargaMappingApproved(division: number): boolean {
-  const profile = getVargaProfile(division);
+export function isVargaProfileApproved(profile: VargaProfile | null | undefined): boolean {
   return Boolean(
     profile &&
-    profile.status !== "research_only" &&
-    profile.mappingStatus !== "not_implemented" &&
+    (profile.status === "approved" || profile.status === "enabled") &&
+    profile.mappingStatus === "verified" &&
     profile.mappingConventionId &&
     profile.sourceReferenceIds.length > 0 &&
     profile.reviewerId,
   );
+}
+
+export function isVargaMappingApproved(division: number): boolean {
+  return isVargaProfileApproved(getVargaProfile(division));
 }
