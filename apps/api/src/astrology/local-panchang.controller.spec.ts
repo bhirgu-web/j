@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateLocalPanchangQuery } from "./local-panchang.controller";
+import { validateLocalPanchangMonthQuery, validateLocalPanchangQuery } from "./local-panchang.controller";
 
 const valid = {
   localDate: "2026-12-12",
@@ -35,4 +35,34 @@ test("rejects missing and blank coordinates instead of coercing them to zero", (
   assert.throws(() => validateLocalPanchangQuery({ ...valid, latitude: "" }), /latitude is required/);
   assert.throws(() => validateLocalPanchangQuery(withoutLongitude), /longitude is required/);
   assert.throws(() => validateLocalPanchangQuery({ ...valid, longitude: " " }), /longitude is required/);
+});
+
+
+test("accepts a validated local monthly query with explicit location", () => {
+  assert.deepEqual(validateLocalPanchangMonthQuery({
+    year: "2026",
+    month: "12",
+    timeZone: "Asia/Kolkata",
+    latitude: "26.9124",
+    longitude: "75.7873",
+  }), {
+    year: 2026,
+    month: 12,
+    localDate: "2026-12-01",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  });
+});
+
+test("rejects missing location and invalid month query values", () => {
+  assert.throws(() => validateLocalPanchangMonthQuery({
+    year: "2026", month: "13", timeZone: "Asia/Kolkata", latitude: "26", longitude: "75",
+  }), /real calendar date/);
+  assert.throws(() => validateLocalPanchangMonthQuery({
+    year: "2026", month: "12", timeZone: "Asia/Kolkata", latitude: "", longitude: "75",
+  }), /latitude is required/);
+  assert.throws(() => validateLocalPanchangMonthQuery({
+    year: "1800", month: "12", timeZone: "Asia/Kolkata", latitude: "26", longitude: "75",
+  }), /1900 through 2100/);
 });
