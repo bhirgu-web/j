@@ -184,3 +184,24 @@ test("uses the explicit UTC offset to distinguish repeated daylight-saving fall-
     /offset does not match/,
   );
 });
+
+
+test("rejects unsupported zodiac and lunar-node convention values at runtime", () => {
+  const badZodiac = validPanchang();
+  (badZodiac.conventions as { zodiac: string }).zodiac = "sidereal-ish";
+  assert.throws(() => validateCalculationProvenance(badZodiac), /Zodiac convention/);
+
+  const badNode = validPanchang();
+  (badNode.conventions as { lunarNode: string }).lunarNode = "oscillating";
+  assert.throws(() => validateCalculationProvenance(badNode), /Lunar-node convention/);
+});
+
+test("rejects blank optional convention identifiers instead of retaining ambiguous metadata", () => {
+  const badAyanamsha = validPanchang();
+  badAyanamsha.conventions.ayanamsha = "   ";
+  assert.throws(() => validateCalculationProvenance(badAyanamsha), /Ayanamsha is required/);
+
+  const badCalendarRule = validPanchang();
+  badCalendarRule.conventions.calendarRuleSet = "";
+  assert.throws(() => validateCalculationProvenance(badCalendarRule), /Calendar rule set is required/);
+});
