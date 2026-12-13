@@ -45,16 +45,16 @@ export class BirthLocationService {
         WHERE p.verification_status = 'verified'
           AND ($2::char(2) IS NULL OR p.country_code = $2)
           AND ($3::text IS NULL OR lower(p.district_name) = lower($3))
-          AND (p.locality_name ILIKE $1 ESCAPE E'\\\\\\\\'
-            OR p.subdistrict_name ILIKE $1 ESCAPE E'\\\\\\\\'
-            OR p.district_name ILIKE $1 ESCAPE E'\\\\\\\\'
-            OR p.state_province_name ILIKE $1 ESCAPE E'\\\\\\\\'
+          AND (p.locality_name ILIKE $1 ESCAPE E'\\\\'
+            OR p.subdistrict_name ILIKE $1 ESCAPE E'\\\\'
+            OR p.district_name ILIKE $1 ESCAPE E'\\\\'
+            OR p.state_province_name ILIKE $1 ESCAPE E'\\\\'
             OR EXISTS (
               SELECT 1 FROM birth_place_aliases a
                WHERE a.birth_place_id = p.id
                  AND a.reviewed_by_user_id IS NOT NULL
                  AND a.reviewed_at IS NOT NULL
-                 AND a.alias_text ILIKE $1 ESCAPE E'\\\\\\\\'
+                 AND a.alias_text ILIKE $1 ESCAPE E'\\\\'
             ))
         ORDER BY CASE WHEN lower(p.locality_name) = lower($4) THEN 0 ELSE 1 END,
                  p.locality_name, p.subdistrict_name, p.district_name, p.state_province_name
