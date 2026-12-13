@@ -125,3 +125,23 @@ test("daily Panchang resolves coordinates and timezone from the persisted place,
   assert.equal(result.localDate, "2026-12-12");
   assert.equal(result.releaseStatus, "research_only");
 });
+
+
+test("monthly Panchang resolves timezone and coordinates from the persisted verified place", async () => {
+  const placeId = "00000000-0000-4000-8000-000000000001";
+  const calls: string[] = [];
+  const controller = new LocalPanchangController({
+    getVerifiedById: async (id: string) => {
+      calls.push(id);
+      return { id: placeId, timeZone: "Asia/Kolkata", latitude: 26.9124, longitude: 75.7873, elevationMeters: 430 };
+    },
+  } as never);
+  const result = await controller.monthPreview({
+    placeId, year: "2026", month: "12", timeZone: "Etc/UTC", latitude: "0", longitude: "0",
+  });
+  assert.deepEqual(calls, [placeId]);
+  assert.equal(result.timeZone, "Asia/Kolkata");
+  assert.equal(result.year, 2026);
+  assert.equal(result.month, 12);
+  assert.equal(result.releaseStatus, "research_only");
+});
