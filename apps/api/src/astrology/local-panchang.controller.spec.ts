@@ -73,3 +73,16 @@ test("accepts bounded verified elevation and rejects impossible elevation", () =
   assert.equal(validateLocalPanchangQuery({ ...base, elevationMeters: "430" }).elevationMeters, 430);
   assert.throws(() => validateLocalPanchangQuery({ ...base, elevationMeters: "12000" }), /elevationMeters/);
 });
+
+test("passes verified elevation through monthly query validation", () => {
+  const result = validateLocalPanchangMonthQuery({
+    year: "2026", month: "12", timeZone: "Asia/Kolkata",
+    latitude: "26.9124", longitude: "75.7873", elevationMeters: "430",
+  });
+  assert.equal(result.elevationMeters, 430);
+  assert.equal(result.localDate, "2026-12-01");
+  assert.throws(() => validateLocalPanchangMonthQuery({
+    year: "2026", month: "12", timeZone: "Asia/Kolkata",
+    latitude: "26.9124", longitude: "75.7873", elevationMeters: "12000",
+  }), /elevationMeters/);
+});
