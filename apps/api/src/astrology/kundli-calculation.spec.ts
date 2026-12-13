@@ -21,6 +21,7 @@ import { calculateTrimsamsaResearch } from "./varga-trimsamsa.research";
 import { calculateKhavedamsaResearch } from "./varga-khavedamsa.research";
 import { calculateAkshavedamsaResearch } from "./varga-akshavedamsa.research";
 import { calculateShashtiamsaResearch } from "./varga-shashtiamsa.research";
+import { buildShadbalaReadinessResearch } from "./shadbala-readiness.research";
 
 const instant = "1990-05-20T09:05:00.000Z";
 
@@ -188,6 +189,24 @@ test("exposes only per-graha research Naisargika Bala and never fabricates a six
   for (const node of result.planets.filter((planet) => planet.body === "rahu" || planet.body === "ketu")) {
     assert.equal(node.naisargikaBala, undefined);
   }
+});
+
+test("reports six blocked Shadbala components without emitting a fabricated total", () => {
+  const result = calculateKundliResearchPreview({ utcInstant: instant, latitude: 26.9124, longitude: 75.7873 });
+  const classical = result.planets.filter((planet) => planet.body !== "rahu" && planet.body !== "ketu");
+  assert.equal(classical.length, 7);
+  for (const planet of classical) {
+    const readiness = planet.shadbalaReadiness;
+    assert.equal(readiness?.releaseStatus, "research_only");
+    assert.equal(readiness?.status, "not_calculated");
+    assert.equal(readiness?.isComplete, false);
+    assert.deepEqual(readiness?.missingComponents, ["sthana", "dig", "kala", "cheshta", "naisargika", "drik"]);
+    assert.equal(readiness?.totalVirupas, null);
+    assert.equal(readiness?.totalRupas, null);
+    assert.equal(Object.keys(readiness?.components ?? {}).length, 6);
+    assert.ok(Object.values(readiness?.components ?? {}).every((item) => item.status === "blocked" && item.missingRequirements.length > 0));
+  }
+  assert.throws(() => buildShadbalaReadinessResearch("rahu" as any), /supported classical Shadbala planet/);
 });
 
 test("research preview rejects invalid timestamps and coordinates", () => {
