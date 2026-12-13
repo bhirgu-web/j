@@ -39,7 +39,7 @@ export function calculateShodasamsaResearch(
   if (!Number.isFinite(rashiDegree) || rashiDegree < 0 || rashiDegree >= 30) {
     throw new RangeError("Rashi degree must be in the half-open interval [0, 30).");
   }
-  const segmentIndex = Math.min(15, Math.floor((rashiDegree + 1e-10) / SHODASAMSA_SEGMENT_DEGREES));
+  const segmentIndex = Math.min(15, Math.floor(rashiDegree / SHODASAMSA_SEGMENT_DEGREES));
   const startingSign = startingSignForD16(rashiSign);
   return {
     algorithm: SHODASAMSA_ALGORITHM,
