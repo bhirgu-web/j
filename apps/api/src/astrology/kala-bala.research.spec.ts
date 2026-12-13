@@ -79,3 +79,29 @@ test("rejects tampered totals and invalid component provenance at the Shadbala a
       : item),
   }), /valid values and provenance/);
 });
+
+
+test("rejects duplicate source references and overflowing Kala Bala totals", () => {
+  assert.throws(() => aggregateKalaBalaResearch(fixture.map((item, index) => index === 0
+    ? { ...item, sourceReferenceIds: ["src:x", "src:x"] }
+    : item)), /must not contain duplicates/);
+  assert.throws(() => aggregateKalaBalaResearch(fixture.map((item) => ({
+    ...item, virupas: Number.MAX_VALUE,
+  }))), /Combined Kala Bala total must remain finite/);
+});
+
+test("adapter rejects duplicate source IDs and invalid component names", () => {
+  const result = aggregateKalaBalaResearch(fixture);
+  assert.throws(() => toShadbalaKalaComponentValue({
+    ...result,
+    components: result.components.map((item, index) => index === 0
+      ? { ...item, sourceReferenceIds: ["src:x", "src:x"] }
+      : item),
+  }), /valid values and provenance/);
+  assert.throws(() => toShadbalaKalaComponentValue({
+    ...result,
+    components: result.components.map((item, index) => index === 0
+      ? { ...item, component: "unknown" }
+      : item),
+  } as any), /valid values and provenance/);
+});
