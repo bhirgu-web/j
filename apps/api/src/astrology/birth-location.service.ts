@@ -46,8 +46,8 @@ export class BirthLocationService {
           AND ($2::char(2) IS NULL OR p.country_code = $2)
           AND ($3::text IS NULL OR lower(p.district_name) = lower($3))
           AND (p.locality_name ILIKE $1 ESCAPE E'\\\\'
-            OR p.lower(subdistrict_name) LIKE lower($1) ESCAPE E'\\\\'
-            OR p.lower(district_name) LIKE lower($1) ESCAPE E'\\\\'
+            OR p.subdistrict_name ILIKE $1 ESCAPE E'\\\\'
+            OR p.district_name ILIKE $1 ESCAPE E'\\\\'
             OR p.state_province_name ILIKE $1 ESCAPE E'\\\\'
             OR p.country_name ILIKE $1 ESCAPE E'\\\\'
             OR EXISTS (
