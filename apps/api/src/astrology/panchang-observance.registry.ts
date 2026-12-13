@@ -119,6 +119,12 @@ export function validatePanchangObservanceEntry(
       if (!["sunrise", "sunset", "moonrise", "midnight", "pradosha", "full_day"].includes(rule.observanceMoment)) {
         throw new RangeError("Unsupported observance moment.");
       }
+      if (rule.limb === "tithi" && rule.paksha === undefined) {
+        throw new TypeError("Tithi observance rules must specify Shukla or Krishna paksha.");
+      }
+      if (rule.limb !== "tithi" && rule.paksha !== undefined) {
+        throw new TypeError("Paksha is valid only for a tithi observance rule.");
+      }
       if (rule.paksha !== undefined && !["shukla", "krishna"].includes(rule.paksha)) {
         throw new RangeError("Unsupported paksha.");
       }
