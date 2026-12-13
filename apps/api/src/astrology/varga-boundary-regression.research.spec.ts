@@ -24,6 +24,14 @@ const cases = [
   ["D60", SHASHTIAMSA_SEGMENT_DEGREES, calculateShashtiamsaResearch, "segment"],
 ] as const;
 
+
+test("D45 floating-point generated exact boundaries remain on the new segment", () => {
+  for (let i = 1; i < 45; i += 1) {
+    const degree = i * AKSHAVEDAMSA_SEGMENT_DEGREES;
+    assert.equal(calculateAkshavedamsaResearch(1, degree).segment, i + 1, "D45 boundary " + i);
+  }
+});
+
 test("divisional charts preserve half-open segment boundaries without epsilon promotion", () => {
   for (const [name, width, calculate] of cases) {
     const justBelow = width - 1e-11;
