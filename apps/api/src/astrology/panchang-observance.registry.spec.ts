@@ -49,6 +49,8 @@ test("approved entries require source and practitioner review provenance", () =>
     sourceReferenceIds: ["source-ekadashi"],
     reviewerId: "reviewer-1",
     reviewedAtUtc: null,
+    approvedBy: "approver-1",
+    approvedAtUtc: "2026-12-12T13:00:00Z",
   }), /canonical UTC/);
 });
 
