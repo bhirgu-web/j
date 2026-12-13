@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculateSaptavargajaBalaResearch, SAPTAVARGAJA_VARGAS, toSthanaSaptavargajaSubcomponentValue } from "./shadbala-saptavargaja.research";
+import { aggregateSthanaBalaResearch, STHANA_BALA_SUBCOMPONENTS } from "./shadbala-sthana-aggregation.research";
 
 const vargas = Object.fromEntries(SAPTAVARGAJA_VARGAS.map((name, index) => [
   name,
@@ -46,4 +47,27 @@ test("adapts Saptavargaja output to Sthana Bala while preserving source warnings
   assert.equal(adapted.virupas, result.totalVirupas);
   assert.equal(adapted.algorithmId, result.algorithm);
   assert.ok(adapted.warnings.some((warning) => warning.includes("D30")));
+});
+
+
+test("integrates Saptavargaja with the five-part Sthana Bala aggregation", () => {
+  const saptavargaja = calculateSaptavargajaBalaResearch({
+    planet: "sun",
+    conventionId: "fixture-v1",
+    vargas,
+  });
+  const saptavargajaValue = toSthanaSaptavargajaSubcomponentValue(saptavargaja);
+  const remaining = Object.fromEntries(
+    STHANA_BALA_SUBCOMPONENTS.filter((name) => name !== "saptavargaja").map((name) => [
+      name,
+      { virupas: 5, algorithmId: name + "-fixture-v1", sourceReferenceIds: ["fixture:" + name] },
+    ]),
+  ) as any;
+  const sthana = aggregateSthanaBalaResearch({
+    planet: "sun",
+    subcomponents: { ...remaining, saptavargaja: saptavargajaValue },
+  });
+  assert.equal(sthana.totalVirupas, 145);
+  assert.equal(sthana.releaseStatus, "research_only");
+  assert.deepEqual(sthana.missingSourceReferenceIds, []);
 });
