@@ -39,7 +39,10 @@ export function calculateBhamsaResearch(
   }
   const elementIndex = (rashiSign - 1) % 4;
   const profile = ELEMENT_STARTS[elementIndex];
-  const segmentIndex = Math.min(26, Math.floor(rashiDegree / BHAMSA_SEGMENT_DEGREES));
+  const scaledPosition = rashiDegree / BHAMSA_SEGMENT_DEGREES;
+  const nearestBoundary = Math.round(scaledPosition);
+  const stablePosition = Math.abs(scaledPosition - nearestBoundary) <= Number.EPSILON * Math.max(1, Math.abs(scaledPosition)) * 4 ? nearestBoundary : scaledPosition;
+  const segmentIndex = Math.min(26, Math.floor(stablePosition));
   return {
     algorithm: BHAMSA_ALGORITHM,
     releaseStatus: BHAMSA_RELEASE_STATUS,
@@ -47,7 +50,7 @@ export function calculateBhamsaResearch(
     rashiDegree,
     segment: segmentIndex + 1,
     bhamsaSign: ((profile.startingSign - 1 + segmentIndex) % 12) + 1,
-    bhamsaDegree: (rashiDegree - segmentIndex * BHAMSA_SEGMENT_DEGREES) * 27,
+    bhamsaDegree: (stablePosition - segmentIndex) * 30,
     startingSign: profile.startingSign,
     element: profile.element,
   };
