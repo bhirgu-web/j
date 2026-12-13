@@ -153,6 +153,9 @@ export function calculateLocalPanchangDayPreview(
   const [year, month, day] = input.localDate.split("-").map(Number);
   const nextLocalDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
   const nextSunrise = calculateLocalSunrise({ ...observer, localDate: nextLocalDate });
+  if (input.choghadiyaConvention && !Number.isInteger(input.choghadiyaNightWeekdayIndex)) {
+    throw new TypeError("An explicit Choghadiya nightWeekdayIndex is required with a profile.");
+  }
   const choghadiyaProfile = sunset && nextSunrise && input.choghadiyaConvention
     ? resolveChoghadiyaResearch({
         sunriseUtc: sunrise.utcInstant,
