@@ -255,6 +255,9 @@ export class CustomerConsentService {
               a.assigned_at_utc, c.granted_at_utc AS consent_granted_at_utc,
               c.expires_at_utc AS consent_expires_at_utc
        FROM astrology_practitioner_assignments a
+       JOIN users u ON u.id::text = a.practitioner_id AND u.status = 'active'
+       LEFT JOIN pandit_profiles pp ON pp.user_id = u.id
+       LEFT JOIN jyotishi_profiles jp ON jp.user_id = u.id
        JOIN astrology_customer_consents c
          ON c.customer_id = a.customer_id
         AND c.practitioner_id = a.practitioner_id
@@ -263,6 +266,8 @@ export class CustomerConsentService {
         AND (a.resource_id IS NULL OR c.resource_id IS NULL OR a.resource_id = c.resource_id)
        WHERE a.practitioner_id = $1
          AND a.practitioner_role = $2
+         AND ((a.practitioner_role = 'pandit' AND pp.verification_status IN ('verified','active'))
+           OR (a.practitioner_role = 'jyotishi' AND jp.verification_status IN ('verified','active')))
          AND a.ended_at_utc IS NULL
          AND a.assigned_at_utc <= now()
          AND c.status = 'granted'
@@ -313,6 +318,9 @@ export class CustomerConsentService {
       const result = await this.database.query(
         `SELECT 1
          FROM astrology_customer_consents c
+         JOIN users u ON u.id::text = c.practitioner_id AND u.status = 'active'
+         LEFT JOIN pandit_profiles pp ON pp.user_id = u.id
+         LEFT JOIN jyotishi_profiles jp ON jp.user_id = u.id
          JOIN astrology_practitioner_assignments a
            ON a.customer_id=c.customer_id AND a.practitioner_id=c.practitioner_id
           AND a.practitioner_role=c.practitioner_role AND a.resource_type=c.resource_type
@@ -322,6 +330,8 @@ export class CustomerConsentService {
            AND c.status='granted' AND c.scopes @> ARRAY[$6]::text[]
            AND (c.expires_at_utc IS NULL OR c.expires_at_utc > $7)
            AND c.granted_at_utc <= $7 AND c.revoked_at_utc IS NULL
+           AND ((c.practitioner_role = 'pandit' AND pp.verification_status IN ('verified','active'))
+             OR (c.practitioner_role = 'jyotishi' AND jp.verification_status IN ('verified','active')))
            AND a.ended_at_utc IS NULL AND a.assigned_at_utc <= $7 LIMIT 1`,
         [input.customerId, input.actor.id, input.actor.role, input.resourceType,
           input.resourceId, input.requiredScope, iso(now)],
