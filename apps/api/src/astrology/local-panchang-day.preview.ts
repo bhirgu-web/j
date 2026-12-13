@@ -53,9 +53,9 @@ export interface LocalPanchangDayPreview {
 
 /**
  * Research-only local Panchang snapshot evaluated at local sunrise.
- * This is a composition layer, not a complete daily Panchang: lunar month,
- * regional observances and non-tithi
- * transition boundaries are deliberately not inferred here.
+ * This is a composition layer, not a complete daily Panchang: lunar month
+ * naming and regional observances are not resolved here. Adjacent transition
+ * boundaries for Tithi, Karana, Yoga and Nakshatra are included as research data.
  */
 export function calculateLocalPanchangDayPreview(
   input: LocalPanchangDayInput,
