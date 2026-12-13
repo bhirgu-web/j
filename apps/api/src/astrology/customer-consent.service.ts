@@ -154,7 +154,7 @@ export class CustomerConsentService {
       if (!result.rowCount) throw new NotFoundException("Active consent was not found.");
       const row = result.rows[0];
       await this.audit(client, input.actor, "consent_revoked", input.customerId, row.practitioner_id,
-        row.resource_type, row.resource_id, row.scope, "completed", input.reason, optionalCorrelationId(input.correlationId));
+        row.resource_type, row.resource_id, row.scope, "completed", input.reason, correlationId);
       return { consentId: input.consentId, status: "revoked" as const };
     });
   }
