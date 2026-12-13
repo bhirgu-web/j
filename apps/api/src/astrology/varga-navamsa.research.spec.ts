@@ -48,3 +48,19 @@ test("covers all nine Navamsa segment boundaries and the final in-sign edge", ()
   assert.equal(final.segmentIndex, 8);
   assert.ok(final.navamsaDegree >= 0 && final.navamsaDegree < 30);
 });
+
+
+test("maps the first Navamsa of every sign using its modality start rule", () => {
+  for (let sign = 1; sign <= 12; sign += 1) {
+    const modality = (sign - 1) % 3;
+    const expectedStart = modality === 0
+      ? sign
+      : modality === 1
+        ? ((sign - 1 + 8) % 12) + 1
+        : ((sign - 1 + 4) % 12) + 1;
+    const result = calculateNavamsaResearch(sign, 0);
+    assert.equal(result.navamsaSign, expectedStart, `sign ${sign}`);
+    assert.equal(result.segmentIndex, 0);
+    assert.equal(result.navamsaDegree, 0);
+  }
+});
