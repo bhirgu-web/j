@@ -168,6 +168,16 @@ export function validateCalculationProvenance(input: CalculationProvenance): Cal
   if (!Array.isArray(input.warnings) || !Array.isArray(input.limitations)) {
     throw new CalculationContractError("Warnings and limitations must be explicit arrays (empty when none apply).");
   }
+  for (const [field, entries] of [["warnings", input.warnings], ["limitations", input.limitations]] as const) {
+    if (entries.length > 100) {
+      throw new CalculationContractError(`${field} must contain at most 100 entries.`);
+    }
+    for (const entry of entries) {
+      if (typeof entry !== "string" || entry.trim().length === 0 || entry.length > 1000) {
+        throw new CalculationContractError(`${field} entries must be non-empty strings of at most 1000 characters.`);
+      }
+    }
+  }
   if (!isCanonicalUtc(input.generatedAtUtc)) {
     throw new CalculationContractError("Generated-at value must be a canonical ISO-8601 UTC timestamp.");
   }
