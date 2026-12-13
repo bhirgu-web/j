@@ -59,7 +59,7 @@ test("validates reproducible birth civil-time and source-backed solar context", 
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.birthUtcInstant, fixture.provenance.utcInstant);
   assert.equal(result.localBirth.timeZone, "Asia/Kolkata");
-  assert.equal(result.sunrise.sourceReferenceIds[0], "fixture:sunrise");
+  assert.equal(result.sunrise.sourceReferenceIds[0], "fixture:sunrise");\n  assert.equal(result.birthSolarPhase, "daytime");
   assert.ok(result.limitations.some((item) => item.includes("does not calculate Kala Bala")));
 });
 
@@ -130,4 +130,17 @@ test("rejects mismatched birth instant, offset and missing original local civil 
       localInput: { ...fixture.provenance.localInput, timeZone: "Invalid/Zone" },
     },
   }), /valid IANA timezone/);
+});
+
+test("classifies solar boundary instants without silently assigning a Bala score", () => {
+  const atSunrise = validateShadbalaBirthInputContext({
+    ...fixture,
+    provenance: { ...fixture.provenance, utcInstant: fixture.sunrise.utcInstant, localInput: { ...fixture.provenance.localInput, time: "06:02:00" } },
+  });
+  const atSunset = validateShadbalaBirthInputContext({
+    ...fixture,
+    provenance: { ...fixture.provenance, utcInstant: fixture.sunset.utcInstant, localInput: { ...fixture.provenance.localInput, time: "19:10:00" } },
+  });
+  assert.equal(atSunrise.birthSolarPhase, "sunrise_boundary");
+  assert.equal(atSunset.birthSolarPhase, "sunset_boundary");
 });
