@@ -46,3 +46,21 @@ test("accepts non-24-hour civil-day intervals and rejects invalid UTC boundaries
     timeZone: "Asia/Kolkata",
   }), /later canonical ISO UTC/);
 });
+
+
+test("enumerates 23-hour and 25-hour DST civil days without assuming 24 hours", () => {
+  const spring = enumeratePanchangDayTransitionsResearch({
+    startUtc: "2024-03-10T05:00:00.000Z",
+    endUtc: "2024-03-11T04:00:00.000Z",
+    timeZone: "America/New_York",
+  });
+  const autumn = enumeratePanchangDayTransitionsResearch({
+    startUtc: "2024-11-03T04:00:00.000Z",
+    endUtc: "2024-11-04T05:00:00.000Z",
+    timeZone: "America/New_York",
+  });
+  assert.equal((Date.parse(spring.endUtc) - Date.parse(spring.startUtc)) / 3_600_000, 23);
+  assert.equal((Date.parse(autumn.endUtc) - Date.parse(autumn.startUtc)) / 3_600_000, 25);
+  assert.equal(spring.releaseStatus, "research_only");
+  assert.equal(autumn.releaseStatus, "research_only");
+});
