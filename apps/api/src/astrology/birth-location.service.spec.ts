@@ -59,3 +59,13 @@ test("selected place lookup rejects malformed and unverified IDs", async () => {
   await assert.rejects(() => service.getVerifiedById("not-a-uuid"), BadRequestException);
   await assert.rejects(() => service.getVerifiedById("00000000-0000-4000-8000-000000000001"), NotFoundException);
 });
+
+test("LGD directory search includes Hindi names and applies district filter independently", async () => {
+  const mock = mockDatabase([]);
+  const service = new BirthLocationService(mock.database);
+  const result = await service.search({ q: "आछरोल", district: "Jaipur" });
+  assert.match(mock.calls[1].sql, /village_name_local IS NOT NULL AND lower\(village_name_local\) LIKE lower\(\$1\)/);
+  assert.equal(mock.calls[1].values[0], "%आछरोल%");
+  assert.equal(mock.calls[1].values[1], "Jaipur");
+  assert.equal(result.directoryMatches.length, 0);
+});
