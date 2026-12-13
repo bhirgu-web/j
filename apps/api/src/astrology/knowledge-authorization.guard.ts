@@ -43,7 +43,9 @@ export class KnowledgeAuthorizationGuard implements CanActivate {
     if (user.must_change_password) throw new ForbiddenException("Change your temporary password before continuing.");
     const route = `${request.baseUrl ?? ""}${request.route?.path ?? ""}`;
     // Keep audit target classification server-derived; never trust request payload fields.
-    const targetType: "source" | "profile" | "rule" = action.startsWith("source:") ? "source"
+    const targetType: "catalogue" | "source" | "profile" | "rule" | "audit" = action === "catalogue:view" ? "catalogue"
+      : action === "audit:view" ? "audit"
+      : action.startsWith("source:") ? "source"
       : action === "profile:configure" ? "profile" : "rule";
     const rawTargetId = request.params?.id ?? route;
     const targetId = String(rawTargetId || route || "knowledge-catalogue").slice(0, 500);
