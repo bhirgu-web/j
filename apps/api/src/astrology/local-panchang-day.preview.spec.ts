@@ -109,3 +109,33 @@ test("optionally includes all-day transitions using resolved local civil midnigh
     assert.ok(result.dayTransitions?.transitions.some((transition) => transition.limb === limb));
   }
 });
+
+
+test("daily local preview resolves Rahu Kaal, Yamaganda and Gulika from an explicit weekday convention", () => {
+  const row = {
+    rahu_kaal: 2,
+    yamaganda: 4,
+    gulika: 6,
+  };
+  const result = calculateLocalPanchangDayPreview({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    dayPeriodConvention: {
+      conventionId: "test-jaipur-day-periods-v1",
+      sourceReferenceIds: ["test-source:regional-day-periods"],
+      segmentByWeekday: {
+        0: row, 1: row, 2: row, 3: row, 4: row, 5: row, 6: row,
+      },
+    },
+  });
+
+  assert.ok(result.dayPeriods);
+  assert.equal(result.dayPeriods?.releaseStatus, "research_only");
+  assert.equal(result.dayPeriods?.weekdayIndex, 1);
+  assert.equal(result.dayPeriods?.periods.rahu_kaal.segmentNumber, 2);
+  assert.equal(result.dayPeriods?.periods.yamaganda.segmentNumber, 4);
+  assert.equal(result.dayPeriods?.periods.gulika.segmentNumber, 6);
+  assert.deepEqual(result.dayPeriods?.sourceReferenceIds, ["test-source:regional-day-periods"]);
+});
