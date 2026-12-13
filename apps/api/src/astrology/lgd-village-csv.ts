@@ -9,7 +9,6 @@ export interface LgdVillageRow {
 export interface LgdCsvOptions { stateCode?: string; stateName?: string; }
 const required = ["village_code","village_name","subdistrict_code","subdistrict_name","district_code","district_name","village_status"] as const;
 
-/** Parse one RFC-4180 CSV record, including quoted commas and escaped quotes. */
 function parseCsvRecord(line: string, lineNumber: number): string[] {
   const fields: string[] = []; let value = ""; let quoted = false;
   for (let i = 0; i < line.length; i++) {
@@ -19,26 +18,22 @@ function parseCsvRecord(line: string, lineNumber: number): string[] {
       else if (char === '"') quoted = false;
       else value += char;
     } else if (char === '"') {
-      if (value.length) throw new Error(\`Line \${lineNumber}: quote inside unquoted CSV field.\`);
+      if (value.length) throw new Error("Line " + lineNumber + ": quote inside unquoted CSV field.");
       quoted = true;
     } else if (char === ",") { fields.push(value); value = ""; }
     else value += char;
   }
-  if (quoted) throw new Error(\`Line \${lineNumber}: unterminated quoted CSV field.\`);
+  if (quoted) throw new Error("Line " + lineNumber + ": unterminated quoted CSV field.");
   fields.push(value);
   return fields;
 }
 
-/**
- * Accepts builder-ready CSV (state columns included) and raw normalized LGD
- * village CSV (state supplied from trusted dataset context).
- */
+/** Supports builder-ready and raw normalized LGD CSV with trusted state context. */
 export function parseLgdVillageCsv(contents: string, options: LgdCsvOptions = {}): LgdVillageRow[] {
-  // Strip a real UTF-8 BOM and split on actual CRLF/LF line endings.
   const lines = contents.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.length > 0);
   if (lines.length < 2) throw new Error("LGD CSV must contain a header and at least one village row.");
   const headers = parseCsvRecord(lines[0], 1).map((h) => h.trim());
-  for (const name of required) if (!headers.includes(name)) throw new Error(\`LGD CSV is missing required column: \${name}.\`);
+  for (const name of required) if (!headers.includes(name)) throw new Error("LGD CSV is missing required column: " + name + ".");
   const hasStateCode = headers.includes("state_code"), hasStateName = headers.includes("state_name");
   if (hasStateCode !== hasStateName) throw new Error("LGD CSV must include both state_code and state_name, or neither.");
   if (!hasStateCode && (!options.stateCode?.trim() || !options.stateName?.trim())) {
@@ -52,21 +47,21 @@ export function parseLgdVillageCsv(contents: string, options: LgdCsvOptions = {}
     const row = {
       stateCode: getCell(cells, "state_code") || options.stateCode?.trim() || "",
       stateName: getCell(cells, "state_name") || options.stateName?.trim() || "",
-      districtCode:getCell(cells,"district_code"), districtName:getCell(cells,"district_name"),
-      subdistrictCode:getCell(cells,"subdistrict_code"), subdistrictName:getCell(cells,"subdistrict_name"),
-      villageCode:getCell(cells,"village_code"), villageName:getCell(cells,"village_name"),
-      villageNameLocal:getCell(cells,"village_name_local") || null,
-      villageStatus:getCell(cells,"village_status") as LgdVillageRow["villageStatus"],
-      villageVersion:getCell(cells,"village_version") || null,
+      districtCode: getCell(cells, "district_code"), districtName: getCell(cells, "district_name"),
+      subdistrictCode: getCell(cells, "subdistrict_code"), subdistrictName: getCell(cells, "subdistrict_name"),
+      villageCode: getCell(cells, "village_code"), villageName: getCell(cells, "village_name"),
+      villageNameLocal: getCell(cells, "village_name_local") || null,
+      villageStatus: getCell(cells, "village_status") as LgdVillageRow["villageStatus"],
+      villageVersion: getCell(cells, "village_version") || null,
     };
     for (const [field, value] of Object.entries(row)) {
       if (field === "villageNameLocal" || field === "villageVersion") continue;
-      if (typeof value !== "string" || value.trim().length < 1) throw new Error(\`Line \${lineNumber}: \${field} is required.\`);
+      if (typeof value !== "string" || value.trim().length < 1) throw new Error("Line " + lineNumber + ": " + field + " is required.");
     }
-    if (row.villageName.length > 160 || (row.villageNameLocal?.length ?? 0) > 160) throw new Error(\`Line \${lineNumber}: village name exceeds 160 characters.\`);
-    if (!["Inhabitant","Un-Inhabitant","Forest"].includes(row.villageStatus)) throw new Error(\`Line \${lineNumber}: unsupported village status.\`);
-    const identity = \`\${row.stateCode}:\${row.villageCode}\`;
-    if (seen.has(identity)) throw new Error(\`Line \${lineNumber}: duplicate LGD village identity \${identity}.\`);
+    if (row.villageName.length > 160 || (row.villageNameLocal?.length ?? 0) > 160) throw new Error("Line " + lineNumber + ": village name exceeds 160 characters.");
+    if (!["Inhabitant", "Un-Inhabitant", "Forest"].includes(row.villageStatus)) throw new Error("Line " + lineNumber + ": unsupported village status.");
+    const identity = row.stateCode + ":" + row.villageCode;
+    if (seen.has(identity)) throw new Error("Line " + lineNumber + ": duplicate LGD village identity " + identity + ".");
     seen.add(identity);
     return row;
   });
