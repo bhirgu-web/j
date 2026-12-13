@@ -8,7 +8,7 @@ type Place = {
   id: string; localityName: string; localityType: string; subdistrictName: string;
   districtName: string; stateProvinceName: string; countryName: string; countryCode: string;
   latitude: number; longitude: number; elevationMeters: number; timeZone: string;
-  sourceProvider: string; sourcePlaceId: string; sourceEvidenceUrl: string | null;
+  sourceProvider: string; sourcePlaceId: string; sourceEvidenceUrl: string | null;\n  sourceDatasetVersion: string | null; sourceDatasetLicense: string | null;
   submittedByUserId: string | null; createdAt: string; displayLabel: string;
 };
 const checks = [
@@ -105,7 +105,7 @@ export default function BirthLocationReviewPage() {
               <td><strong>{place.localityName}</strong><small>{place.displayLabel}</small><small>{place.localityType} · {place.countryCode}</small></td>
               <td>{Number(place.latitude).toFixed(5)}, {Number(place.longitude).toFixed(5)}<small>Elevation {Number(place.elevationMeters)} m</small></td>
               <td>{place.timeZone}</td>
-              <td>{place.sourceProvider}<small>{place.sourcePlaceId}</small>{place.sourceEvidenceUrl && <small><a href={place.sourceEvidenceUrl} target="_blank" rel="noreferrer">Evidence source ↗</a></small>}</td>
+              <td>{place.sourceProvider}<small>{place.sourcePlaceId}</small><small>Dataset: {place.sourceDatasetVersion || "not recorded"} · {place.sourceDatasetLicense || "license not recorded"}</small>{place.sourceEvidenceUrl && <small><a href={place.sourceEvidenceUrl} target="_blank" rel="noreferrer">Evidence source ↗</a></small>}</td>
               <td><button className="admin-table-action" onClick={() => open(place)}>Review</button></td>
             </tr>)}
           </tbody></table></div>}
@@ -113,7 +113,7 @@ export default function BirthLocationReviewPage() {
       {selected && <section className="admin-panel">
         <div className="admin-panel-heading"><div><span className="admin-eyebrow">INDEPENDENT REVIEW</span><h2>{selected.localityName}</h2><p>{selected.displayLabel}</p></div><button className="admin-table-action" onClick={() => setSelected(null)}>बंद करें</button></div>
         <div className="pandit-detail-grid">
-          {[["Locality",selected.localityName],["Subdistrict / Tehsil",selected.subdistrictName],["District",selected.districtName],["State",selected.stateProvinceName],["Country",selected.countryName],["Country code",selected.countryCode],["Latitude",String(selected.latitude)],["Longitude",String(selected.longitude)],["Elevation",String(selected.elevationMeters)+" m"],["IANA timezone",selected.timeZone],["Provider",selected.sourceProvider],["Provider ID",selected.sourcePlaceId]].map(([label,value]) => <article key={label}><small>{label}</small><strong>{value}</strong></article>)}
+          {[["Locality",selected.localityName],["Subdistrict / Tehsil",selected.subdistrictName],["District",selected.districtName],["State",selected.stateProvinceName],["Country",selected.countryName],["Country code",selected.countryCode],["Latitude",String(selected.latitude)],["Longitude",String(selected.longitude)],["Elevation",String(selected.elevationMeters)+" m"],["IANA timezone",selected.timeZone],["Provider",selected.sourceProvider],["Provider ID",selected.sourcePlaceId],["Dataset version",selected.sourceDatasetVersion || "Not recorded"],["Dataset license",selected.sourceDatasetLicense || "Not recorded"]].map(([label,value]) => <article key={label}><small>{label}</small><strong>{value}</strong></article>)}
         </div>
         {selected.sourceEvidenceUrl && <p><a href={selected.sourceEvidenceUrl} target="_blank" rel="noreferrer">मूल स्रोत evidence खोलें ↗</a></p>}
         <div className="pandit-detail-block">
