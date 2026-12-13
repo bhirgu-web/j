@@ -109,3 +109,21 @@ test("still requires tehsil/subdistrict for Indian locations", () => {
     administrativeHierarchy: jaipurVillage.administrativeHierarchy.filter((item) => item.level !== "subdistrict"),
   }), /Indian birth locations require exactly one tehsil/);
 });
+
+test("accepts GeoNames as a source provider while preserving full geographic validation", () => {
+  const place = validateResolvedBirthLocation({
+    localityName: "New York", localityType: "city",
+    districtName: "New York", stateProvinceName: "New York",
+    countryName: "United States", countryCode: "US",
+    latitude: 40.7128, longitude: -74.006, elevationMeters: 10,
+    timeZone: "America/New_York", sourceProvider: "geonames", sourcePlaceId: "geonames:5128581",
+    administrativeHierarchy: [
+      { level: "locality", name: "New York" },
+      { level: "county", name: "New York" },
+      { level: "state", name: "New York" },
+      { level: "country", name: "United States", code: "US" },
+    ],
+  });
+  assert.equal(place.sourceProvider, "geonames");
+  assert.equal(place.displayLabel, "New York, New York, New York, United States");
+});
