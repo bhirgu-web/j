@@ -3,6 +3,7 @@ import {
   type PanchangObservanceEntry,
   type PanchangObservanceProfileKind,
 } from "./panchang-observance.registry";
+import { resolveLocalCivilDayUtc } from "./local-civil-day-resolver.research";
 import type {
   PanchangDayTransition,
   PanchangTransitionLimb,
@@ -103,18 +104,23 @@ export function resolveAstronomicalPanchangObservancesResearch(
   const endMs = parseUtc(input.endUtc, "endUtc");
   if (endMs <= startMs) throw new RangeError("endUtc must follow startUtc.");
   if (!input.timeZone || input.timeZone.length > 128) throw new TypeError("A bounded IANA timezone is required.");
-  new Intl.DateTimeFormat("en", { timeZone: input.timeZone }).format(new Date(startMs));
+  const civilDay = resolveLocalCivilDayUtc(input.localDate, input.timeZone);
+  if (civilDay.startUtc !== input.startUtc || civilDay.endUtc !== input.endUtc) {
+    throw new RangeError("startUtc/endUtc must exactly match the supplied localDate and IANA timezone.");
+  }
   validateStartIndexes(input.startIndexes);
   if (!/^[A-Z]{2}(?:-[A-Z0-9]{1,8})?$/.test(input.regionCode)) throw new TypeError("Invalid regionCode.");
 
-  const ordered = [...input.transitions].sort((a, b) =>
-    Date.parse(a.utcInstant) - Date.parse(b.utcInstant));
+  const ordered = [...input.transitions];
   let previous = startMs;
+  const seenTransitions = new Set<string>();
   for (const transition of ordered) {
     const at = parseUtc(transition.utcInstant, "transition.utcInstant");
-    if (!LIMBS.includes(transition.limb) || at <= startMs || at >= endMs || at < previous) {
-      throw new RangeError("Transitions must be valid, ordered and inside the local civil day.");
+    const transitionKey = transition.limb + "@" + transition.utcInstant;
+    if (!LIMBS.includes(transition.limb) || at <= startMs || at >= endMs || at < previous || seenTransitions.has(transitionKey)) {
+      throw new RangeError("Transitions must be unique, valid, ordered and inside the local civil day.");
     }
+    seenTransitions.add(transitionKey);
     previous = at;
   }
 
@@ -124,6 +130,7 @@ export function resolveAstronomicalPanchangObservancesResearch(
     (input.includeNonApproved || entry.releaseStatus === "approved") &&
     entry.rule.kind === "panchang_limb");
 
+  const unresolved: Array<{ observanceId: string; reason: string }> = [];
   const resolved: Array<{
     observanceId: string;
     version: string;
@@ -140,12 +147,19 @@ export function resolveAstronomicalPanchangObservancesResearch(
     const rule = entry.rule;
     if (rule.kind !== "panchang_limb") continue;
     if (rule.monthSystem && rule.monthSystem !== "not_applicable" &&
-        rule.monthSystem !== input.monthSystem) continue;
+        rule.monthSystem !== input.monthSystem) {
+      unresolved.push({ observanceId: entry.observanceId, reason: "required_month_system_not_supplied_or_mismatched" });
+      continue;
+    }
     const limb = rule.limb;
     const ruleMoment = rule.observanceMoment;
     const moments = ruleMoment === "full_day"
       ? [input.startUtc]
       : [input.moments[ruleMoment as keyof PanchangObservanceMoments]].filter((x): x is string => Boolean(x));
+    if (ruleMoment !== "full_day" && moments.length === 0) {
+      unresolved.push({ observanceId: entry.observanceId, reason: "required_observance_moment_not_supplied" });
+      continue;
+    }
     const matchAt = (momentMs: number) => {
       if (momentMs < startMs || momentMs >= endMs) return false;
       let index = input.startIndexes[limb];
@@ -169,6 +183,7 @@ export function resolveAstronomicalPanchangObservancesResearch(
     } else {
       for (const moment of moments) {
         const at = parseUtc(moment, "observance moment");
+        if (at < startMs || at >= endMs) throw new RangeError("Observance moments must fall inside the supplied local civil day.");
         if (matchAt(at)) { matchedAtUtc = moment; break; }
       }
     }
@@ -192,10 +207,12 @@ export function resolveAstronomicalPanchangObservancesResearch(
     profileKind: input.profileKind,
     regionCode: input.regionCode,
     resolved,
+    unresolved,
     limitations: [
       "Starting limb indexes and observance instants are caller-supplied and require independently verified astronomical and regional conventions.",
       "Pradosha, midnight, full-day and month-system conventions are not inferred; the caller must supply the appropriate instant and month system.",
       "Solar ingress rules are not evaluated by this resolver.",
+      "Missing observance moments and month-system inputs are reported as unresolved, never treated as a negative match.",
       "Research-only output; no customer-facing festival or vrat determination is authorized.",
     ],
   };
