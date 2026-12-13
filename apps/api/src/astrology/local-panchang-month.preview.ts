@@ -40,9 +40,10 @@ function validateInput(input: LocalPanchangMonthInput): number {
 }
 
 /**
- * Compact month grid: one sunrise snapshot per civil date. It intentionally
- * omits expensive boundary searches and does not assign festivals, vrat,
- * lunar month names or muhurta. Every day remains research-only.
+ * Compact month grid: one sunrise snapshot per civil date, plus the adjacent
+ * Tithi, Karana, Yoga and Nakshatra transition boundaries around that instant.
+ * It does not enumerate every transition within the civil day or assign
+ * festivals, vrat, lunar month names or muhurta. Every day remains research-only.
  */
 export function calculateLocalPanchangMonthPreview(input: LocalPanchangMonthInput) {
   const daysInMonth = validateInput(input);
