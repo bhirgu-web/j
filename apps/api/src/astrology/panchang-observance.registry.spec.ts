@@ -213,6 +213,6 @@ test("rejects empty or non-text observance limitations", () => {
     ...base, limitations: ["   "],
   }), /limitations must be an array/);
   assert.throws(() => validatePanchangObservanceEntry({
-    ...base, limitations: [42],
+    ...base, limitations: [42] as unknown as string[],
   }), /limitations must be an array/);
 });
