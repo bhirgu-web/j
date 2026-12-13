@@ -22,7 +22,7 @@ export function calculateKhavedamsaResearch(rashiSign: number, rashiDegree: numb
   if (!Number.isInteger(rashiSign) || rashiSign < 1 || rashiSign > 12) throw new RangeError("Rashi sign must be an integer from 1 to 12.");
   if (!Number.isFinite(rashiDegree) || rashiDegree < 0 || rashiDegree >= 30) throw new RangeError("Rashi degree must be in the half-open interval [0, 30).");
   const startingSign = rashiSign % 2 === 1 ? 1 : 7;
-  const segmentIndex = Math.min(39, Math.floor((rashiDegree + 1e-10) / KHAVEDAMSA_SEGMENT_DEGREES));
+  const segmentIndex = Math.min(39, Math.floor(rashiDegree / KHAVEDAMSA_SEGMENT_DEGREES));
   return {
     algorithm: KHAVEDAMSA_ALGORITHM,
     releaseStatus: KHAVEDAMSA_RELEASE_STATUS,
