@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 const API_BASE = (process.env.API_INTERNAL_BASE_URL || process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000/api/v1").replace(/\/$/, "");
 
 export async function GET(request: NextRequest) {
-  const allowed = ["year", "month", "timeZone", "latitude", "longitude"];
+  const allowed = ["year", "month", "timeZone", "latitude", "longitude", "elevationMeters"];
   const params = new URLSearchParams();
   for (const key of allowed) {
     const value = request.nextUrl.searchParams.get(key);
