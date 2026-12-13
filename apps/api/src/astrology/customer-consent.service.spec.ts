@@ -227,3 +227,16 @@ test("rejects practitioner role mismatch before querying consent", async () => {
   }), ForbiddenException);
   assert.equal(calls.length, 0);
 });
+
+
+test("rejects blank or oversized caller-supplied correlation IDs before database writes", async () => {
+  for (const correlationId of ["   ", "x".repeat(129)]) {
+    const { service, calls } = harness();
+    await assert.rejects(() => service.grantConsent({
+      actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+      practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+      scopes: ["kundli:read"], purpose: "Requested consultation", correlationId,
+    }), ForbiddenException);
+    assert.equal(calls.length, 0);
+  }
+});
