@@ -63,3 +63,32 @@ test("denies malformed assignment timestamps", () => {
     ...base, assignment: { ...assignment, assignedAtUtc: "not-a-date" },
   }), false);
 });
+
+
+test("resource-type assignment plus resource-specific consent grants only that resource", () => {
+  const broadAssignment = { ...assignment, resourceId: null };
+  assert.equal(canAccessAstrologyCustomerResource({ ...base, assignment: broadAssignment }), true);
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, assignment: broadAssignment, resourceId: "another-chart",
+  }), false);
+});
+
+test("resource-specific assignment plus resource-type consent grants only that resource", () => {
+  const broadConsent = { ...consent, resourceId: null };
+  assert.equal(canAccessAstrologyCustomerResource({ ...base, consent: broadConsent }), true);
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, consent: broadConsent, resourceId: "another-chart",
+  }), false);
+});
+
+test("broad assignment and broad consent are limited to the explicitly granted resource type", () => {
+  const broadAssignment = { ...assignment, resourceId: null };
+  const broadConsent = { ...consent, resourceId: null };
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, assignment: broadAssignment, consent: broadConsent,
+  }), true);
+  assert.equal(canAccessAstrologyCustomerResource({
+    ...base, assignment: broadAssignment, consent: broadConsent,
+    resourceType: "prediction", requiredScope: "prediction:read",
+  }), false);
+});
