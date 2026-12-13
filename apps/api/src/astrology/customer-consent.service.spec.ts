@@ -125,6 +125,7 @@ test("assigned customer listing is scoped to authenticated practitioner and acti
   assert.match(query!.sql, /a\.practitioner_id = \$1/);
   assert.match(query!.sql, /c\.status = 'granted'/);
   assert.match(query!.sql, /c\.revoked_at_utc IS NULL/);
+  assert.match(query!.sql, /customer_account\.status = 'active'/);
   assert.match(query!.sql, /a\.ended_at_utc IS NULL/);
   assert.match(query!.sql, /a\.assigned_at_utc <= now\(\)/);
   assert.match(query!.sql, /COALESCE\(a\.resource_id, c\.resource_id\) AS resource_id/);
