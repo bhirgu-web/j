@@ -42,6 +42,8 @@ export interface ValidatedShadbalaBirthInputContext {
   sunrise: ShadbalaSolarEvent;
   sunset: ShadbalaSolarEvent;
   birthSolarPhase: ShadbalaBirthSolarPhase;
+  /** Descriptive solar period only; exact sunrise/sunset boundaries remain unresolved. */
+  birthSolarPeriod: "day" | "night" | "boundary_unresolved";
   limitations: string[];
 }
 
@@ -160,9 +162,20 @@ export function validateShadbalaBirthInputContext(
       sunrise.utcInstant,
       sunset.utcInstant,
     ),
+    birthSolarPeriod: (() => {
+      const phase = classifyBirthSolarPhase(
+        provenance.utcInstant,
+        sunrise.utcInstant,
+        sunset.utcInstant,
+      );
+      if (phase === "daytime") return "day" as const;
+      if (phase === "before_sunrise" || phase === "after_sunset") return "night" as const;
+      return "boundary_unresolved" as const;
+    })(),
     limitations: [
       "This contract validates inputs only; it does not calculate Kala Bala or any other Shadbala component.",
       "Sunrise and sunset must be independently calculated and source-backed for the exact birth location and local date.",
+      "The descriptive day/night period is derived from supplied sunrise and sunset; exact boundary instants remain unresolved and no Kala Bala score is assigned.",
       "The birth may occur before sunrise or after sunset; no daytime assumption is made.",
       "No classical scoring convention, minimum strength threshold, or practitioner approval is implied.",
       "Research-only; not suitable for customer-facing strength totals.",
