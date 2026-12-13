@@ -52,8 +52,8 @@ export function aggregateShadbalaResearch(input: ShadbalaPlanetInput): ShadbalaR
   let totalVirupas = 0;
   for (const component of SHADBALA_COMPONENTS) {
     const value = input.components[component];
-    if (!value || !Number.isFinite(value.virupas) || value.virupas < 0) {
-      throw new RangeError(component + " virupas must be a finite non-negative number.");
+    if (!value || !Number.isFinite(value.virupas) || (component !== "drik" && value.virupas < 0)) {
+      throw new RangeError(component + (component === "drik" ? " virupas must be finite." : " virupas must be a finite non-negative number."));
     }
     if (typeof value.algorithmId !== "string" || value.algorithmId.trim().length === 0) {
       throw new TypeError(component + " requires an algorithm identifier.");
@@ -95,6 +95,7 @@ export function aggregateShadbalaResearch(input: ShadbalaPlanetInput): ShadbalaR
     warnings,
     limitations: [
       "Aggregation only: component values must come from independently implemented and validated calculators.",
+      "Drik Bala may be negative; all other Shadbala components must be non-negative.",
       "No classical minimum-strength threshold is assumed; comparison is available only when an explicitly sourced threshold is supplied.",
       "Source references and algorithm identifiers are recorded per component; missing references are surfaced, not hidden.",
       "Research-only. No dignity, prediction, or remedy conclusion is inferred from the total.",
