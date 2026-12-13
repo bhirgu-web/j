@@ -51,3 +51,39 @@ test("allows negative Drik Bala while rejecting negative values for other compon
     },
   }), /sthana virupas/);
 });
+
+
+test("requires exactly six component keys and rejects extra or missing keys", () => {
+  assert.throws(() => aggregateShadbalaResearch({
+    planet: "sun",
+    components: { ...components, extra: components.dig } as any,
+  }), /Exactly the six supported/);
+  const { kala, ...missing } = components;
+  assert.throws(() => aggregateShadbalaResearch({
+    planet: "sun",
+    components: missing as any,
+  }), /Exactly the six supported/);
+});
+
+test("rejects duplicate source IDs, malformed warnings and overflowing totals", () => {
+  assert.throws(() => aggregateShadbalaResearch({
+    planet: "sun",
+    components: {
+      ...components,
+      sthana: { ...components.sthana, sourceReferenceIds: ["source:a", "source:a"] },
+    },
+  }), /must not contain duplicates/);
+  assert.throws(() => aggregateShadbalaResearch({
+    planet: "sun",
+    components: {
+      ...components,
+      dig: { ...components.dig, warnings: [42] as any },
+    },
+  }), /warnings must be non-empty bounded strings/);
+  assert.throws(() => aggregateShadbalaResearch({
+    planet: "sun",
+    components: Object.fromEntries(SHADBALA_COMPONENTS.map((name) => [
+      name, { virupas: Number.MAX_VALUE, algorithmId: "overflow-v1", sourceReferenceIds: [] },
+    ])) as any,
+  }), /combined Shadbala total must remain finite/);
+});
