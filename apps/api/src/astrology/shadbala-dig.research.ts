@@ -57,8 +57,13 @@ export function calculateDigBalaResearch(input: DigBalaResearchInput) {
   );
   const virupas = Math.max(0, Math.min(MAX_VIRUPAS, MAX_VIRUPAS - distanceFromStrongest / 3));
   const sourceReferenceIds = input.sourceReferenceIds ?? [];
-  if (!Array.isArray(sourceReferenceIds) || sourceReferenceIds.some((id) => typeof id !== "string" || !id.trim())) {
-    throw new TypeError("sourceReferenceIds must contain non-empty strings.");
+  if (!Array.isArray(sourceReferenceIds) || sourceReferenceIds.some((id) =>
+    typeof id !== "string" || !id.trim() || id.length > 160)) {
+    throw new TypeError("sourceReferenceIds must contain non-empty bounded strings.");
+  }
+  const normalizedSourceIds = sourceReferenceIds.map((id) => id.trim());
+  if (new Set(normalizedSourceIds).size !== normalizedSourceIds.length) {
+    throw new TypeError("sourceReferenceIds must not contain duplicates.");
   }
 
   const warnings = [
@@ -74,11 +79,11 @@ export function calculateDigBalaResearch(input: DigBalaResearchInput) {
     virupas: Number(virupas.toFixed(8)),
     rupas: Number((virupas / 60).toFixed(8)),
     distanceFromStrongestDegrees: Number(distanceFromStrongest.toFixed(8)),
-    sourceReferenceIds: [...sourceReferenceIds],
+    sourceReferenceIds: [...normalizedSourceIds],
     componentValue: {
       virupas: Number(virupas.toFixed(8)),
       algorithmId: DIG_BALA_ALGORITHM,
-      sourceReferenceIds: [...sourceReferenceIds],
+      sourceReferenceIds: [...normalizedSourceIds],
       warnings,
     },
     warnings,
