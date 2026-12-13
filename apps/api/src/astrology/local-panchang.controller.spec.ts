@@ -66,3 +66,10 @@ test("rejects missing location and invalid month query values", () => {
     year: "1800", month: "12", timeZone: "Asia/Kolkata", latitude: "26", longitude: "75",
   }), /1900 through 2100/);
 });
+
+
+test("accepts bounded verified elevation and rejects impossible elevation", () => {
+  const base = { localDate: "2026-12-13", timeZone: "Asia/Kolkata", latitude: "26.9124", longitude: "75.7873" };
+  assert.equal(validateLocalPanchangQuery({ ...base, elevationMeters: "430" }).elevationMeters, 430);
+  assert.throws(() => validateLocalPanchangQuery({ ...base, elevationMeters: "12000" }), /elevationMeters/);
+});
