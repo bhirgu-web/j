@@ -59,15 +59,22 @@ export function aggregateKalaBalaResearch(
       item.sourceReferenceIds.some((id: unknown) => typeof id !== "string" || !id.trim() || id.length > 160))) {
       throw new TypeError("Kala Bala source references must be non-empty bounded IDs.");
     }
+    const sourceIds = (item.sourceReferenceIds ?? []).map((id) => id.trim());
+    if (new Set(sourceIds).size !== sourceIds.length) {
+      throw new TypeError("Kala Bala source references must not contain duplicates.");
+    }
     byName.set(item.component, {
       ...item,
-      sourceReferenceIds: item.sourceReferenceIds ? [...item.sourceReferenceIds] : [],
+      sourceReferenceIds: sourceIds,
     });
   }
   const missing = KALA_BALA_COMPONENTS.filter((name) => !byName.has(name));
   if (missing.length) throw new TypeError("Missing Kala Bala components: " + missing.join(", "));
   const ordered = KALA_BALA_COMPONENTS.map((name) => byName.get(name)!);
   const totalVirupas = ordered.reduce((sum, item) => sum + item.virupas, 0);
+  if (!Number.isFinite(totalVirupas)) {
+    throw new RangeError("Combined Kala Bala total must remain finite.");
+  }
   return {
     algorithm: KALA_BALA_ALGORITHM,
     releaseStatus: KALA_BALA_RELEASE_STATUS,
@@ -102,11 +109,13 @@ export function toShadbalaKalaComponentValue(
     throw new TypeError("A complete research-only Kala Bala result is required.");
   }
   for (const item of result.components) {
-    if (!item || !Number.isFinite(item.virupas) || item.virupas < 0 ||
+    if (!item || !KALA_BALA_COMPONENTS.includes(item.component) ||
+        !Number.isFinite(item.virupas) || item.virupas < 0 ||
         typeof item.algorithmId !== "string" || !item.algorithmId.trim() ||
         typeof item.conventionId !== "string" || !item.conventionId.trim() ||
         (item.sourceReferenceIds !== undefined && (!Array.isArray(item.sourceReferenceIds) ||
-          item.sourceReferenceIds.some((id: string) => typeof id !== "string" || !id.trim())))) {
+          item.sourceReferenceIds.some((id: string) => typeof id !== "string" || !id.trim() || id.length > 160) ||
+          new Set(item.sourceReferenceIds).size !== item.sourceReferenceIds.length))) {
       throw new TypeError("Every Kala Bala component must retain valid values and provenance.");
     }
   }
