@@ -4,7 +4,7 @@ import { calculateYogaBoundaries } from "./panchang-yoga-boundaries";
 import { calculateNakshatraBoundaries } from "./panchang-nakshatra-boundaries";
 
 export const PANCHANG_DAY_TRANSITION_ENUMERATOR_ALGORITHM =
-  "local-civil-day-transition-enumerator-research-v1";
+  "sunrise-day-transition-enumerator-research-v2";
 export const PANCHANG_DAY_TRANSITION_ENUMERATOR_RELEASE_STATUS = "research_only" as const;
 
 export type PanchangTransitionLimb = "tithi" | "karana" | "yoga" | "nakshatra";
@@ -17,17 +17,17 @@ export interface PanchangDayTransition {
 }
 
 export interface PanchangDayTransitionEnumeratorInput {
-  /** UTC instant corresponding to local civil midnight, resolved by caller. */
+  /** UTC instant corresponding to the selected Panchang-day start (normally local sunrise), resolved by caller. */
   startUtc: string;
-  /** UTC instant corresponding to the next local civil midnight, resolved by caller. */
+  /** UTC instant corresponding to the next Panchang-day start (normally next local sunrise), resolved by caller. */
   endUtc: string;
   timeZone: string;
 }
 
 /**
- * Enumerates transitions inside a caller-resolved local civil-day UTC interval.
- * The caller must resolve both local midnights with the IANA timezone database;
- * this module deliberately does not assume a 24-hour day (DST can change it).
+ * Enumerates transitions inside a caller-resolved Panchang-day UTC interval.
+ * For sunrise-based local Panchang, the caller supplies this sunrise and the
+ * next local sunrise. The module deliberately does not assume a 24-hour day.
  */
 export function enumeratePanchangDayTransitionsResearch(
   input: PanchangDayTransitionEnumeratorInput,
@@ -116,10 +116,10 @@ export function enumeratePanchangDayTransitionsResearch(
     timeZone: input.timeZone,
     transitions,
     limitations: [
-      "Research-only transition enumeration; caller must resolve true local civil midnight instants using the IANA timezone database.",
+      "Research-only transition enumeration; caller must resolve the selected Panchang-day boundaries using the IANA timezone database.",
       "The selected ephemeris, ayanamsha and limb boundary algorithms remain research-only and require independent source/fixture review.",
       "This enumerates Tithi, Karana, Yoga and Nakshatra transitions only; it does not decide festivals, vrat, muhurta or observance dates.",
-      "No 24-hour assumption is made; startUtc and endUtc may span 23, 24 or 25 hours.",
+      "No 24-hour assumption is made; sunrise-to-sunrise intervals vary by date and location.",
     ],
   };
 }
