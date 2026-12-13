@@ -77,7 +77,7 @@ function matchesIndex(
   if (limb === "tithi") {
     const currentPaksha = currentIndex <= 15 ? "shukla" : "krishna";
     return currentIndex % 15 === (expectedIndex === 15 ? 0 : expectedIndex) &&
-      currentPaksha === paksha;
+      (paksha === undefined || currentPaksha === paksha);
   }
   return currentIndex === expectedIndex;
 }
@@ -93,6 +93,12 @@ export function resolveAstronomicalPanchangObservancesResearch(
 ) {
   if (!Array.isArray(entries)) throw new TypeError("Observance entries must be an array.");
   if (!input || typeof input !== "object") throw new TypeError("Resolver input is required.");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.localDate) ||
+      new Date(input.localDate + "T00:00:00.000Z").toISOString().slice(0, 10) !== input.localDate) {
+    throw new TypeError("localDate must be a valid ISO calendar date.");
+  }
+  if (!Array.isArray(input.transitions)) throw new TypeError("transitions must be an array.");
+  if (!input.moments || typeof input.moments !== "object") throw new TypeError("Resolved observance moments are required.");
   const startMs = parseUtc(input.startUtc, "startUtc");
   const endMs = parseUtc(input.endUtc, "endUtc");
   if (endMs <= startMs) throw new RangeError("endUtc must follow startUtc.");
