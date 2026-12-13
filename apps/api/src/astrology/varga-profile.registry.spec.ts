@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   getVargaProfile,
   isVargaMappingApproved,
+  isVargaProfileApproved,
   listVargaProfiles,
   SHODASHAVARGA,
 } from "./varga-profile.registry";
@@ -273,4 +274,15 @@ test("registers D60 as dual-convention research mapping without approval or acti
   assert.equal(profile.reviewerId, null);
   assert.equal(isVargaMappingApproved(60), false);
   assert.ok(profile.limitations.some(item => item.includes("birth-time sensitive")));
+});
+
+
+test("requires explicit approved/enabled status, verified mapping, source and reviewer", () => {
+  const base = getVargaProfile(9)!;
+  assert.equal(isVargaProfileApproved({ ...base, status: "practitioner_review", mappingStatus: "verified", sourceReferenceIds: ["source:1"], reviewerId: "reviewer:1" }), false);
+  assert.equal(isVargaProfileApproved({ ...base, status: "approved", mappingStatus: "implemented", sourceReferenceIds: ["source:1"], reviewerId: "reviewer:1" }), false);
+  assert.equal(isVargaProfileApproved({ ...base, status: "approved", mappingStatus: "verified", sourceReferenceIds: [], reviewerId: "reviewer:1" }), false);
+  assert.equal(isVargaProfileApproved({ ...base, status: "enabled", mappingStatus: "verified", sourceReferenceIds: ["source:1"], reviewerId: null }), false);
+  assert.equal(isVargaProfileApproved({ ...base, status: "approved", mappingStatus: "verified", sourceReferenceIds: ["source:1"], reviewerId: "reviewer:1" }), true);
+  assert.equal(isVargaProfileApproved(undefined), false);
 });
