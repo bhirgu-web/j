@@ -36,10 +36,13 @@ function parseCanonicalUtc(value: string, label: string): Date {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) {
     throw new TypeError(`${label} must be a canonical UTC instant.`);
   }
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime()) || date.toISOString() !== new Date(value).toISOString()) {
-    throw new TypeError(`${label} must be a valid UTC instant.`);
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  const calendarDate = new Date(Date.UTC(year, month - 1, day));
+  if (calendarDate.getUTCFullYear() !== year || calendarDate.getUTCMonth() !== month - 1 || calendarDate.getUTCDate() !== day) {
+    throw new TypeError(`${label} must contain a real calendar date.`);
   }
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new TypeError(`${label} must be a valid UTC instant.`);
   return date;
 }
 
