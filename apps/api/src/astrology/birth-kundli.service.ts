@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { BadRequestException, HttpException, HttpStatus, Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 import { BirthLocationService } from "./birth-location.service";
 import { validateBirthDetails } from "./birth-details";
+import { buildKundliCalculationProvenance } from "./kundli-provenance.builder";
 import { calculateKundliResearchPreview } from "./kundli-calculation";
 import { ResolvedBirthLocationInput } from "./location";
 
@@ -13,8 +15,8 @@ type PersistedVerifiedPlace = ResolvedBirthLocationInput & {
 
 /**
  * Server-side orchestration boundary: callers provide only a persisted place
- * ID and local wall-clock birth time. Coordinates, timezone and verification
- * status are always loaded from the verified reference table.
+ * ID and local wall-clock birth time. Coordinates, timezone, verification
+ * status and provenance are derived from the verified reference table.
  */
 @Injectable()
 export class BirthKundliService {
@@ -48,6 +50,28 @@ export class BirthKundliService {
     );
     if (!limit.rows[0]) throw new HttpException("Kundli preview limit reached. Please try again after 15 minutes.", HttpStatus.TOO_MANY_REQUESTS);
 
+    // Provenance is constructed only from server-validated wall-clock input
+    // and the persisted, verified place record. It is never accepted from the
+    // HTTP request body.
+    const calculationProvenance = buildKundliCalculationProvenance({
+      calculationId: randomUUID(),
+      utcInstant: birth.utcInstant,
+      localInput: {
+        date: birth.localDate,
+        time: birth.localTime,
+        timeZone: birth.timeZone,
+        utcOffsetSeconds: birth.utcOffsetSeconds,
+      },
+      location: {
+        latitude: birth.place.latitude,
+        longitude: birth.place.longitude,
+        elevationMeters: birth.place.elevationMeters,
+        sourceProvider: birth.place.sourceProvider,
+        sourceReference: birth.place.sourcePlaceId,
+      },
+      generatedAtUtc: new Date().toISOString(),
+    });
+
     return {
       releaseStatus: "research_only" as const,
       birth: {
@@ -70,6 +94,7 @@ export class BirthKundliService {
         latitude: birth.place.latitude,
         longitude: birth.place.longitude,
         runtimeVersions: birth.runtimeVersions,
+        provenance: calculationProvenance,
       }),
     };
   }
