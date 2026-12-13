@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { aggregateKalaBalaResearch } from "./kala-bala.research";
 import { calculateNathonnataBalaResearch, toKalaBalaNathonnataComponent, type NathonnataBalaConvention } from "./shadbala-nathonnata.research";
 import { calculateTribhagaBalaResearch, toKalaBalaTribhagaComponent, type TribhagaBalaConvention } from "./shadbala-tribhaga.research";
+import { calculatePakshaBalaResearch, toKalaBalaPakshaComponent, type PakshaBalaConvention } from "./shadbala-paksha.research";
 import {
   calculateKalaPeriodRulerBalaResearch,
   toKalaBalaPeriodRulerComponent,
@@ -68,6 +69,15 @@ test("preserves absent source provenance without upgrading release status", () =
 
 
 test("time-ruler adapters compose with Nathonnata and Tribhaga in Kala Bala", () => {
+
+  const pakshaConvention: PakshaBalaConvention = {
+    conventionId: "fixture-paksha",
+    sourceReferenceIds: ["fixture:paksha"],
+    scores: {
+      shukla: { sun: 5, moon: 10, mars: 15, mercury: 20, jupiter: 25, venus: 30, saturn: 35 },
+      krishna: { sun: 35, moon: 30, mars: 25, mercury: 20, jupiter: 15, venus: 10, saturn: 5 },
+    },
+  };
   const nathonnataConvention: NathonnataBalaConvention = {
     conventionId: "fixture-nathonnata",
     sourceReferenceIds: ["fixture:nathonnata"],
@@ -106,9 +116,11 @@ test("time-ruler adapters compose with Nathonnata and Tribhaga in Kala Bala", ()
   const hora = toKalaBalaPeriodRulerComponent(calculateKalaPeriodRulerBalaResearch({
     component: "hora", rulerId: "hora-ruler-d", convention,
   }));
+  const paksha = toKalaBalaPakshaComponent(calculatePakshaBalaResearch({
+    planet: "sun", paksha: "shukla", convention: pakshaConvention,
+  }));
   const result = aggregateKalaBalaResearch([
-    nathonnata, tribhaga,
-    { component: "paksha", virupas: 5, algorithmId: "fixture-paksha", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:paksha"] },
+    nathonnata, tribhaga, paksha,
     varsha, masa, vara, hora,
     { component: "ayana", virupas: 7, algorithmId: "fixture-ayana", conventionId: "fixture-kala", sourceReferenceIds: ["fixture:ayana"] },
   ]);
