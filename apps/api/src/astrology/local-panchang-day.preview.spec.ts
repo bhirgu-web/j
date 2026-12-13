@@ -265,3 +265,36 @@ test("local preview rejects a partially supplied lunar month naming profile", ()
     lunarMonthSystem: "amanta",
   }), /must be supplied together/);
 });
+
+
+test("local preview exposes Samvatsara only from explicit cycle index and convention", () => {
+  const names = Array.from({ length: 60 }, (_, index) => ({
+    index: index + 1,
+    nameEn: `Fixture year ${index + 1}`,
+    nameHi: `परीक्षण वर्ष ${index + 1}`,
+  }));
+  const convention = {
+    conventionId: "test-samvatsara-profile-v1",
+    sourceReferenceIds: ["test-source:samvatsara-cycle"],
+    yearIndexBasis: "Caller supplies index; no era conversion in this fixture.",
+    names,
+  };
+  const result = calculateLocalPanchangDayPreview({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    samvatsaraCycleYearIndex: 7,
+    samvatsaraConvention: convention,
+  });
+  assert.equal(result.samvatsara?.cycleYearIndex, 7);
+  assert.equal(result.samvatsara?.nameEn, "Fixture year 7");
+  assert.equal(result.samvatsara?.releaseStatus, "research_only");
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    samvatsaraCycleYearIndex: 7,
+  }), /must be supplied together/);
+});
