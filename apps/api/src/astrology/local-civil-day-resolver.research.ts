@@ -52,7 +52,9 @@ function resolveUniqueMidnight(localDate: string, timeZone: string): Date {
   for (let hours = -36; hours <= 36; hours += 3) {
     const sample = new Date(nominalUtc + hours * 3_600_000);
     const local = formatParts(sample, timeZone);
-    const representedAsUtc = Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute, local.second);
+    const representedAsUtcDate = utcCalendarDate(local.year, local.month - 1, local.day);
+    representedAsUtcDate.setUTCHours(local.hour, local.minute, local.second, 0);
+    const representedAsUtc = representedAsUtcDate.getTime();
     offsets.add(representedAsUtc - sample.getTime());
   }
   const candidates = new Map<number, Date>();
