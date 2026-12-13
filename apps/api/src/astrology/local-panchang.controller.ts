@@ -88,7 +88,7 @@ export function validateLocalPanchangMonthQuery(query: Record<string, unknown>) 
   return { ...location, year, month };
 }
 
-function requireVerifiedPlaceId(value: unknown): string {
+export function validateVerifiedPlaceId(value: unknown): string {
   if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
     throw new TypeError("A selected verified placeId is required.");
   }
@@ -100,7 +100,7 @@ export class LocalPanchangController {
   constructor(private readonly locations: BirthLocationService) {}
 
   private async resolveLocation(query: Record<string, unknown>) {
-    const place = await this.locations.getVerifiedById(requireVerifiedPlaceId(query.placeId));
+    const place = await this.locations.getVerifiedById(validateVerifiedPlaceId(query.placeId));
     return {
       timeZone: place.timeZone,
       latitude: Number(place.latitude),
