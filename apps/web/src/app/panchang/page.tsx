@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 type Place = { id:string; displayLabel:string; latitude:number; longitude:number; timeZone:string; elevationMeters?:number|null };
-type MonthPreview = { releaseStatus?:string; year:number; month:number; days:Array<{localDate:string;sunrise?:{localTime?:string}|null;vara?:{nameHi?:string;name?:string}|null;tithi?:{name?:string;paksha?:string}|null;nakshatraPada?:{name?:string;pada?:number}|null;karana?:{name?:string}|null;yoga?:{name?:string}|null}>; limitations?:string[] };
+type MonthPreview = { releaseStatus?:string; year:number; month:number; days:Array<{localDate:string;sunrise?:{localTime?:string}|null;vara?:{nameHi?:string;name?:string;nameEn?:string}|null;tithi?:{name?:string;paksha?:string}|null;nakshatraPada?:{name?:string;pada?:number}|null;karana?:{name?:string}|null;yoga?:{name?:string}|null}>; limitations?:string[] };
 type Preview = {
   releaseStatus?: string;
   localDate?: string;
@@ -79,13 +79,13 @@ export default function PanchangPage() {
     <h1 style={{fontSize:34,margin:"8px 0"}}>स्थानीय पंचांग</h1>
     <p style={{color:"#766b61",lineHeight:1.7}}>अपनी तारीख और सत्यापित स्थान चुनें। परिणाम चुने गए स्थान के स्थानीय समय के अनुसार होगा। राष्ट्रीय पंचांग एक अलग प्रोफ़ाइल है।</p><p><a href="/panchang/rashtriya" style={{color:"#6e4b2f",fontWeight:700}}>राष्ट्रीय पंचांग प्रोफ़ाइल देखें →</a></p>
     <section style={{marginTop:22}}>
-      <label>स्थान खोजें (verified location directory)<input value={placeQuery} onChange={e=>{setPlaceQuery(e.target.value);setSelectedPlace(null);setPlaces([]);setPreview(null);setLatitude("");setLongitude("");setTimeZone("Asia/Kolkata");setError("");}} placeholder="शहर, कस्बा या जिला" style={field}/></label>
+      <label>स्थान खोजें (verified location directory)<input value={placeQuery} onChange={e=>{setPlaceQuery(e.target.value);setSelectedPlace(null);setPlaces([]);setPreview(null);setMonthPreview(null);setLatitude("");setLongitude("");setTimeZone("Asia/Kolkata");setError("");}} placeholder="शहर, कस्बा या जिला" style={field}/></label>
       <button onClick={searchPlaces} disabled={placeQuery.trim().length<2} style={button}>स्थान खोजें</button>
-      {places.length>0&&<div style={{display:"grid",gap:8}}>{places.map(p=><button key={p.id} onClick={()=>{setSelectedPlace(p);setPlaces([]);setPreview(null);setTimeZone(p.timeZone);setLatitude(String(p.latitude));setLongitude(String(p.longitude));}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel} · {p.timeZone}</button>)}</div>}
+      {places.length>0&&<div style={{display:"grid",gap:8}}>{places.map(p=><button key={p.id} onClick={()=>{setSelectedPlace(p);setPlaces([]);setPreview(null);setMonthPreview(null);setTimeZone(p.timeZone);setLatitude(String(p.latitude));setLongitude(String(p.longitude));}} style={{...placeButton,textAlign:"left"}}>{p.displayLabel} · {p.timeZone}</button>)}</div>}
       {selectedPlace&&<p role="status" style={{padding:10,background:"#f5f1e8",borderRadius:8}}>चुना गया स्थान: <strong>{selectedPlace.displayLabel}</strong></p>}
     </section>
     <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14,marginTop:22}}>
-      <label>तारीख<input type="date" value={localDate} onChange={e=>{setLocalDate(e.target.value);setCalendarMonth(e.target.value.slice(0,7));setPreview(null);}} style={field}/></label>
+      <label>तारीख<input type="date" value={localDate} onChange={e=>{setLocalDate(e.target.value);setCalendarMonth(e.target.value.slice(0,7));setPreview(null);setMonthPreview(null);}} style={field}/></label>
       <label>समय क्षेत्र (IANA)<input value={timeZone} readOnly placeholder="Asia/Kolkata" style={field}/></label>
       <label>अक्षांश<input inputMode="decimal" value={latitude} readOnly placeholder="जैसे 26.9124" style={field}/></label>
       <label>देशांतर<input inputMode="decimal" value={longitude} readOnly placeholder="जैसे 75.7873" style={field}/></label>
@@ -93,15 +93,15 @@ export default function PanchangPage() {
     <section style={{marginTop:20,border:"1px solid #e7dccb",borderRadius:12,padding:14}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
         <strong>मासिक कैलेंडर · दिन चुनें</strong>
-        <input type="month" value={activeMonth} onChange={e=>{setCalendarMonth(e.target.value);setLocalDate("");setPreview(null);}} style={{padding:8,border:"1px solid #d9cdbb",borderRadius:8}}/>
+        <input type="month" value={activeMonth} onChange={e=>{setCalendarMonth(e.target.value);setLocalDate("");setPreview(null);setMonthPreview(null);}} style={{padding:8,border:"1px solid #d9cdbb",borderRadius:8}}/>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:5,marginTop:12}}>
         {["रवि","सोम","मंगल","बुध","गुरु","शुक्र","शनि"].map(day=><div key={day} style={{textAlign:"center",fontSize:11,color:"#766b61"}}>{day}</div>)}
-        {calendarCells.map((day,index)=>day===0?<div key={"blank-"+index}/>:<button key={day} onClick={()=>{setLocalDate(`${activeMonth}-${String(day).padStart(2,"0")}`);setPreview(null);}} style={{padding:9,border:"1px solid #e7dccb",borderRadius:7,background:localDate===`${activeMonth}-${String(day).padStart(2,"0")}`?"#6e4b2f":"#fff",color:localDate===`${activeMonth}-${String(day).padStart(2,"0")}`?"white":"#30251e"}}>{day}</button>)}
+        {calendarCells.map((day,index)=>day===0?<div key={"blank-"+index}/>:<button key={day} onClick={()=>{setLocalDate(`${activeMonth}-${String(day).padStart(2,"0")}`);setPreview(null);setMonthPreview(null);}} style={{padding:9,border:"1px solid #e7dccb",borderRadius:7,background:localDate===`${activeMonth}-${String(day).padStart(2,"0")}`?"#6e4b2f":"#fff",color:localDate===`${activeMonth}-${String(day).padStart(2,"0")}`?"white":"#30251e"}}>{day}</button>)}
       </div>
     </section>
     <button onClick={calculateMonth} disabled={monthBusy || !selectedPlace || !calendarMonth} style={button}>{monthBusy?"मासिक गणना हो रही है…":"पूरे महीने का पंचांग देखें"}</button>
-    {monthPreview&&<div style={{overflowX:"auto",marginTop:12}}><p>Research-only मासिक सूर्योदय-स्नैपशॉट · {monthPreview.days.length} दिन</p><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr>{["तारीख","वार","तिथि","नक्षत्र","योग","करण","सूर्योदय"].map(x=><th key={x} style={monthCell}>{x}</th>)}</tr></thead><tbody>{monthPreview.days.map(day=><tr key={day.localDate}><td style={monthCell}>{day.localDate.slice(-2)}</td><td style={monthCell}>{day.vara?.nameHi||day.vara?.name||"—"}</td><td style={monthCell}>{day.tithi?`${day.tithi.paksha||""} ${day.tithi.name||""}`:"—"}</td><td style={monthCell}>{day.nakshatraPada?`${day.nakshatraPada.name||""} (${day.nakshatraPada.pada||"—"})`:"—"}</td><td style={monthCell}>{day.yoga?.name||"—"}</td><td style={monthCell}>{day.karana?.name||"—"}</td><td style={monthCell}>{day.sunrise?.localTime||"—"}</td></tr>)}</tbody></table><ul>{monthPreview.limitations?.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
+    {monthPreview&&<div style={{overflowX:"auto",marginTop:12}}><p>Research-only मासिक सूर्योदय-स्नैपशॉट · {monthPreview.days.length} दिन</p><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr>{["तारीख","वार","तिथि","नक्षत्र","योग","करण","सूर्योदय"].map(x=><th key={x} style={monthCell}>{x}</th>)}</tr></thead><tbody>{monthPreview.days.map(day=><tr key={day.localDate}><td style={monthCell}>{day.localDate.slice(-2)}</td><td style={monthCell}>{day.vara?.nameHi||day.vara?.nameEn||day.vara?.name||"—"}</td><td style={monthCell}>{day.tithi?`${day.tithi.paksha||""} ${day.tithi.name||""}`:"—"}</td><td style={monthCell}>{day.nakshatraPada?`${day.nakshatraPada.name||""} (${day.nakshatraPada.pada||"—"})`:"—"}</td><td style={monthCell}>{day.yoga?.name||"—"}</td><td style={monthCell}>{day.karana?.name||"—"}</td><td style={monthCell}>{day.sunrise?.localTime||"—"}</td></tr>)}</tbody></table><ul>{monthPreview.limitations?.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
     <button onClick={calculate} disabled={busy || !selectedPlace || !localDate || !latitude || !longitude || !timeZone.trim()} style={button}>{busy ? "गणना हो रही है…" : "पंचांग देखें"}</button>
     {error && <p role="alert" style={{padding:12,background:"#fff0ed",color:"#a32920",borderRadius:8}}>{error}</p>}
     {preview && <section style={{marginTop:24,border:"1px solid #e7dccb",borderRadius:14,padding:18}}>
