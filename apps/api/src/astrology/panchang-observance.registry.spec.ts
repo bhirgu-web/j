@@ -26,6 +26,8 @@ const base: PanchangObservanceEntry = {
   sourceReferenceIds: [],
   reviewerId: null,
   reviewedAtUtc: null,
+  approvedBy: null,
+  approvedAtUtc: null,
   limitations: ["Research-only sample rule; no date is resolved by this registry."],
 };
 
@@ -57,6 +59,8 @@ test("accepts approved entries only with source and canonical UTC review timesta
     sourceReferenceIds: ["source-ekadashi"],
     reviewerId: "reviewer-1",
     reviewedAtUtc: "2026-12-12T12:00:00Z",
+    approvedBy: "approver-1",
+    approvedAtUtc: "2026-12-12T13:00:00Z",
   });
   assert.equal(entry.releaseStatus, "approved");
 });
@@ -132,6 +136,8 @@ test("resolves approved fixed and manually verified dates by profile and region"
     sourceReferenceIds: ["source-fixed"],
     reviewerId: "reviewer-1",
     reviewedAtUtc: "2026-12-12T12:00:00Z",
+    approvedBy: "approver-1",
+    approvedAtUtc: "2026-12-12T13:00:00Z",
   };
   const manual: PanchangObservanceEntry = {
     ...base,
@@ -141,6 +147,8 @@ test("resolves approved fixed and manually verified dates by profile and region"
     sourceReferenceIds: ["source-manual"],
     reviewerId: "reviewer-2",
     reviewedAtUtc: "2026-12-12T12:00:00Z",
+    approvedBy: "approver-2",
+    approvedAtUtc: "2026-12-12T13:00:00Z",
   };
   const national = { ...fixed, observanceId: "national-fixed", profileKind: "rashtriya_central_station" as const };
   const research = { ...base, observanceId: "research-fixed", rule: { kind: "fixed_gregorian" as const, month: 12, day: 13 } };
