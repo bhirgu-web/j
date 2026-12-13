@@ -8,6 +8,29 @@ export interface LgdVillageRow {
 }
 export interface LgdCsvOptions { stateCode?: string; stateName?: string; }
 
+/** Validate that each LGD district and subdistrict identity has one consistent parent/name. */
+export function validateLgdVillageHierarchy(rows: LgdVillageRow[]): void {
+  const districts = new Map<string, string>();
+  const subdistricts = new Map<string, string>();
+  rows.forEach((row, index) => {
+    const record = index + 2;
+    const districtKey = `${row.stateCode}:${row.districtCode}`;
+    const districtValue = row.districtName.trim().toLocaleLowerCase();
+    const previousDistrict = districts.get(districtKey);
+    if (previousDistrict !== undefined && previousDistrict !== districtValue) {
+      throw new Error(`Record ${record}: district ${row.districtCode} has conflicting names.`);
+    }
+    districts.set(districtKey, districtValue);
+    const subdistrictKey = `${row.stateCode}:${row.subdistrictCode}`;
+    const subdistrictValue = `${row.districtCode}:${row.subdistrictName.trim().toLocaleLowerCase()}`;
+    const previousSubdistrict = subdistricts.get(subdistrictKey);
+    if (previousSubdistrict !== undefined && previousSubdistrict !== subdistrictValue) {
+      throw new Error(`Record ${record}: subdistrict ${row.subdistrictCode} has conflicting parent or name.`);
+    }
+    subdistricts.set(subdistrictKey, subdistrictValue);
+  });
+}
+
 /** RFC-4180-style record parser: commas and line breaks inside quoted fields are preserved. */
 function parseCsvRecords(contents: string): string[][] {
   const input=contents.replace(/^\uFEFF/,"");
