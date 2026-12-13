@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
+import { BadRequestException, Controller, Get, HttpException, Query } from "@nestjs/common";
 import { calculateLocalPanchangDayPreview } from "./local-panchang-day.preview";
 import { calculateLocalPanchangMonthPreview } from "./local-panchang-month.preview";
 import { BirthLocationService } from "./birth-location.service";
@@ -116,6 +116,7 @@ export class LocalPanchangController {
       const input = validateLocalPanchangMonthQuery({ year: query.year, month: query.month, ...location });
       return calculateLocalPanchangMonthPreview(input);
     } catch (error) {
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException(error instanceof Error ? error.message : "Invalid Panchang month query.");
     }
   }
@@ -127,6 +128,7 @@ export class LocalPanchangController {
       const input = validateLocalPanchangQuery({ localDate: query.localDate, ...location, includeAllDayTransitions: query.includeAllDayTransitions });
       return calculateLocalPanchangDayPreview(input);
     } catch (error) {
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException(error instanceof Error ? error.message : "Invalid Panchang query.");
     }
   }
