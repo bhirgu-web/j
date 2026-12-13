@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateUchchaBalaResearch } from "./shadbala-uccha.research";
+import { toSthanaUcchaSubcomponentValue } from "./shadbala-uccha.research";
 
 const base = {
   planet: "sun" as const,
@@ -62,4 +63,17 @@ test("records missing source provenance rather than inventing references", () =>
   });
   assert.deepEqual(result.sourceReferenceIds, []);
   assert.ok(result.warnings.some((warning) => warning.includes("No source reference")));
+});
+
+
+test("adapts Uccha Bala into the Sthana aggregation contract", () => {
+  const result = calculateUchchaBalaResearch({
+    ...base, planetLongitudeDegrees: 10, sourceReferenceIds: ["fixture:uccha"],
+  });
+  const adapted = toSthanaUcchaSubcomponentValue(result);
+  assert.equal(adapted.virupas, result.virupas);
+  assert.equal(adapted.algorithmId, result.algorithm);
+  assert.deepEqual(adapted.sourceReferenceIds, ["fixture:uccha"]);
+  assert.ok(adapted.warnings?.some((warning: string) => warning.includes("not practitioner-certified")));
+  assert.throws(() => toSthanaUcchaSubcomponentValue(null as any), /valid research-only Uccha/);
 });
