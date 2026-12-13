@@ -39,10 +39,19 @@ test("retains the observer elevation used by the monthly sunrise calculations", 
   assert.equal(result.elevationMeters, 430);
   assert.equal(result.days.length, 30);
   assert.ok(result.days.every((day) => day.sunrise === null || day.sunrise.algorithm === "astronomy-engine-search-rise-set-v1"));
-  assert.ok(result.days.every((day) => day.sunrise === null || (
-    day.tithiBoundaries?.tithiStart.utcInstant && day.tithiBoundaries.tithiEnd.utcInstant &&
-    day.karanaBoundaries?.karanaStart.utcInstant && day.karanaBoundaries.karanaEnd.utcInstant &&
-    day.yogaBoundaries?.yogaStart.utcInstant && day.yogaBoundaries.yogaEnd.utcInstant &&
-    day.nakshatraBoundaries?.nakshatraStart.utcInstant && day.nakshatraBoundaries.nakshatraEnd.utcInstant
-  )));
+  for (const day of result.days) {
+    if (!day.sunrise) continue;
+    const snapshot = Date.parse(day.sunrise.utcInstant);
+    const ranges = [
+      [day.tithiBoundaries?.tithiStart.utcInstant, day.tithiBoundaries?.tithiEnd.utcInstant],
+      [day.karanaBoundaries?.karanaStart.utcInstant, day.karanaBoundaries?.karanaEnd.utcInstant],
+      [day.yogaBoundaries?.yogaStart.utcInstant, day.yogaBoundaries?.yogaEnd.utcInstant],
+      [day.nakshatraBoundaries?.nakshatraStart.utcInstant, day.nakshatraBoundaries?.nakshatraEnd.utcInstant],
+    ];
+    for (const [start, end] of ranges) {
+      assert.ok(start && end, `missing limb boundary for ${day.localDate}`);
+      assert.ok(Date.parse(start) <= snapshot, `limb start follows sunrise for ${day.localDate}`);
+      assert.ok(snapshot < Date.parse(end), `limb end does not follow sunrise for ${day.localDate}`);
+    }
+  }
 });
