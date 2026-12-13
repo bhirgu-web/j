@@ -48,8 +48,42 @@ export function validateLocalPanchangQuery(query: Record<string, unknown>): Loca
   return { localDate, timeZone, latitude, longitude };
 }
 
+
+export function validateLocalPanchangMonthQuery(query: Record<string, unknown>) {
+  if (!query || typeof query !== "object") throw new TypeError("Panchang month query is required.");
+  const yearRaw = query.year;
+  const monthRaw = query.month;
+  if ((typeof yearRaw !== "string" && typeof yearRaw !== "number") || String(yearRaw).trim() === "") {
+    throw new TypeError("year is required.");
+  }
+  if ((typeof monthRaw !== "string" && typeof monthRaw !== "number") || String(monthRaw).trim() === "") {
+    throw new TypeError("month is required.");
+  }
+  const year = Number(yearRaw);
+  const month = Number(monthRaw);
+  const location = validateLocalPanchangQuery({
+    localDate: Number.isInteger(year) && Number.isInteger(month)
+      ? `${year}-${String(month).padStart(2, "0")}-01`
+      : "",
+    timeZone: query.timeZone,
+    latitude: query.latitude,
+    longitude: query.longitude,
+  });
+  return { ...location, year, month };
+}
+
 @Controller("panchang")
 export class LocalPanchangController {
+
+  @Get("local/month-preview")
+  monthPreview(@Query() query: Record<string, unknown>) {
+    try {
+      return calculateLocalPanchangMonthPreview(validateLocalPanchangMonthQuery(query));
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : "Invalid Panchang month query.");
+    }
+  }
+
   @Get("local/day-preview")
   dayPreview(@Query() query: Record<string, unknown>) {
     let input: LocalPanchangQuery;
