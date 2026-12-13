@@ -63,3 +63,10 @@ test("adapts Cheshta Kendra Bala into the Shadbala component contract", () => {
   assert.deepEqual(adapted.sourceReferenceIds, ["fixture:cheshta"]);
   assert.throws(() => toShadbalaCheshtaComponentValue(null as any), /valid research-only Cheshta/);
 });
+
+test("rejects duplicate Cheshta Bala source references", () => {
+  assert.throws(() => calculateCheshtaKendraBalaResearch({
+    planet: "mars", cheshtaKendraDegrees: 90, conventionId: "fixture-v1",
+    sourceReferenceIds: ["src:a", "src:a"],
+  }), /must not contain duplicates/);
+});
