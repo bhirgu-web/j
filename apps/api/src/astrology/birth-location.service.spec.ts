@@ -71,11 +71,21 @@ test("LGD directory search includes Hindi names and applies district filter inde
 });
 
 test("district and subdistrict matches are typed administrative records, not villages", async () => {
-  const mock = mockDatabase([]);
-  const service = new BirthLocationService(mock.database);
+  const calls: string[] = [];
+  const database = { query: async (sql: string) => {
+    calls.push(sql);
+    return { rows: calls.length === 3 ? [{
+      id: "00000000-0000-4000-8000-000000000002", placeType: "district",
+      localityName: "Jaipur", districtName: "Jaipur", stateProvinceName: "Rajasthan",
+    }] : [] };
+  } } as never;
+  const service = new BirthLocationService(database);
   const result = await service.search({ q: "Jaipur" });
-  assert.match(mock.calls[2].sql, /FROM birth_place_admin_units/);
-  assert.match(mock.calls[2].sql, /unit_type/);
-  assert.match(mock.calls[2].sql, /unit_name_local/);
-  assert.equal(result.administrativeMatches.length, 0);
+  assert.match(calls[2], /FROM birth_place_admin_units/);
+  assert.match(calls[2], /unit_type/);
+  assert.match(calls[2], /unit_name_local/);
+  assert.equal(result.administrativeMatches[0].placeType, "district");
+  assert.equal(result.administrativeMatches[0].displayLabel, "Jaipur, Jaipur, Rajasthan, India");
+  assert.equal(result.administrativeMatches[0].calculationReady, false);
+  assert.equal(result.administrativeMatches[0].verificationStatus, "administrative_only");
 });
