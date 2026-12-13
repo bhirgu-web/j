@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
-import { parseLgdVillageCsv } from "../src/astrology/lgd-village-csv";
+import { parseLgdVillageCsv, validateLgdVillageHierarchy } from "../src/astrology/lgd-village-csv";
 import { parseLgdImportArguments } from "../src/astrology/lgd-import-args";
 
 async function main() {
@@ -15,6 +15,7 @@ async function main() {
     stateName: process.env.LGD_STATE_NAME || "Rajasthan",
   });
   if (rows.some((row) => row.stateCode !== "8" || row.stateName.toLowerCase() !== "rajasthan")) throw new Error("This pilot importer accepts Rajasthan LGD state code 8 only.");
+  validateLgdVillageHierarchy(rows);
   const datasetVersion = process.env.LGD_DATASET_VERSION || "2026-12-12";
   const sourceReference = process.env.LGD_SOURCE_REFERENCE || "User-provided normalized Rajasthan LGD extract; downloaded 2026-12-12";
   const datasetLicense = process.env.LGD_DATASET_LICENSE || null;
