@@ -107,3 +107,15 @@ test("guard ignores client-supplied body IDs when recording audit targets", asyn
   assert.equal(await guard.canActivate(makeContext(request)), true);
   assert.equal((events[0] as { targetId: string }).targetId, "/api/v1/knowledge/catalogue");
 });
+
+test("guard blocks knowledge actions until a temporary password is changed", async () => {
+  const events: unknown[] = [];
+  const guard = new KnowledgeAuthorizationGuard(
+    { getAllAndOverride: () => "catalogue:view" } as never,
+    { authenticate: async () => ({ id: "customer-1", roles: ["customer"], session_audience: "customer", must_change_password: true }) } as never,
+    { append: async (event: unknown) => { events.push(event); } } as never,
+  );
+  const request = { headers: { authorization: "Bearer temporary" }, params: {}, body: {}, baseUrl: "/knowledge", route: { path: "/catalogue" } };
+  await assert.rejects(() => guard.canActivate(makeContext(request)), ForbiddenException);
+  assert.equal(events.length, 0);
+});
