@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createPanchangObservanceRegistry,
+  listDateAnchoredPanchangObservances,
   validatePanchangObservanceEntry,
   type PanchangObservanceEntry,
 } from "./panchang-observance.registry";
@@ -118,4 +119,67 @@ test("rejects impossible fixed and manually verified calendar dates", () => {
     ...base,
     rule: { kind: "fixed_gregorian", month: 2, day: 29 },
   }));
+});
+
+
+test("resolves approved fixed and manually verified dates by profile and region", () => {
+  const fixed: PanchangObservanceEntry = {
+    ...base,
+    observanceId: "new-year-fixed",
+    rule: { kind: "fixed_gregorian", month: 1, day: 1 },
+    releaseStatus: "approved",
+    sourceReferenceIds: ["source-fixed"],
+    reviewerId: "reviewer-1",
+    reviewedAtUtc: "2026-12-12T12:00:00Z",
+  };
+  const manual: PanchangObservanceEntry = {
+    ...base,
+    observanceId: "reviewed-local-date",
+    rule: { kind: "manually_verified_date", localDate: "2026-12-13", verificationNote: "Verified by regional calendar reviewer." },
+    releaseStatus: "approved",
+    sourceReferenceIds: ["source-manual"],
+    reviewerId: "reviewer-2",
+    reviewedAtUtc: "2026-12-12T12:00:00Z",
+  };
+  const national = { ...fixed, observanceId: "national-fixed", profileKind: "rashtriya_central_station" as const };
+  const research = { ...base, observanceId: "research-fixed", rule: { kind: "fixed_gregorian" as const, month: 12, day: 13 } };
+  const entries = [fixed, manual, national, research];
+
+  const local = listDateAnchoredPanchangObservances(entries, {
+    localDate: "2026-12-13",
+    profileKind: "local_location",
+    regionCode: "IN-RJ",
+  });
+  assert.deepEqual(local.map((entry) => entry.observanceId), ["reviewed-local-date"]);
+  const withResearch = listDateAnchoredPanchangObservances(entries, {
+    localDate: "2026-12-13",
+    profileKind: "local_location",
+    regionCode: "IN-RJ",
+    includeNonApproved: true,
+  });
+  assert.deepEqual(withResearch.map((entry) => entry.observanceId), ["reviewed-local-date", "research-fixed"]);
+  const nationalOnly = listDateAnchoredPanchangObservances(entries, {
+    localDate: "2026-01-01",
+    profileKind: "rashtriya_central_station",
+    regionCode: "IN-RJ",
+  });
+  assert.deepEqual(nationalOnly.map((entry) => entry.observanceId), ["national-fixed"]);
+});
+
+test("does not resolve astronomical limb rules from a calendar date alone", () => {
+  assert.deepEqual(listDateAnchoredPanchangObservances([base], {
+    localDate: "2026-12-13",
+    profileKind: "local_location",
+    regionCode: "IN-RJ",
+    includeNonApproved: true,
+  }), []);
+});
+
+test("rejects invalid date, profile and region in observance date queries", () => {
+  assert.throws(() => listDateAnchoredPanchangObservances([base], {
+    localDate: "2026-02-30", profileKind: "local_location", regionCode: "IN-RJ",
+  }), /valid ISO localDate/);
+  assert.throws(() => listDateAnchoredPanchangObservances([base], {
+    localDate: "2026-12-13", profileKind: "rashtriya_central_station", regionCode: "rajasthan",
+  }), /regionCode/);
 });
