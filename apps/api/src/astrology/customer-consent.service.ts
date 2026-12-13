@@ -147,6 +147,7 @@ export class CustomerConsentService {
       throw new ForbiddenException("Consent expiry must be a future timestamp.");
     const id = randomUUID(), correlationId = optionalCorrelationId(input.correlationId);
     await this.transaction(async client => {
+      await this.assertActiveCustomer(client, input.customerId);
       await this.assertActivePractitioner(client, input.practitionerId, input.practitionerRole);
       await client.query(
         `INSERT INTO astrology_customer_consents
