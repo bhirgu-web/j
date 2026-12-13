@@ -61,8 +61,8 @@ test("audit event requires canonical timestamp and actor/target context", () => 
   };
   assert.equal(validateKnowledgeAuditEvent(event), event);
   assert.throws(() => validateKnowledgeAuditEvent({ ...event, occurredAtUtc: "yesterday" }), /canonical UTC/);
-  assert.equal(validateKnowledgeAuditEvent({ ...event, targetType: "catalogue" }), Object.assign({}, event, { targetType: "catalogue" }));
-  assert.equal(validateKnowledgeAuditEvent({ ...event, targetType: "audit" }), Object.assign({}, event, { targetType: "audit" }));
+  assert.deepEqual(validateKnowledgeAuditEvent({ ...event, targetType: "catalogue" }), { ...event, targetType: "catalogue" });
+  assert.deepEqual(validateKnowledgeAuditEvent({ ...event, targetType: "audit" }), { ...event, targetType: "audit" });
 });
 
 test("private chart access requires ownership or assigned practitioner plus consent", async () => {
