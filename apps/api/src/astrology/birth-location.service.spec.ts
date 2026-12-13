@@ -46,6 +46,7 @@ test("search escapes SQL wildcard characters", async () => {
   const service = new BirthLocationService(mock.database);
   await service.search({ q: "A%_" });
   assert.equal(mock.calls[0].values[0], "%A\\%\\_%");
+  assert.ok(mock.calls[0].sql.includes("ESCAPE E'\\\\'"), "PostgreSQL ESCAPE must resolve to exactly one backslash.");
 });
 
 test("selected place lookup rejects malformed and unverified IDs", async () => {
