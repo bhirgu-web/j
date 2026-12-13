@@ -26,6 +26,7 @@ import { calculateGrahaDrishtiResearch } from "./graha-drishti.research";
 import { calculateGrahaConjunctionsResearch } from "./graha-conjunctions.research";
 import { calculateBhavaLordshipResearch } from "./bhava-lordship.research";
 import { calculateNaisargikaBalaResearch } from "./shadbala-naisargika.research";
+import { buildShadbalaReadinessResearch } from "./shadbala-readiness.research";
 import { calculateVimshottariActivePeriods } from "./vimshottari-active-periods";
 import { calculateVimshottariBirthPreview } from "./vimshottari-birth-preview";
 
@@ -88,6 +89,7 @@ export interface SiderealCoordinate {
 type KundliPlanet = SiderealCoordinate & {
   dignity?: ReturnType<typeof classifyGrahaDignity>;
   naisargikaBala?: ReturnType<typeof calculateNaisargikaBalaResearch>;
+  shadbalaReadiness?: ReturnType<typeof buildShadbalaReadinessResearch>;
   navamsa: ReturnType<typeof calculateNavamsaResearch>;
   hora: ReturnType<typeof calculateHoraVargaResearch>;
   drekkana: ReturnType<typeof calculateDrekkanaResearch>;
@@ -334,6 +336,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
       body,
       dignity: classifyGrahaDignity(body, Math.floor(position.longitudeDegrees / 30)),
       naisargikaBala: calculateNaisargikaBalaResearch(body),
+      shadbalaReadiness: buildShadbalaReadinessResearch(body),
       motion: motion.status,
       ...(motion.dailyMotionDegrees === undefined ? {} : { dailyMotionDegrees: motion.dailyMotionDegrees }),
       wholeSignHouse: calculateWholeSignHouse(Math.floor(position.longitudeDegrees / 30), ascendantSignIndex),
