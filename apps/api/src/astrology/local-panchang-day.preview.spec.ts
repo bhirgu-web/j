@@ -173,3 +173,47 @@ test("daily local preview exposes a source-configured Choghadiya profile with ex
     choghadiyaNightWeekdayIndex: undefined,
   }), /explicit Choghadiya nightWeekdayIndex/);
 });
+
+
+test("Choghadiya profile remains unresolved when sunrise is absent", () => {
+  const sequence = Array.from({ length: 8 }, (_, index) => ({
+    name: `period-${index + 1}`,
+    nature: "neutral" as const,
+  }));
+  const result = calculateLocalPanchangDayPreview({
+    localDate: "2024-06-21",
+    timeZone: "UTC",
+    latitude: 89,
+    longitude: 0,
+    choghadiyaConvention: {
+      conventionId: "test-polar-choghadiya-v1",
+      sourceReferenceIds: ["test-source:polar-choghadiya"],
+      daySequenceByWeekday: { 0: sequence, 1: sequence, 2: sequence, 3: sequence, 4: sequence, 5: sequence, 6: sequence },
+      nightSequenceByWeekday: { 0: sequence, 1: sequence, 2: sequence, 3: sequence, 4: sequence, 5: sequence, 6: sequence },
+    },
+    choghadiyaNightWeekdayIndex: 5,
+  });
+  assert.equal(result.sunrise, null);
+  assert.equal(result.choghadiyaProfile, null);
+});
+
+test("daily local preview rejects out-of-range explicit Choghadiya night weekday", () => {
+  const sequence = Array.from({ length: 8 }, (_, index) => ({
+    name: `period-${index + 1}`,
+    nature: "neutral" as const,
+  }));
+  const convention = {
+    conventionId: "test-jaipur-choghadiya-v1",
+    sourceReferenceIds: ["test-source:regional-choghadiya"],
+    daySequenceByWeekday: { 0: sequence, 1: sequence, 2: sequence, 3: sequence, 4: sequence, 5: sequence, 6: sequence },
+    nightSequenceByWeekday: { 0: sequence, 1: sequence, 2: sequence, 3: sequence, 4: sequence, 5: sequence, 6: sequence },
+  };
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    choghadiyaConvention: convention,
+    choghadiyaNightWeekdayIndex: 7,
+  }), /Sunday=0 through Saturday=6/);
+});
