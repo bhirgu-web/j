@@ -98,3 +98,32 @@ export function calculateSaptavargajaBalaResearch(input: SaptavargajaResearchInp
     ],
   };
 }
+
+
+/**
+ * Adapter for the Sthana Bala five-part aggregation input.
+ * Scoring remains owned by the supplied convention; this adapter only
+ * preserves the seven-varga total and provenance.
+ */
+export function toSthanaSaptavargajaSubcomponentValue(
+  result: ReturnType<typeof calculateSaptavargajaBalaResearch>,
+) {
+  if (!result || result.releaseStatus !== "research_only" || !Number.isFinite(result.totalVirupas)) {
+    throw new TypeError("A valid research-only Saptavargaja result is required.");
+  }
+  const sourceReferenceIds = [...new Set(
+    SAPTAVARGAJA_VARGAS.flatMap((varga) => result.vargas[varga].sourceReferenceIds),
+  )];
+  return {
+    virupas: result.totalVirupas,
+    algorithmId: result.algorithm,
+    sourceReferenceIds,
+    warnings: [
+      ...result.warnings,
+      ...(result.missingSourceReferenceIds.length
+        ? ["Missing source references for Saptavargaja vargas: " + result.missingSourceReferenceIds.join(", ") + "."]
+        : []),
+      "Adapted from research-only Saptavargaja scoring supplied by convention; not practitioner-certified.",
+    ],
+  };
+}
