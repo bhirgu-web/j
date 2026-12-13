@@ -143,7 +143,9 @@ export function validateCalculationProvenance(input: CalculationProvenance): Cal
     throw new CalculationContractError("Local civil input does not match the supplied UTC instant in the declared IANA timezone.");
   }
   const utcAsLocal = Date.UTC(Number(part("year")), Number(part("month")) - 1, Number(part("day")), Number(part("hour")), Number(part("minute")), Number(part("second")));
-  const actualOffsetSeconds = (utcAsLocal - instant.getTime()) / 1000;
+  // LocalCivilInput is second-precision; ignore UTC fractional milliseconds when deriving its offset.
+  const instantAtSecondPrecision = Math.floor(instant.getTime() / 1000) * 1000;
+  const actualOffsetSeconds = (utcAsLocal - instantAtSecondPrecision) / 1000;
   if (actualOffsetSeconds !== input.localInput.utcOffsetSeconds) {
     throw new CalculationContractError("Resolved UTC offset does not match the IANA timezone rules at the supplied instant.");
   }
