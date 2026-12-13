@@ -1,9 +1,6 @@
 /**
  * Explicit readiness contract for six-component Shadbala.
- *
- * This module deliberately does not calculate or aggregate Bala. It reports
- * missing prerequisites so callers cannot mistake one available component
- * for a complete six-component result.
+ * This reports prerequisites only; it never calculates or aggregates Bala.
  */
 import type { ShadbalaPlanet } from "./shadbala-aggregation.research";
 
@@ -12,7 +9,11 @@ export const SHADBALA_READINESS_COMPONENTS = [
 ] as const;
 export type ShadbalaReadinessComponent = (typeof SHADBALA_READINESS_COMPONENTS)[number];
 
-const CLASSICAL_PLANETS: readonly ShadbalaPlanet[] = [\n  "sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn",\n];\n\nconst REQUIREMENTS: Record<ShadbalaReadinessComponent, string[]> = {
+const CLASSICAL_PLANETS: readonly ShadbalaPlanet[] = [
+  "sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn",
+];
+
+const REQUIREMENTS: Record<ShadbalaReadinessComponent, string[]> = {
   sthana: [
     "A versioned, practitioner-reviewed Sthana Bala scoring convention.",
     "Validated Uccha, Saptavargaja, Ojhayugma, Kendradi and Drekkana inputs with source provenance.",
@@ -57,17 +58,17 @@ export interface ShadbalaReadinessResearch {
 export function buildShadbalaReadinessResearch(
   planet: ShadbalaPlanet,
 ): ShadbalaReadinessResearch {
-  if (!SHADBALA_READINESS_COMPONENTS.includes(planet as ShadbalaPlanet)) {
-    if (!["sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn"].includes(planet)) {
-      throw new RangeError("A supported classical Shadbala planet is required.");
-    }
+  if (!CLASSICAL_PLANETS.includes(planet)) {
+    throw new RangeError("A supported classical Shadbala planet is required.");
   }
+
   const components = Object.fromEntries(
     SHADBALA_READINESS_COMPONENTS.map((component) => [
       component,
       { status: "blocked" as const, missingRequirements: [...REQUIREMENTS[component]] },
     ]),
   ) as ShadbalaReadinessResearch["components"];
+
   return {
     releaseStatus: "research_only",
     planet,
