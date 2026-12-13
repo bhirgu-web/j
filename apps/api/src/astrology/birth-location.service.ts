@@ -33,24 +33,29 @@ export class BirthLocationService {
     if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > MAX_RESULTS) {
       throw new BadRequestException(`Result limit must be between 1 and ${MAX_RESULTS}.`);
     }
-    const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+    const pattern = `%${query.replace(/[\\\\%_]/g, "\\\\$&")}%`;
     const result = await this.database.query(
-      `SELECT id, locality_name AS "localityName", locality_type AS "localityType",
-              subdistrict_name AS "subdistrictName", district_name AS "districtName",
-              state_province_name AS "stateProvinceName", country_name AS "countryName",
-              country_code AS "countryCode", latitude, longitude, elevation_meters AS "elevationMeters",
-              time_zone AS "timeZone", source_provider AS "sourceProvider", source_place_id AS "sourcePlaceId",
-              administrative_hierarchy AS "administrativeHierarchy"
-         FROM birth_place_references
-        WHERE verification_status = 'verified'
-          AND ($2::char(2) IS NULL OR country_code = $2)
-          AND ($3::text IS NULL OR lower(district_name) = lower($3))
-          AND (locality_name ILIKE $1 ESCAPE E'\\\\'
-            OR subdistrict_name ILIKE $1 ESCAPE E'\\\\'
-            OR district_name ILIKE $1 ESCAPE E'\\\\'
-            OR state_province_name ILIKE $1 ESCAPE E'\\\\')
-        ORDER BY CASE WHEN lower(locality_name) = lower($4) THEN 0 ELSE 1 END,
-                 locality_name, subdistrict_name, district_name, state_province_name
+      `SELECT p.id, p.locality_name AS "localityName", p.locality_type AS "localityType",
+              p.subdistrict_name AS "subdistrictName", p.district_name AS "districtName",
+              p.state_province_name AS "stateProvinceName", p.country_name AS "countryName",
+              p.country_code AS "countryCode", p.latitude, p.longitude, p.elevation_meters AS "elevationMeters",
+              p.time_zone AS "timeZone", p.source_provider AS "sourceProvider", p.source_place_id AS "sourcePlaceId",
+              p.administrative_hierarchy AS "administrativeHierarchy"
+         FROM birth_place_references p
+        WHERE p.verification_status = 'verified'
+          AND ($2::char(2) IS NULL OR p.country_code = $2)
+          AND ($3::text IS NULL OR lower(p.district_name) = lower($3))
+          AND (p.locality_name ILIKE $1 ESCAPE E'\\\\\\\\'
+            OR p.subdistrict_name ILIKE $1 ESCAPE E'\\\\\\\\'
+            OR p.district_name ILIKE $1 ESCAPE E'\\\\\\\\'
+            OR p.state_province_name ILIKE $1 ESCAPE E'\\\\\\\\'
+            OR EXISTS (
+              SELECT 1 FROM birth_place_aliases a
+               WHERE a.birth_place_id = p.id
+                 AND a.alias_text ILIKE $1 ESCAPE E'\\\\\\\\'
+            ))
+        ORDER BY CASE WHEN lower(p.locality_name) = lower($4) THEN 0 ELSE 1 END,
+                 p.locality_name, p.subdistrict_name, p.district_name, p.state_province_name
         LIMIT $5`,
       [pattern, countryCode, district, query, requestedLimit],
     );
