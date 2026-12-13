@@ -107,3 +107,40 @@ test("rejects ISO timestamps whose date component would be normalized by JavaScr
     convention,
   }), /real calendar date/);
 });
+
+
+test("requires complete seven-day day and night profiles, not only the selected weekday", () => {
+  const missingDay = { ...convention.daySequenceByWeekday };
+  delete missingDay[6];
+  assert.throws(() => resolveChoghadiyaResearch({
+    sunriseUtc: "2026-12-13T00:00:00Z",
+    sunsetUtc: "2026-12-13T12:00:00Z",
+    nextSunriseUtc: "2026-12-14T00:00:00Z",
+    dayWeekdayIndex: 0,
+    nightWeekdayIndex: 0,
+    convention: { ...convention, daySequenceByWeekday: missingDay },
+  }), /exactly weekday keys 0 through 6/);
+
+  const missingNight = { ...convention.nightSequenceByWeekday };
+  delete missingNight[5];
+  assert.throws(() => resolveChoghadiyaResearch({
+    sunriseUtc: "2026-12-13T00:00:00Z",
+    sunsetUtc: "2026-12-13T12:00:00Z",
+    nextSunriseUtc: "2026-12-14T00:00:00Z",
+    dayWeekdayIndex: 0,
+    nightWeekdayIndex: 0,
+    convention: { ...convention, nightSequenceByWeekday: missingNight },
+  }), /exactly weekday keys 0 through 6/);
+});
+
+test("validates every weekday sequence, including currently unselected weekdays", () => {
+  const malformed = { ...convention.daySequenceByWeekday, 6: sequence.slice(0, 7) };
+  assert.throws(() => resolveChoghadiyaResearch({
+    sunriseUtc: "2026-12-13T00:00:00Z",
+    sunsetUtc: "2026-12-13T12:00:00Z",
+    nextSunriseUtc: "2026-12-14T00:00:00Z",
+    dayWeekdayIndex: 0,
+    nightWeekdayIndex: 0,
+    convention: { ...convention, daySequenceByWeekday: malformed },
+  }), /exactly eight/);
+});
