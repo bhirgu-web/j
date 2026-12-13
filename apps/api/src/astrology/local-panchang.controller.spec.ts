@@ -14,7 +14,7 @@ test("accepts a real local date, IANA timezone and Jaipur coordinates", () => {
 });
 
 test("rejects impossible dates", () => {
-  assert.throws(() => validateLocalPanchangQuery({ ...valid, localDate: "2026-02-30" }), /month must be an integer/);
+  assert.throws(() => validateLocalPanchangQuery({ ...valid, localDate: "2026-02-30" }), /real calendar date/);
 });
 
 test("rejects malformed dates and unknown timezones", () => {
@@ -58,7 +58,7 @@ test("accepts a validated local monthly query with explicit location", () => {
 test("rejects missing location and invalid month query values", () => {
   assert.throws(() => validateLocalPanchangMonthQuery({
     year: "2026", month: "13", timeZone: "Asia/Kolkata", latitude: "26", longitude: "75",
-  }), /real calendar date/);
+  }), /month must be an integer/);
   assert.throws(() => validateLocalPanchangMonthQuery({
     year: "2026", month: "12", timeZone: "Asia/Kolkata", latitude: "", longitude: "75",
   }), /latitude is required/);
