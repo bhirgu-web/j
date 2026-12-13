@@ -52,6 +52,8 @@ export class BirthLocationService {
             OR EXISTS (
               SELECT 1 FROM birth_place_aliases a
                WHERE a.birth_place_id = p.id
+                 AND a.reviewed_by_user_id IS NOT NULL
+                 AND a.reviewed_at IS NOT NULL
                  AND a.alias_text ILIKE $1 ESCAPE E'\\\\\\\\'
             ))
         ORDER BY CASE WHEN lower(p.locality_name) = lower($4) THEN 0 ELSE 1 END,
