@@ -11,8 +11,8 @@ export class PanchangObservanceCatalogueService {
 
   async create(entryInput: PanchangObservanceEntry, actorId: string): Promise<PanchangObservanceEntry> {
     const entry = validatePanchangObservanceEntry(entryInput);
-    if (entry.releaseStatus !== "research_only" && entry.releaseStatus !== "practitioner_review") {
-      throw new BadRequestException("New catalogue entries must begin in research_only or practitioner_review status.");
+    if (entry.releaseStatus !== "research_only") {
+      throw new BadRequestException("New catalogue versions must begin in research_only status; review and approval require separate audited actions.");
     }
     if (entry.reviewerId || entry.reviewedAtUtc) {
       throw new BadRequestException("Review metadata must be added through the review workflow.");
