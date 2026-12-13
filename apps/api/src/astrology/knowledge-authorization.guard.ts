@@ -45,7 +45,7 @@ export class KnowledgeAuthorizationGuard implements CanActivate {
     // Keep audit target classification server-derived; never trust request payload fields.
     const targetType: "source" | "profile" | "rule" = action.startsWith("source:") ? "source"
       : action === "profile:configure" ? "profile" : "rule";
-    const rawTargetId = request.params?.id ?? request.body?.id ?? route;
+    const rawTargetId = request.params?.id ?? route;
     const targetId = String(rawTargetId || route || "knowledge-catalogue").slice(0, 500);
     const suppliedCorrelationId = request.headers["x-correlation-id"];
     const correlationId = (typeof suppliedCorrelationId === "string" && suppliedCorrelationId.trim()
