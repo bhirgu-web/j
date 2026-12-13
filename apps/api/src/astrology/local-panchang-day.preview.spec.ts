@@ -92,3 +92,20 @@ test("returns no sunrise snapshot when the local date has no sunrise", () => {
   assert.equal(result.choghadiya, null);
   assert.equal(result.lunarMonth, null);
 });
+
+test("optionally includes all-day transitions using resolved local civil midnights", () => {
+  const result = calculateLocalPanchangDayPreview({
+    localDate: "2024-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+    includeAllDayTransitions: true,
+  });
+  assert.ok(result.dayTransitions);
+  assert.equal(result.dayTransitions?.releaseStatus, "research_only");
+  assert.equal(result.dayTransitions?.startUtc, "2024-04-07T18:30:00.000Z");
+  assert.equal(result.dayTransitions?.endUtc, "2024-04-08T18:30:00.000Z");
+  for (const limb of ["tithi", "karana", "yoga", "nakshatra"] as const) {
+    assert.ok(result.dayTransitions?.transitions.some((transition) => transition.limb === limb));
+  }
+});
