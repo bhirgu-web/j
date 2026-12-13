@@ -126,7 +126,8 @@ test("assigned customer listing is scoped to authenticated practitioner and acti
   assert.match(query!.sql, /c\.status = 'granted'/);
   assert.match(query!.sql, /c\.revoked_at_utc IS NULL/);
   assert.match(query!.sql, /customer_account\.status = 'active'/);
-  assert.match(query!.sql, /cardinality\(c\.scopes\)=1 AND c\.scopes\[1\]=\$6/);
+  assert.match(query!.sql, /cardinality\(c\.scopes\) = 1/);
+  assert.match(query!.sql, /c\.scopes\[1\] = CASE c\.resource_type/);
   assert.match(query!.sql, /a\.ended_at_utc IS NULL/);
   assert.match(query!.sql, /a\.assigned_at_utc <= now\(\)/);
   assert.match(query!.sql, /COALESCE\(a\.resource_id, c\.resource_id\) AS resource_id/);
@@ -167,6 +168,7 @@ test("practitioner access query requires an assignment that is already effective
   assert.ok(query);
   assert.match(query!.sql, /a\.assigned_at_utc <= \$7/);
   assert.match(query!.sql, /customer_account\.status = 'active'/);
+  assert.match(query!.sql, /cardinality\(c\.scopes\)=1 AND c\.scopes\[1\]=\$6/);
   assert.match(query!.sql, /a\.resource_id IS NULL OR a\.resource_id\s*=\s*\$5/);
   assert.match(query!.sql, /c\.resource_id IS NULL OR c\.resource_id\s*=\s*\$5/);
   assert.deepEqual(query!.values?.slice(0, 6), ["customer-1", "pandit-1", "pandit", "kundli", "chart-1", "kundli:read"]);
