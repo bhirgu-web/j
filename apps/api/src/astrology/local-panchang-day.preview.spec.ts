@@ -397,3 +397,30 @@ test("all-day transition enumeration is bounded by the resolved local civil day"
     assert.ok(Date.parse(transition.utcInstant) < Date.parse(result.dayTransitions!.endUtc));
   }
 });
+
+
+test("validates optional Panchang flags and Choghadiya weekday before polar astronomy", () => {
+  const polar = {
+    localDate: "2024-06-21",
+    timeZone: "UTC",
+    latitude: 89,
+    longitude: 0,
+  };
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    ...polar,
+    includeAllDayTransitions: "yes" as any,
+  }), /includeAllDayTransitions must be a boolean/);
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    ...polar,
+    choghadiyaNightWeekdayIndex: 1,
+  }), /requires a Choghadiya convention/);
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    ...polar,
+    choghadiyaConvention: {} as any,
+  }), /explicit Choghadiya nightWeekdayIndex/);
+  assert.throws(() => calculateLocalPanchangDayPreview({
+    ...polar,
+    choghadiyaConvention: {} as any,
+    choghadiyaNightWeekdayIndex: 7,
+  }), /Sunday=0 through Saturday=6/);
+});
