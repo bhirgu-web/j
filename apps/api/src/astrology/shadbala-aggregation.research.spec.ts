@@ -87,3 +87,24 @@ test("rejects duplicate source IDs, malformed warnings and overflowing totals", 
     ])) as any,
   }), /combined Shadbala total must remain finite/);
 });
+
+
+test("bounds algorithm identifiers, provenance references and warning collections", () => {
+  assert.throws(() => aggregateShadbalaResearch({
+    planet: "sun",
+    components: { ...components, sthana: { ...components.sthana, algorithmId: "x".repeat(161) } },
+  }), /algorithm identifier/);
+  assert.throws(() => aggregateShadbalaResearch({
+    planet: "sun",
+    components: { ...components, sthana: { ...components.sthana, sourceReferenceIds: Array.from({ length: 51 }, (_, i) => "ref:" + i) } },
+  }), /sourceReferenceIds must be an array/);
+  assert.throws(() => aggregateShadbalaResearch({
+    planet: "sun",
+    components: { ...components, sthana: { ...components.sthana, warnings: Array.from({ length: 51 }, () => "warning") } },
+  }), /warnings must be non-empty bounded strings/);
+  const result = aggregateShadbalaResearch({
+    planet: "sun",
+    components: { ...components, sthana: { ...components.sthana, algorithmId: "  normalized-id  " } },
+  });
+  assert.equal(result.components.sthana.algorithmId, "normalized-id");
+});
