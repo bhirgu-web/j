@@ -9,10 +9,15 @@ async function main(){
  const districts=parseLgdAdminUnitCsv(readFileSync(districtPath,"utf8"),"district",{stateCode,stateName});
  const subdistricts=parseLgdAdminUnitCsv(readFileSync(subdistrictPath,"utf8"),"subdistrict",{stateCode,stateName});
  const districtIds=new Set(districts.map(x=>x.unitCode));
- for(const row of subdistricts)if(!districtIds.has(row.districtCode))throw new Error("Subdistrict "+row.unitCode+" references missing district "+row.districtCode);
+ const districtNames=new Map(districts.map(row=>[row.unitCode,row.unitName.trim().toLocaleLowerCase()]));
+ for(const row of subdistricts){
+  if(!districtIds.has(row.districtCode))throw new Error("Subdistrict "+row.unitCode+" references missing district "+row.districtCode);
+  if(districtNames.get(row.districtCode)!==row.districtName.trim().toLocaleLowerCase())throw new Error("Subdistrict "+row.unitCode+" district name does not match district master "+row.districtCode);
+ }
  const datasetVersion=process.env.LGD_DATASET_VERSION||"2026-12-12";
  const sourceReference=process.env.LGD_SOURCE_REFERENCE||"User-provided normalized Rajasthan LGD district/subdistrict extracts";
- console.log(JSON.stringify({mode:apply?"APPLY":"DRY_RUN",districts:districts.length,subdistricts:subdistricts.length,datasetVersion,sourceReference,coordinatesImported:0,calculationReady:false},null,2));
+ const datasetLicense=process.env.LGD_DATASET_LICENSE||null;
+ console.log(JSON.stringify({mode:apply?"APPLY":"DRY_RUN",districts:districts.length,subdistricts:subdistricts.length,datasetVersion,sourceReference,datasetLicense,coordinatesImported:0,calculationReady:false},null,2));
  if(!apply){console.log("Dry run only; no database writes.");return;}
  const databaseUrl=process.env.DATABASE_URL,actorId=process.env.LOCATION_IMPORT_ACTOR_USER_ID;
  if(!databaseUrl||!actorId)throw new Error("DATABASE_URL and active LOCATION_IMPORT_ACTOR_USER_ID are required.");
@@ -22,14 +27,14 @@ async function main(){
  for(const batchRows of [districts,subdistricts])for(let offset=0;offset<batchRows.length;offset+=500){
   const batch=batchRows.slice(offset,offset+500);
   const res=await client.query(`INSERT INTO birth_place_admin_units
-   (source_provider,unit_type,state_code,state_name,district_code,district_name,unit_code,parent_unit_code,unit_name,unit_name_local,unit_version,dataset_version,source_reference,imported_by_user_id)
-   SELECT 'lgd',x.unit_type,x.state_code,x.state_name,x.district_code,x.district_name,x.unit_code,x.parent_unit_code,x.unit_name,x.unit_name_local,x.unit_version,$2,$3,$4
+   (source_provider,unit_type,state_code,state_name,district_code,district_name,unit_code,parent_unit_code,unit_name,unit_name_local,unit_version,dataset_version,dataset_license,source_reference,imported_by_user_id)
+   SELECT 'lgd',x.unit_type,x.state_code,x.state_name,x.district_code,x.district_name,x.unit_code,x.parent_unit_code,x.unit_name,x.unit_name_local,x.unit_version,$2,$3,$4,$5
    FROM jsonb_to_recordset($1::jsonb) AS x(unit_type text,state_code text,state_name text,district_code text,district_name text,unit_code text,parent_unit_code text,unit_name text,unit_name_local text,unit_version text)
    ON CONFLICT(source_provider,state_code,unit_type,unit_code) DO NOTHING`,
-   [JSON.stringify(batch.map(x=>({unit_type:x.unitType,state_code:x.stateCode,state_name:x.stateName,district_code:x.districtCode,district_name:x.districtName,unit_code:x.unitCode,parent_unit_code:x.parentUnitCode,unit_name:x.unitName,unit_name_local:x.unitNameLocal,unit_version:x.unitVersion}))),datasetVersion,sourceReference,actorId]);inserted+=res.rowCount??0;
+   [JSON.stringify(batch.map(x=>({unit_type:x.unitType,state_code:x.stateCode,state_name:x.stateName,district_code:x.districtCode,district_name:x.districtName,unit_code:x.unitCode,parent_unit_code:x.parentUnitCode,unit_name:x.unitName,unit_name_local:x.unitNameLocal,unit_version:x.unitVersion}))),datasetVersion,datasetLicense,sourceReference,actorId]);inserted+=res.rowCount??0;
  }
  await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,metadata) VALUES($1,'location.lgd_admin_units_imported','birth_place_admin_units',$2)",
- [actorId,JSON.stringify({districts:districts.length,subdistricts:subdistricts.length,inserted,datasetVersion,sourceReference,calculationReady:false})]);
+ [actorId,JSON.stringify({districts:districts.length,subdistricts:subdistricts.length,inserted,datasetVersion,sourceReference,datasetLicense,calculationReady:false})]);
  await client.query("COMMIT");console.log("Imported "+inserted+" administrative-only district/subdistrict records; no coordinates or calculation readiness were assigned.");
  }catch(e){await client.query("ROLLBACK");throw e;}finally{client.release();}}finally{await pool.end();}
 }
