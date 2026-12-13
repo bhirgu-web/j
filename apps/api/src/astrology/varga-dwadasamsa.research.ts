@@ -26,7 +26,7 @@ export function calculateDwadasamsaResearch(rashiSign: number, rashiDegree: numb
   if (!Number.isFinite(rashiDegree) || rashiDegree < 0 || rashiDegree >= 30) {
     throw new RangeError("Rashi degree must be in the half-open interval [0, 30).");
   }
-  const segmentIndex = Math.min(11, Math.floor((rashiDegree + 1e-10) / DWADASAMSA_SEGMENT_DEGREES));
+  const segmentIndex = Math.min(11, Math.floor(rashiDegree / DWADASAMSA_SEGMENT_DEGREES));
   return {
     algorithm: DWADASAMSA_ALGORITHM,
     releaseStatus: DWADASAMSA_RELEASE_STATUS,
