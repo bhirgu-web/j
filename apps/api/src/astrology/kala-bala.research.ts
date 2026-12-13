@@ -91,13 +91,29 @@ export function aggregateKalaBalaResearch(
 export function toShadbalaKalaComponentValue(
   result: KalaBalaResearchResult,
 ): ShadbalaComponentValue {
-  if (!result || result.releaseStatus !== "research_only" ||
-      !Number.isFinite(result.totalVirupas) ||
+  if (!result || result.algorithm !== KALA_BALA_ALGORITHM ||
+      result.releaseStatus !== "research_only" ||
+      !Number.isFinite(result.totalVirupas) || result.totalVirupas < 0 ||
+      !Number.isFinite(result.totalRupas) || result.totalRupas < 0 ||
       !Array.isArray(result.components) ||
       result.components.length !== KALA_BALA_COMPONENTS.length ||
-      new Set(result.components.map((item) => item.component)).size !== KALA_BALA_COMPONENTS.length ||
-      !KALA_BALA_COMPONENTS.every((name) => result.components.some((item) => item.component === name))) {
+      new Set(result.components.map((item) => item?.component)).size !== KALA_BALA_COMPONENTS.length ||
+      !KALA_BALA_COMPONENTS.every((name) => result.components.some((item) => item?.component === name))) {
     throw new TypeError("A complete research-only Kala Bala result is required.");
+  }
+  for (const item of result.components) {
+    if (!item || !Number.isFinite(item.virupas) || item.virupas < 0 ||
+        typeof item.algorithmId !== "string" || !item.algorithmId.trim() ||
+        typeof item.conventionId !== "string" || !item.conventionId.trim() ||
+        (item.sourceReferenceIds !== undefined && (!Array.isArray(item.sourceReferenceIds) ||
+          item.sourceReferenceIds.some((id) => typeof id !== "string" || !id.trim())))) {
+      throw new TypeError("Every Kala Bala component must retain valid values and provenance.");
+    }
+  }
+  const recomputedTotal = result.components.reduce((sum, item) => sum + item.virupas, 0);
+  if (Math.abs(recomputedTotal - result.totalVirupas) > 1e-8 ||
+      Math.abs(result.totalRupas - recomputedTotal / 60) > 1e-8) {
+    throw new RangeError("Kala Bala totals must equal the sum of the eight supplied components.");
   }
   const sourceReferenceIds = [...new Set(
     result.components.flatMap((item) => item.sourceReferenceIds ?? []),
