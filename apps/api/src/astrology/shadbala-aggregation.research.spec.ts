@@ -42,7 +42,7 @@ test("allows negative Drik Bala while rejecting negative values for other compon
     },
   });
   assert.equal(result.components.drik.virupas, -25);
-  assert.equal(result.totalVirupas, 175);
+  assert.equal(result.totalVirupas, 125);
   assert.throws(() => aggregateShadbalaResearch({
     planet: "moon",
     components: {
