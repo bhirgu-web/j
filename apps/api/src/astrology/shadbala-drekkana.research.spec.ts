@@ -98,3 +98,23 @@ test("leaves component-specific maxima to the selected scoring convention", () =
     convention: { ...convention, scores: { ...convention.scores, sun: [10, 20, -1] } },
   }), /finite non-negative scores/);
 });
+
+
+test("rejects missing, extra and duplicate Drekkana convention keys", () => {
+  assert.throws(() => calculateDrekkanaBalaResearch({
+    planet: "sun",
+    longitudeWithinSignDegrees: 5,
+    convention: { ...convention, scores: { ...convention.scores, ketu: [1, 2, 3] } as any },
+  }), /exactly the seven supported/);
+  const { saturn: _saturn, ...withoutSaturn } = convention.scores;
+  assert.throws(() => calculateDrekkanaBalaResearch({
+    planet: "sun",
+    longitudeWithinSignDegrees: 5,
+    convention: { ...convention, scores: withoutSaturn as any },
+  }), /exactly the seven supported/);
+  assert.throws(() => calculateDrekkanaBalaResearch({
+    planet: "sun",
+    longitudeWithinSignDegrees: 5,
+    convention: { ...convention, sourceReferenceIds: ["fixture:drekkana", "fixture:drekkana"] },
+  }), /duplicate IDs/);
+});
