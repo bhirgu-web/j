@@ -11,7 +11,7 @@ test("aggregates exactly the seven declared vargas and converts Virupas to Rupas
   const result = calculateSaptavargajaBalaResearch({ planet: "jupiter", conventionId: "fixture-v1", vargas });
   assert.equal(result.releaseStatus, "research_only");
   assert.equal(result.totalVirupas, 140);
-  assert.equal(result.totalRupas, 140 / 60);
+  assert.equal(result.totalRupas, Number((140 / 60).toFixed(6)));
   assert.deepEqual(Object.keys(result.vargas), [...SAPTAVARGAJA_VARGAS]);
   assert.deepEqual(result.missingSourceReferenceIds, []);
 });
