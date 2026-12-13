@@ -86,3 +86,9 @@ test("passes verified elevation through monthly query validation", () => {
     latitude: "26.9124", longitude: "75.7873", elevationMeters: "12000",
   }), /elevationMeters/);
 });
+
+test("accepts an explicit opt-in for all-day Panchang transition enumeration", () => {
+  assert.equal(validateLocalPanchangQuery({ ...valid, includeAllDayTransitions: "true" }).includeAllDayTransitions, true);
+  assert.equal(validateLocalPanchangQuery({ ...valid, includeAllDayTransitions: "false" }).includeAllDayTransitions, undefined);
+  assert.throws(() => validateLocalPanchangQuery({ ...valid, includeAllDayTransitions: "yes" }), /includeAllDayTransitions/);
+});
