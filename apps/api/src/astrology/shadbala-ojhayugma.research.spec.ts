@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculateOjhayugmaBalaResearch, type OjhayugmaBalaConvention } from "./shadbala-ojhayugma.research";
+import { toSthanaOjhayugmaSubcomponentValue } from "./shadbala-ojhayugma.research";
 
 const convention: OjhayugmaBalaConvention = {
   conventionId: "fixture-ojhayugma-v1",
@@ -45,4 +46,15 @@ test("keeps missing source provenance explicit rather than claiming approval", (
     convention: { ...convention, sourceReferenceIds: [] },
   });
   assert.ok(result.warnings.some((warning) => warning.includes("No source reference")));
+});
+
+
+test("adapts Ojhayugma Bala into the Sthana aggregation contract", () => {
+  const result = calculateOjhayugmaBalaResearch({ planet: "sun", signNumber: 1, convention });
+  const adapted = toSthanaOjhayugmaSubcomponentValue(result);
+  assert.equal(adapted.virupas, result.virupas);
+  assert.equal(adapted.algorithmId, result.algorithm);
+  assert.deepEqual(adapted.sourceReferenceIds, ["fixture:ojhayugma"]);
+  assert.ok(adapted.warnings?.some((warning: string) => warning.includes("not practitioner-certified")));
+  assert.throws(() => toSthanaOjhayugmaSubcomponentValue(null as any), /valid research-only Ojhayugma/);
 });
