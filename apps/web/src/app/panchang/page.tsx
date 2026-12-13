@@ -113,6 +113,11 @@ export default function PanchangPage() {
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
         {rows.map(([label,value])=><div key={label} style={{padding:12,background:"#faf7f1",borderRadius:9}}><div style={{fontSize:12,color:"#766b61"}}>{label}</div><strong>{value}</strong></div>)}
       </div>
+      {preview.dayTransitions?.transitions?.length ? <section style={{marginTop:16}}>
+        <h3 style={{fontSize:18}}>पूरे स्थानीय दिन के परिवर्तन</h3>
+        <p style={{fontSize:12,color:"#8a6736"}}>Research-only · स्थानीय समय · {preview.dayTransitions.transitions.length} transitions</p>
+        <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr>{["स्थानीय समय","अंग","सीमा (डिग्री)"].map(x=><th key={x} style={monthCell}>{x}</th>)}</tr></thead><tbody>{preview.dayTransitions.transitions.map((item,index)=><tr key={item.limb+"-"+item.utcInstant+"-"+index}><td style={monthCell}>{item.localDateTime}</td><td style={monthCell}>{{tithi:"तिथि",karana:"करण",yoga:"योग",nakshatra:"नक्षत्र"}[item.limb]||item.limb}</td><td style={monthCell}>{item.boundaryDegrees.toFixed(6)}°</td></tr>)}</tbody></table></div>
+      </section> : null}
       <button onClick={()=>window.print()} style={button}>प्रिंट / PDF में सेव करें</button>
       <details style={{marginTop:18}}><summary>विस्तृत गणना और समय-सीमाएँ (research data)</summary>
         {([["पूरे दिन के अंग परिवर्तन",preview.dayTransitions],["तिथि परिवर्तन",preview.tithiBoundaries],["करण परिवर्तन",preview.karanaBoundaries],["योग परिवर्तन",preview.yogaBoundaries],["नक्षत्र परिवर्तन",preview.nakshatraBoundaries],["राहुकाल / यमगण्ड / गुलिक",preview.daytimeMuhurta],["होरा",preview.horaPeriods],["चौघड़िया",preview.choghadiya],["चन्द्र मास शोध परिणाम",preview.lunarMonth]] as const).map(([label,value])=><div key={label} style={{marginTop:12}}><strong>{label}</strong><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12,background:"#faf7f1",padding:10,borderRadius:8}}>{value===null||value===undefined?"उपलब्ध नहीं":JSON.stringify(value,null,2)}</pre></div>)}
