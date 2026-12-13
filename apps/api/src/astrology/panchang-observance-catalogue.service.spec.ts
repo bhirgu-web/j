@@ -66,3 +66,50 @@ test("returns not found for an unknown immutable version", async () => {
   const service = new PanchangObservanceCatalogueService(db as never);
   await assert.rejects(() => service.get("ekadashi", "9.9.9"));
 });
+
+
+test("review creates a new immutable practitioner-review version and writes its audit event in one transaction", async () => {
+  const calls: Array<{ sql: string; values?: unknown[] }> = [];
+  const client = {
+    query: async (sql: string, values?: unknown[]) => {
+      calls.push({ sql, values });
+      if (sql.startsWith("SELECT entry, created_by")) return { rows: [{ entry, created_by: "creator-1" }] };
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const db = { getPool: () => ({ connect: async () => client }) };
+  const service = new PanchangObservanceCatalogueService(db as never);
+  const result = await service.review("ekadashi", "1.0.0", { id: "reviewer-1", role: "admin" }, ["source-book:chapter-1"]);
+  assert.equal(result.version, "1.0.1");
+  assert.equal(result.releaseStatus, "practitioner_review");
+  assert.equal(result.reviewerId, "reviewer-1");
+  assert.equal(calls[0].sql, "BEGIN");
+  assert.ok(calls.some((call) => call.sql.includes("INSERT INTO astrology_knowledge_audit_events")));
+  assert.equal(calls.at(-1)?.sql, "COMMIT");
+});
+
+test("approval requires a different Super Admin from the creator and reviewer", async () => {
+  const reviewed: PanchangObservanceEntry = {
+    ...entry, version: "1.0.1", releaseStatus: "practitioner_review",
+    sourceReferenceIds: ["source-book:chapter-1"], reviewerId: "reviewer-1",
+    reviewedAtUtc: "2026-12-13T12:00:00.000Z",
+  };
+  const calls: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql.startsWith("SELECT entry, created_by")) return { rows: [{ entry: reviewed, created_by: "creator-1" }] };
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const db = { getPool: () => ({ connect: async () => client }) };
+  const service = new PanchangObservanceCatalogueService(db as never);
+  const approved = await service.approve("ekadashi", "1.0.1", { id: "super-approver-1", role: "super_admin" }, ["source-gov:calendar"]);
+  assert.equal(approved.version, "1.0.2");
+  assert.equal(approved.releaseStatus, "approved");
+  assert.equal(approved.reviewerId, "reviewer-1");
+  assert.deepEqual(approved.sourceReferenceIds, ["source-book:chapter-1", "source-gov:calendar"]);
+  assert.equal(calls.at(-1), "COMMIT");
+});
