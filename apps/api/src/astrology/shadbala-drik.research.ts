@@ -59,6 +59,10 @@ export function calculateDrikBalaResearch(input: DrikBalaResearchInput) {
         sourceReferenceIds.some((ref) => typeof ref !== "string" || !ref.trim() || ref.length > 160)) {
       throw new TypeError("Aspect source references must be non-empty bounded IDs.");
     }
+    const normalizedSources = sourceReferenceIds.map((ref) => ref.trim());
+    if (new Set(normalizedSources).size !== normalizedSources.length) {
+      throw new TypeError("Aspect source references must not contain duplicates.");
+    }
     const multiplier = aspect.nature === "mercury_jupiter_full"
       ? 1
       : aspect.nature === "benefic" ? 0.25 : -0.25;
@@ -68,10 +72,13 @@ export function calculateDrikBalaResearch(input: DrikBalaResearchInput) {
       sphutaDrishtiVirupas: aspect.sphutaDrishtiVirupas,
       multiplier,
       contributionVirupas: aspect.sphutaDrishtiVirupas * multiplier,
-      sourceReferenceIds: [...sourceReferenceIds],
+      sourceReferenceIds: normalizedSources,
     };
   });
   const virupas = contributions.reduce((sum, item) => sum + item.contributionVirupas, 0);
+  if (!Number.isFinite(virupas)) {
+    throw new RangeError("Combined Drik Bala must remain finite.");
+  }
   const warnings = [
     "Research-only Drik Bala; aspect magnitudes are supplied and not calculated by this module.",
     "Benefic/malefic classification is supplied and not inferred from natural or temporary relationships.",
