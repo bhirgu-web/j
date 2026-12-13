@@ -39,7 +39,7 @@ export function calculateAkshavedamsaResearch(rashiSign: number, rashiDegree: nu
     rashiDegree,
     segment: segmentIndex + 1,
     akshavedamsaSign: ((startingSign - 1 + segmentIndex) % 12) + 1,
-    akshavedamsaDegree: (rashiDegree - segmentIndex * AKSHAVEDAMSA_SEGMENT_DEGREES) * 45,
+    akshavedamsaDegree: (stablePosition - segmentIndex) * 30,
     startingSign,
     modality,
   };
