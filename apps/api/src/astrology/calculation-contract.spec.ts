@@ -112,3 +112,18 @@ test("rejects a local civil time or offset inconsistent with the canonical UTC i
   wrongOffset.localInput.utcOffsetSeconds = 0;
   assert.throws(() => validateCalculationProvenance(wrongOffset), /offset does not match/);
 });
+
+
+test("rejects oversized or malformed warning and limitation metadata", () => {
+  const tooManyWarnings = validPanchang();
+  tooManyWarnings.warnings = Array.from({ length: 101 }, () => "warning");
+  assert.throws(() => validateCalculationProvenance(tooManyWarnings), /warnings must contain at most 100/);
+
+  const blankLimitation = validPanchang();
+  blankLimitation.limitations = ["   "];
+  assert.throws(() => validateCalculationProvenance(blankLimitation), /limitations entries must be non-empty strings/);
+
+  const longWarning = validPanchang();
+  longWarning.warnings = ["x".repeat(1001)];
+  assert.throws(() => validateCalculationProvenance(longWarning), /warnings entries must be non-empty strings/);
+});
