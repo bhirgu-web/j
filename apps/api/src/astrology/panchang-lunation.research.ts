@@ -22,6 +22,8 @@ export interface PanchangLunationResearchResult {
   referenceUtc: string;
   previousNewMoon: LunationBoundary;
   nextNewMoon: LunationBoundary;
+  fullMoon: LunationBoundary;
+  fullMoonSolarSignIndex: number;
   durationHours: number;
   solarIngresses: SolarIngressBoundary[];
   intercalationStatus: "adhika_candidate" | "regular_candidate" | "kshaya_candidate";
@@ -60,6 +62,27 @@ function refineNewMoon(leftInput: Date, rightInput: Date): Date {
   }
   void leftValue; void rightValue;
   return new Date(Math.round((left.getTime() + right.getTime()) / 2));
+}
+function findFullMoon(start: Date, end: Date): Date {
+  let left = new Date(start);
+  let leftValue = signed(elongationAt(left) - 180);
+  for (let time = start.getTime() + SCAN_STEP; time <= end.getTime(); time += SCAN_STEP) {
+    const right = new Date(Math.min(time, end.getTime()));
+    const rightValue = signed(elongationAt(right) - 180);
+    if (leftValue <= 0 && rightValue >= 0 && rightValue - leftValue < 10) {
+      let low = left;
+      let high = right;
+      while (high.getTime() - low.getTime() > 1000) {
+        const middle = new Date(Math.floor((low.getTime() + high.getTime()) / 2));
+        if (signed(elongationAt(middle) - 180) >= 0) high = middle;
+        else low = middle;
+      }
+      return new Date(Math.round((low.getTime() + high.getTime()) / 2));
+    }
+    left = right;
+    leftValue = rightValue;
+  }
+  throw new RangeError("Could not locate the full moon inside the supplied lunation.");
 }
 function findNewMoons(anchor: Date): [Date, Date] {
   const start = anchor.getTime() - SEARCH_RADIUS;
@@ -134,6 +157,8 @@ export function calculatePanchangLunationResearch(
   if (typeof timeZone !== "string" || !timeZone.trim()) throw new TypeError("An IANA timezone is required.");
   new Intl.DateTimeFormat("en", { timeZone }).format(instant);
   const [previous, next] = findNewMoons(instant);
+  const fullMoon = findFullMoon(previous, next);
+  const fullMoonSolarSignIndex = Math.floor(siderealSunAt(fullMoon) / 30);
   const solarIngresses = findSolarIngresses(previous, next, timeZone);
   const durationHours = (next.getTime() - previous.getTime()) / HOUR;
   if (durationHours < 600 || durationHours > 800) throw new RangeError("Lunation duration is outside the expected 25-33 day range.");
@@ -144,13 +169,16 @@ export function calculatePanchangLunationResearch(
     referenceUtc: instant.toISOString(),
     previousNewMoon: { utcInstant: previous.toISOString(), localDateTime: formatLocal(previous, timeZone) },
     nextNewMoon: { utcInstant: next.toISOString(), localDateTime: formatLocal(next, timeZone) },
+    fullMoon: { utcInstant: fullMoon.toISOString(), localDateTime: formatLocal(fullMoon, timeZone) },
+    fullMoonSolarSignIndex,
     durationHours,
     solarIngresses,
     intercalationStatus: solarIngresses.length === 0 ? "adhika_candidate" : solarIngresses.length > 1 ? "kshaya_candidate" : "regular_candidate",
     monthNaming: "not_assigned",
     limitations: [
       "Research-only conjunction and sidereal solar-ingress model using Astronomy Engine and a preliminary linearized Lahiri ayanamsha.",
-      "Month name, Amanta/Purnimanta naming, regional month starts, Adhika Maas naming and Kshaya Maas interpretation are not assigned.",
+      "Full-moon instant and its sidereal solar sign are estimated for downstream convention-driven month naming; the named month is not assigned here.",
+      "Amanta/Purnimanta regional month starts, Adhika Maas naming and Kshaya Maas interpretation are not assigned.",
       "Requires independent ephemeris fixtures, authoritative calendar comparison and practitioner review; not enabled for customer-facing Panchang.",
     ],
   };
