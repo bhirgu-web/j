@@ -37,7 +37,7 @@ test("requires GeoNames attribution and a dataset license for every provider", (
 });
 
 test("rejects duplicate provider/source identities within one file", () => {
-  assert.throws(() => parseBirthLocationImportRows([validRow, validRow].map(JSON.stringify).join("\n")), /duplicate source identity/);
+  assert.throws(() => parseBirthLocationImportRows([validRow, validRow].map((row) => JSON.stringify(row)).join("\n")), /duplicate source identity/);
 });
 
 test("requires a credential-free HTTPS evidence URL", () => {
