@@ -2,9 +2,13 @@ import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { parseLgdAdminUnitCsv } from "../src/astrology/lgd-admin-unit-csv";
 async function main(){
- const args=process.argv.slice(2);const apply=args.includes("--apply");
- const districtPath=args.find(x=>!x.startsWith("--"));const subdistrictPath=args.slice(args.indexOf(districtPath)+1).find(x=>!x.startsWith("--"));
- if(!districtPath||!subdistrictPath)throw new Error("Usage: pnpm --filter @karma-phal/api exec tsx scripts/import-rajasthan-lgd-admin-units.ts <districts.csv> <subdistricts.csv> [--apply]");
+ const args=process.argv.slice(2);
+ const flags=args.filter(x=>x.startsWith("--"));const paths=args.filter(x=>!x.startsWith("--"));
+ const unknownFlags=flags.filter(x=>x!=="--apply"&&x!=="--dry-run");
+ if(unknownFlags.length)throw new Error("Unknown option(s): "+unknownFlags.join(", "));
+ if(flags.includes("--apply")&&flags.includes("--dry-run"))throw new Error("Choose either --apply or --dry-run, not both.");
+ if(paths.length!==2)throw new Error("Usage: pnpm --filter @karma-phal/api exec tsx scripts/import-rajasthan-lgd-admin-units.ts <districts.csv> <subdistricts.csv> [--dry-run|--apply]");
+ const apply=flags.includes("--apply");const [districtPath,subdistrictPath]=paths;
  const stateCode=process.env.LGD_STATE_CODE||"8",stateName=process.env.LGD_STATE_NAME||"Rajasthan";
  const districts=parseLgdAdminUnitCsv(readFileSync(districtPath,"utf8"),"district",{stateCode,stateName});
  const subdistricts=parseLgdAdminUnitCsv(readFileSync(subdistrictPath,"utf8"),"subdistrict",{stateCode,stateName});
