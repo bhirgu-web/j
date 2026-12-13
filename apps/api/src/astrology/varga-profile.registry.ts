@@ -193,9 +193,14 @@ export function isVargaProfileApproved(profile: VargaProfile | null | undefined)
       profile.sourceReferenceIds.length === 0) {
     return false;
   }
-  return profile.sourceReferenceIds.every(
-    (sourceId) => typeof sourceId === "string" && sourceId.trim().length > 0,
-  );
+  if (!profile.sourceReferenceIds.every(
+    (sourceId) => typeof sourceId === "string" &&
+      sourceId.trim().length > 0 && sourceId.length <= 160,
+  )) {
+    return false;
+  }
+  const normalizedSourceIds = profile.sourceReferenceIds.map((sourceId) => sourceId.trim());
+  return new Set(normalizedSourceIds).size === normalizedSourceIds.length;
 }
 
 export function isVargaMappingApproved(division: number): boolean {
