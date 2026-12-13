@@ -117,7 +117,9 @@ export function resolveAstronomicalPanchangObservancesResearch(
   for (const transition of ordered) {
     const at = parseUtc(transition.utcInstant, "transition.utcInstant");
     const transitionKey = transition.limb + "@" + transition.utcInstant;
-    if (!LIMBS.includes(transition.limb) || at <= startMs || at >= endMs || at < previous || seenTransitions.has(transitionKey)) {
+    if (!LIMBS.includes(transition.limb) || at <= startMs || at >= endMs || at < previous || seenTransitions.has(transitionKey) ||
+        !Number.isFinite(transition.boundaryDegrees) || transition.boundaryDegrees < 0 || transition.boundaryDegrees >= 360 ||
+        typeof transition.localDateTime !== "string" || !transition.localDateTime.trim()) {
       throw new RangeError("Transitions must be unique, valid, ordered and inside the local civil day.");
     }
     seenTransitions.add(transitionKey);
