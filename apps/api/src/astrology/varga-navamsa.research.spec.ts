@@ -28,3 +28,23 @@ test("returns explicit research-only provenance and validates inputs", () => {
   assert.throws(() => calculateNavamsaResearch(1, 30), /\[0, 30\)/);
   assert.throws(() => calculateNavamsaResearch(1, Number.NaN), /\[0, 30\)/);
 });
+
+
+test("covers all nine Navamsa segment boundaries and the final in-sign edge", () => {
+  for (let boundary = 0; boundary < 9; boundary += 1) {
+    const exact = calculateNavamsaResearch(1, boundary * NAVAMSA_SEGMENT_DEGREES);
+    assert.equal(exact.segmentIndex, boundary);
+    assert.equal(exact.navamsaSign, (boundary % 12) + 1);
+    assert.equal(exact.navamsaDegree, 0);
+    if (boundary > 0) {
+      const justBefore = calculateNavamsaResearch(
+        1, boundary * NAVAMSA_SEGMENT_DEGREES - 1e-8,
+      );
+      assert.equal(justBefore.segmentIndex, boundary - 1);
+      assert.ok(justBefore.navamsaDegree < 30);
+    }
+  }
+  const final = calculateNavamsaResearch(12, 30 - 1e-10);
+  assert.equal(final.segmentIndex, 8);
+  assert.ok(final.navamsaDegree >= 0 && final.navamsaDegree < 30);
+});
