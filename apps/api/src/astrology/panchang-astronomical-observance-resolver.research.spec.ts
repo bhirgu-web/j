@@ -164,3 +164,15 @@ test("recognizes Krishna Paksha tithi cycle indexes without confusing them with 
   assert.equal(result.resolved.length, 1);
   assert.equal(result.resolved[0].observanceId, "krishna-ekadashi");
 });
+
+test("rejects malformed, unsupported and out-of-day supplied moments even when a rule does not use them", () => {
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    moments: { sunrise: "not-a-timestamp" },
+  })), /canonical ISO UTC timestamp/);
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    moments: { sunrise: "2026-12-13T01:00:00.000Z", moonrise: "2026-12-14T01:00:00.000Z" },
+  })), /inside the supplied local civil day/);
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    moments: { sunrise: "2026-12-13T01:00:00.000Z", dawn: "2026-12-13T00:30:00.000Z" } as never,
+  })), /Unsupported observance moment/);
+});
