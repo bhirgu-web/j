@@ -33,7 +33,7 @@ for (const mapping of cases) {
       assert.equal(before.segment, boundary, `${mapping.name} immediately before boundary ${boundary}`);
       assert.equal(exact.segment, boundary + 1, `${mapping.name} exactly at boundary ${boundary}`);
       assert.ok(before.degree > 0 && before.degree < 30, `${mapping.name} prior segment degree at ${boundary}`);
-      assert.ok(Math.abs(exact.degree) < 1e-9, `${mapping.name} boundary degree at ${boundary}: ${exact.degree}`);
+      assert.equal(exact.degree, 0, `${mapping.name} exact boundary degree at ${boundary}`);
     }
   });
 }
