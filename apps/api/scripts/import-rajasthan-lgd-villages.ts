@@ -5,8 +5,11 @@ import { parseLgdVillageCsv } from "../src/astrology/lgd-village-csv";
 async function main() {
   const args = process.argv.slice(2); const apply = args.includes("--apply");
   const path = args.find((arg) => !arg.startsWith("--"));
-  if (!path) throw new Error("Usage: pnpm --filter @karma-phal/api exec tsx scripts/import-rajasthan-lgd-villages.ts <inhabited-or-all.csv> [--apply]");
-  const rows = parseLgdVillageCsv(readFileSync(path, "utf8"));
+  if (!path) throw new Error("Usage: pnpm --filter @karma-phal/api exec tsx scripts/import-rajasthan-lgd-villages.ts <builder-ready-or-raw-all-statuses.csv> [--apply]");
+  const rows = parseLgdVillageCsv(readFileSync(path, "utf8"), {
+    stateCode: process.env.LGD_STATE_CODE || "8",
+    stateName: process.env.LGD_STATE_NAME || "Rajasthan",
+  });
   if (rows.some((row) => row.stateCode !== "8" || row.stateName.toLowerCase() !== "rajasthan")) throw new Error("This pilot importer accepts Rajasthan LGD state code 8 only.");
   const datasetVersion = process.env.LGD_DATASET_VERSION || "2026-12-12";
   const sourceReference = process.env.LGD_SOURCE_REFERENCE || "User-provided normalized Rajasthan LGD extract; downloaded 2026-12-12";
