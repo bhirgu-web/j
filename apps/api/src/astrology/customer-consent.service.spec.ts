@@ -240,3 +240,34 @@ test("rejects blank or oversized caller-supplied correlation IDs before database
     assert.equal(calls.length, 0);
   }
 });
+
+
+test("validates correlation IDs before revoke, assignment and access database operations", async () => {
+  const invalid = "x".repeat(129);
+  {
+    const { service, calls } = harness();
+    await assert.rejects(() => service.revokeConsent({
+      actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+      consentId: "consent-1", reason: "No longer needed", correlationId: invalid,
+    }), ForbiddenException);
+    assert.equal(calls.length, 0);
+  }
+  {
+    const { service, calls } = harness();
+    await assert.rejects(() => service.createAssignment({
+      actor: { id: "admin-1", role: "admin" }, customerId: "customer-1",
+      practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+      reason: "Approved assignment", correlationId: invalid,
+    }), ForbiddenException);
+    assert.equal(calls.length, 0);
+  }
+  {
+    const { service, calls } = harness();
+    await assert.rejects(() => service.hasAccess({
+      actor: { id: "pandit-1", role: "pandit" }, customerId: "customer-1",
+      practitionerRole: "pandit", resourceType: "kundli", resourceId: "chart-1",
+      requiredScope: "kundli:read", verifiedResourceOwnerId: "customer-1", correlationId: invalid,
+    }), ForbiddenException);
+    assert.equal(calls.length, 0);
+  }
+});
