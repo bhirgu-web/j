@@ -83,3 +83,18 @@ test("adapts the exact score and provenance into the Sthana Bala contract", () =
   assert.ok(value.warnings?.some((warning: string) => warning.includes("not practitioner-certified")));
   assert.throws(() => toSthanaDrekkanaSubcomponentValue(null as any), /valid research-only Drekkana Bala result/);
 });
+
+
+test("leaves component-specific maxima to the selected scoring convention", () => {
+  const result = calculateDrekkanaBalaResearch({
+    planet: "sun",
+    longitudeWithinSignDegrees: 25,
+    convention: { ...convention, scores: { ...convention.scores, sun: [10, 20, 75] } },
+  });
+  assert.equal(result.virupas, 75);
+  assert.throws(() => calculateDrekkanaBalaResearch({
+    planet: "sun",
+    longitudeWithinSignDegrees: 25,
+    convention: { ...convention, scores: { ...convention.scores, sun: [10, 20, -1] } },
+  }), /finite non-negative scores/);
+});
