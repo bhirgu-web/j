@@ -353,3 +353,11 @@ test("does not infer the Samvatsara index from a Gregorian year", () => {
   assert.equal(result.cycleYearIndex, 60);
   assert.ok(result.limitations.some((item) => item.includes("No Gregorian-year shortcut")));
 });
+
+
+test("rejects duplicate Samvatsara source provenance IDs", () => {
+  assert.throws(() => resolveSamvatsaraResearch({
+    cycleYearIndex: 1,
+    convention: { ...convention, sourceReferenceIds: ["source:samvatsara", "source:samvatsara"] },
+  }), /source reference IDs must be unique/);
+});
