@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { validateShadbalaBirthInputContext } from "./shadbala-input-context.research";
+import { toNathonnataSolarPeriod, validateShadbalaBirthInputContext } from "./shadbala-input-context.research";
 import type { ShadbalaBirthInputContext } from "./shadbala-input-context.research";
 
 const fixture: ShadbalaBirthInputContext = {
@@ -62,6 +62,7 @@ test("validates reproducible birth civil-time and source-backed solar context", 
   assert.equal(result.sunrise.sourceReferenceIds[0], "fixture:sunrise");
   assert.equal(result.birthSolarPhase, "daytime");
   assert.equal(result.birthSolarPeriod, "day");
+  assert.equal(toNathonnataSolarPeriod(result), "day");
   assert.ok(result.limitations.some((item) => item.includes("does not calculate Kala Bala")));
 });
 
@@ -79,6 +80,7 @@ test("does not assume birth must occur between sunrise and sunset", () => {
   assert.ok(Date.parse(result.birthUtcInstant) > Date.parse(result.sunset.utcInstant));
   assert.equal(result.birthSolarPhase, "after_sunset");
   assert.equal(result.birthSolarPeriod, "night");
+  assert.equal(toNathonnataSolarPeriod(result), "night");
 });
 
 test("rejects Panchang provenance for a Kundli Shadbala birth context", () => {
@@ -162,4 +164,6 @@ test("classifies solar boundary instants without silently assigning a Bala score
   assert.equal(atSunset.birthSolarPhase, "sunset_boundary");
   assert.equal(atSunrise.birthSolarPeriod, "boundary_unresolved");
   assert.equal(atSunset.birthSolarPeriod, "boundary_unresolved");
+  assert.throws(() => toNathonnataSolarPeriod(atSunrise), /unresolved at the exact/);
+  assert.throws(() => toNathonnataSolarPeriod(atSunset), /unresolved at the exact/);
 });
