@@ -22,8 +22,20 @@ test("guard derives actor role from authenticated session and audits allowed act
   assert.equal(await guard.canActivate(makeContext(request)), true);
   assert.equal(events.length, 1);
   assert.equal((events[0] as { actorRole: string }).actorRole, "customer");
-  assert.equal((events[0] as { targetType: string }).targetType, "rule");
+  assert.equal((events[0] as { targetType: string }).targetType, "catalogue");
   assert.equal((request as { knowledgeActor?: { id: string } }).knowledgeActor?.id, "customer-1");
+});
+
+test("guard classifies audit access separately from catalogue and rule targets", async () => {
+  const events: unknown[] = [];
+  const guard = new KnowledgeAuthorizationGuard(
+    { getAllAndOverride: () => "audit:view" } as never,
+    { authenticate: async () => ({ id: "admin-1", roles: ["admin"], session_audience: "admin", must_change_password: false }) } as never,
+    { append: async (event: unknown) => { events.push(event); } } as never,
+  );
+  const request = { headers: { authorization: "Bearer admin-token" }, params: {}, body: {}, baseUrl: "/knowledge", route: { path: "/audit" } };
+  assert.equal(await guard.canActivate(makeContext(request)), true);
+  assert.equal((events[0] as { targetType: string }).targetType, "audit");
 });
 
 test("guard derives source target type from the server-side action", async () => {
