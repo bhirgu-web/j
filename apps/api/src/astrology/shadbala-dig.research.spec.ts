@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateDigBalaResearch } from "./shadbala-dig.research";
+import { calculateDigBalaResearch, toShadbalaDigComponentValue } from "./shadbala-dig.research";
 
 const points = {
   strongestPointLongitudeDegrees: 0,
@@ -79,4 +79,18 @@ test("records provenance warnings without inventing source references", () => {
   assert.deepEqual(result.sourceReferenceIds, []);
   assert.equal(result.componentValue.algorithmId, result.algorithm);
   assert.ok(result.warnings.some((warning) => warning.includes("house-point convention")));
+});
+
+
+test("adapts Dig Bala into the Shadbala component contract", () => {
+  const result = calculateDigBalaResearch({
+    planet: "jupiter", planetLongitudeDegrees: 0, ...points,
+    sourceReferenceIds: ["fixture:dig"],
+  });
+  const adapted = toShadbalaDigComponentValue(result);
+  assert.equal(adapted.virupas, result.virupas);
+  assert.equal(adapted.algorithmId, result.algorithm);
+  assert.deepEqual(adapted.sourceReferenceIds, ["fixture:dig"]);
+  assert.ok(adapted.warnings?.some((warning: string) => warning.includes("practitioner validation")));
+  assert.throws(() => toShadbalaDigComponentValue(null as any), /valid research-only Dig Bala/);
 });
