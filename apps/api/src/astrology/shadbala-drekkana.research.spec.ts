@@ -52,11 +52,11 @@ test("requires a complete, finite, bounded score table and convention identity",
   assert.throws(() => calculateDrekkanaBalaResearch({
     planet: "sun", longitudeWithinSignDegrees: 5,
     convention: { ...convention, scores: { ...convention.scores, moon: [1, 2] as any } },
-  }), /exactly three finite scores/);
+  }), /exactly three finite non-negative scores/);
   assert.throws(() => calculateDrekkanaBalaResearch({
     planet: "sun", longitudeWithinSignDegrees: 5,
     convention: { ...convention, scores: { ...convention.scores, venus: [1, Number.NaN, 3] } },
-  }), /exactly three finite scores/);
+  }), /exactly three finite non-negative scores/);
   assert.throws(() => calculateDrekkanaBalaResearch({
     planet: "sun", longitudeWithinSignDegrees: 5,
     convention: { ...convention, conventionId: " " },
