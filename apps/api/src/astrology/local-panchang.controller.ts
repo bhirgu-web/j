@@ -7,6 +7,7 @@ export interface LocalPanchangQuery {
   timeZone: string;
   latitude: number;
   longitude: number;
+  elevationMeters?: number;
 }
 
 export function validateLocalPanchangQuery(query: Record<string, unknown>): LocalPanchangQuery {
@@ -23,6 +24,8 @@ export function validateLocalPanchangQuery(query: Record<string, unknown>): Loca
   }
   const latitude = Number(latitudeRaw);
   const longitude = Number(longitudeRaw);
+  const elevationRaw = query.elevationMeters;
+  const elevationMeters = elevationRaw === undefined || elevationRaw === null || String(elevationRaw).trim() === "" ? undefined : Number(elevationRaw);
   if (typeof localDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
     throw new TypeError("localDate must be an ISO calendar date.");
   }
@@ -45,7 +48,10 @@ export function validateLocalPanchangQuery(query: Record<string, unknown>): Loca
   if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
     throw new RangeError("longitude must be between -180 and 180.");
   }
-  return { localDate, timeZone, latitude, longitude };
+  if (elevationMeters !== undefined && (!Number.isFinite(elevationMeters) || elevationMeters < -500 || elevationMeters > 9000)) {
+    throw new RangeError("elevationMeters must be between -500 and 9000 when supplied.");
+  }
+  return { localDate, timeZone, latitude, longitude, ...(elevationMeters === undefined ? {} : { elevationMeters }) };
 }
 
 
