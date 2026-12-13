@@ -15,6 +15,7 @@ import { calculatePanchangLunationResearch } from "./panchang-lunation.research"
 import { resolveLocalCivilDayUtc } from "./local-civil-day-resolver.research";
 import { enumeratePanchangDayTransitionsResearch } from "./panchang-day-transition-enumerator.research";
 import { resolvePanchangDayPeriodsResearch, type PanchangDayPeriodConvention } from "./panchang-daylight-segments.research";
+import { resolveChoghadiyaResearch, type ChoghadiyaConvention } from "./panchang-choghadiya.research";
 
 export const LOCAL_PANCHANG_DAY_ALGORITHM = "local-panchang-sunrise-snapshot-v1";
 export const LOCAL_PANCHANG_DAY_RELEASE_STATUS = "research_only" as const;
@@ -30,6 +31,8 @@ export interface LocalPanchangDayInput {
   includeAllDayTransitions?: boolean;
   /** Optional source-reviewed regional table; omitted periods remain unresolved. */
   dayPeriodConvention?: PanchangDayPeriodConvention;
+  /** Optional source-reviewed day/night sequence profile. */
+  choghadiyaConvention?: ChoghadiyaConvention;
 }
 
 export interface LocalPanchangDayPreview {
@@ -56,6 +59,7 @@ export interface LocalPanchangDayPreview {
   dayPeriods: ReturnType<typeof resolvePanchangDayPeriodsResearch> | null;
   horaPeriods: ReturnType<typeof calculateHoraPeriods> | null;
   choghadiya: ReturnType<typeof calculateChoghadiya> | null;
+  choghadiyaProfile: ReturnType<typeof resolveChoghadiyaResearch> | null;
   lunarMonth: ReturnType<typeof calculatePanchangLunationResearch> | null;
   limitations: string[];
 }
@@ -110,6 +114,7 @@ export function calculateLocalPanchangDayPreview(
       dayPeriods: null,
       horaPeriods: null,
       choghadiya: null,
+      choghadiyaProfile: null,
       lunarMonth: null,
       limitations: [
         "No sunrise was found on this local civil date; sunrise-based Panchang limbs are not calculated.",
@@ -146,6 +151,17 @@ export function calculateLocalPanchangDayPreview(
   const [year, month, day] = input.localDate.split("-").map(Number);
   const nextLocalDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
   const nextSunrise = calculateLocalSunrise({ ...observer, localDate: nextLocalDate });
+  const choghadiyaProfile = sunset && input.choghadiyaConvention
+    ? resolveChoghadiyaResearch({
+        sunriseUtc: sunrise.utcInstant,
+        sunsetUtc: sunset.utcInstant,
+        nextSunriseUtc: nextSunrise?.utcInstant ?? "",
+        dayWeekdayIndex,
+        nightWeekdayIndex: dayWeekdayIndex,
+        convention: input.choghadiyaConvention,
+      })
+    : null;
+
   const horaPeriods = sunset && nextSunrise
     ? calculateHoraPeriods(sunrise.utcInstant, sunset.utcInstant, nextSunrise.utcInstant, input.timeZone)
     : null;
@@ -178,6 +194,7 @@ export function calculateLocalPanchangDayPreview(
     dayPeriods,
     horaPeriods,
     choghadiya,
+    choghadiyaProfile,
     lunarMonth,
     limitations: [
       "Tithi, Nakshatra, Karana and Yoga are evaluated at local sunrise; adjacent transition boundaries for all four limbs are research estimates.",
