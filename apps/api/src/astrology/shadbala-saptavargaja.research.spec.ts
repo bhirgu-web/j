@@ -1,7 +1,11 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { calculateSaptavargajaBalaResearch, SAPTAVARGAJA_VARGAS, toSthanaSaptavargajaSubcomponentValue } from "./shadbala-saptavargaja.research";
-import { aggregateSthanaBalaResearch, STHANA_BALA_SUBCOMPONENTS } from "./shadbala-sthana-aggregation.research";
+import { aggregateSthanaBalaResearch } from "./shadbala-sthana-aggregation.research";
+import { calculateUchchaBalaResearch, toSthanaUcchaSubcomponentValue } from "./shadbala-uccha.research";
+import { calculateOjhayugmaBalaResearch, toSthanaOjhayugmaSubcomponentValue, type OjhayugmaBalaConvention } from "./shadbala-ojhayugma.research";
+import { calculateKendradiBalaResearch, toSthanaKendradiSubcomponentValue } from "./shadbala-kendradi.research";
+import { calculateDrekkanaBalaResearch, toSthanaDrekkanaSubcomponentValue, type DrekkanaBalaConvention } from "./shadbala-drekkana.research";
 
 const vargas = Object.fromEntries(SAPTAVARGAJA_VARGAS.map((name, index) => [
   name,
@@ -50,24 +54,73 @@ test("adapts Saptavargaja output to Sthana Bala while preserving source warnings
 });
 
 
-test("integrates Saptavargaja with the five-part Sthana Bala aggregation", () => {
+test("integrates all five calculator adapters with the Sthana Bala aggregation", () => {
   const saptavargaja = calculateSaptavargajaBalaResearch({
     planet: "sun",
-    conventionId: "fixture-v1",
+    conventionId: "fixture-saptavargaja-v1",
     vargas,
   });
   const saptavargajaValue = toSthanaSaptavargajaSubcomponentValue(saptavargaja);
-  const remaining = Object.fromEntries(
-    STHANA_BALA_SUBCOMPONENTS.filter((name) => name !== "saptavargaja").map((name) => [
-      name,
-      { virupas: 5, algorithmId: name + "-fixture-v1", sourceReferenceIds: ["fixture:" + name] },
-    ]),
-  ) as any;
+
+  const uccha = calculateUchchaBalaResearch({
+    planet: "sun",
+    planetLongitudeDegrees: 10,
+    exaltationLongitudeDegrees: 10,
+    conventionId: "fixture-uccha-v1",
+    sourceReferenceIds: ["fixture:uccha"],
+  });
+
+  const ojhayugmaConvention: OjhayugmaBalaConvention = {
+    conventionId: "fixture-ojhayugma-v1",
+    sourceReferenceIds: ["fixture:ojhayugma"],
+    planetClasses: {
+      sun: "masculine", moon: "feminine", mars: "masculine",
+      mercury: "neuter", jupiter: "masculine", venus: "feminine", saturn: "neuter",
+    },
+    scores: {
+      odd: { masculine: 10, feminine: 20, neuter: 30 },
+      even: { masculine: 40, feminine: 50, neuter: 60 },
+    },
+  };
+  const ojhayugma = calculateOjhayugmaBalaResearch({
+    planet: "sun", signNumber: 1, convention: ojhayugmaConvention,
+  });
+
+  const kendradi = calculateKendradiBalaResearch({
+    houseNumber: 1,
+    conventionId: "fixture-kendradi-v1",
+    sourceReferenceIds: ["fixture:kendradi"],
+  });
+
+  const drekkanaConvention: DrekkanaBalaConvention = {
+    conventionId: "fixture-drekkana-v1",
+    sourceReferenceIds: ["fixture:drekkana"],
+    scores: {
+      sun: [5, 10, 15], moon: [5, 10, 15], mars: [5, 10, 15],
+      mercury: [5, 10, 15], jupiter: [5, 10, 15], venus: [5, 10, 15],
+      saturn: [5, 10, 15],
+    },
+  };
+  const drekkana = calculateDrekkanaBalaResearch({
+    planet: "sun", longitudeWithinSignDegrees: 5, convention: drekkanaConvention,
+  });
+
   const sthana = aggregateSthanaBalaResearch({
     planet: "sun",
-    subcomponents: { ...remaining, saptavargaja: saptavargajaValue },
+    subcomponents: {
+      uccha: toSthanaUcchaSubcomponentValue(uccha),
+      saptavargaja: saptavargajaValue,
+      ojhayugma: toSthanaOjhayugmaSubcomponentValue(ojhayugma),
+      kendradi: toSthanaKendradiSubcomponentValue(kendradi),
+      drekkana: toSthanaDrekkanaSubcomponentValue(drekkana),
+    },
   });
-  assert.equal(sthana.totalVirupas, 160);
+  assert.equal(sthana.totalVirupas, 275);
   assert.equal(sthana.releaseStatus, "research_only");
   assert.deepEqual(sthana.missingSourceReferenceIds, []);
+  assert.equal(sthana.subcomponents.uccha.virupas, 60);
+  assert.equal(sthana.subcomponents.saptavargaja.virupas, 140);
+  assert.equal(sthana.subcomponents.ojhayugma.virupas, 10);
+  assert.equal(sthana.subcomponents.kendradi.virupas, 60);
+  assert.equal(sthana.subcomponents.drekkana.virupas, 5);
 });
