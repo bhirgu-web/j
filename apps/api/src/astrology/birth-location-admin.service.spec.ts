@@ -167,3 +167,12 @@ test("rolls back location verification if the audit event cannot be written", as
   assert.ok(calls.some(sql => sql.includes("INSERT INTO audit_logs")));
   assert.equal(calls.at(-1), "ROLLBACK");
 });
+
+test("pending review list exposes dataset version and license provenance", async () => {
+  const calls: string[] = [];
+  const database = { query: async (sql: string) => { calls.push(sql); return { rows: [] }; } } as never;
+  const service = new BirthLocationAdminService(database);
+  assert.deepEqual(await service.listPending(), []);
+  assert.match(calls[0], /source_dataset_version AS "sourceDatasetVersion"/);
+  assert.match(calls[0], /source_dataset_license AS "sourceDatasetLicense"/);
+});
