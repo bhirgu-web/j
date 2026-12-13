@@ -1,5 +1,6 @@
 import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
 import { calculateLocalPanchangDayPreview } from "./local-panchang-day.preview";
+import { calculateLocalPanchangMonthPreview } from "./local-panchang-month.preview";
 
 export interface LocalPanchangQuery {
   localDate: string;
