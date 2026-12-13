@@ -21,6 +21,13 @@ export class BirthLocationAdminController {
     return this.locations.submit(request.adminUser.id, body);
   }
 
+
+  @Post("references/:id/aliases")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "locations:verify")
+  addReviewedAlias(@Req() request: { adminUser: { id: string } }, @Param("id") id: string, @Body() body: { aliasText?: unknown; languageCode?: unknown; sourceReference?: unknown }) {
+    return this.locations.addReviewedAlias(request.adminUser.id, id, body);
+  }
+
   @Post("references/:id/verify")
   @SetMetadata(ADMIN_PERMISSION_KEY, "locations:verify")
   verify(@Req() request: { adminUser: { id: string } }, @Param("id") id: string, @Body() body: { verificationNotes?: unknown; verificationChecks?: unknown }) {
