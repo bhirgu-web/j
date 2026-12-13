@@ -103,3 +103,36 @@ test("rejects malformed local dates and missing transition arrays", () => {
     transitions: null,
   })), /transitions must be an array/);
 });
+
+test("reports missing observance moments and month systems as unresolved", () => {
+  const noSunrise: PanchangObservanceEntry = {
+    ...base,
+    observanceId: "needs-sunrise",
+  };
+  const noMonth: PanchangObservanceEntry = {
+    ...base,
+    observanceId: "needs-purnimanta",
+    rule: { kind: "panchang_limb", limb: "tithi", index: 11, paksha: "shukla", observanceMoment: "sunrise", monthSystem: "purnimanta" },
+  };
+  const result = resolveAstronomicalPanchangObservancesResearch(
+    [noSunrise, noMonth],
+    input({ moments: {}, monthSystem: "amanta" }),
+  );
+  assert.deepEqual(result.resolved, []);
+  assert.deepEqual(result.unresolved, [
+    { observanceId: "needs-sunrise", reason: "required_observance_moment_not_supplied" },
+    { observanceId: "needs-purnimanta", reason: "required_month_system_not_supplied_or_mismatched" },
+  ]);
+});
+
+test("rejects mismatched local civil-day boundaries and unsorted or duplicate transitions", () => {
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    startUtc: "2026-12-13T00:00:00.000Z",
+  })), /exactly match/);
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    transitions: [transitions[1], transitions[0]],
+  })), /unique, valid, ordered/);
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    transitions: [transitions[0], transitions[0]],
+  })), /unique, valid, ordered/);
+});
