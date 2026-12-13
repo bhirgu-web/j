@@ -115,6 +115,10 @@ export function resolveChoghadiyaResearch(input: ChoghadiyaResearchInput) {
       profile.sourceReferenceIds.some((id) => typeof id !== "string" || !id.trim() || id.length > 160)) {
     throw new TypeError("sourceReferenceIds must contain non-empty bounded IDs.");
   }
+  const normalizedSourceIds = profile.sourceReferenceIds.map((id) => id.trim());
+  if (new Set(normalizedSourceIds).size !== normalizedSourceIds.length) {
+    throw new TypeError("sourceReferenceIds must be unique after trimming.");
+  }
   validateWeekdaySequences(profile.daySequenceByWeekday, "daySequenceByWeekday");
   validateWeekdaySequences(profile.nightSequenceByWeekday, "nightSequenceByWeekday");
   const daySequence = profile.daySequenceByWeekday[input.dayWeekdayIndex];
@@ -128,7 +132,7 @@ export function resolveChoghadiyaResearch(input: ChoghadiyaResearchInput) {
     nightWeekdayIndex: input.nightWeekdayIndex,
     day: makeSegments(sunrise, sunset, daySequence),
     night: makeSegments(sunset, nextSunrise, nightSequence),
-    sourceReferenceIds: [...profile.sourceReferenceIds],
+    sourceReferenceIds: normalizedSourceIds,
     warnings: [
       "Research-only Choghadiya schedule; the supplied day/night sequence must be validated against the selected regional tradition and source edition.",
       "Sunrise, sunset and next sunrise must come from the selected location and astronomical profile.",
