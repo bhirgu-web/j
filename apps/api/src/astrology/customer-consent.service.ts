@@ -321,8 +321,15 @@ export class CustomerConsentService {
     }
     const correlationId = optionalCorrelationId(input.correlationId);
     const now = new Date();
-    let allowed = input.verifiedResourceOwnerId === input.customerId &&
-      input.actor.role === "customer" && input.actor.id === input.customerId;
+    let allowed = false;
+    if (input.verifiedResourceOwnerId === input.customerId &&
+        input.actor.role === "customer" && input.actor.id === input.customerId) {
+      const customer = await this.database.query(
+        "SELECT 1 FROM users WHERE id::text = $1 AND status = 'active' LIMIT 1",
+        [input.customerId],
+      );
+      allowed = (customer.rowCount ?? 0) > 0;
+    }
     if (input.verifiedResourceOwnerId === input.customerId &&
         (input.actor.role === "pandit" || input.actor.role === "jyotishi")) {
       const result = await this.database.query(
