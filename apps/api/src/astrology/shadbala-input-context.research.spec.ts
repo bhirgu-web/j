@@ -95,7 +95,7 @@ test("rejects Panchang provenance for a Kundli Shadbala birth context", () => {
 test("rejects solar events outside the birth local civil date", () => {
   const invalid = {
     ...fixture,
-    sunrise: { ...fixture.sunrise, utcInstant: "1990-05-19T23:59:00.000Z" },
+    sunrise: { ...fixture.sunrise, utcInstant: "1990-05-19T17:59:00.000Z" },
   };
   assert.throws(() => validateShadbalaBirthInputContext(invalid), /sunrise must fall within/);
 });
