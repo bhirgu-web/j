@@ -3,11 +3,14 @@ import test from "node:test";
 import { ForbiddenException } from "@nestjs/common";
 import { CustomerConsentService } from "./customer-consent.service";
 
-function harness(practitionerActive = true) {
+function harness(practitionerActive = true, customerActive = true) {
   const calls: Array<{ sql: string; values?: unknown[] }> = [];
   const client = {
     query: async (sql: string, values?: unknown[]) => {
       calls.push({ sql, values });
+      if (sql.includes("FROM users WHERE id::text = $1")) {
+        return { rowCount: customerActive ? 1 : 0, rows: customerActive ? [{}] : [] };
+      }
       if (sql.includes("JOIN pandit_profiles") || sql.includes("JOIN jyotishi_profiles")) {
         return { rowCount: practitionerActive ? 1 : 0, rows: practitionerActive ? [{}] : [] };
       }
@@ -324,4 +327,15 @@ test("assignment creation verifies the customer account is active before inserti
   assert.ok(customerCheck);
   assert.match(customerCheck!.sql, /status = 'active'/);
   assert.ok(calls.some(call => call.sql.includes("INSERT INTO astrology_practitioner_assignments")));
+});
+
+test("refuses consent when the customer account is inactive", async () => {
+  const { service, calls } = harness(true, false);
+  await assert.rejects(() => service.grantConsent({
+    actor: { id: "customer-1", role: "customer" }, customerId: "customer-1",
+    practitionerId: "pandit-1", practitionerRole: "pandit", resourceType: "kundli",
+    scopes: ["kundli:read"], purpose: "Requested chart consultation",
+  }), /Active customer account was not found/);
+  assert.equal(calls.some(call => call.sql.includes("INSERT INTO astrology_customer_consents")), false);
+  assert.equal(calls[calls.length - 1].sql, "ROLLBACK");
 });
