@@ -84,3 +84,13 @@ test("fails closed on invalid starting indexes and out-of-day transitions", () =
     transitions: [{ ...transitions[0], utcInstant: "2026-12-13T19:00:00.000Z" }],
   })), /inside the local civil day/);
 });
+
+test("supports tithi rules without a paksha restriction", () => {
+  const anyPaksha: PanchangObservanceEntry = {
+    ...base,
+    observanceId: "tithi-any-paksha",
+    rule: { kind: "panchang_limb", limb: "tithi", index: 10, observanceMoment: "sunrise" },
+  };
+  const result = resolveAstronomicalPanchangObservancesResearch([anyPaksha], input());
+  assert.equal(result.resolved.length, 1);
+});
