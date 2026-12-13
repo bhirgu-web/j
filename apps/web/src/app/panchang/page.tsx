@@ -17,6 +17,7 @@ type Preview = {
   nakshatraPada?: { name?: string; pada?: number; lord?: string } | null;
   karana?: { name?: string } | null;
   yoga?: { name?: string } | null;
+  dayTransitions?: { releaseStatus?: string; transitions?: Array<{limb:string;localDateTime:string;utcInstant:string}>; limitations?: string[] } | null;
   tithiBoundaries?: unknown; karanaBoundaries?: unknown; yogaBoundaries?: unknown; nakshatraBoundaries?: unknown; daytimeMuhurta?: unknown; horaPeriods?: unknown; choghadiya?: unknown; lunarMonth?: unknown;
   limitations?: string[];
 };
@@ -39,7 +40,7 @@ export default function PanchangPage() {
   async function calculate() {
     setBusy(true); setError(""); setPreview(null);
     try {
-      const query = new URLSearchParams({ localDate, timeZone, latitude, longitude, ...(selectedPlace?.elevationMeters==null?{}:{elevationMeters:String(selectedPlace.elevationMeters)}) });
+      const query = new URLSearchParams({ localDate, timeZone, latitude, longitude, includeAllDayTransitions: "true", ...(selectedPlace?.elevationMeters==null?{}:{elevationMeters:String(selectedPlace.elevationMeters)}) });
       const response = await fetch("/api/panchang/local/day-preview?" + query.toString(), { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Panchang गणना नहीं हो सकी।");
@@ -114,7 +115,7 @@ export default function PanchangPage() {
       </div>
       <button onClick={()=>window.print()} style={button}>प्रिंट / PDF में सेव करें</button>
       <details style={{marginTop:18}}><summary>विस्तृत गणना और समय-सीमाएँ (research data)</summary>
-        {([["तिथि परिवर्तन",preview.tithiBoundaries],["करण परिवर्तन",preview.karanaBoundaries],["योग परिवर्तन",preview.yogaBoundaries],["नक्षत्र परिवर्तन",preview.nakshatraBoundaries],["राहुकाल / यमगण्ड / गुलिक",preview.daytimeMuhurta],["होरा",preview.horaPeriods],["चौघड़िया",preview.choghadiya],["चन्द्र मास शोध परिणाम",preview.lunarMonth]] as const).map(([label,value])=><div key={label} style={{marginTop:12}}><strong>{label}</strong><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12,background:"#faf7f1",padding:10,borderRadius:8}}>{value===null||value===undefined?"उपलब्ध नहीं":JSON.stringify(value,null,2)}</pre></div>)}
+        {([["पूरे दिन के अंग परिवर्तन",preview.dayTransitions],["तिथि परिवर्तन",preview.tithiBoundaries],["करण परिवर्तन",preview.karanaBoundaries],["योग परिवर्तन",preview.yogaBoundaries],["नक्षत्र परिवर्तन",preview.nakshatraBoundaries],["राहुकाल / यमगण्ड / गुलिक",preview.daytimeMuhurta],["होरा",preview.horaPeriods],["चौघड़िया",preview.choghadiya],["चन्द्र मास शोध परिणाम",preview.lunarMonth]] as const).map(([label,value])=><div key={label} style={{marginTop:12}}><strong>{label}</strong><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12,background:"#faf7f1",padding:10,borderRadius:8}}>{value===null||value===undefined?"उपलब्ध नहीं":JSON.stringify(value,null,2)}</pre></div>)}
       </details>
       {preview.limitations?.length ? <div style={{marginTop:18}}><strong>सीमाएँ</strong><ul>{preview.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul></div> : null}
     </section>}
