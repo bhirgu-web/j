@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  resolveAstronomicalPanchangObservancesResearch,
+} from "./panchang-astronomical-observance-resolver.research";
+import type { PanchangObservanceEntry } from "./panchang-observance.registry";
+import type { PanchangDayTransition } from "./panchang-day-transition-enumerator.research";
+
+const base: PanchangObservanceEntry = {
+  observanceId: "ekadashi",
+  version: "1.0.0",
+  nameEn: "Ekadashi",
+  nameHi: "एकादशी",
+  profileKind: "local_location",
+  regionCodes: ["IN-RJ"],
+  rule: { kind: "panchang_limb", limb: "tithi", index: 11, paksha: "shukla", observanceMoment: "sunrise", monthSystem: "amanta" },
+  releaseStatus: "approved",
+  sourceReferenceIds: ["reviewed-source"],
+  reviewerId: "reviewer-1",
+  reviewedAtUtc: "2026-12-12T12:00:00Z",
+  limitations: [],
+};
+
+const transitions: PanchangDayTransition[] = [
+  { limb: "tithi", utcInstant: "2026-12-13T10:00:00.000Z", localDateTime: "2026-12-13 15:30", boundaryDegrees: 132 },
+  { limb: "nakshatra", utcInstant: "2026-12-13T12:00:00.000Z", localDateTime: "2026-12-13 17:30", boundaryDegrees: 120 },
+];
+
+function input(overrides: Record<string, unknown> = {}) {
+  return {
+    localDate: "2026-12-13",
+    profileKind: "local_location" as const,
+    regionCode: "IN-RJ",
+    monthSystem: "amanta" as const,
+    startUtc: "2026-12-12T18:30:00.000Z",
+    endUtc: "2026-12-13T18:30:00.000Z",
+    timeZone: "Asia/Kolkata",
+    startIndexes: { tithi: 10, karana: 20, yoga: 5, nakshatra: 12 },
+    moments: { sunrise: "2026-12-13T01:00:00.000Z" },
+    transitions,
+    ...overrides,
+  };
+}
+
+test("resolves an approved tithi rule at the supplied sunrise instant", () => {
+  const result = resolveAstronomicalPanchangObservancesResearch([base], input());
+  assert.equal(result.releaseStatus, "research_only");
+  assert.equal(result.resolved.length, 1);
+  assert.equal(result.resolved[0].observanceId, "ekadashi");
+  assert.equal(result.resolved[0].matchedAtUtc, "2026-12-13T01:00:00.000Z");
+});
+
+test("does not match a tithi after its transition has ended", () => {
+  const result = resolveAstronomicalPanchangObservancesResearch([base], input({
+    moments: { sunrise: "2026-12-13T11:00:00.000Z" },
+  }));
+  assert.deepEqual(result.resolved, []);
+});
+
+test("supports full-day overlap when the requested limb occurs during the day", () => {
+  const fullDay: PanchangObservanceEntry = {
+    ...base,
+    observanceId: "tithi-during-day",
+    rule: { kind: "panchang_limb", limb: "tithi", index: 11, paksha: "shukla", observanceMoment: "full_day", monthSystem: "amanta" },
+  };
+  const result = resolveAstronomicalPanchangObservancesResearch([fullDay], input({
+    startIndexes: { tithi: 10, karana: 20, yoga: 5, nakshatra: 12 },
+  }));
+  assert.equal(result.resolved.length, 1);
+  assert.equal(result.resolved[0].matchedAtUtc, "2026-12-13T10:00:00.000Z");
+});
+
+test("keeps local and Rashtriya profiles isolated and respects month-system selection", () => {
+  const national = { ...base, observanceId: "national-ekadashi", profileKind: "rashtriya_central_station" as const };
+  assert.deepEqual(resolveAstronomicalPanchangObservancesResearch([national], input()).resolved, []);
+  assert.deepEqual(resolveAstronomicalPanchangObservancesResearch([base], input({ monthSystem: "purnimanta" })).resolved, []);
+});
+
+test("fails closed on invalid starting indexes and out-of-day transitions", () => {
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    startIndexes: { tithi: 31, karana: 20, yoga: 5, nakshatra: 12 },
+  })), /start index/);
+  assert.throws(() => resolveAstronomicalPanchangObservancesResearch([base], input({
+    transitions: [{ ...transitions[0], utcInstant: "2026-12-13T19:00:00.000Z" }],
+  })), /inside the local civil day/);
+});
