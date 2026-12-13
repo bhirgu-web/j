@@ -188,7 +188,7 @@ function getVargaChartCoordinate(
     ? (d60Convention === "bphs" ? "bphsLiteralAriesSign" : "natalSignCountSign")
     : keys[division][0];
   const degreeKey = division === 60 ? "segmentDegree" : keys[division][1];
-  const sourceKey = division === 1 ? "" : ({
+  const sourceKey = ({
     2:"hora",3:"drekkana",4:"chaturthamsa",7:"saptamsa",9:"navamsa",10:"dasamsa",
     12:"dwadasamsa",16:"shodasamsa",20:"vimsamsa",24:"chaturvimsamsa",27:"bhamsa",
     30:"trimsamsa",40:"khavedamsa",45:"akshavedamsa",60:"shashtiamsa",
@@ -451,8 +451,25 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     ([1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60] as const).map((division) => {
       const buildForConvention = (d60Convention: "bphs" | "natal" = "bphs") => {
         const positions = [
-          { id: "Lagna", position: ascendant as SiderealCoordinate & Record<string, unknown> },
-          ...planets.map((planet) => ({ id: planet.body, position: planet as SiderealCoordinate & Record<string, unknown> })),
+          { id: "Lagna", position: {
+            ...ascendant,
+            hora: calculateHoraVargaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            drekkana: calculateDrekkanaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            chaturthamsa: calculateChaturthamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            saptamsa: calculateSaptamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            navamsa: calculateNavamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            dasamsa: calculateDasamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            dwadasamsa: calculateDwadasamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            shodasamsa: calculateShodasamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            vimsamsa: calculateVimsamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            chaturvimsamsa: calculateChaturvimsamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            bhamsa: calculateBhamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            trimsamsa: calculateTrimsamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            khavedamsa: calculateKhavedamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            akshavedamsa: calculateAkshavedamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+            shashtiamsa: calculateShashtiamsaResearch(Math.floor(ascendant.longitudeDegrees / 30) + 1, ascendant.degreesInSign),
+          } as unknown as SiderealCoordinate & Record<string, unknown> },
+          ...planets.map((planet) => ({ id: planet.body, position: planet as unknown as SiderealCoordinate & Record<string, unknown> })),
         ].map(({ id, position }) => {
           const coordinate = getVargaChartCoordinate(position, division, d60Convention);
           return { id, ...coordinate };
