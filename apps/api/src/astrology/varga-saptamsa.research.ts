@@ -30,7 +30,10 @@ export function calculateSaptamsaResearch(
   if (!Number.isFinite(rashiDegree) || rashiDegree < 0 || rashiDegree >= 30) {
     throw new RangeError("Rashi degree must be in the half-open interval [0, 30).");
   }
-  const segmentIndex = Math.min(6, Math.floor(rashiDegree / SAPTAMSA_SEGMENT_DEGREES));
+  const scaledPosition = rashiDegree / SAPTAMSA_SEGMENT_DEGREES;
+  const nearestBoundary = Math.round(scaledPosition);
+  const stablePosition = Math.abs(scaledPosition - nearestBoundary) <= Number.EPSILON * Math.max(1, Math.abs(scaledPosition)) * 4 ? nearestBoundary : scaledPosition;
+  const segmentIndex = Math.min(6, Math.floor(stablePosition));
   const startingSign = rashiSign % 2 === 1 ? rashiSign : (rashiSign + 6 - 1) % 12 + 1;
   return {
     algorithm: SAPTAMSA_ALGORITHM,
@@ -39,7 +42,7 @@ export function calculateSaptamsaResearch(
     rashiDegree,
     segment: (segmentIndex + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7,
     saptamsaSign: ((startingSign - 1 + segmentIndex) % 12) + 1,
-    saptamsaDegree: (rashiDegree - segmentIndex * SAPTAMSA_SEGMENT_DEGREES) * 7,
+    saptamsaDegree: (stablePosition - segmentIndex) * 30,
     startingSign,
     convention: "odd-self-even-seventh",
   };
