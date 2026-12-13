@@ -98,10 +98,26 @@ export function resolveAstronomicalPanchangObservancesResearch(
     throw new TypeError("localDate must be a valid ISO calendar date.");
   }
   if (!Array.isArray(input.transitions)) throw new TypeError("transitions must be an array.");
-  if (!input.moments || typeof input.moments !== "object") throw new TypeError("Resolved observance moments are required.");
+  if (!input.moments || typeof input.moments !== "object" || Array.isArray(input.moments)) {
+    throw new TypeError("Resolved observance moments are required.");
+  }
+  const allowedMomentKeys = ["sunrise", "sunset", "moonrise", "midnight", "pradosha"] as const;
+  for (const key of Object.keys(input.moments)) {
+    if (!allowedMomentKeys.includes(key as (typeof allowedMomentKeys)[number])) {
+      throw new TypeError("Unsupported observance moment: " + key + ".");
+    }
+  }
   const startMs = parseUtc(input.startUtc, "startUtc");
   const endMs = parseUtc(input.endUtc, "endUtc");
   if (endMs <= startMs) throw new RangeError("endUtc must follow startUtc.");
+  for (const [key, value] of Object.entries(input.moments)) {
+    if (value === undefined) continue;
+    if (typeof value !== "string") throw new TypeError("Observance moment " + key + " must be a canonical ISO UTC timestamp.");
+    const momentMs = parseUtc(value, "moments." + key);
+    if (momentMs < startMs || momentMs >= endMs) {
+      throw new RangeError("Observance moments must fall inside the supplied local civil day.");
+    }
+  }
   if (!input.timeZone || input.timeZone.length > 128) throw new TypeError("A bounded IANA timezone is required.");
   const civilDay = resolveLocalCivilDayUtc(input.localDate, input.timeZone);
   if (civilDay.startUtc !== input.startUtc || civilDay.endUtc !== input.endUtc) {
