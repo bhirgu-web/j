@@ -63,7 +63,7 @@ test("adapts negative Drik Bala into the Shadbala component contract", () => {
   assert.throws(() => toShadbalaDrikComponentValue(null as any), /valid research-only Drik Bala/);
 });
 
-test("rejects duplicate aspect source IDs and non-finite aggregate totals", () => {
+test("rejects duplicate aspect source IDs and out-of-range aspect values", () => {
   assert.throws(() => calculateDrikBalaResearch({
     targetPlanet: "saturn", conventionId: "fixture-v1",
     receivedAspects: [{
@@ -74,9 +74,7 @@ test("rejects duplicate aspect source IDs and non-finite aggregate totals", () =
   assert.throws(() => calculateDrikBalaResearch({
     targetPlanet: "saturn", conventionId: "fixture-v1",
     receivedAspects: [
-      { aspectingPlanet: "venus", sphutaDrishtiVirupas: Number.MAX_VALUE, nature: "benefic" },
-      { aspectingPlanet: "mars", sphutaDrishtiVirupas: Number.MAX_VALUE, nature: "benefic" },
-      { aspectingPlanet: "mercury", sphutaDrishtiVirupas: Number.MAX_VALUE, nature: "mercury_jupiter_full" },
+      { aspectingPlanet: "venus", sphutaDrishtiVirupas: 60.0001, nature: "benefic" },
     ],
-  }), /must remain finite/);
+  }), /between 0 and 60/);
 });
