@@ -8,7 +8,8 @@ type Place = {
   id: string; localityName: string; localityType: string; subdistrictName: string;
   districtName: string; stateProvinceName: string; countryName: string; countryCode: string;
   latitude: number; longitude: number; elevationMeters: number; timeZone: string;
-  sourceProvider: string; sourcePlaceId: string; sourceEvidenceUrl: string | null;\n  sourceDatasetVersion: string | null; sourceDatasetLicense: string | null;
+  sourceProvider: string; sourcePlaceId: string; sourceEvidenceUrl: string | null;
+  sourceDatasetVersion: string | null; sourceDatasetLicense: string | null;
   submittedByUserId: string | null; createdAt: string; displayLabel: string;
 };
 const checks = [
