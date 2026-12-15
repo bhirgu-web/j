@@ -17,7 +17,7 @@ async function main() {
   if (rows.some((row) => row.stateCode !== "8" || row.stateName.toLowerCase() !== "rajasthan")) throw new Error("This pilot importer accepts Rajasthan LGD state code 8 only.");
   validateLgdVillageHierarchy(rows);
   const datasetVersion = process.env.LGD_DATASET_VERSION || "2026-12-12";
-  const sourceReference = process.env.LGD_SOURCE_REFERENCE || "User-provided normalized Rajasthan LGD extract; downloaded 2026-12-12";
+  const sourceReference = process.env.LGD_SOURCE_REFERENCE || "User-provided normalized Rajasthan LGD extract (LGD archive SHA-256 85da9722f7f5231546ccd3de4e03edc716b08c705955c5d34dfa194827d839dd)";
   const datasetLicense = process.env.LGD_DATASET_LICENSE || null;
   const summary = {
     mode: apply ? "APPLY" : "DRY_RUN",
