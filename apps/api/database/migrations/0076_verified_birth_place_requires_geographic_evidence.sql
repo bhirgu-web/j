@@ -7,7 +7,7 @@ UPDATE birth_place_references
        updated_at = now()
  WHERE verification_status = 'verified'
    AND NOT COALESCE((
-     source_evidence_url ~ '^https://[^/@[:space:]]+'
+     source_evidence_url ~ '^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#]|$)'
      AND latitude IS NOT NULL
      AND latitude BETWEEN -90 AND 90
      AND longitude IS NOT NULL
@@ -24,7 +24,7 @@ ALTER TABLE birth_place_references
   CHECK (
     verification_status <> 'verified'
     OR COALESCE((
-      source_evidence_url ~ '^https://[^/@[:space:]]+'
+      source_evidence_url ~ '^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#]|$)'
       AND latitude IS NOT NULL
       AND latitude BETWEEN -90 AND 90
       AND longitude IS NOT NULL
