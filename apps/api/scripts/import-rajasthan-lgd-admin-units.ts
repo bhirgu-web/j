@@ -19,7 +19,7 @@ async function main(){
   if(districtNames.get(row.districtCode)!==row.districtName.trim().toLocaleLowerCase())throw new Error("Subdistrict "+row.unitCode+" district name does not match district master "+row.districtCode);
  }
  const datasetVersion=process.env.LGD_DATASET_VERSION||"2026-12-12";
- const sourceReference=process.env.LGD_SOURCE_REFERENCE||"User-provided normalized Rajasthan LGD district/subdistrict extracts";
+ const sourceReference=process.env.LGD_SOURCE_REFERENCE||"User-provided normalized Rajasthan LGD district/subdistrict extracts (LGD archive SHA-256 85da9722f7f5231546ccd3de4e03edc716b08c705955c5d34dfa194827d839dd)";
  const datasetLicense=process.env.LGD_DATASET_LICENSE||null;
  console.log(JSON.stringify({mode:apply?"APPLY":"DRY_RUN",districts:districts.length,subdistricts:subdistricts.length,datasetVersion,sourceReference,datasetLicense,coordinatesImported:0,calculationReady:false},null,2));
  if(!apply){console.log("Dry run only; no database writes.");return;}
