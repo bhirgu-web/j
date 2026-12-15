@@ -15,6 +15,7 @@ UPDATE birth_place_references
      AND elevation_meters IS NOT NULL
      AND elevation_meters BETWEEN -500 AND 9000
      AND NULLIF(BTRIM(time_zone), '') IS NOT NULL
+     AND verification_checklist -> 'elevation' = 'true'::jsonb
    );
 
 -- Protect against alternate write paths bypassing the admin service checks.
@@ -31,5 +32,6 @@ ALTER TABLE birth_place_references
       AND elevation_meters IS NOT NULL
       AND elevation_meters BETWEEN -500 AND 9000
       AND NULLIF(BTRIM(time_zone), '') IS NOT NULL
+      AND verification_checklist -> 'elevation' = 'true'::jsonb
     )
   ) NOT VALID;
