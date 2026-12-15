@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
-import { parseLgdVillageCsv, validateLgdVillageHierarchy } from "../src/astrology/lgd-village-csv";
+import { parseLgdVillageCsv, summarizeLgdVillageRows, validateLgdVillageHierarchy } from "../src/astrology/lgd-village-csv";
 import { parseLgdImportArguments } from "../src/astrology/lgd-import-args";
 
 async function main() {
@@ -19,18 +19,9 @@ async function main() {
   const datasetVersion = process.env.LGD_DATASET_VERSION || "2026-12-12";
   const sourceReference = process.env.LGD_SOURCE_REFERENCE || "User-provided normalized Rajasthan LGD extract; downloaded 2026-12-12";
   const datasetLicense = process.env.LGD_DATASET_LICENSE || null;
-  const counts = rows.reduce<Record<string,number>>((acc,row) => { acc[row.villageStatus]=(acc[row.villageStatus]||0)+1; return acc; },{});
-  const districts = new Set(rows.map((row) => row.districtCode));
-  const subdistricts = new Set(rows.map((row) => row.subdistrictCode));
-  const localNameRows = rows.filter((row) => Boolean(row.villageNameLocal?.trim())).length;
   const summary = {
     mode: apply ? "APPLY" : "DRY_RUN",
-    rows: rows.length,
-    districts: districts.size,
-    subdistricts: subdistricts.size,
-    localNameRows,
-    localNameCoveragePercent: Number(((localNameRows / rows.length) * 100).toFixed(2)),
-    counts,
+    ...summarizeLgdVillageRows(rows),
     datasetVersion,
     sourceReference,
     coordinatesImported: 0,
