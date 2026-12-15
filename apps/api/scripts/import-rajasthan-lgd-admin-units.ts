@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
-import { parseLgdAdminUnitCsv, validateLgdAdminHierarchy } from "../src/astrology/lgd-admin-unit-csv";
+import { assertLgdAdminSingleState, parseLgdAdminUnitCsv, validateLgdAdminHierarchy } from "../src/astrology/lgd-admin-unit-csv";
 import { parseLgdImportArguments } from "../src/astrology/lgd-import-args";
 async function main(){
  const { paths, apply } = parseLgdImportArguments(
@@ -12,10 +12,7 @@ async function main(){
  const stateCode=process.env.LGD_STATE_CODE||"8",stateName=process.env.LGD_STATE_NAME||"Rajasthan";
  const districts=parseLgdAdminUnitCsv(readFileSync(districtPath,"utf8"),"district",{stateCode,stateName});
  const subdistricts=parseLgdAdminUnitCsv(readFileSync(subdistrictPath,"utf8"),"subdistrict",{stateCode,stateName});
- const expectedStateCode=stateCode,expectedStateName=stateName.trim().toLocaleLowerCase();
- if([...districts,...subdistricts].some(row=>row.stateCode!==expectedStateCode||row.stateName.trim().toLocaleLowerCase()!==expectedStateName)) {
-  throw new Error("This pilot importer accepts only the configured single state ("+expectedStateName+", code "+expectedStateCode+"). Use the future national importer for multi-state apply.");
- }
+ assertLgdAdminSingleState([...districts,...subdistricts],stateCode,stateName);
  validateLgdAdminHierarchy(districts,subdistricts);
  const datasetVersion=process.env.LGD_DATASET_VERSION||"2026-12-12";
  const sourceReference=process.env.LGD_SOURCE_REFERENCE||"User-provided normalized Rajasthan LGD district/subdistrict extracts (LGD archive SHA-256 85da9722f7f5231546ccd3de4e03edc716b08c705955c5d34dfa194827d839dd)";
