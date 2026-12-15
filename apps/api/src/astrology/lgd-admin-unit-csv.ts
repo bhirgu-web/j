@@ -20,7 +20,7 @@ export function parseLgdAdminUnitCsv(contents:string,unitType:LgdAdminUnitType,o
   const seen=new Set<string>();
   return records.slice(1).map((cells,i)=>{
     const get=(key:string)=>idx[key]===undefined?"":(cells[idx[key]]??"").trim();
-    const stateCode=get("state_code")||options.stateCode?.trim()||"",stateName=get("state_name")||options.stateName?.trim()||"";
+    const stateCode=hasStateCode?get("state_code"):(options.stateCode?.trim()||""),stateName=hasStateName?get("state_name"):(options.stateName?.trim()||"");
     if(!stateCode||!stateName)throw new Error("Record "+(i+2)+": state code and name are required.");
     const districtCode=get("district_code"),districtName=get("district_name");
     const unitCode=unitType==="district"?districtCode:get("subdistrict_code");
