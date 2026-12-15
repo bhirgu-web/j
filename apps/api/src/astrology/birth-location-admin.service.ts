@@ -12,16 +12,16 @@ function validateEvidenceUrl(value: unknown): string {
   return url.toString();
 }
 
-function validateVerificationChecks(value: unknown): { sourceIdentity: true; administrativeHierarchy: true; coordinates: true; timeZone: true } {
+function validateVerificationChecks(value: unknown): { sourceIdentity: true; administrativeHierarchy: true; coordinates: true; elevation: true; timeZone: true } {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new BadRequestException("Explicit verification checks are required for source identity, administrative hierarchy, coordinates and timezone.");
   }
   const checks = value as Record<string, unknown>;
-  const required = ["sourceIdentity", "administrativeHierarchy", "coordinates", "timeZone"] as const;
+  const required = ["sourceIdentity", "administrativeHierarchy", "coordinates", "elevation", "timeZone"] as const;
   if (required.some((key) => checks[key] !== true)) {
     throw new BadRequestException("Reviewer must confirm source identity, administrative hierarchy, coordinates and timezone independently.");
   }
-  return { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true };
+  return { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, elevation: true, timeZone: true };
 }
 
 function validateReviewNotes(value: unknown): string {
