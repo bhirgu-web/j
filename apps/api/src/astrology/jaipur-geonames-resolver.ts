@@ -1,5 +1,5 @@
 import type { JaipurGeoNamesCrosswalkResult } from "./jaipur-geonames-crosswalk";
-import { resolveGeoNamesRecords, type GeoNamesRecord } from "./geonames-record";
+import { resolveGeoNamesRecords, resolveGeoNamesRecordsFromLines, type GeoNamesRecord } from "./geonames-record";
 
 export interface JaipurGeoNamesCandidate {
   villageCode: string;
@@ -37,11 +37,14 @@ export interface JaipurGeoNamesResolution {
  */
 export function resolveJaipurGeoNamesCandidates(
   crosswalk: JaipurGeoNamesCrosswalkResult,
-  geoNamesContents: string,
+  geoNamesSource: string | Iterable<string>,
 ): JaipurGeoNamesResolution {
   const resolvedCandidates: JaipurGeoNamesCandidate[] = [];
   const rejectedMappings: { geonameId: string; reason: string }[] = [];
-  const records = resolveGeoNamesRecords(geoNamesContents, crosswalk.reviewedRows.map((row) => row.geonameId!));
+  const ids = crosswalk.reviewedRows.map((row) => row.geonameId!);
+  const records = typeof geoNamesSource === "string"
+    ? resolveGeoNamesRecords(geoNamesSource, ids)
+    : resolveGeoNamesRecordsFromLines(geoNamesSource, ids);
   for (const mapping of crosswalk.reviewedRows) {
     const record: GeoNamesRecord | undefined = records.get(mapping.geonameId!);
     if (!record) {
