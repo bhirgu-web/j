@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { parseLgdVillageCsv, validateLgdVillageHierarchy } from "./lgd-village-csv";
+import { parseLgdVillageCsv, summarizeLgdVillageRows, validateLgdVillageHierarchy } from "./lgd-village-csv";
 const builderHeader = "village_code,village_name,subdistrict_code,subdistrict_name,district_code,district_name,state_code,state_name,village_name_local,village_status,village_version";
 const rawHeader = "district_code,district_name,subdistrict_code,subdistrict_name,village_code,village_version,village_name,village_name_local,village_status,census_2001_code,census_2011_code,remark";
 
@@ -42,4 +42,19 @@ test("rejects conflicting district names and subdistrict parent mappings", () =>
   const conflictingParent = builderHeader + '\n1,A,2,Tehsil,3,Jaipur,8,Rajasthan,,Inhabitant,1\n2,B,2,Other Tehsil,4,Ajmer,8,Rajasthan,,Inhabitant,1';
   const subdistrictRows = parseLgdVillageCsv(conflictingParent);
   assert.throws(() => validateLgdVillageHierarchy(subdistrictRows), /subdistrict 2 has conflicting parent or name/);
+});
+
+test("summarizes LGD dataset coverage using state-scoped district and subdistrict identities", () => {
+  const rows = parseLgdVillageCsv(builderHeader + "\\n1,A,2,Amber,3,Jaipur,8,Rajasthan,आ,Inhabitant,1\\n2,B,2,Amber,3,Jaipur,8,Rajasthan,,Un-Inhabitant,1\\n3,C,4,Ajmer,5,Ajmer,8,Rajasthan,सी,Forest,1");
+  const summary = summarizeLgdVillageRows(rows);
+  assert.equal(summary.rows, 3);
+  assert.equal(summary.districts, 2);
+  assert.equal(summary.subdistricts, 2);
+  assert.equal(summary.localNameRows, 2);
+  assert.equal(summary.localNameCoveragePercent, 66.67);
+  assert.deepEqual(summary.counts, { Inhabitant: 1, "Un-Inhabitant": 1, Forest: 1 });
+});
+
+test("rejects an empty LGD dataset summary", () => {
+  assert.throws(() => summarizeLgdVillageRows([]), /empty LGD village dataset/);
 });
