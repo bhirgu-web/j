@@ -13,3 +13,6 @@ test("parses UTF-8 BOM, CRLF, and quoted commas in names",()=>{const rows=parseL
 test("rejects malformed CSV quoting",()=>{assert.throws(()=>parseLgdAdminUnitCsv("district_code,district_name\n101,\"Jaipur\n","district",{stateCode:"8",stateName:"Rajasthan"}),/unterminated quoted field/);});
 test("rejects one-sided state identity columns",()=>{assert.throws(()=>parseLgdAdminUnitCsv("state_code,district_code,district_name\n8,101,Jaipur\n","district",{stateCode:"8",stateName:"Rajasthan"}),/must include both state_code and state_name/);});
 test("rejects a subdistrict CSV missing its required identity columns",()=>{assert.throws(()=>parseLgdAdminUnitCsv("district_code,district_name,subdistrict_name\n101,Jaipur,Amber\n","subdistrict",{stateCode:"8",stateName:"Rajasthan"}),/Missing LGD column: subdistrict_code/);});
+
+test("rejects duplicate CSV headers instead of silently selecting one",()=>{assert.throws(()=>parseLgdAdminUnitCsv("district_code,district_name,district_name\n101,Jaipur,Wrong Name\n","district",{stateCode:"8",stateName:"Rajasthan"}),/duplicate header/);});
+test("rejects empty CSV header names",()=>{assert.throws(()=>parseLgdAdminUnitCsv("district_code,,district_name\n101,ignored,Jaipur\n","district",{stateCode:"8",stateName:"Rajasthan"}),/empty header/);});
