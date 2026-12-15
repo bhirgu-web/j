@@ -131,7 +131,7 @@ test("prevents a submitter from verifying their own candidate", async () => {
   await assert.rejects(
     () => service.verify("same-user", "00000000-0000-4000-8000-000000000001", {
       verificationNotes: "Cross-checked official administrative source and hierarchy.",
-    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true },
+    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, elevation: true, timeZone: true },
     }),
     NotFoundException,
   );
