@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseGeoNamesRecord, resolveGeoNamesRecord } from "./geonames-record";
+import { parseGeoNamesRecord, resolveGeoNamesRecord, resolveGeoNamesRecords } from "./geonames-record";
 
 const fields = [
   "123456", "Achrol", "Achrol", "Achrol,आच्रोल", "27.12", "75.95",
@@ -47,4 +47,13 @@ test("accepts negative DEM elevations and rejects impossible modification dates"
   assert.equal(parseGeoNamesRecord(belowSeaLevel.join("\t")).demMeters, -12);
   const impossibleDate = [...fields]; impossibleDate[18] = "2026-02-31";
   assert.throws(() => parseGeoNamesRecord(impossibleDate.join("\t")), /invalid modification date/);
+});
+
+test("resolves multiple requested GeoNames IDs in one indexed dataset pass", () => {
+  const second = [...fields]; second[0] = "123457"; second[1] = "Another Place";
+  const result = resolveGeoNamesRecords(row + "\n" + second.join("\t"), ["123456", "123457"]);
+  assert.equal(result.size, 2);
+  assert.equal(result.get("123457")?.name, "Another Place");
+  assert.equal(resolveGeoNamesRecords(row, ["999999"]).size, 0);
+  assert.throws(() => resolveGeoNamesRecords(row, ["123456", "123456"]), /must be unique/);
 });
