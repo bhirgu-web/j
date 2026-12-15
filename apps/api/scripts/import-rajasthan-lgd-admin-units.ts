@@ -1,15 +1,19 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { Pool } from "pg";
 import { assertLgdAdminSingleState,parseLgdAdminUnitCsv,validateLgdAdminHierarchy } from "../src/astrology/lgd-admin-unit-csv";
 import { parseLgdImportArguments } from "../src/astrology/lgd-import-args";
 async function main(){
  const {paths,apply}=parseLgdImportArguments(process.argv.slice(2),2,"Usage: pnpm --filter @karma-phal/api locations:import-lgd-admin -- <districts.csv> <subdistricts.csv> [--dry-run|--apply]");
  const [districtPath,subdistrictPath]=paths,stateCode=process.env.LGD_STATE_CODE||"8",stateName=process.env.LGD_STATE_NAME||"Rajasthan";
- const districts=parseLgdAdminUnitCsv(readFileSync(districtPath,"utf8"),"district",{stateCode,stateName});
- const subdistricts=parseLgdAdminUnitCsv(readFileSync(subdistrictPath,"utf8"),"subdistrict",{stateCode,stateName});
+ const districtBytes=readFileSync(districtPath),subdistrictBytes=readFileSync(subdistrictPath);
+ const sha256=(data:Buffer)=>createHash("sha256").update(data).digest("hex");
+ const districtSha256=sha256(districtBytes),subdistrictSha256=sha256(subdistrictBytes);
+ const districts=parseLgdAdminUnitCsv(districtBytes.toString("utf8"),"district",{stateCode,stateName});
+ const subdistricts=parseLgdAdminUnitCsv(subdistrictBytes.toString("utf8"),"subdistrict",{stateCode,stateName});
  assertLgdAdminSingleState([...districts,...subdistricts],stateCode,stateName);validateLgdAdminHierarchy(districts,subdistricts);
  const datasetVersion=process.env.LGD_DATASET_VERSION||"2026-12-12";
- const sourceReference=process.env.LGD_SOURCE_REFERENCE||"User-provided normalized Rajasthan LGD district/subdistrict extracts; source archive SHA-256 85da9722f7f5231546ccd3de4e03edc716b08c705955c5d34dfa194827d839dd";
+ const sourceReference=[process.env.LGD_SOURCE_REFERENCE||"User-provided normalized Rajasthan LGD district/subdistrict extracts",`district_csv_sha256=${districtSha256}`,`subdistrict_csv_sha256=${subdistrictSha256}`].join("; ");
  const datasetLicense=process.env.LGD_DATASET_LICENSE||null;
  console.log(JSON.stringify({mode:apply?"APPLY":"DRY_RUN",districts:districts.length,subdistricts:subdistricts.length,datasetVersion,sourceReference,datasetLicense,coordinatesImported:0,calculationReady:false},null,2));
  if(!apply){console.log("Dry run only; no database writes.");return;}
