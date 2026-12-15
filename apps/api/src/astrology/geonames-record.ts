@@ -86,6 +86,27 @@ export function resolveGeoNamesRecordsFromLines(lines: Iterable<string>, geoname
   return matches;
 }
 
+/** Resolve requested IDs from an async line source such as Node readline over a file stream. */
+export async function resolveGeoNamesRecordsFromAsyncLines(lines: AsyncIterable<string>, geonameIds: string[]): Promise<Map<string, GeoNamesRecord>> {
+  const requested = new Set(geonameIds);
+  if (requested.size !== geonameIds.length) throw new Error("Requested GeoNames IDs must be unique.");
+  for (const id of requested) {
+    if (!/^\d{1,20}$/.test(id) || /^0+$/.test(id)) throw new Error("A positive GeoNames ID is required.");
+  }
+  const matches = new Map<string, GeoNamesRecord>();
+  let lineNumber = 0;
+  for await (const rawLine of lines) {
+    lineNumber++;
+    const line = rawLine.replace(/\r$/, "");
+    if (!line) continue;
+    const id = line.split("\t", 1)[0];
+    if (!requested.has(id)) continue;
+    if (matches.has(id)) throw new Error("GeoNames dataset contains duplicate ID " + id + ".");
+    matches.set(id, parseGeoNamesRecord(line, lineNumber));
+  }
+  return matches;
+}
+
 /** Resolve many explicitly reviewed IDs in one pass over an in-memory text sample. */
 export function resolveGeoNamesRecords(contents: string, geonameIds: string[]): Map<string, GeoNamesRecord> {
   return resolveGeoNamesRecordsFromLines(contents.split(/\r?\n/), geonameIds);
