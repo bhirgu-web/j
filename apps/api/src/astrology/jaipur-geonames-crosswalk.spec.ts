@@ -48,3 +48,15 @@ test("requires full coverage of the inhabited LGD village set", () => {
   const second: LgdVillageRow = { ...village, villageCode: "80388", villageName: "Another Village" };
   assert.throws(() => parseJaipurGeoNamesCrosswalkCsv(header + "\n" + blank, [village, second]), /missing 1 inhabited/);
 });
+
+test("rejects impossible calendar dates and timestamps without explicit offsets", () => {
+  assert.throws(() => parseJaipurGeoNamesCrosswalkCsv(
+    header + "\n" + reviewed.replace("2026-12-15T10:00:00Z", "2026-02-31T10:00:00Z"), [village],
+  ), /real ISO-8601 date-time/);
+  assert.throws(() => parseJaipurGeoNamesCrosswalkCsv(
+    header + "\n" + reviewed.replace("2026-12-15T10:00:00Z", "2026-12-15T10:00:00"), [village],
+  ), /real ISO-8601 date-time/);
+  assert.throws(() => parseJaipurGeoNamesCrosswalkCsv(
+    header + "\n" + reviewed.replace("2026-12-15T10:00:00Z", "2026-12-15T10:00:00+15:00"), [village],
+  ), /real ISO-8601 date-time/);
+});
