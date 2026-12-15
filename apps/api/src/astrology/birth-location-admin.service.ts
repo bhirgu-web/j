@@ -6,7 +6,9 @@ function validateEvidenceUrl(value: unknown): string {
   if (typeof value !== "string" || value.length > 500) throw new BadRequestException("HTTPS source evidence URL is required.");
   let url: URL;
   try { url = new URL(value); } catch { throw new BadRequestException("Source evidence must be a valid HTTPS URL."); }
-  if (url.protocol !== "https:") throw new BadRequestException("Source evidence must use HTTPS.");
+  if (url.protocol !== "https:" || !url.hostname || url.username || url.password) {
+    throw new BadRequestException("Source evidence must use credential-free HTTPS with a valid hostname.");
+  }
   return url.toString();
 }
 
