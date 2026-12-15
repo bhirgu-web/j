@@ -1,5 +1,5 @@
 import type { JaipurGeoNamesCrosswalkResult } from "./jaipur-geonames-crosswalk";
-import { resolveGeoNamesRecord, type GeoNamesRecord } from "./geonames-record";
+import { resolveGeoNamesRecords, type GeoNamesRecord } from "./geonames-record";
 
 export interface JaipurGeoNamesCandidate {
   villageCode: string;
@@ -41,12 +41,11 @@ export function resolveJaipurGeoNamesCandidates(
 ): JaipurGeoNamesResolution {
   const resolvedCandidates: JaipurGeoNamesCandidate[] = [];
   const rejectedMappings: { geonameId: string; reason: string }[] = [];
+  const records = resolveGeoNamesRecords(geoNamesContents, crosswalk.reviewedRows.map((row) => row.geonameId!));
   for (const mapping of crosswalk.reviewedRows) {
-    let record: GeoNamesRecord;
-    try {
-      record = resolveGeoNamesRecord(geoNamesContents, mapping.geonameId!);
-    } catch (error) {
-      rejectedMappings.push({ geonameId: mapping.geonameId!, reason: error instanceof Error ? error.message : "GeoNames record resolution failed." });
+    const record: GeoNamesRecord | undefined = records.get(mapping.geonameId!);
+    if (!record) {
+      rejectedMappings.push({ geonameId: mapping.geonameId!, reason: "GeoNames ID was not found in the supplied dataset." });
       continue;
     }
     if (record.countryCode !== "IN") {
