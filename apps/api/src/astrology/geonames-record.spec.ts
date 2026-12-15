@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseGeoNamesRecord, resolveGeoNamesRecord, resolveGeoNamesRecords, resolveGeoNamesRecordsFromLines } from "./geonames-record";
+import { parseGeoNamesRecord, resolveGeoNamesRecord, resolveGeoNamesRecords, resolveGeoNamesRecordsFromLines, resolveGeoNamesRecordsFromAsyncLines } from "./geonames-record";
 
 const fields = [
   "123456", "Achrol", "Achrol", "Achrol,आच्रोल", "27.12", "75.95",
@@ -70,4 +70,14 @@ test("resolves requested GeoNames IDs from a streaming iterable with accurate li
   assert.equal(result.size, 2);
   assert.equal(result.get("123457")?.name, "Another Place");
   assert.throws(() => resolveGeoNamesRecordsFromLines([row, row], ["123456"]), /duplicate ID/);
+});
+
+test("resolves requested GeoNames IDs from an async streaming iterable", async () => {
+  async function* lines() {
+    yield "";
+    yield row;
+  }
+  const result = await resolveGeoNamesRecordsFromAsyncLines(lines(), ["123456"]);
+  assert.equal(result.get("123456")?.name, "Achrol");
+  await assert.rejects(() => resolveGeoNamesRecordsFromAsyncLines((async function* () { yield row; yield row; })(), ["123456"]), /duplicate ID/);
 });
