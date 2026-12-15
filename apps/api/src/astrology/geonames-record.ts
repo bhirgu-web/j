@@ -23,9 +23,9 @@ export interface GeoNamesRecord {
   modificationDate: string;
 }
 
-function optionalInteger(value: string, label: string, line: number): number | null {
+function optionalInteger(value: string, label: string, line: number, allowNegative = false): number | null {
   if (!value) return null;
-  if (!/^\d+$/.test(value)) throw new Error("GeoNames line " + line + ": " + label + " must be a non-negative integer.");
+  if (!(allowNegative ? /^-?\d+$/.test(value) : /^\d+$/.test(value))) throw new Error("GeoNames line " + line + ": " + label + " must be an integer.");
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed)) throw new Error("GeoNames line " + line + ": " + label + " exceeds safe integer range.");
   return parsed;
@@ -49,9 +49,13 @@ export function parseGeoNamesRecord(lineText: string, lineNumber = 1): GeoNamesR
   if (!/^[A-Z]{2}$/.test(countryCode)) throw new Error("GeoNames line " + lineNumber + ": invalid country code.");
   const population = optionalInteger(populationText, "population", lineNumber) ?? 0;
   const elevationMeters = optionalInteger(elevationText, "elevation", lineNumber);
-  const demMeters = optionalInteger(demText, "DEM", lineNumber);
+  const demMeters = optionalInteger(demText, "DEM", lineNumber, true);
   if (timezone && !/^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+.-]+)+$/.test(timezone)) throw new Error("GeoNames line " + lineNumber + ": timezone is not an IANA-style identifier.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(modificationDate) || !Number.isFinite(Date.parse(modificationDate + "T00:00:00Z"))) {
+  const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(modificationDate);
+  if (!dateParts) throw new Error("GeoNames line " + lineNumber + ": invalid modification date.");
+  const date = new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3])));
+  if (date.getUTCFullYear() !== Number(dateParts[1]) || date.getUTCMonth() !== Number(dateParts[2]) - 1 ||
+      date.getUTCDate() !== Number(dateParts[3])) {
     throw new Error("GeoNames line " + lineNumber + ": invalid modification date.");
   }
   return {
