@@ -27,3 +27,29 @@ export function parseLgdAdminUnitCsv(contents:string,unitType:LgdAdminUnitType,o
       parentUnitCode:unitType==="subdistrict"?districtCode:null,unitName,unitNameLocal:unitNameLocal||null,unitVersion:unitVersion||null};
   });
 }
+
+/** Validate district identity/name uniqueness and each subdistrict's district parent. */
+export function validateLgdAdminHierarchy(districts: LgdAdminUnitRow[], subdistricts: LgdAdminUnitRow[]): void {
+  if (districts.some((row) => row.unitType !== "district") || subdistricts.some((row) => row.unitType !== "subdistrict")) {
+    throw new Error("LGD administrative hierarchy received mismatched unit types.");
+  }
+  const districtNames = new Map<string, string>();
+  for (const district of districts) {
+    const key = district.stateCode + ":" + district.unitCode;
+    const name = district.unitName.trim().toLocaleLowerCase();
+    if (districtNames.has(key)) throw new Error("Duplicate district identity: " + key);
+    districtNames.set(key, name);
+  }
+  const subdistrictIds = new Set<string>();
+  for (const subdistrict of subdistricts) {
+    if (!districtNames.has(subdistrict.stateCode + ":" + subdistrict.districtCode)) {
+      throw new Error("Subdistrict " + subdistrict.unitCode + " references missing district " + subdistrict.districtCode);
+    }
+    if (districtNames.get(subdistrict.stateCode + ":" + subdistrict.districtCode) !== subdistrict.districtName.trim().toLocaleLowerCase()) {
+      throw new Error("Subdistrict " + subdistrict.unitCode + " district name does not match district master " + subdistrict.districtCode);
+    }
+    const key = subdistrict.stateCode + ":" + subdistrict.unitCode;
+    if (subdistrictIds.has(key)) throw new Error("Duplicate subdistrict identity: " + key);
+    subdistrictIds.add(key);
+  }
+}
