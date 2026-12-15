@@ -1,4 +1,4 @@
-import { parseCsvRecords, LgdVillageRow } from "./lgd-village-csv";
+import { parseCsvRecords, type LgdVillageRow } from "./lgd-village-csv";
 
 export interface JaipurGeoNamesCrosswalkRow {
   villageCode: string;
