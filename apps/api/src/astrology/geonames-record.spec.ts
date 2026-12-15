@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseGeoNamesRecord, resolveGeoNamesRecord } from "./geonames-record";
+
+const fields = [
+  "123456", "Achrol", "Achrol", "Achrol,आच्रोल", "27.12", "75.95",
+  "P", "PPL", "IN", "", "24", "547", "", "", "1200", "412", "405",
+  "Asia/Kolkata", "2026-12-12",
+];
+const row = fields.join("\t");
+
+test("parses GeoNames 19-column source record with source elevation and timezone", () => {
+  const result = parseGeoNamesRecord(row);
+  assert.equal(result.geonameId, "123456");
+  assert.equal(result.countryCode, "IN");
+  assert.equal(result.elevationMeters, 412);
+  assert.equal(result.demMeters, 405);
+  assert.equal(result.timezone, "Asia/Kolkata");
+  assert.deepEqual(result.alternateNames, ["Achrol", "आच्रोल"]);
+});
+
+test("keeps absent elevation and timezone absent rather than inventing values", () => {
+  const missing = [...fields];
+  missing[15] = "";
+  missing[17] = "";
+  const result = parseGeoNamesRecord(missing.join("\t"));
+  assert.equal(result.elevationMeters, null);
+  assert.equal(result.timezone, "");
+});
+
+test("rejects malformed column counts, coordinates, and feature metadata", () => {
+  assert.throws(() => parseGeoNamesRecord(fields.slice(0, 18).join("\t")), /19 tab-separated/);
+  const badCoordinates = [...fields]; badCoordinates[4] = "91";
+  assert.throws(() => parseGeoNamesRecord(badCoordinates.join("\t")), /coordinates/);
+  const badFeature = [...fields]; badFeature[7] = "not-valid";
+  assert.throws(() => parseGeoNamesRecord(badFeature.join("\t")), /feature class\/code/);
+});
+
+test("resolves only an exact GeoNames ID and rejects duplicates or missing IDs", () => {
+  assert.equal(resolveGeoNamesRecord(row + "\n", "123456").name, "Achrol");
+  assert.throws(() => resolveGeoNamesRecord(row + "\n" + row, "123456"), /duplicate ID/);
+  assert.throws(() => resolveGeoNamesRecord(row, "999999"), /was not found/);
+});
