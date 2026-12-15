@@ -32,7 +32,7 @@ export function validateLgdVillageHierarchy(rows: LgdVillageRow[]): void {
 }
 
 /** RFC-4180-style record parser: commas and line breaks inside quoted fields are preserved. */
-function parseCsvRecords(contents: string): string[][] {
+export function parseCsvRecords(contents: string): string[][] {
   const input=contents.replace(/^\uFEFF/,"");
   const records:string[][]=[]; let fields:string[]=[]; let value=""; let quoted=false; let closedQuote=false;
   const pushField=()=>{fields.push(value);value="";closedQuote=false;};
