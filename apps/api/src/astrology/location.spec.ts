@@ -27,6 +27,11 @@ test("rejects a bare place name without tehsil, district and state", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, stateProvinceName: null }), /State\/province/);
 });
 
+test("rejects missing elevation instead of silently assuming sea level", () => {
+  const { elevationMeters: _ignored, ...withoutElevation } = jaipurVillage;
+  assert.throws(() => validateResolvedBirthLocation(withoutElevation), /sourced elevation/);
+});
+
 test("rejects invalid coordinates, country codes and timezones", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, latitude: 91 }), /Latitude/);
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, countryCode: "IND" }), /ISO 3166/);
