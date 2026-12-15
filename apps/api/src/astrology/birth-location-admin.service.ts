@@ -160,7 +160,7 @@ export class BirthLocationAdminService {
                 verified_at = now(), verification_notes = $3, verification_checklist = $4::jsonb, updated_at = now()
           WHERE id = $1 AND verification_status IN ('pending','needs_review')
             AND submitted_by_user_id IS DISTINCT FROM $2
-            AND source_evidence_url ~ '^https://[^/@[:space:]]+'
+            AND source_evidence_url ~ '^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?([/?#]|$)'
             AND latitude BETWEEN -90 AND 90
             AND longitude BETWEEN -180 AND 180
             AND elevation_meters BETWEEN -500 AND 9000
