@@ -18,6 +18,24 @@ export interface JaipurGeoNamesCrosswalkResult {
   unresolvedRows: JaipurGeoNamesCrosswalkRow[];
 }
 
+/** Accept only real calendar timestamps with an explicit UTC offset. */
+function parseStrictIsoTimestamp(value: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return null;
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, zone] = match;
+  const year = Number(yearText), month = Number(monthText), day = Number(dayText);
+  const hour = Number(hourText), minute = Number(minuteText), second = Number(secondText);
+  if (year < 1 || month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return null;
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day) return null;
+  if (zone !== "Z") {
+    const offsetHour = Number(zone.slice(1, 3)), offsetMinute = Number(zone.slice(4, 6));
+    if (offsetHour > 14 || offsetMinute > 59 || (offsetHour === 14 && offsetMinute !== 0)) return null;
+  }
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
 /**
  * Validates the human-reviewed Jaipur LGD→GeoNames worksheet.
  * It deliberately returns mappings only: coordinates, elevation and timezone
@@ -87,8 +105,8 @@ export function parseJaipurGeoNamesCrosswalkCsv(
       try { evidence = new URL(raw.reviewReference); } catch { throw new Error("Line " + line + ": review_reference must be a valid HTTPS URL."); }
       if (evidence.protocol !== "https:" || !evidence.hostname || evidence.username || evidence.password) throw new Error("Line " + line + ": review_reference must be a credential-free HTTPS URL.");
       if (raw.reviewerId.length < 2 || raw.reviewerId.length > 128) throw new Error("Line " + line + ": reviewer_id is required.");
-      const timestamp = Date.parse(raw.reviewedAt);
-      if (!Number.isFinite(timestamp) || !/^\d{4}-\d{2}-\d{2}T/.test(raw.reviewedAt)) throw new Error("Line " + line + ": reviewed_at must be an ISO-8601 timestamp.");
+      const timestamp = parseStrictIsoTimestamp(raw.reviewedAt);
+      if (timestamp === null) throw new Error("Line " + line + ": reviewed_at must be a real ISO-8601 date-time with an explicit UTC offset.");
       geonameId = raw.geonameId;
       reviewReference = evidence.toString();
       reviewerId = raw.reviewerId;
