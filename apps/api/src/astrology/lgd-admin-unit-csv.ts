@@ -69,3 +69,13 @@ export function validateLgdAdminHierarchy(districts: LgdAdminUnitRow[], subdistr
     subdistrictIds.add(key);
   }
 }
+
+/** Prevent the single-state pilot importer from accidentally applying national extracts. */
+export function assertLgdAdminSingleState(rows: LgdAdminUnitRow[], expectedStateCode: string, expectedStateName: string): void {
+  const code = expectedStateCode.trim();
+  const name = expectedStateName.trim().toLocaleLowerCase();
+  if (!code || !name) throw new Error("Expected LGD pilot state code and name are required.");
+  if (rows.some((row) => row.stateCode !== code || row.stateName.trim().toLocaleLowerCase() !== name)) {
+    throw new Error("This pilot importer accepts only the configured single state (" + name + ", code " + code + "). Use the future national importer for multi-state apply.");
+  }
+}
