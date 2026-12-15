@@ -6,7 +6,7 @@ UPDATE birth_place_references
    SET verification_status = 'needs_review',
        updated_at = now()
  WHERE verification_status = 'verified'
-   AND NOT (
+   AND NOT COALESCE((
      source_evidence_url ~ '^https://[^/@[:space:]]+'
      AND latitude IS NOT NULL
      AND latitude BETWEEN -90 AND 90
@@ -15,15 +15,15 @@ UPDATE birth_place_references
      AND elevation_meters IS NOT NULL
      AND elevation_meters BETWEEN -500 AND 9000
      AND NULLIF(BTRIM(time_zone), '') IS NOT NULL
-     AND COALESCE(verification_checklist -> 'elevation' = 'true'::jsonb, false)
-   );
+     AND verification_checklist -> 'elevation' = 'true'::jsonb
+   ), false);
 
 -- Protect against alternate write paths bypassing the admin service checks.
 ALTER TABLE birth_place_references
   ADD CONSTRAINT birth_place_verified_requires_geographic_evidence
   CHECK (
     verification_status <> 'verified'
-    OR (
+    OR COALESCE((
       source_evidence_url ~ '^https://[^/@[:space:]]+'
       AND latitude IS NOT NULL
       AND latitude BETWEEN -90 AND 90
@@ -33,5 +33,5 @@ ALTER TABLE birth_place_references
       AND elevation_meters BETWEEN -500 AND 9000
       AND NULLIF(BTRIM(time_zone), '') IS NOT NULL
       AND verification_checklist -> 'elevation' = 'true'::jsonb
-    )
+    ), false)
   ) NOT VALID;
