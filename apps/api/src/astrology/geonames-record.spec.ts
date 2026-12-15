@@ -81,3 +81,8 @@ test("resolves requested GeoNames IDs from an async streaming iterable", async (
   assert.equal(result.get("123456")?.name, "Achrol");
   await assert.rejects(() => resolveGeoNamesRecordsFromAsyncLines((async function* () { yield row; yield row; })(), ["123456"]), /duplicate ID/);
 });
+
+test("rejects timezone strings that look valid but are absent from the IANA database", () => {
+  const invalidTimezone = [...fields]; invalidTimezone[17] = "Asia/NotARealCity";
+  assert.throws(() => parseGeoNamesRecord(invalidTimezone.join("\t")), /not recognized by the runtime IANA/);
+});
