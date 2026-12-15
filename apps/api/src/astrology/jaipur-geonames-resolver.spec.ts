@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseJaipurGeoNamesCrosswalkCsv } from "./jaipur-geonames-crosswalk";
-import { resolveJaipurGeoNamesCandidates } from "./jaipur-geonames-resolver";
+import { resolveJaipurGeoNamesCandidates, resolveJaipurGeoNamesCandidatesFromAsyncLines } from "./jaipur-geonames-resolver";
 import type { LgdVillageRow } from "./lgd-village-csv";
 
 const village: LgdVillageRow = {
@@ -65,6 +65,14 @@ test("accepts a streaming iterable as the Jaipur GeoNames source", () => {
   const crosswalk = parseJaipurGeoNamesCrosswalkCsv(header + "\n" + reviewed, [village]);
   function* source() { yield geo(); }
   const result = resolveJaipurGeoNamesCandidates(crosswalk, source());
+  assert.equal(result.resolvedCandidates.length, 1);
+  assert.equal(result.resolvedCandidates[0].geonameId, "123456");
+});
+
+test("resolves Jaipur candidate IDs from an async GeoNames stream", async () => {
+  const crosswalk = parseJaipurGeoNamesCrosswalkCsv(header + "\n" + reviewed, [village]);
+  async function* source() { yield geo(); }
+  const result = await resolveJaipurGeoNamesCandidatesFromAsyncLines(crosswalk, source());
   assert.equal(result.resolvedCandidates.length, 1);
   assert.equal(result.resolvedCandidates[0].geonameId, "123456");
 });
