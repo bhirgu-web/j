@@ -41,3 +41,10 @@ test("resolves only an exact GeoNames ID and rejects duplicates or missing IDs",
   assert.throws(() => resolveGeoNamesRecord(row + "\n" + row, "123456"), /duplicate ID/);
   assert.throws(() => resolveGeoNamesRecord(row, "999999"), /was not found/);
 });
+
+test("accepts negative DEM elevations and rejects impossible modification dates", () => {
+  const belowSeaLevel = [...fields]; belowSeaLevel[16] = "-12";
+  assert.equal(parseGeoNamesRecord(belowSeaLevel.join("\t")).demMeters, -12);
+  const impossibleDate = [...fields]; impossibleDate[18] = "2026-02-31";
+  assert.throws(() => parseGeoNamesRecord(impossibleDate.join("\t")), /invalid modification date/);
+});
