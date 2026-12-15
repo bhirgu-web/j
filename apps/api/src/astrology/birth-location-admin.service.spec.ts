@@ -107,6 +107,11 @@ test("verifies a pending record only when reviewer differs from submitter", asyn
   assert.equal(result.displayLabel, "Jaipur, Sanganer, Jaipur, Rajasthan, India");
   const update = mock.calls.find((call) => call.sql.includes("UPDATE birth_place_references"));
   assert.ok(update?.sql.includes("submitted_by_user_id IS DISTINCT FROM $2"));
+  assert.ok(update?.sql.includes("source_evidence_url ~ '^https://'"));
+  assert.ok(update?.sql.includes("latitude BETWEEN -90 AND 90"));
+  assert.ok(update?.sql.includes("longitude BETWEEN -180 AND 180"));
+  assert.ok(update?.sql.includes("elevation_meters BETWEEN -500 AND 9000"));
+  assert.ok(update?.sql.includes("NULLIF(BTRIM(time_zone), '') IS NOT NULL"));
   assert.deepEqual(JSON.parse(update?.values[3] as string), {
     sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true,
   });
