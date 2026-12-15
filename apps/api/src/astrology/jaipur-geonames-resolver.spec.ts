@@ -53,3 +53,10 @@ test("does not invent records for unresolved crosswalk rows", () => {
   assert.equal(result.resolvedCandidates.length, 0);
   assert.equal(result.rejectedMappings.length, 0);
 });
+
+test("reports missing source IDs as rejected mappings without fabricating coordinates", () => {
+  const crosswalk = parseJaipurGeoNamesCrosswalkCsv(header + "\n" + reviewed, [village]);
+  const result = resolveJaipurGeoNamesCandidates(crosswalk, "");
+  assert.equal(result.resolvedCandidates.length, 0);
+  assert.match(result.rejectedMappings[0].reason, /not found/);
+});
