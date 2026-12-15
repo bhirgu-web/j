@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseGeoNamesRecord, resolveGeoNamesRecord, resolveGeoNamesRecords } from "./geonames-record";
+import { parseGeoNamesRecord, resolveGeoNamesRecord, resolveGeoNamesRecords, resolveGeoNamesRecordsFromLines } from "./geonames-record";
 
 const fields = [
   "123456", "Achrol", "Achrol", "Achrol,आच्रोल", "27.12", "75.95",
@@ -56,4 +56,18 @@ test("resolves multiple requested GeoNames IDs in one indexed dataset pass", () 
   assert.equal(result.get("123457")?.name, "Another Place");
   assert.equal(resolveGeoNamesRecords(row, ["999999"]).size, 0);
   assert.throws(() => resolveGeoNamesRecords(row, ["123456", "123456"]), /must be unique/);
+});
+
+test("resolves requested GeoNames IDs from a streaming iterable with accurate line numbers", () => {
+  function* lines() {
+    yield "";
+    yield "unrelated malformed row";
+    yield row;
+    const second = [...fields]; second[0] = "123457"; second[1] = "Another Place";
+    yield second.join("\t");
+  }
+  const result = resolveGeoNamesRecordsFromLines(lines(), ["123456", "123457"]);
+  assert.equal(result.size, 2);
+  assert.equal(result.get("123457")?.name, "Another Place");
+  assert.throws(() => resolveGeoNamesRecordsFromLines([row, row], ["123456"]), /duplicate ID/);
 });
