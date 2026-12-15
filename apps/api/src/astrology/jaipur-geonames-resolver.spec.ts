@@ -30,7 +30,7 @@ test("resolves exact reviewed IDs to candidates without making them calculation-
 });
 
 test("keeps transliteration/name mismatch as a visible manual-review flag", () => {
-  const alternate = geo().replace("Achrol,आच्रोल", "अचरोळ");
+  const alternate = geo().replace("Achrol\tAchrol\tAchrol,आच्रोल", "Acharol\tAcharol\tअचरोळ");
   const crosswalk = parseJaipurGeoNamesCrosswalkCsv(header + "\n" + reviewed, [village]);
   assert.equal(resolveJaipurGeoNamesCandidates(crosswalk, alternate).resolvedCandidates[0].nameEvidenceMatch, false);
 });
