@@ -158,6 +158,11 @@ export class BirthLocationAdminService {
                 verified_at = now(), verification_notes = $3, verification_checklist = $4::jsonb, updated_at = now()
           WHERE id = $1 AND verification_status IN ('pending','needs_review')
             AND submitted_by_user_id IS DISTINCT FROM $2
+            AND source_evidence_url ~ '^https://'
+            AND latitude BETWEEN -90 AND 90
+            AND longitude BETWEEN -180 AND 180
+            AND elevation_meters BETWEEN -500 AND 9000
+            AND NULLIF(BTRIM(time_zone), '') IS NOT NULL
           RETURNING id, locality_name, subdistrict_name, district_name, state_province_name, country_name, administrative_hierarchy`,
         [id, actorId, notes, JSON.stringify(verificationChecks)],
       );
