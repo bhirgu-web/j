@@ -22,11 +22,11 @@ test("supports quoted multiline administrative names and rejects malformed quote
 });
 
 test("validates district and subdistrict hierarchy across the master extracts",()=>{
- const districts=parseLgdAdminUnitCsv("district_code,district_name\\n86,Ajmer\\n87,Jaipur","district",{stateCode:"8",stateName:"Rajasthan"});
- const valid=parseLgdAdminUnitCsv("district_code,district_name,subdistrict_code,subdistrict_name\\n86,Ajmer,607,Ajmer\\n87,Jaipur,608,Amber","subdistrict",{stateCode:"8",stateName:"Rajasthan"});
+ const districts=parseLgdAdminUnitCsv("district_code,district_name\n86,Ajmer\n87,Jaipur","district",{stateCode:"8",stateName:"Rajasthan"});
+ const valid=parseLgdAdminUnitCsv("district_code,district_name,subdistrict_code,subdistrict_name\n86,Ajmer,607,Ajmer\n87,Jaipur,608,Amber","subdistrict",{stateCode:"8",stateName:"Rajasthan"});
  assert.doesNotThrow(()=>validateLgdAdminHierarchy(districts,valid));
- const missing=parseLgdAdminUnitCsv("district_code,district_name,subdistrict_code,subdistrict_name\\n99,Unknown,609,Unknown","subdistrict",{stateCode:"8",stateName:"Rajasthan"});
+ const missing=parseLgdAdminUnitCsv("district_code,district_name,subdistrict_code,subdistrict_name\n99,Unknown,609,Unknown","subdistrict",{stateCode:"8",stateName:"Rajasthan"});
  assert.throws(()=>validateLgdAdminHierarchy(districts,missing),/references missing district/);
- const mismatch=parseLgdAdminUnitCsv("district_code,district_name,subdistrict_code,subdistrict_name\\n86,Wrong Name,610,Ajmer","subdistrict",{stateCode:"8",stateName:"Rajasthan"});
+ const mismatch=parseLgdAdminUnitCsv("district_code,district_name,subdistrict_code,subdistrict_name\n86,Wrong Name,610,Ajmer","subdistrict",{stateCode:"8",stateName:"Rajasthan"});
  assert.throws(()=>validateLgdAdminHierarchy(districts,mismatch),/district name does not match/);
 });
