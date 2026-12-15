@@ -122,6 +122,7 @@ test("search keeps verified calculation places separate from LGD-only directory 
   assert.equal(result.results.length, 1);
   assert.equal(result.results[0].displayLabel, "Jaipur, Jaipur, Jaipur, Rajasthan, India");
   assert.equal(result.directoryMatches.length, 1);
+  assert.equal((result.directoryMatches[0] as unknown as { localityNameLocal?: string }).localityNameLocal, "आछरोल");
   assert.equal(result.directoryMatches[0].displayLabel, "Achrol, Amber, Jaipur, Rajasthan, India");
   assert.equal(result.directoryMatches[0].verificationStatus, "administrative_only");
   assert.equal(result.directoryMatches[0].calculationReady, false);
