@@ -108,7 +108,7 @@ test("verifies a pending record only when reviewer differs from submitter", asyn
   const service = new BirthLocationAdminService(mock.database);
   const result = await service.verify("super-admin-id", "00000000-0000-4000-8000-000000000001", {
     verificationNotes: "Cross-checked official administrative source and hierarchy.",
-    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true },
+    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, elevation: true, timeZone: true },
   });
   assert.equal(result.verificationStatus, "verified");
   assert.equal(result.displayLabel, "Jaipur, Sanganer, Jaipur, Rajasthan, India");
@@ -120,7 +120,7 @@ test("verifies a pending record only when reviewer differs from submitter", asyn
   assert.ok(update?.sql.includes("elevation_meters BETWEEN -500 AND 9000"));
   assert.ok(update?.sql.includes("NULLIF(BTRIM(time_zone), '') IS NOT NULL"));
   assert.deepEqual(JSON.parse(update?.values[3] as string), {
-    sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true,
+    sourceIdentity: true, administrativeHierarchy: true, coordinates: true, elevation: true, timeZone: true,
   });
   assert.ok(mock.calls.some((call) => call.sql.includes("location.birth_reference_verified")));
 });
@@ -142,7 +142,7 @@ test("rejects verification when any geographic evidence check is missing", async
   const service = new BirthLocationAdminService(mock.database);
   await assert.rejects(() => service.verify("super-admin-id", "00000000-0000-4000-8000-000000000001", {
     verificationNotes: "Cross-checked official administrative source and hierarchy.",
-    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: false },
+    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, elevation: false, timeZone: true },
   }), BadRequestException);
   assert.equal(mock.calls.length, 0);
 });
