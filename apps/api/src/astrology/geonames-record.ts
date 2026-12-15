@@ -65,24 +65,30 @@ export function parseGeoNamesRecord(lineText: string, lineNumber = 1): GeoNamesR
   };
 }
 
-/** Resolve many explicitly reviewed IDs in one pass over the gazetteer. */
-export function resolveGeoNamesRecords(contents: string, geonameIds: string[]): Map<string, GeoNamesRecord> {
+/** Resolve requested IDs from an iterable, allowing readline/stream input without loading allCountries into memory. */
+export function resolveGeoNamesRecordsFromLines(lines: Iterable<string>, geonameIds: string[]): Map<string, GeoNamesRecord> {
   const requested = new Set(geonameIds);
   if (requested.size !== geonameIds.length) throw new Error("Requested GeoNames IDs must be unique.");
   for (const id of requested) {
     if (!/^\d{1,20}$/.test(id) || /^0+$/.test(id)) throw new Error("A positive GeoNames ID is required.");
   }
   const matches = new Map<string, GeoNamesRecord>();
-  const lines = contents.split(/\r?\n/);
-  for (let index = 0; index < lines.length; index++) {
-    if (!lines[index]) continue;
-    const fields = lines[index].split("\t");
-    const id = fields[0];
+  let lineNumber = 0;
+  for (const rawLine of lines) {
+    lineNumber++;
+    const line = rawLine.replace(/\r$/, "");
+    if (!line) continue;
+    const id = line.split("\t", 1)[0];
     if (!requested.has(id)) continue;
     if (matches.has(id)) throw new Error("GeoNames dataset contains duplicate ID " + id + ".");
-    matches.set(id, parseGeoNamesRecord(lines[index], index + 1));
+    matches.set(id, parseGeoNamesRecord(line, lineNumber));
   }
   return matches;
+}
+
+/** Resolve many explicitly reviewed IDs in one pass over an in-memory text sample. */
+export function resolveGeoNamesRecords(contents: string, geonameIds: string[]): Map<string, GeoNamesRecord> {
+  return resolveGeoNamesRecordsFromLines(contents.split(/\r?\n/), geonameIds);
 }
 
 /** Resolve a single explicitly reviewed ID from a GeoNames text dataset. */
