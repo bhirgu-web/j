@@ -15,7 +15,8 @@ type Place = {
 const checks = [
   ["sourceIdentity", "स्रोत की पहचान और प्रामाणिकता जाँची"],
   ["administrativeHierarchy", "गाँव/शहर, तहसील, जिला, राज्य और देश का क्रम जाँचा"],
-  ["coordinates", "अक्षांश, देशांतर और elevation स्वतंत्र रूप से जाँचे"],
+  ["coordinates", "अक्षांश और देशांतर स्वतंत्र रूप से जाँचे"],
+  ["elevation", "Elevation का वास्तविक स्रोत और मान स्वतंत्र रूप से जाँचा"],
   ["timeZone", "IANA timezone और स्थानीय civil-time नियम जाँचे"],
 ] as const;
 
@@ -62,7 +63,7 @@ export default function BirthLocationReviewPage() {
   async function verify() {
     if (!selected) return;
     if (notes.trim().length < 20) { setError("समीक्षा टिप्पणी कम-से-कम 20 अक्षरों की होनी चाहिए।"); return; }
-    if (checks.some(([key]) => confirmed[key] !== true)) { setError("चारों स्वतंत्र जाँचों की पुष्टि आवश्यक है।"); return; }
+    if (checks.some(([key]) => confirmed[key] !== true)) { setError("पाँचों स्वतंत्र जाँचों की पुष्टि आवश्यक है।"); return; }
     setSaving(true); setError(""); setNotice("");
     try {
       await api("/locations/birth/references/" + encodeURIComponent(selected.id) + "/verify", {
@@ -125,7 +126,7 @@ export default function BirthLocationReviewPage() {
             <span>{label}</span>
           </label>)}
           <label>समीक्षा टिप्पणी / स्रोतों का विवरण<textarea value={notes} onChange={e => setNotes(e.target.value)} rows={5} maxLength={2000} placeholder="कौन-से स्वतंत्र आधिकारिक स्रोत देखे, coordinates/timezone कैसे cross-check किए, और किसी अंतर का समाधान कैसे किया…"/></label>
-          <button className="admin-primary" disabled={saving || notes.trim().length<20 || checks.some(([key])=>confirmed[key]!==true)} onClick={() => void verify()}>{saving ? "सत्यापन सेव हो रहा है…" : "चारों जाँचों के बाद स्थान सत्यापित करें"}</button>
+          <button className="admin-primary" disabled={saving || notes.trim().length<20 || checks.some(([key])=>confirmed[key]!==true)} onClick={() => void verify()}>{saving ? "सत्यापन सेव हो रहा है…" : "पाँचों जाँचों के बाद स्थान सत्यापित करें"}</button>
           <p className="admin-muted">Verification immutable historical event नहीं बल्कि नियंत्रित directory status है; कार्रवाई audit log में दर्ज होती है। गलत candidate को verified न करें।</p>
         </div>
       </section>}
