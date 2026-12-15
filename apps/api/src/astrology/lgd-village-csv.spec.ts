@@ -45,7 +45,7 @@ test("rejects conflicting district names and subdistrict parent mappings", () =>
 });
 
 test("summarizes LGD dataset coverage using state-scoped district and subdistrict identities", () => {
-  const rows = parseLgdVillageCsv(builderHeader + "\\n1,A,2,Amber,3,Jaipur,8,Rajasthan,आ,Inhabitant,1\\n2,B,2,Amber,3,Jaipur,8,Rajasthan,,Un-Inhabitant,1\\n3,C,4,Ajmer,5,Ajmer,8,Rajasthan,सी,Forest,1");
+  const rows = parseLgdVillageCsv(builderHeader + "\n1,A,2,Amber,3,Jaipur,8,Rajasthan,आ,Inhabitant,1\n2,B,2,Amber,3,Jaipur,8,Rajasthan,,Un-Inhabitant,1\n3,C,4,Ajmer,5,Ajmer,8,Rajasthan,सी,Forest,1");
   const summary = summarizeLgdVillageRows(rows);
   assert.equal(summary.rows, 3);
   assert.equal(summary.districts, 2);
