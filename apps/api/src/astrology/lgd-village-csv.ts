@@ -96,3 +96,35 @@ export function parseLgdVillageCsv(contents: string, options: LgdCsvOptions = {}
     seen.add(identity);return row;
   });
 }
+
+export interface LgdVillageDatasetSummary {
+  rows: number;
+  districts: number;
+  subdistricts: number;
+  localNameRows: number;
+  localNameCoveragePercent: number;
+  counts: Record<LgdVillageRow["villageStatus"], number>;
+}
+
+/** Deterministic coverage summary shared by the importer and its unit tests. */
+export function summarizeLgdVillageRows(rows: LgdVillageRow[]): LgdVillageDatasetSummary {
+  if (rows.length === 0) throw new Error("Cannot summarize an empty LGD village dataset.");
+  const counts: LgdVillageDatasetSummary["counts"] = { Inhabitant: 0, "Un-Inhabitant": 0, Forest: 0 };
+  const districts = new Set<string>();
+  const subdistricts = new Set<string>();
+  let localNameRows = 0;
+  for (const row of rows) {
+    counts[row.villageStatus] += 1;
+    districts.add(row.stateCode + ":" + row.districtCode);
+    subdistricts.add(row.stateCode + ":" + row.subdistrictCode);
+    if (row.villageNameLocal?.trim()) localNameRows += 1;
+  }
+  return {
+    rows: rows.length,
+    districts: districts.size,
+    subdistricts: subdistricts.size,
+    localNameRows,
+    localNameCoveragePercent: Number(((localNameRows / rows.length) * 100).toFixed(2)),
+    counts,
+  };
+}
