@@ -2,6 +2,8 @@
 
 This importer is intentionally limited to one configured state and two hierarchy levels: districts and subdistricts/tehsils. It does not import villages, coordinates, elevation, timezone, GeoNames matches, or verified birth locations.
 
+**Important integration boundary:** this import writes only to `birth_place_admin_units`. It does not populate `birth_place_references`, which is the verified-only catalogue queried by the customer Kundli/Panchang place autocomplete. Therefore a successful district/tehsil import alone will not make customer place search return results. Do not join administrative names into calculation inputs or bypass the independent geographic verification workflow. A separate, evidence-backed GeoNames/LGD crosswalk and independent review must create verified `birth_place_references` before a place is selectable for calculation.
+
 ## Inputs
 - District CSV columns: `district_code,district_name` (optional `state_code,state_name,district_name_local,district_version`).
 - Subdistrict CSV columns: `district_code,district_name,subdistrict_code,subdistrict_name` (optional `state_code,state_name,subdistrict_name_local,subdistrict_version`).
