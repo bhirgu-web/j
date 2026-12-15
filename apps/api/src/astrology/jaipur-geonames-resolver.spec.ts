@@ -60,3 +60,11 @@ test("reports missing source IDs as rejected mappings without fabricating coordi
   assert.equal(result.resolvedCandidates.length, 0);
   assert.match(result.rejectedMappings[0].reason, /not found/);
 });
+
+test("accepts a streaming iterable as the Jaipur GeoNames source", () => {
+  const crosswalk = parseJaipurGeoNamesCrosswalkCsv(header + "\n" + reviewed, [village]);
+  function* source() { yield geo(); }
+  const result = resolveJaipurGeoNamesCandidates(crosswalk, source());
+  assert.equal(result.resolvedCandidates.length, 1);
+  assert.equal(result.resolvedCandidates[0].geonameId, "123456");
+});
