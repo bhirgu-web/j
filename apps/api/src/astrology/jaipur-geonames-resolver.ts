@@ -28,7 +28,7 @@ export interface JaipurGeoNamesResolution {
   reviewedMappings: number;
   resolvedCandidates: JaipurGeoNamesCandidate[];
   unresolvedMappings: number;
-  rejectedMappings: number;
+  rejectedMappings: { geonameId: string; reason: string }[];
 }
 
 /**
@@ -40,16 +40,22 @@ export function resolveJaipurGeoNamesCandidates(
   geoNamesContents: string,
 ): JaipurGeoNamesResolution {
   const resolvedCandidates: JaipurGeoNamesCandidate[] = [];
-  let rejectedMappings = 0;
+  const rejectedMappings: { geonameId: string; reason: string }[] = [];
   for (const mapping of crosswalk.reviewedRows) {
-    const record = resolveGeoNamesRecord(geoNamesContents, mapping.geonameId!);
+    let record: GeoNamesRecord;
+    try {
+      record = resolveGeoNamesRecord(geoNamesContents, mapping.geonameId!);
+    } catch (error) {
+      rejectedMappings.push({ geonameId: mapping.geonameId!, reason: error instanceof Error ? error.message : "GeoNames record resolution failed." });
+      continue;
+    }
     if (record.countryCode !== "IN") {
-      rejectedMappings++;
-      throw new Error("GeoNames ID " + record.geonameId + " is not an India record; Jaipur mappings must resolve to country IN.");
+      rejectedMappings.push({ geonameId: record.geonameId, reason: "Record country is not India (IN)." });
+      continue;
     }
     if (record.featureClass !== "P" || !/^PPL[A-Z0-9]*$/.test(record.featureCode)) {
-      rejectedMappings++;
-      throw new Error("GeoNames ID " + record.geonameId + " is not a populated-place feature suitable for the Jaipur village candidate review.");
+      rejectedMappings.push({ geonameId: record.geonameId, reason: "Record is not a populated-place feature suitable for the Jaipur village candidate review." });
+      continue;
     }
     const normalize = (value: string) => value.normalize("NFKC").trim().toLocaleLowerCase("en-IN").replace(/[\s.,'’()-]+/g, "");
     const acceptedNames = new Set([record.name, record.asciiName, ...record.alternateNames].map(normalize));
