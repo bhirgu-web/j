@@ -32,6 +32,15 @@ No database URL or production credentials belong in Git.
 
 ## Rajasthan / Jaipur place-data review
 
+The normalized Rajasthan LGD pilot is supplied as three separate administrative extracts: districts, subdistricts, and villages. Run all three in dry-run mode first:
+
+```bash
+pnpm --filter @karma-phal/api locations:import-lgd-admin <districts.csv> <subdistricts.csv> --dry-run
+pnpm --filter @karma-phal/api locations:import-lgd <inhabited-villages.csv> --dry-run
+```
+
+The village parser accepts either builder-ready rows with state columns or a raw single-state extract with trusted state context. The administrative parser also supports multi-state files when both `state_code` and `state_name` are present; state-scoped LGD identities prevent same-numbered district/subdistrict codes in different states from colliding. The current write-enabled pilot commands remain Rajasthan-scoped. Do not run `--apply` against production without explicit approval.
+
 The Rajasthan LGD hierarchy import and GeoNames geographic enrichment are separate stages. LGD supplies administrative hierarchy; it does not supply verified coordinates, elevation, or timezone. A GeoNames match is only a sourced candidate and must not be promoted to a calculation-ready birth place until the independent review workflow records its evidence and approval.
 
 Validate the Jaipur human-reviewed crosswalk without database writes:
