@@ -81,14 +81,14 @@ export function parseJaipurGeoNamesCrosswalkCsv(
     let reviewerId: string | null = null;
     let reviewedAt: string | null = null;
     if (present === 4) {
-      if (!/^\\d{1,20}$/.test(raw.geonameId) || /^0+$/.test(raw.geonameId)) throw new Error("Line " + line + ": GeoNames ID must be a positive numeric identifier.");
+      if (!/^\d{1,20}$/.test(raw.geonameId) || /^0+$/.test(raw.geonameId)) throw new Error("Line " + line + ": GeoNames ID must be a positive numeric identifier.");
       if (seenGeoNames.has(raw.geonameId)) throw new Error("Line " + line + ": GeoNames ID is already mapped to another LGD village.");
       let evidence: URL;
       try { evidence = new URL(raw.reviewReference); } catch { throw new Error("Line " + line + ": review_reference must be a valid HTTPS URL."); }
       if (evidence.protocol !== "https:" || !evidence.hostname || evidence.username || evidence.password) throw new Error("Line " + line + ": review_reference must be a credential-free HTTPS URL.");
       if (raw.reviewerId.length < 2 || raw.reviewerId.length > 128) throw new Error("Line " + line + ": reviewer_id is required.");
       const timestamp = Date.parse(raw.reviewedAt);
-      if (!Number.isFinite(timestamp) || !/^\\d{4}-\\d{2}-\\d{2}T/.test(raw.reviewedAt)) throw new Error("Line " + line + ": reviewed_at must be an ISO-8601 timestamp.");
+      if (!Number.isFinite(timestamp) || !/^\d{4}-\d{2}-\d{2}T/.test(raw.reviewedAt)) throw new Error("Line " + line + ": reviewed_at must be an ISO-8601 timestamp.");
       geonameId = raw.geonameId;
       reviewReference = evidence.toString();
       reviewerId = raw.reviewerId;
