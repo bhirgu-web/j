@@ -89,3 +89,47 @@ test("district and subdistrict matches are typed administrative records, not vil
   assert.equal(result.administrativeMatches[0].calculationReady, false);
   assert.equal(result.administrativeMatches[0].verificationStatus, "administrative_only");
 });
+
+test("search keeps verified calculation places separate from LGD-only directory results", async () => {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const database = {
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      if (calls.length === 1) return { rows: [{
+        id: "00000000-0000-4000-8000-000000000010",
+        localityName: "Jaipur", subdistrictName: "Jaipur", districtName: "Jaipur",
+        stateProvinceName: "Rajasthan", countryName: "India", countryCode: "IN",
+        timeZone: "Asia/Kolkata", administrativeHierarchy: null,
+      }] };
+      if (calls.length === 2) return { rows: [{
+        id: "lgd-village-0001", localityName: "Achrol", localityNameLocal: "आछरोल",
+        subdistrictName: "Amber", districtName: "Jaipur", stateProvinceName: "Rajasthan",
+        countryName: "India", countryCode: "IN", villageStatus: "Inhabitant",
+        sourcePlaceId: "LGD-VILLAGE-0001",
+      }] };
+      return { rows: [{
+        id: "lgd-district-0001", placeType: "district", localityName: "Jaipur",
+        localityNameLocal: "जयपुर", districtName: "Jaipur",
+        stateProvinceName: "Rajasthan", countryName: "India", countryCode: "IN",
+        sourcePlaceId: "LGD-DISTRICT-0001",
+      }] };
+    },
+  } as never;
+
+  const result = await new BirthLocationService(database).search({ q: "Jaipur" });
+
+  assert.equal(calls.length, 3);
+  assert.equal(result.results.length, 1);
+  assert.equal(result.results[0].displayLabel, "Jaipur, Jaipur, Jaipur, Rajasthan, India");
+  assert.equal(result.directoryMatches.length, 1);
+  assert.equal(result.directoryMatches[0].localityNameLocal, "आछरोल");
+  assert.equal(result.directoryMatches[0].displayLabel, "Achrol, Amber, Jaipur, Rajasthan, India");
+  assert.equal(result.directoryMatches[0].verificationStatus, "administrative_only");
+  assert.equal(result.directoryMatches[0].calculationReady, false);
+  assert.equal(result.directoryMatches[0].coordinateStatus, "not_provided_by_lgd");
+  assert.equal(result.administrativeMatches.length, 1);
+  assert.equal(result.administrativeMatches[0].placeType, "district");
+  assert.equal(result.administrativeMatches[0].displayLabel, "Jaipur, Jaipur, Rajasthan, India");
+  assert.equal(result.administrativeMatches[0].calculationReady, false);
+  assert.equal(result.requiresExplicitSelection, true);
+});
