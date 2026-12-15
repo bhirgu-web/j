@@ -96,6 +96,13 @@ test("rejects non-HTTPS evidence before writing", async () => {
   assert.equal(mock.calls.length, 0);
 });
 
+test("rejects credential-bearing HTTPS evidence before writing", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  await assert.rejects(() => service.submit("admin-user-id", { ...place, sourceEvidenceUrl: "https://reviewer:secret@example.com/source" }), BadRequestException);
+  assert.equal(mock.calls.length, 0);
+});
+
 test("verifies a pending record only when reviewer differs from submitter", async () => {
   const mock = mockDatabase("admin-user-id");
   const service = new BirthLocationAdminService(mock.database);
