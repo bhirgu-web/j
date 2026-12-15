@@ -65,18 +65,30 @@ export function parseGeoNamesRecord(lineText: string, lineNumber = 1): GeoNamesR
   };
 }
 
-/** Resolve a single explicitly reviewed ID from a bounded GeoNames text sample. */
-export function resolveGeoNamesRecord(contents: string, geonameId: string): GeoNamesRecord {
-  if (!/^\d{1,20}$/.test(geonameId) || /^0+$/.test(geonameId)) throw new Error("A positive GeoNames ID is required.");
-  let match: GeoNamesRecord | null = null;
+/** Resolve many explicitly reviewed IDs in one pass over the gazetteer. */
+export function resolveGeoNamesRecords(contents: string, geonameIds: string[]): Map<string, GeoNamesRecord> {
+  const requested = new Set(geonameIds);
+  if (requested.size !== geonameIds.length) throw new Error("Requested GeoNames IDs must be unique.");
+  for (const id of requested) {
+    if (!/^\d{1,20}$/.test(id) || /^0+$/.test(id)) throw new Error("A positive GeoNames ID is required.");
+  }
+  const matches = new Map<string, GeoNamesRecord>();
   const lines = contents.split(/\r?\n/);
   for (let index = 0; index < lines.length; index++) {
     if (!lines[index]) continue;
     const fields = lines[index].split("\t");
-    if (fields[0] !== geonameId) continue;
-    if (match) throw new Error("GeoNames dataset contains duplicate ID " + geonameId + ".");
-    match = parseGeoNamesRecord(lines[index], index + 1);
+    const id = fields[0];
+    if (!requested.has(id)) continue;
+    if (matches.has(id)) throw new Error("GeoNames dataset contains duplicate ID " + id + ".");
+    matches.set(id, parseGeoNamesRecord(lines[index], index + 1));
   }
+  return matches;
+}
+
+/** Resolve a single explicitly reviewed ID from a GeoNames text dataset. */
+export function resolveGeoNamesRecord(contents: string, geonameId: string): GeoNamesRecord {
+  const matches = resolveGeoNamesRecords(contents, [geonameId]);
+  const match = matches.get(geonameId);
   if (!match) throw new Error("GeoNames ID " + geonameId + " was not found in the supplied dataset.");
   return match;
 }
