@@ -30,8 +30,8 @@ export default function KundliPage() {
   async function findPlaces() {
     const requestId=++locationSearchRequest.current;
     setError(""); setPlace(null); setPlaces([]); setDirectoryMatches([]); setHasSearchedPlaces(false);
-    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(search),{cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.message||"जन्म स्थान खोज नहीं सका।"); setPlaces(d.results||[]); setDirectoryMatches([...(d.directoryMatches||[]),...(d.administrativeMatches||[])]); setHasSearchedPlaces(true); }
-    catch(e){setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।");}
+    try { const r=await fetch("/api/locations/birth/search?q="+encodeURIComponent(search),{cache:"no-store"}); const d=await r.json(); if(requestId!==locationSearchRequest.current)return; if(!r.ok) throw new Error(d.message||"जन्म स्थान खोज नहीं सका।"); setPlaces(d.results||[]); setDirectoryMatches([...(d.directoryMatches||[]),...(d.administrativeMatches||[])]); setHasSearchedPlaces(true); }
+    catch(e){if(requestId===locationSearchRequest.current)setError(e instanceof Error?e.message:"स्थान खोज उपलब्ध नहीं है।");}
   }
   async function calculate() {
     if(!place) {setError("सूची से सत्यापित जन्म स्थान चुनें।");return;}
