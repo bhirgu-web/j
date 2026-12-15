@@ -7,7 +7,11 @@ export interface LgdAdminUnitRow {
 }
 export function parseLgdAdminUnitCsv(contents:string,unitType:LgdAdminUnitType,options:{stateCode?:string;stateName?:string}={}):LgdAdminUnitRow[] {
   const records=parseCsvRecords(contents);if(records.length<2)throw new Error("LGD admin CSV requires a header and rows.");
-  const headers=records[0].map(x=>x.trim());const idx=Object.fromEntries(headers.map((h,i)=>[h,i]));
+  const headers=records[0].map(x=>x.trim());
+  if(headers.some((header)=>!header))throw new Error("LGD admin CSV contains an empty header name.");
+  const duplicateHeaders=headers.filter((header,index)=>headers.indexOf(header)!==index);
+  if(duplicateHeaders.length)throw new Error("LGD admin CSV contains duplicate header(s): "+[...new Set(duplicateHeaders)].join(", "));
+  const idx=Object.fromEntries(headers.map((h,i)=>[h,i]));
   const hasStateCode=idx["state_code"]!==undefined,hasStateName=idx["state_name"]!==undefined;
   if(hasStateCode!==hasStateName)throw new Error("LGD admin CSV must include both state_code and state_name, or neither.");
   if(!hasStateCode&&(!options.stateCode?.trim()||!options.stateName?.trim()))throw new Error("Trusted state context is required when state columns are absent.");
