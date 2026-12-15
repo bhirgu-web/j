@@ -50,7 +50,16 @@ export function parseGeoNamesRecord(lineText: string, lineNumber = 1): GeoNamesR
   const population = optionalInteger(populationText, "population", lineNumber) ?? 0;
   const elevationMeters = optionalInteger(elevationText, "elevation", lineNumber);
   const demMeters = optionalInteger(demText, "DEM", lineNumber, true);
-  if (timezone && !/^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+.-]+)+$/.test(timezone)) throw new Error("GeoNames line " + lineNumber + ": timezone is not an IANA-style identifier.");
+  if (timezone) {
+    if (!/^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+.-]+)+$/.test(timezone)) {
+      throw new Error("GeoNames line " + lineNumber + ": timezone is not an IANA-style identifier.");
+    }
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+    } catch {
+      throw new Error("GeoNames line " + lineNumber + ": timezone is not recognized by the runtime IANA timezone database.");
+    }
+  }
   const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(modificationDate);
   if (!dateParts) throw new Error("GeoNames line " + lineNumber + ": invalid modification date.");
   const date = new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3])));
