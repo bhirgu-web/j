@@ -16,3 +16,5 @@ test("rejects a subdistrict CSV missing its required identity columns",()=>{asse
 
 test("rejects duplicate CSV headers instead of silently selecting one",()=>{assert.throws(()=>parseLgdAdminUnitCsv("district_code,district_name,district_name\n101,Jaipur,Wrong Name\n","district",{stateCode:"8",stateName:"Rajasthan"}),/duplicate header/);});
 test("rejects empty CSV header names",()=>{assert.throws(()=>parseLgdAdminUnitCsv("district_code,,district_name\n101,ignored,Jaipur\n","district",{stateCode:"8",stateName:"Rajasthan"}),/empty header/);});
+
+test("rejects blank explicit state identity instead of silently using configured fallback",()=>{assert.throws(()=>parseLgdAdminUnitCsv("state_code,state_name,district_code,district_name\n,,101,Jaipur\n","district",{stateCode:"8",stateName:"Rajasthan"}),/state code and name are required/);});
