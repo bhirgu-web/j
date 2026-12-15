@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { parseLgdAdminUnitCsv, validateLgdAdminHierarchy } from "./lgd-admin-unit-csv";
+import { assertLgdAdminSingleState, parseLgdAdminUnitCsv, validateLgdAdminHierarchy } from "./lgd-admin-unit-csv";
 test("parses district names as district entities, preserving local script",()=>{
  const rows=parseLgdAdminUnitCsv("district_code,district_version,district_name,district_name_local\n86,5,Ajmer,अजमेर","district",{stateCode:"8",stateName:"Rajasthan"});
  assert.equal(rows[0].unitType,"district");assert.equal(rows[0].unitCode,"86");assert.equal(rows[0].unitNameLocal,"अजमेर");assert.equal(rows[0].parentUnitCode,null);
@@ -43,4 +43,10 @@ test("rejects national admin extracts with incomplete or conflicting state ident
  const districts=parseLgdAdminUnitCsv("state_code,state_name,district_code,district_name\n8,Rajasthan,86,Ajmer","district");
  const wrongState=parseLgdAdminUnitCsv("state_code,state_name,district_code,district_name,subdistrict_code,subdistrict_name\n8,Other State,86,Ajmer,607,Ajmer","subdistrict");
  assert.throws(()=>validateLgdAdminHierarchy(districts,wrongState),/state name\/code does not match/);
+});
+
+test("pilot guard rejects a multi-state administrative dataset before import",()=>{
+ const districts=parseLgdAdminUnitCsv("state_code,state_name,district_code,district_name\n8,Rajasthan,86,Ajmer\n9,State Two,86,Other","district");
+ assert.throws(()=>assertLgdAdminSingleState(districts,"8","Rajasthan"),/only the configured single state/);
+ assert.doesNotThrow(()=>assertLgdAdminSingleState(districts.slice(0,1),"8","Rajasthan"));
 });
