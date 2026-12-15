@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { parseLgdAdminUnitCsv } from "./lgd-admin-unit-csv";
+import { parseLgdAdminUnitCsv, validateLgdAdminHierarchy } from "./lgd-admin-unit-csv";
 test("parses district names as district entities, preserving local script",()=>{
  const rows=parseLgdAdminUnitCsv("district_code,district_version,district_name,district_name_local\n86,5,Ajmer,अजमेर","district",{stateCode:"8",stateName:"Rajasthan"});
  assert.equal(rows[0].unitType,"district");assert.equal(rows[0].unitCode,"86");assert.equal(rows[0].unitNameLocal,"अजमेर");assert.equal(rows[0].parentUnitCode,null);
@@ -19,4 +19,14 @@ test("supports quoted multiline administrative names and rejects malformed quote
  const rows=parseLgdAdminUnitCsv('district_code,district_name\n86,"Ajmer\nRural"',"district",{stateCode:"8",stateName:"Rajasthan"});
  assert.equal(rows[0].unitName,"Ajmer\nRural");
  assert.throws(()=>parseLgdAdminUnitCsv('district_code,district_name\n86,Aj"mer',"district",{stateCode:"8",stateName:"Rajasthan"}),/Malformed CSV/);
+});
+
+test("validates district and subdistrict hierarchy across the master extracts",()=>{
+ const districts=parseLgdAdminUnitCsv("district_code,district_name\\n86,Ajmer\\n87,Jaipur","district",{stateCode:"8",stateName:"Rajasthan"});
+ const valid=parseLgdAdminUnitCsv("district_code,district_name,subdistrict_code,subdistrict_name\\n86,Ajmer,607,Ajmer\\n87,Jaipur,608,Amber","subdistrict",{stateCode:"8",stateName:"Rajasthan"});
+ assert.doesNotThrow(()=>validateLgdAdminHierarchy(districts,valid));
+ const missing=parseLgdAdminUnitCsv("district_code,district_name,subdistrict_code,subdistrict_name\\n99,Unknown,609,Unknown","subdistrict",{stateCode:"8",stateName:"Rajasthan"});
+ assert.throws(()=>validateLgdAdminHierarchy(districts,missing),/references missing district/);
+ const mismatch=parseLgdAdminUnitCsv("district_code,district_name,subdistrict_code,subdistrict_name\\n86,Wrong Name,610,Ajmer","subdistrict",{stateCode:"8",stateName:"Rajasthan"});
+ assert.throws(()=>validateLgdAdminHierarchy(districts,mismatch),/district name does not match/);
 });
