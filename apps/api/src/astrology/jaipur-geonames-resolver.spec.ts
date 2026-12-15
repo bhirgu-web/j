@@ -37,8 +37,12 @@ test("keeps transliteration/name mismatch as a visible manual-review flag", () =
 
 test("rejects non-India and non-populated-place GeoNames records", () => {
   const crosswalk = parseJaipurGeoNamesCrosswalkCsv(header + "\n" + reviewed, [village]);
-  assert.throws(() => resolveJaipurGeoNamesCandidates(crosswalk, geo("NP")), /not an India record/);
-  assert.throws(() => resolveJaipurGeoNamesCandidates(crosswalk, geo("IN", "A", "ADM4")), /not a populated-place/);
+  const wrongCountry = resolveJaipurGeoNamesCandidates(crosswalk, geo("NP"));
+  assert.match(wrongCountry.rejectedMappings[0].reason, /not India/);
+  assert.equal(wrongCountry.resolvedCandidates.length, 0);
+  const wrongFeature = resolveJaipurGeoNamesCandidates(crosswalk, geo("IN", "A", "ADM4"));
+  assert.match(wrongFeature.rejectedMappings[0].reason, /not a populated-place/);
+  assert.equal(wrongFeature.resolvedCandidates.length, 0);
 });
 
 test("does not invent records for unresolved crosswalk rows", () => {
