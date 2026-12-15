@@ -6,15 +6,20 @@ export interface LgdAdminUnitRow {
   unitName: string; unitNameLocal: string | null; unitVersion: string | null;
 }
 /** Parse official LGD district or subdistrict extracts. State context must be explicit. */
-export function parseLgdAdminUnitCsv(contents:string,unitType:LgdAdminUnitType,options:{stateCode:string;stateName:string}):LgdAdminUnitRow[] {
-  if(!options.stateCode.trim()||!options.stateName.trim())throw new Error("Trusted state context is required.");
+export function parseLgdAdminUnitCsv(contents:string,unitType:LgdAdminUnitType,options:{stateCode?:string;stateName?:string}={}):LgdAdminUnitRow[] {
   const records=parseCsvRecords(contents);if(records.length<2)throw new Error("LGD admin CSV requires a header and rows.");
   const headers=records[0].map(x=>x.trim());const idx=Object.fromEntries(headers.map((h,i)=>[h,i]));
+  const hasStateCode=idx["state_code"]!==undefined,hasStateName=idx["state_name"]!==undefined;
+  if(hasStateCode!==hasStateName)throw new Error("LGD admin CSV must include both state_code and state_name, or neither.");
+  if(!hasStateCode&&(!options.stateCode?.trim()||!options.stateName?.trim()))throw new Error("Trusted state context is required when state columns are absent.");
   const required=unitType==="district"?["district_code","district_name"]:["district_code","district_name","subdistrict_code","subdistrict_name"];
   for(const key of required)if(idx[key]===undefined)throw new Error("Missing LGD column: "+key);
   const seen=new Set<string>();
   return records.slice(1).map((cells,i)=>{
     const get=(key:string)=>idx[key]===undefined?"":(cells[idx[key]]??"").trim();
+    const stateCode=get("state_code")||options.stateCode?.trim()||"";
+    const stateName=get("state_name")||options.stateName?.trim()||"";
+    if(!stateCode||!stateName)throw new Error("Record "+(i+2)+": state code and name are required.");
     const districtCode=get("district_code"),districtName=get("district_name");
     const unitCode=unitType==="district"?districtCode:get("subdistrict_code");
     const unitName=unitType==="district"?districtName:get("subdistrict_name");
@@ -23,7 +28,7 @@ export function parseLgdAdminUnitCsv(contents:string,unitType:LgdAdminUnitType,o
     if(!districtCode||!districtName||!unitCode||!unitName)throw new Error("Record "+(i+2)+": required LGD administrative identity/name missing.");
     if(unitName.length>160||unitNameLocal.length>160)throw new Error("Record "+(i+2)+": administrative name exceeds 160 characters.");
     const identity=unitType+":"+options.stateCode+":"+unitCode;if(seen.has(identity))throw new Error("Duplicate LGD admin identity: "+identity);seen.add(identity);
-    return {unitType,stateCode:options.stateCode.trim(),stateName:options.stateName.trim(),districtCode,districtName,unitCode,
+    return {unitType,stateCode,stateName,districtCode,districtName,unitCode,
       parentUnitCode:unitType==="subdistrict"?districtCode:null,unitName,unitNameLocal:unitNameLocal||null,unitVersion:unitVersion||null};
   });
 }
