@@ -1,0 +1,78 @@
+/**
+ * GeoNames allCountries.txt record parser.
+ * GeoNames columns follow the published 19-column tab-separated format.
+ * This resolves a reviewed ID to source metadata only; it does not approve a
+ * birth location or assert independent accuracy of elevation/timezone.
+ */
+export interface GeoNamesRecord {
+  geonameId: string;
+  name: string;
+  asciiName: string;
+  alternateNames: string[];
+  latitude: number;
+  longitude: number;
+  featureClass: string;
+  featureCode: string;
+  countryCode: string;
+  admin1Code: string;
+  admin2Code: string;
+  population: number;
+  elevationMeters: number | null;
+  demMeters: number | null;
+  timezone: string;
+  modificationDate: string;
+}
+
+function optionalInteger(value: string, label: string, line: number): number | null {
+  if (!value) return null;
+  if (!/^\d+$/.test(value)) throw new Error("GeoNames line " + line + ": " + label + " must be a non-negative integer.");
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) throw new Error("GeoNames line " + line + ": " + label + " exceeds safe integer range.");
+  return parsed;
+}
+
+/** Parse and validate one GeoNames allCountries.txt line. */
+export function parseGeoNamesRecord(lineText: string, lineNumber = 1): GeoNamesRecord {
+  const fields = lineText.replace(/\r$/, "").split("\t");
+  if (fields.length !== 19) throw new Error("GeoNames line " + lineNumber + ": expected 19 tab-separated columns.");
+  const [geonameId, name, asciiName, alternateNames, latitudeText, longitudeText,
+    featureClass, featureCode, countryCode, , admin1Code, admin2Code, , ,
+    populationText, elevationText, demText, timezone, modificationDate] = fields;
+  if (!/^\d{1,20}$/.test(geonameId) || /^0+$/.test(geonameId)) throw new Error("GeoNames line " + lineNumber + ": invalid numeric GeoNames ID.");
+  if (!name.trim() || !asciiName.trim()) throw new Error("GeoNames line " + lineNumber + ": name and ASCII name are required.");
+  const latitude = Number(latitudeText), longitude = Number(longitudeText);
+  if (!latitudeText || !longitudeText || !Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+      !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    throw new Error("GeoNames line " + lineNumber + ": coordinates are missing or out of range.");
+  }
+  if (!/^[A-Z]$/.test(featureClass) || !/^[A-Z0-9]{2,5}$/.test(featureCode)) throw new Error("GeoNames line " + lineNumber + ": invalid feature class/code.");
+  if (!/^[A-Z]{2}$/.test(countryCode)) throw new Error("GeoNames line " + lineNumber + ": invalid country code.");
+  const population = optionalInteger(populationText, "population", lineNumber) ?? 0;
+  const elevationMeters = optionalInteger(elevationText, "elevation", lineNumber);
+  const demMeters = optionalInteger(demText, "DEM", lineNumber);
+  if (timezone && !/^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+.-]+)+$/.test(timezone)) throw new Error("GeoNames line " + lineNumber + ": timezone is not an IANA-style identifier.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(modificationDate) || !Number.isFinite(Date.parse(modificationDate + "T00:00:00Z"))) {
+    throw new Error("GeoNames line " + lineNumber + ": invalid modification date.");
+  }
+  return {
+    geonameId, name, asciiName, alternateNames: alternateNames ? alternateNames.split(",").filter(Boolean) : [],
+    latitude, longitude, featureClass, featureCode, countryCode, admin1Code, admin2Code,
+    population, elevationMeters, demMeters, timezone, modificationDate,
+  };
+}
+
+/** Resolve a single explicitly reviewed ID from a bounded GeoNames text sample. */
+export function resolveGeoNamesRecord(contents: string, geonameId: string): GeoNamesRecord {
+  if (!/^\d{1,20}$/.test(geonameId) || /^0+$/.test(geonameId)) throw new Error("A positive GeoNames ID is required.");
+  let match: GeoNamesRecord | null = null;
+  const lines = contents.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index++) {
+    if (!lines[index]) continue;
+    const fields = lines[index].split("\t");
+    if (fields[0] !== geonameId) continue;
+    if (match) throw new Error("GeoNames dataset contains duplicate ID " + geonameId + ".");
+    match = parseGeoNamesRecord(lines[index], index + 1);
+  }
+  if (!match) throw new Error("GeoNames ID " + geonameId + " was not found in the supplied dataset.");
+  return match;
+}
