@@ -13,7 +13,8 @@
     "locations:import": "tsx scripts/import-birth-locations.ts",
     "locations:import-lgd": "tsx scripts/import-rajasthan-lgd-villages.ts",
     "locations:import-lgd-admin": "tsx scripts/import-rajasthan-lgd-admin-units.ts",
-    "locations:review-jaipur-geonames": "tsx scripts/review-jaipur-geonames-crosswalk.ts"
+    "locations:review-jaipur-geonames": "tsx scripts/review-jaipur-geonames-crosswalk.ts",
+    "locations:resolve-jaipur-geonames": "tsx scripts/resolve-jaipur-geonames-candidates.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
