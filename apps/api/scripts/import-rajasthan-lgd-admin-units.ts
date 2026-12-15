@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
-import { parseLgdAdminUnitCsv } from "../src/astrology/lgd-admin-unit-csv";
+import { parseLgdAdminUnitCsv, validateLgdAdminHierarchy } from "../src/astrology/lgd-admin-unit-csv";
 import { parseLgdImportArguments } from "../src/astrology/lgd-import-args";
 async function main(){
  const { paths, apply } = parseLgdImportArguments(
@@ -12,12 +12,7 @@ async function main(){
  const stateCode=process.env.LGD_STATE_CODE||"8",stateName=process.env.LGD_STATE_NAME||"Rajasthan";
  const districts=parseLgdAdminUnitCsv(readFileSync(districtPath,"utf8"),"district",{stateCode,stateName});
  const subdistricts=parseLgdAdminUnitCsv(readFileSync(subdistrictPath,"utf8"),"subdistrict",{stateCode,stateName});
- const districtIds=new Set(districts.map(x=>x.unitCode));
- const districtNames=new Map(districts.map(row=>[row.unitCode,row.unitName.trim().toLocaleLowerCase()]));
- for(const row of subdistricts){
-  if(!districtIds.has(row.districtCode))throw new Error("Subdistrict "+row.unitCode+" references missing district "+row.districtCode);
-  if(districtNames.get(row.districtCode)!==row.districtName.trim().toLocaleLowerCase())throw new Error("Subdistrict "+row.unitCode+" district name does not match district master "+row.districtCode);
- }
+ validateLgdAdminHierarchy(districts,subdistricts);
  const datasetVersion=process.env.LGD_DATASET_VERSION||"2026-12-12";
  const sourceReference=process.env.LGD_SOURCE_REFERENCE||"User-provided normalized Rajasthan LGD district/subdistrict extracts (LGD archive SHA-256 85da9722f7f5231546ccd3de4e03edc716b08c705955c5d34dfa194827d839dd)";
  const datasetLicense=process.env.LGD_DATASET_LICENSE||null;
