@@ -27,7 +27,7 @@ export function parseLgdAdminUnitCsv(contents:string,unitType:LgdAdminUnitType,o
     const unitVersion=unitType==="district"?get("district_version"):get("subdistrict_version");
     if(!districtCode||!districtName||!unitCode||!unitName)throw new Error("Record "+(i+2)+": required LGD administrative identity/name missing.");
     if(unitName.length>160||unitNameLocal.length>160)throw new Error("Record "+(i+2)+": administrative name exceeds 160 characters.");
-    const identity=unitType+":"+options.stateCode+":"+unitCode;if(seen.has(identity))throw new Error("Duplicate LGD admin identity: "+identity);seen.add(identity);
+    const identity=unitType+":"+stateCode+":"+unitCode;if(seen.has(identity))throw new Error("Duplicate LGD admin identity: "+identity);seen.add(identity);
     return {unitType,stateCode,stateName,districtCode,districtName,unitCode,
       parentUnitCode:unitType==="subdistrict"?districtCode:null,unitName,unitNameLocal:unitNameLocal||null,unitVersion:unitVersion||null};
   });
@@ -39,7 +39,14 @@ export function validateLgdAdminHierarchy(districts: LgdAdminUnitRow[], subdistr
     throw new Error("LGD administrative hierarchy received mismatched unit types.");
   }
   const districtNames = new Map<string, string>();
+  const stateNames = new Map<string, string>();
   for (const district of districts) {
+    const stateKey = district.stateCode;
+    const previousStateName = stateNames.get(stateKey);
+    if (previousStateName !== undefined && previousStateName !== district.stateName.trim().toLocaleLowerCase()) {
+      throw new Error("State " + stateKey + " has conflicting names in the district master.");
+    }
+    stateNames.set(stateKey, district.stateName.trim().toLocaleLowerCase());
     const key = district.stateCode + ":" + district.unitCode;
     const name = district.unitName.trim().toLocaleLowerCase();
     if (districtNames.has(key)) throw new Error("Duplicate district identity: " + key);
@@ -47,6 +54,10 @@ export function validateLgdAdminHierarchy(districts: LgdAdminUnitRow[], subdistr
   }
   const subdistrictIds = new Set<string>();
   for (const subdistrict of subdistricts) {
+    const masterStateName = stateNames.get(subdistrict.stateCode);
+    if (masterStateName === undefined || masterStateName !== subdistrict.stateName.trim().toLocaleLowerCase()) {
+      throw new Error("Subdistrict " + subdistrict.unitCode + " state name/code does not match district master.");
+    }
     if (!districtNames.has(subdistrict.stateCode + ":" + subdistrict.districtCode)) {
       throw new Error("Subdistrict " + subdistrict.unitCode + " references missing district " + subdistrict.districtCode);
     }
