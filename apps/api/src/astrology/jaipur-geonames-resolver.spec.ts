@@ -47,4 +47,5 @@ test("does not invent records for unresolved crosswalk rows", () => {
   const result = resolveJaipurGeoNamesCandidates(crosswalk, "");
   assert.equal(result.unresolvedMappings, 1);
   assert.equal(result.resolvedCandidates.length, 0);
+  assert.equal(result.rejectedMappings.length, 0);
 });
