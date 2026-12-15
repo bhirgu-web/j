@@ -20,7 +20,24 @@ async function main() {
   const sourceReference = process.env.LGD_SOURCE_REFERENCE || "User-provided normalized Rajasthan LGD extract; downloaded 2026-12-12";
   const datasetLicense = process.env.LGD_DATASET_LICENSE || null;
   const counts = rows.reduce<Record<string,number>>((acc,row) => { acc[row.villageStatus]=(acc[row.villageStatus]||0)+1; return acc; },{});
-  console.log(JSON.stringify({mode:apply?"APPLY":"DRY_RUN",rows:rows.length,counts,datasetVersion,sourceReference,coordinatesImported:0,timezoneImported:0,calculationReady:false},null,2));
+  const districts = new Set(rows.map((row) => row.districtCode));
+  const subdistricts = new Set(rows.map((row) => row.subdistrictCode));
+  const localNameRows = rows.filter((row) => Boolean(row.villageNameLocal?.trim())).length;
+  const summary = {
+    mode: apply ? "APPLY" : "DRY_RUN",
+    rows: rows.length,
+    districts: districts.size,
+    subdistricts: subdistricts.size,
+    localNameRows,
+    localNameCoveragePercent: Number(((localNameRows / rows.length) * 100).toFixed(2)),
+    counts,
+    datasetVersion,
+    sourceReference,
+    coordinatesImported: 0,
+    timezoneImported: 0,
+    calculationReady: false,
+  };
+  console.log(JSON.stringify(summary, null, 2));
   if (!apply) { console.log("Dry run only. No database writes. Add --apply with a dedicated DATABASE_URL and active LOCATION_IMPORT_ACTOR_USER_ID to import administrative directory records."); return; }
   const databaseUrl=process.env.DATABASE_URL; const actorId=process.env.LOCATION_IMPORT_ACTOR_USER_ID;
   if (!databaseUrl || !actorId) throw new Error("DATABASE_URL and LOCATION_IMPORT_ACTOR_USER_ID are required with --apply.");
