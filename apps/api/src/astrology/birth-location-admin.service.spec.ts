@@ -172,7 +172,7 @@ test("rolls back location verification if the audit event cannot be written", as
   const service = new BirthLocationAdminService(database);
   await assert.rejects(() => service.verify("independent-reviewer", "00000000-0000-4000-8000-000000000001", {
     verificationNotes: "Independent source cross-check completed for all geographic fields.",
-    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true },
+    verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, elevation: true, timeZone: true },
   }), /audit storage unavailable/);
   assert.equal(calls[0], "BEGIN");
   assert.ok(calls.some(sql => sql.includes("UPDATE birth_place_references")));
