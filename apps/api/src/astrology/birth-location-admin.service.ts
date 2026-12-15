@@ -14,12 +14,12 @@ function validateEvidenceUrl(value: unknown): string {
 
 function validateVerificationChecks(value: unknown): { sourceIdentity: true; administrativeHierarchy: true; coordinates: true; elevation: true; timeZone: true } {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new BadRequestException("Explicit verification checks are required for source identity, administrative hierarchy, coordinates and timezone.");
+    throw new BadRequestException("Explicit verification checks are required for source identity, administrative hierarchy, coordinates, elevation and timezone.");
   }
   const checks = value as Record<string, unknown>;
   const required = ["sourceIdentity", "administrativeHierarchy", "coordinates", "elevation", "timeZone"] as const;
   if (required.some((key) => checks[key] !== true)) {
-    throw new BadRequestException("Reviewer must confirm source identity, administrative hierarchy, coordinates and timezone independently.");
+    throw new BadRequestException("Reviewer must confirm source identity, administrative hierarchy, coordinates, elevation and timezone independently.");
   }
   return { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, elevation: true, timeZone: true };
 }
