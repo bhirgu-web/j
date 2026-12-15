@@ -1,11 +1,13 @@
 -- Verified calculation locations must retain the geographic evidence used by the reviewer.
+-- Do not let the legacy elevation default silently invent sea-level elevation.
+ALTER TABLE birth_place_references ALTER COLUMN elevation_meters DROP DEFAULT;
 -- Older verified rows missing any required field are returned to the review queue.
 UPDATE birth_place_references
    SET verification_status = 'needs_review',
        updated_at = now()
  WHERE verification_status = 'verified'
    AND NOT (
-     source_evidence_url ~ '^https://[^/[:space:]]+'
+     source_evidence_url ~ '^https://[^/@[:space:]]+'
      AND latitude IS NOT NULL
      AND latitude BETWEEN -90 AND 90
      AND longitude IS NOT NULL
@@ -21,7 +23,7 @@ ALTER TABLE birth_place_references
   CHECK (
     verification_status <> 'verified'
     OR (
-      source_evidence_url ~ '^https://[^/[:space:]]+'
+      source_evidence_url ~ '^https://[^/@[:space:]]+'
       AND latitude IS NOT NULL
       AND latitude BETWEEN -90 AND 90
       AND longitude IS NOT NULL
