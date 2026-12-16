@@ -12,10 +12,12 @@ or mark a place verified.
 3. A human-reviewed crosswalk CSV with exact columns:
    `geoname_id,village_code,reviewed_subdistrict_code,locality_type,review_reference,reviewer_id,reviewed_at`
 
-This first pilot deliberately accepts only `locality_type=village` mapped to an LGD village code. City/town/subdistrict candidates need a separate LGD hierarchy crosswalk and are rejected here rather than attached to a rural village by guesswork. The crosswalk also requires an HTTPS evidence reference, reviewer identifier and ISO-8601 review timestamp. This records who reviewed the mapping; it is not the later independent geographic verification. The crosswalk is deliberately explicit: GeoNames administrative codes do not
-provide the required LGD subdistrict identity. No fuzzy matching or district
-centroid fallback is performed. The review reference must identify the
-independent evidence used to associate the GeoNames feature with the LGD unit.
+The builder supports two distinct reviewed crosswalk paths:
+
+- `locality_type=village`: requires an exact `village_code` and matching `reviewed_subdistrict_code`.
+- `locality_type=town` or `city`: requires an empty `village_code` and an exact `reviewed_subdistrict_code` present in the LGD hierarchy. It never assigns a town/city to a village record.
+
+Urban crosswalks are a separate reviewer-prepared file/list using the same columns; include only verified locality-to-tehsil associations backed by explicit evidence. GeoNames populated-place feature codes are checked against the selected locality type. The crosswalk also requires an HTTPS evidence reference, reviewer identifier and ISO-8601 review timestamp. This records who reviewed the mapping; it is not the later independent geographic verification. GeoNames administrative codes do not provide the required LGD subdistrict identity. No fuzzy matching or district-centroid fallback is performed. The review reference must identify the independent evidence used to associate the GeoNames feature with the LGD unit.
 
 ## Run
 
