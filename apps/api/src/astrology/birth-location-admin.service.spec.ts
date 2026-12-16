@@ -41,8 +41,42 @@ test("submits complete sourced locations as pending, records submitter and write
   assert.equal(result.displayLabel, "Jaipur, Sanganer, Jaipur, Rajasthan, India");
   const insert = mock.calls.find((call) => call.sql.includes("INSERT INTO birth_place_references"));
   assert.ok(insert?.sql.includes("submitted_by_user_id"));
-  assert.equal(insert?.values[15], "admin-user-id");
+  assert.equal(insert?.values[18], "admin-user-id");
   assert.ok(mock.calls.some((call) => call.sql.includes("location.birth_reference_submitted")));
+});
+
+
+test("persists GeoNames crosswalk provenance while keeping the candidate pending", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  const result = await service.submit("admin-user-id", {
+    ...place,
+    sourceProvider: "geonames",
+    sourcePlaceId: "geonames:12345",
+    sourceEvidenceUrl: "https://www.geonames.org/12345/",
+    importReviewReference: "https://lgdirectory.gov.in/review/12345",
+    crosswalkReviewerId: "reviewer-account-123",
+    crosswalkReviewedAt: "2026-12-15T10:30:00Z",
+  });
+  assert.equal(result.verificationStatus, "pending");
+  const insert = mock.calls.find((call) => call.sql.includes("INSERT INTO birth_place_references"));
+  assert.ok(insert?.sql.includes("crosswalk_review_reference"));
+  assert.equal(insert?.values[15], "https://lgdirectory.gov.in/review/12345");
+  assert.equal(insert?.values[16], "reviewer-account-123");
+  assert.equal(insert?.values[17], "2026-12-15T10:30:00.000Z");
+  assert.equal(insert?.values[18], "admin-user-id");
+});
+
+test("rejects GeoNames candidate without complete crosswalk review provenance", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  await assert.rejects(() => service.submit("admin-user-id", {
+    ...place,
+    sourceProvider: "geonames",
+    sourcePlaceId: "geonames:12345",
+    sourceEvidenceUrl: "https://www.geonames.org/12345/",
+  }), BadRequestException);
+  assert.equal(mock.calls.length, 0);
 });
 
 test("maps invalid structured location input to HTTP bad request before database access", async () => {
