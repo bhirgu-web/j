@@ -72,10 +72,10 @@ test("does not invent zero elevation when GeoNames elevation is absent",()=>{
  assert.equal(result.candidates[0].elevationMeters,undefined);
 });
 
-test("rejects urban locality types in the village-only pilot instead of assigning them to a village",()=>{
- const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/3",reviewer_id:"reviewer-3",reviewed_at:"2026-12-12T06:02:00Z",locality_type:"city"}]);
+test("rejects unsupported locality types rather than assigning them to an urban or village hierarchy",()=>{
+ const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/3",reviewer_id:"reviewer-3",reviewed_at:"2026-12-12T06:02:00Z",locality_type:"hamlet"}]);
  assert.equal(result.candidates.length,0);
- assert.match(result.rejected[0].reason,/village records only/);
+ assert.match(result.rejected[0].reason,/locality_type must be village, town or city/);
 });
 
 test("creates a pending city candidate from an explicit LGD subdistrict crosswalk without village assignment",()=>{
