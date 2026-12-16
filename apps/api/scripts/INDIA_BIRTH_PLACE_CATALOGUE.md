@@ -39,6 +39,28 @@ provided release dates, SHA-256 checksums of the exact input text, and required
 attribution. Do not guess release dates: use the actual date recorded by each
 source. Review all outputs before any separate import proposal.
 
+## Admin submission and independent review
+
+Each JSONL candidate uses the same field names accepted by the authenticated
+Admin endpoint:
+
+- `POST /api/v1/admin/locations/birth/references` (permission
+  `locations:submit`). The Admin portal's **Birth Place Review** screen accepts
+  one JSONL line at a time and submits it as a pending candidate.
+- GeoNames submissions must include `importReviewReference`,
+  `crosswalkReviewerId`, and `crosswalkReviewedAt`; migration
+  `0065_birth_place_crosswalk_review_provenance.sql` stores these separately
+  from the GeoNames provider URL.
+- The Super Admin-only review queue is
+  `GET /api/v1/admin/locations/birth/pending`. Verification is a separate
+  `POST /api/v1/admin/locations/birth/references/:id/verify` operation and
+  requires independent source, hierarchy, coordinate/elevation and timezone
+  checks plus review notes. The submitter cannot verify their own candidate.
+
+Submitting a candidate does not make it appear in Kundli/Panchang search.
+Customer autocomplete reads only `verification_status = 'verified'`.
+
+
 ## Provenance and licensing
 
 - LGD administrative codes and hierarchy: Ministry of Panchayati Raj,
