@@ -78,6 +78,23 @@ test("rejects urban locality types in the village-only pilot instead of assignin
  assert.match(result.rejected[0].reason,/village records only/);
 });
 
+test("creates a pending city candidate from an explicit LGD subdistrict crosswalk without village assignment",()=>{
+ const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/city/1",reviewer_id:"reviewer-city",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"city"}]);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.candidates[0].localityType,"city");
+ assert.equal(result.candidates[0].administrativeHierarchy[1].code,"LGD-S1");
+ assert.equal(result.candidates[0].verificationStatus,"pending");
+});
+
+test("rejects urban crosswalks that include a village code or unknown tehsil",()=>{
+ const withVillage=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/city/2",reviewer_id:"reviewer-city",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"town"}]);
+ assert.equal(withVillage.candidates.length,0);
+ assert.match(withVillage.rejected[0].reason,/must not contain a village_code/);
+ const unknownTehsil=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"",reviewed_subdistrict_code:"UNKNOWN",review_reference:"https://review.example/city/3",reviewer_id:"reviewer-city",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"town"}]);
+ assert.equal(unknownTehsil.candidates.length,0);
+ assert.match(unknownTehsil.rejected[0].reason,/subdistrict code not found/);
+});
+
 test("rejects timezone labels that are not present in the runtime IANA database",()=>{
  const invalidZone=geo.replace("Asia/Kolkata","Mars/Olympus");
  const result=buildCandidates(lgd,invalidZone,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/4",reviewer_id:"reviewer-4",reviewed_at:"2026-12-12T06:03:00Z",locality_type:"village"}]);
