@@ -1,10 +1,20 @@
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { buildCandidates, buildSourceManifest } from "./build-india-birth-place-candidates";
+import { buildCandidates, buildSourceManifest, csvObjects } from "./build-india-birth-place-candidates";
 
 const lgd=[{village_code:"LGD-V1",village_name:"Example",subdistrict_code:"LGD-S1",subdistrict_name:"Tehsil A",district_code:"LGD-D1",district_name:"District A",state_code:"RJ",state_name:"Rajasthan"}];
 const geo=["12345\tExample\tExample\t\t26.9\t75.8\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t430\t\tAsia/Kolkata\t2026-01-01"].join("\n");
+
+test("CSV reader rejects empty and duplicate headers before mapping source fields", () => {
+ assert.throws(() => csvObjects("village_code,,district_code\\nV1,Name,D1"), /empty column header/);
+ assert.throws(() => csvObjects("village_code,VILLAGE_CODE\\nV1,V2"), /duplicate column headers/);
+});
+
+test("CSV reader accepts a UTF-8 BOM and preserves valid named columns", () => {
+ const rows = csvObjects("\\uFEFFvillage_code,village_name\\nV1,Example");
+ assert.deepEqual(rows, [{ village_code: "V1", village_name: "Example" }]);
+});
 
 test("creates pending candidate only when explicit reviewed LGD crosswalk matches",()=>{
  const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
