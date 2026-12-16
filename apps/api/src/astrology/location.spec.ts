@@ -81,6 +81,12 @@ test("normalizes repeated whitespace in every displayed location component", () 
 });
 
 
+test("accepts GeoNames as a provenance provider for reviewed pending candidates", () => {
+  const place = validateResolvedBirthLocation({ ...jaipurVillage, sourceProvider: "geonames", sourcePlaceId: "geonames:12345" });
+  assert.equal(place.sourceProvider, "geonames");
+  assert.equal(place.sourcePlaceId, "geonames:12345");
+});
+
 test("rejects manual coordinates from the named-place verification workflow", () => {
   assert.throws(() => validateResolvedBirthLocation({
     ...jaipurVillage,
