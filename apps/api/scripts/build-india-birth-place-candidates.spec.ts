@@ -7,12 +7,15 @@ const lgd=[{village_code:"LGD-V1",village_name:"Example",subdistrict_code:"LGD-S
 const geo=["12345\tExample\tExample\t\t26.9\t75.8\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t430\t\tAsia/Kolkata\t2026-01-01"].join("\n");
 
 test("CSV reader rejects empty and duplicate headers before mapping source fields", () => {
- assert.throws(() => csvObjects("village_code,,district_code\nV1,Name,D1"), /empty column header/);
- assert.throws(() => csvObjects("village_code,VILLAGE_CODE\nV1,V2"), /duplicate column headers/);
+ assert.throws(() => csvObjects(`village_code,,district_code
+V1,Name,D1`), /empty column header/);
+ assert.throws(() => csvObjects(`village_code,VILLAGE_CODE
+V1,V2`), /duplicate column headers/);
 });
 
 test("CSV reader accepts a UTF-8 BOM and preserves valid named columns", () => {
- const rows = csvObjects("\uFEFFvillage_code,village_name\nV1,Example");
+ const rows = csvObjects(String.fromCharCode(0xfeff) + `village_code,village_name
+V1,Example`);
  assert.deepEqual(rows, [{ village_code: "V1", village_name: "Example" }]);
 });
 
