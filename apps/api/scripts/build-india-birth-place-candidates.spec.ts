@@ -32,7 +32,7 @@ test("creates pending candidate only when explicit reviewed LGD crosswalk matche
 });
 
 test("rejects mismatched subdistrict and does not infer hierarchy",()=>{
- const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"WRONG",review_reference:"https://review.example/case/1"}]);
+ const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"WRONG",review_reference:"https://review.example/case/1",locality_type:"village"}]);
  assert.equal(result.candidates.length,0);
  assert.match(result.rejected[0].reason,/subdistrict/);
 });
