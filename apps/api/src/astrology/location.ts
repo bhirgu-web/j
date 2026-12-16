@@ -70,9 +70,11 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
   if (typeof input.longitude !== "number" || !Number.isFinite(input.longitude) || input.longitude < -180 || input.longitude > 180) {
     throw new TypeError("Longitude must be between -180 and 180 degrees.");
   }
-  const elevationMeters = input.elevationMeters === undefined ? 0 : input.elevationMeters;
+  // Do not silently turn missing elevation into sea level (0 m).
+  // A named locality is calculation-ready only when its elevation has a source-backed value.
+  const elevationMeters = input.elevationMeters;
   if (typeof elevationMeters !== "number" || !Number.isFinite(elevationMeters) || elevationMeters < -500 || elevationMeters > 9000) {
-    throw new TypeError("Elevation must be between -500 and 9000 metres.");
+    throw new TypeError("A source-backed elevation between -500 and 9000 metres is required.");
   }
   const timeZone = requiredText(input.timeZone, "IANA timezone", 80);
   try {
