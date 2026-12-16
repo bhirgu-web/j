@@ -63,7 +63,7 @@ test("submits complete sourced locations as pending, records submitter and write
 test("pending queue exposes saved crosswalk provenance for Super Admin review", async () => {
   const mock = mockDatabase();
   const service = new BirthLocationAdminService(mock.database);
-  const rows = await service.listPending();
+  const rows = await service.listPending() as Array<Record<string, unknown>>;
   assert.equal(rows[0].crosswalkReviewReference, "https://lgdirectory.gov.in/review/12345");
   assert.equal(rows[0].crosswalkReviewerId, "reviewer-account-123");
   assert.equal(rows[0].crosswalkReviewedAt, "2026-12-15T10:30:00.000Z");
