@@ -1,0 +1,42 @@
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { Pool } from "pg";
+import { assertLgdAdminSingleState,parseLgdAdminUnitCsv,validateLgdAdminHierarchy } from "../src/astrology/lgd-admin-unit-csv";
+import { parseLgdImportArguments } from "../src/astrology/lgd-import-args";
+async function main(){
+ const {paths,apply}=parseLgdImportArguments(process.argv.slice(2),2,"Usage: pnpm --filter @karma-phal/api locations:import-lgd-admin -- <districts.csv> <subdistricts.csv> [--dry-run|--apply]");
+ const [districtPath,subdistrictPath]=paths,stateCode=process.env.LGD_STATE_CODE||"8",stateName=process.env.LGD_STATE_NAME||"Rajasthan";
+ const districtBytes=readFileSync(districtPath),subdistrictBytes=readFileSync(subdistrictPath);
+ const sha256=(data:Buffer)=>createHash("sha256").update(data).digest("hex");
+ const districtSha256=sha256(districtBytes),subdistrictSha256=sha256(subdistrictBytes);
+ const districts=parseLgdAdminUnitCsv(districtBytes.toString("utf8"),"district",{stateCode,stateName});
+ const subdistricts=parseLgdAdminUnitCsv(subdistrictBytes.toString("utf8"),"subdistrict",{stateCode,stateName});
+ assertLgdAdminSingleState([...districts,...subdistricts],stateCode,stateName);validateLgdAdminHierarchy(districts,subdistricts);
+ const datasetVersion=process.env.LGD_DATASET_VERSION||"2026-12-12";
+ const sourceReference=[process.env.LGD_SOURCE_REFERENCE||"User-provided normalized Rajasthan LGD district/subdistrict extracts",`district_csv_sha256=${districtSha256}`,`subdistrict_csv_sha256=${subdistrictSha256}`].join("; ");
+ const datasetLicense=process.env.LGD_DATASET_LICENSE||null;
+ console.log(JSON.stringify({mode:apply?"APPLY":"DRY_RUN",districts:districts.length,subdistricts:subdistricts.length,datasetVersion,sourceReference,datasetLicense,coordinatesImported:0,calculationReady:false},null,2));
+ if(!apply){console.log("Dry run only; no database writes.");return;}
+ const databaseUrl=process.env.DATABASE_URL,actorId=process.env.LOCATION_IMPORT_ACTOR_USER_ID;
+ if(!databaseUrl||!actorId)throw new Error("DATABASE_URL and active LOCATION_IMPORT_ACTOR_USER_ID are required.");
+ const pool=new Pool({connectionString:databaseUrl,max:1});
+ try{
+  const actor=await pool.query("SELECT id FROM users WHERE id=$1 AND status='active'",[actorId]);if(!actor.rowCount)throw new Error("Import actor must be active.");
+  const client=await pool.connect();try{await client.query("BEGIN");let changed=0;
+   for(const rows of [districts,subdistricts])for(let offset=0;offset<rows.length;offset+=250){
+    const batch=rows.slice(offset,offset+250);
+    const res=await client.query(`INSERT INTO birth_place_admin_units
+    (source_provider,unit_type,state_code,state_name,district_code,district_name,unit_code,parent_unit_code,unit_name,unit_name_local,unit_version,dataset_version,dataset_license,source_reference,imported_by_user_id)
+    SELECT 'lgd',x.unit_type,x.state_code,x.state_name,x.district_code,x.district_name,x.unit_code,x.parent_unit_code,x.unit_name,x.unit_name_local,x.unit_version,$2,$3,$4,$5
+    FROM jsonb_to_recordset($1::jsonb) AS x(unit_type text,state_code text,state_name text,district_code text,district_name text,unit_code text,parent_unit_code text,unit_name text,unit_name_local text,unit_version text)
+    ON CONFLICT(source_provider,state_code,unit_type,unit_code) DO UPDATE SET state_name=EXCLUDED.state_name,district_code=EXCLUDED.district_code,district_name=EXCLUDED.district_name,parent_unit_code=EXCLUDED.parent_unit_code,unit_name=EXCLUDED.unit_name,unit_name_local=EXCLUDED.unit_name_local,unit_version=EXCLUDED.unit_version,dataset_version=EXCLUDED.dataset_version,dataset_license=EXCLUDED.dataset_license,source_reference=EXCLUDED.source_reference,imported_by_user_id=EXCLUDED.imported_by_user_id,imported_at=now()
+    WHERE (birth_place_admin_units.state_name,birth_place_admin_units.district_code,birth_place_admin_units.district_name,birth_place_admin_units.parent_unit_code,birth_place_admin_units.unit_name,birth_place_admin_units.unit_name_local,birth_place_admin_units.unit_version,birth_place_admin_units.dataset_version,birth_place_admin_units.dataset_license,birth_place_admin_units.source_reference,birth_place_admin_units.imported_by_user_id)
+    IS DISTINCT FROM (EXCLUDED.state_name,EXCLUDED.district_code,EXCLUDED.district_name,EXCLUDED.parent_unit_code,EXCLUDED.unit_name,EXCLUDED.unit_name_local,EXCLUDED.unit_version,EXCLUDED.dataset_version,EXCLUDED.dataset_license,EXCLUDED.source_reference,EXCLUDED.imported_by_user_id)`,
+    [JSON.stringify(batch.map(x=>({unit_type:x.unitType,state_code:x.stateCode,state_name:x.stateName,district_code:x.districtCode,district_name:x.districtName,unit_code:x.unitCode,parent_unit_code:x.parentUnitCode,unit_name:x.unitName,unit_name_local:x.unitNameLocal,unit_version:x.unitVersion}))),datasetVersion,datasetLicense,sourceReference,actorId]);changed+=res.rowCount??0;
+   }
+   await client.query("INSERT INTO audit_logs(actor_user_id,action,entity_type,metadata) VALUES($1,'location.lgd_admin_units_imported','birth_place_admin_units',$2)",[actorId,JSON.stringify({districts:districts.length,subdistricts:subdistricts.length,changed,datasetVersion,sourceReference,datasetLicense,calculationReady:false})]);
+   await client.query("COMMIT");console.log(JSON.stringify({committed:true,changed,districts:districts.length,subdistricts:subdistricts.length,calculationReady:false}));
+  }catch(e){await client.query("ROLLBACK");throw e;}finally{client.release();}
+ }finally{await pool.end();}
+}
+main().catch(e=>{console.error("LGD admin-unit import failed:",e);process.exitCode=1;});
