@@ -31,6 +31,15 @@ test("creates pending candidate only when explicit reviewed LGD crosswalk matche
  assert.equal(result.candidates[0].administrativeHierarchy[2].code,"LGD-D1");
 });
 
+test("rejects crosswalk reviewer IDs that the Admin API would reject",()=>{
+ const base={geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/reviewer",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"};
+ for (const reviewer_id of ["a","   "]) {
+  const result=buildCandidates(lgd,geo,[{...base,reviewer_id}]);
+  assert.equal(result.candidates.length,0);
+  assert.match(result.rejected[0].reason,/reviewer_id|reviewer_id/);
+ }
+});
+
 test("rejects mismatched subdistrict and does not infer hierarchy",()=>{
  const result=buildCandidates(lgd,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"WRONG",review_reference:"https://review.example/case/1",locality_type:"village"}]);
  assert.equal(result.candidates.length,0);
