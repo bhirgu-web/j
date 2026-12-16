@@ -17,7 +17,7 @@ export class BirthLocationAdminController {
 
   @Post("references")
   @SetMetadata(ADMIN_PERMISSION_KEY, "locations:submit")
-  submit(@Req() request: { adminUser: { id: string } }, @Body() body: ResolvedBirthLocationInput & { sourceEvidenceUrl?: unknown }) {
+  submit(@Req() request: { adminUser: { id: string } }, @Body() body: ResolvedBirthLocationInput & { sourceEvidenceUrl?: unknown; importReviewReference?: unknown; crosswalkReviewerId?: unknown; crosswalkReviewedAt?: unknown }) {
     return this.locations.submit(request.adminUser.id, body);
   }
 
