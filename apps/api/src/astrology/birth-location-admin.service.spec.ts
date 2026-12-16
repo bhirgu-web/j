@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { BirthLocationAdminService } from "./birth-location-admin.service";
 
 const place = {
@@ -187,4 +187,61 @@ test("rejects weak verification notes", async () => {
   const service = new BirthLocationAdminService(mock.database);
   await assert.rejects(() => service.verify("super-admin-id", "00000000-0000-4000-8000-000000000001", { verificationNotes: "looks fine" }), BadRequestException);
   assert.equal(mock.calls.length, 0);
+});
+
+
+test("rolls back duplicate provider submissions and returns a conflict", async () => {
+  const calls: string[] = [];
+  let released = false;
+  const duplicate = Object.assign(new Error("duplicate provider place"), { code: "23505" });
+  const client = {
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql.includes("INSERT INTO birth_place_references")) throw duplicate;
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => { released = true; },
+  };
+  const database = { getPool: () => ({ connect: async () => client }) } as never;
+  const service = new BirthLocationAdminService(database);
+
+  await assert.rejects(
+    () => service.submit("admin-user-id", { ...place, sourceEvidenceUrl: "https://lgdirectory.gov.in/example" }),
+    ConflictException,
+  );
+  assert.ok(calls[0] === "BEGIN");
+  assert.ok(calls.some((sql) => sql.includes("INSERT INTO birth_place_references")));
+  assert.ok(calls.includes("ROLLBACK"));
+  assert.ok(!calls.includes("COMMIT"));
+  assert.equal(released, true);
+});
+
+test("rolls back candidate insertion when its audit record cannot be written", async () => {
+  const calls: string[] = [];
+  let released = false;
+  const auditFailure = new Error("audit storage unavailable");
+  const client = {
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql.includes("INSERT INTO birth_place_references")) {
+        return { rows: [{ id: "00000000-0000-4000-8000-000000000001" }], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO audit_logs")) throw auditFailure;
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => { released = true; },
+  };
+  const database = { getPool: () => ({ connect: async () => client }) } as never;
+  const service = new BirthLocationAdminService(database);
+
+  await assert.rejects(
+    () => service.submit("admin-user-id", { ...place, sourceEvidenceUrl: "https://lgdirectory.gov.in/example" }),
+    (error: unknown) => error === auditFailure,
+  );
+  assert.ok(calls.includes("BEGIN"));
+  assert.ok(calls.some((sql) => sql.includes("INSERT INTO birth_place_references")));
+  assert.ok(calls.some((sql) => sql.includes("INSERT INTO audit_logs")));
+  assert.ok(calls.includes("ROLLBACK"));
+  assert.ok(!calls.includes("COMMIT"));
+  assert.equal(released, true);
 });
