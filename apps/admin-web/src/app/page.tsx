@@ -177,7 +177,7 @@ export default function AdminDashboardPage(){
       <div className="admin-side-label">WORKSPACE</div>
       <a className="admin-side-active" href="/">▦　Overview</a>
       <a href="/pandits">♙　Pandit Verification</a>
-      <a href="/locations/birth">⌖　Birth Place Review</a>
+      {user?.roles?.some(role=>["admin","super_admin"].includes(role))&&<a href="/locations/birth">⌖　Birth Place Review</a>}
       <a href="#accounts">♙　Staff Accounts</a>
       <a href="#themes">◈　Website Themes</a>
       <a href="#features">☷　Feature Management</a>
