@@ -32,10 +32,17 @@ function validateCrosswalkReview(input: { sourceProvider?: unknown; importReview
   if (typeof input.crosswalkReviewerId !== "string" || input.crosswalkReviewerId.trim().length < 2 || input.crosswalkReviewerId.trim().length > 200) {
     throw new BadRequestException("A valid crosswalk reviewer identifier is required.");
   }
-  if (typeof input.crosswalkReviewedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.test(input.crosswalkReviewedAt) || !Number.isFinite(Date.parse(input.crosswalkReviewedAt))) {
+  const timestamp = input.crosswalkReviewedAt;
+  const timestampMatch = typeof timestamp === "string" ? /^(\\d{4})-(\\d{2})-(\\d{2})T/.exec(timestamp) : null;
+  const calendarDate = timestampMatch
+    ? new Date(Date.UTC(Number(timestampMatch[1]), Number(timestampMatch[2]) - 1, Number(timestampMatch[3])))
+    : null;
+  if (typeof timestamp !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|[+-](?:0\\d|1[0-4]):[0-5]\\d)$/.test(timestamp)
+      || !Number.isFinite(Date.parse(timestamp)) || !calendarDate
+      || calendarDate.toISOString().slice(0, 10) !== timestamp.slice(0, 10)) {
     throw new BadRequestException("Crosswalk review timestamp must be a valid ISO-8601 timestamp with timezone.");
   }
-  return { reference, reviewerId: input.crosswalkReviewerId.trim(), reviewedAt: new Date(input.crosswalkReviewedAt).toISOString() };
+  return { reference, reviewerId: input.crosswalkReviewerId.trim(), reviewedAt: new Date(timestamp).toISOString() };
 }
 
 function validateReviewNotes(value: unknown): string {
