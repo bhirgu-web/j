@@ -14,7 +14,7 @@ type Candidate = {
   localityName: string; localityType: "village" | "town" | "city";
   subdistrictName: string; districtName: string; stateProvinceName: string;
   countryName: "India"; countryCode: "IN"; latitude: number; longitude: number;
-  elevationMeters?: number; timeZone: string; sourceProvider: "geonames";
+  elevationMeters: number; timeZone: string; sourceProvider: "geonames";
   sourcePlaceId: string; sourceEvidenceUrl: string; verificationStatus: "pending";
   administrativeHierarchy: Array<{ level: string; name: string; code?: string }>;
   importReviewReference: string; crosswalkReviewerId: string; crosswalkReviewedAt: string;
@@ -171,6 +171,10 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
       rejected.push({geonameId:id,reason:"invalid WGS84 coordinates"}); continue;
     }
+    const elevationMeters = place.elevation?.trim() ? Number(place.elevation) : Number.NaN;
+    if (!Number.isFinite(elevationMeters) || elevationMeters < -500 || elevationMeters > 9000) {
+      rejected.push({geonameId:id,reason:"missing or invalid source-backed elevation"}); continue;
+    }
     if (!place.timeZone || !/^[A-Za-z_+-]+\/[A-Za-z0-9_+.-]+(?:\/[A-Za-z0-9_+.-]+)?$/.test(place.timeZone)) {
       rejected.push({geonameId:id,reason:"missing or invalid IANA timezone"}); continue;
     }
@@ -191,7 +195,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
       localityName:name, localityType:kind as Candidate["localityType"], subdistrictName:unit.subdistrict_name,
       districtName:unit.district_name, stateProvinceName:unit.state_name,
       countryName:"India", countryCode:"IN", latitude, longitude,
-      ...(place.elevation?.trim() && Number.isFinite(Number(place.elevation)) ? { elevationMeters: Number(place.elevation) } : {}),
+      elevationMeters,
       timeZone:place.timeZone, sourceProvider:"geonames", sourcePlaceId:`geonames:${id}`,
       sourceEvidenceUrl:`https://www.geonames.org/${id}/`, verificationStatus:"pending",
       administrativeHierarchy:[
