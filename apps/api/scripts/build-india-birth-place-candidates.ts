@@ -11,7 +11,7 @@ type CrosswalkRow = {
   review_reference: string; reviewer_id: string; reviewed_at: string; locality_type: string;
 };
 type Candidate = {
-  localityName: string; localityType: "village";
+  localityName: string; localityType: "village" | "town" | "city";
   subdistrictName: string; districtName: string; stateProvinceName: string;
   countryName: "India"; countryCode: "IN"; latitude: number; longitude: number;
   elevationMeters?: number; timeZone: string; sourceProvider: "geonames";
@@ -128,6 +128,14 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
       state_code: required(row,"state_code","LGD"), state_name: required(row,"state_name","LGD"),
     });
   }
+  const subdistricts = new Map<string, LgdRow>();
+  for (const unit of lgd.values()) {
+    const prior = subdistricts.get(unit.subdistrict_code);
+    if (prior && (prior.subdistrict_name !== unit.subdistrict_name || prior.district_code !== unit.district_code || prior.state_code !== unit.state_code)) {
+      throw new Error(`LGD subdistrict code "${unit.subdistrict_code}" has conflicting parent hierarchy.`);
+    }
+    if (!prior) subdistricts.set(unit.subdistrict_code, unit);
+  }
   const geo = geonamesRows(geoText), candidates: Candidate[] = [], rejected: Array<{geonameId:string;reason:string}> = [];
   const seen = new Set<string>();
   for (const [rowIndex, crosswalk] of crosswalkRows.entries()) {
@@ -138,15 +146,24 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     seen.add(id);
     const place = geo.get(id);
     if (!place) { rejected.push({geonameId:id,reason:"GeoNames ID not found in India extract"}); continue; }
-    const villageCode = required(crosswalk,"village_code","Crosswalk");
-    const unit = lgd.get(villageCode);
-    if (!unit) { rejected.push({geonameId:id,reason:"LGD village code not found"}); continue; }
-    if (required(crosswalk,"reviewed_subdistrict_code","Crosswalk") !== unit.subdistrict_code) {
-      rejected.push({geonameId:id,reason:"reviewed subdistrict code does not match LGD village hierarchy"}); continue;
+    const kind = required(crosswalk,"locality_type","Crosswalk");
+    if (!["village", "town", "city"].includes(kind)) { rejected.push({geonameId:id,reason:"locality_type must be village, town or city"}); continue; }
+    const reviewedSubdistrictCode = required(crosswalk,"reviewed_subdistrict_code","Crosswalk");
+    let unit: LgdRow | undefined;
+    if (kind === "village") {
+      const villageCode = required(crosswalk,"village_code","Crosswalk");
+      unit = lgd.get(villageCode);
+      if (!unit) { rejected.push({geonameId:id,reason:"LGD village code not found"}); continue; }
+      if (unit.subdistrict_code !== reviewedSubdistrictCode) { rejected.push({geonameId:id,reason:"reviewed subdistrict code does not match LGD village hierarchy"}); continue; }
+    } else {
+      if (crosswalk.village_code?.trim()) { rejected.push({geonameId:id,reason:"urban locality crosswalk must not contain a village_code"}); continue; }
+      unit = subdistricts.get(reviewedSubdistrictCode);
+      if (!unit) { rejected.push({geonameId:id,reason:"reviewed urban subdistrict code not found in LGD hierarchy"}); continue; }
     }
     if (place.countryCode !== "IN") { rejected.push({geonameId:id,reason:"GeoNames country code is not IN"}); continue; }
     if (place.featureClass !== "P") { rejected.push({geonameId:id,reason:"GeoNames feature is not a populated place"}); continue; }
-    if (!["PPL", "PPLL"].includes(place.featureCode)) { rejected.push({geonameId:id,reason:"GeoNames feature code is not accepted for the village-only pilot"}); continue; }
+    const allowedFeatures = kind === "village" ? ["PPL", "PPLL"] : ["PPL", "PPLA", "PPLA2", "PPLA3", "PPLA4", "PPLC"];
+    if (!allowedFeatures.includes(place.featureCode)) { rejected.push({geonameId:id,reason:`GeoNames feature code is not accepted for locality_type=${kind}`}); continue; }
     if (!place.latitude?.trim() || !place.longitude?.trim()) {
       rejected.push({geonameId:id,reason:"missing latitude or longitude"}); continue;
     }
@@ -170,8 +187,6 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     const reviewedAtMatch = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(reviewedAt);
     const reviewedAtDate = reviewedAtMatch ? new Date(Date.UTC(Number(reviewedAtMatch[1]), Number(reviewedAtMatch[2]) - 1, Number(reviewedAtMatch[3]))) : null;
     if (!reviewedAtMatch || !reviewedAtDate || reviewedAtDate.toISOString().slice(0, 10) !== `${reviewedAtMatch[1]}-${reviewedAtMatch[2]}-${reviewedAtMatch[3]}` || !Number.isFinite(Date.parse(reviewedAt))) { rejected.push({geonameId:id,reason:"reviewed_at must be a valid ISO-8601 timestamp with seconds and timezone"}); continue; }
-    const kind = required(crosswalk,"locality_type","Crosswalk");
-    if (kind !== "village") { rejected.push({geonameId:id,reason:"this pilot crosswalk currently supports LGD village records only; urban and subdistrict mappings require a separate hierarchy crosswalk"}); continue; }
     candidates.push({
       localityName:name, localityType:kind as Candidate["localityType"], subdistrictName:unit.subdistrict_name,
       districtName:unit.district_name, stateProvinceName:unit.state_name,
