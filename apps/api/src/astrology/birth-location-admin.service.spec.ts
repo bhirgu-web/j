@@ -67,6 +67,21 @@ test("persists GeoNames crosswalk provenance while keeping the candidate pending
   assert.equal(insert?.values[18], "admin-user-id");
 });
 
+test("rejects an invalid crosswalk review calendar date before database access", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  await assert.rejects(() => service.submit("admin-user-id", {
+    ...place,
+    sourceProvider: "geonames",
+    sourcePlaceId: "geonames:12345",
+    sourceEvidenceUrl: "https://www.geonames.org/12345/",
+    importReviewReference: "https://lgdirectory.gov.in/review/12345",
+    crosswalkReviewerId: "reviewer-account-123",
+    crosswalkReviewedAt: "2026-02-30T10:30:00Z",
+  }), BadRequestException);
+  assert.equal(mock.calls.length, 0);
+});
+
 test("rejects GeoNames candidate without complete crosswalk review provenance", async () => {
   const mock = mockDatabase();
   const service = new BirthLocationAdminService(mock.database);
