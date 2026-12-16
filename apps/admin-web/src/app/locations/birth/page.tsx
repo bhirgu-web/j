@@ -33,6 +33,9 @@ const emptyChecks: Checks = { sourceIdentity: false, administrativeHierarchy: fa
 export default function BirthPlaceReviewPage() {
   const router = useRouter();
   const [items, setItems] = useState<Place[]>([]);
+  const [roles, setRoles] = useState<string[]>([]);
+  const [candidateJson, setCandidateJson] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [notes, setNotes] = useState("");
   const [checks, setChecks] = useState<Checks>(emptyChecks);
@@ -42,17 +45,31 @@ export default function BirthPlaceReviewPage() {
   const [notice, setNotice] = useState("");
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const allChecked = Object.values(checks).every(Boolean);
+  const canSubmit = roles.includes("admin") || roles.includes("super_admin");
+  const canReview = roles.includes("super_admin");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/admin/locations/birth/pending", { cache: "no-store" });
-      const data = await response.json().catch(() => ({}));
-      if (response.status === 401) { router.replace("/login"); return; }
-      if (!response.ok) throw new Error(data.message ?? "Birth-place review queue load नहीं हुई।");
-      setItems(Array.isArray(data) ? data : []);
-      setSelectedId((current) => current && data.some((item: Place) => item.id === current) ? current : "");
+      const meResponse = await fetch("/api/admin/auth/me", { cache: "no-store" });
+      const me = await meResponse.json().catch(() => ({}));
+      if (meResponse.status === 401) { router.replace("/login"); return; }
+      if (!meResponse.ok) throw new Error(me.message ?? "Admin session load नहीं हुआ।");
+      const currentRoles: string[] = Array.isArray(me.roles) ? me.roles : [];
+      setRoles(currentRoles);
+      if (currentRoles.includes("super_admin")) {
+        const response = await fetch("/api/admin/locations/birth/pending", { cache: "no-store" });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) { router.replace("/login"); return; }
+        if (!response.ok) throw new Error(data.message ?? "Birth-place review queue load नहीं हुई।");
+        const rows: Place[] = Array.isArray(data) ? data : [];
+        setItems(rows);
+        setSelectedId((current) => current && rows.some((item) => item.id === current) ? current : "");
+      } else {
+        setItems([]);
+        setSelectedId("");
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Review queue load नहीं हुई।");
     } finally {
@@ -61,6 +78,29 @@ export default function BirthPlaceReviewPage() {
   }, [router]);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function submitCandidate() {
+    setSubmitting(true); setError(""); setNotice("");
+    try {
+      const candidate = JSON.parse(candidateJson.trim()) as Record<string, unknown>;
+      if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) throw new Error("एक JSON object paste करें।");
+      const response = await fetch("/api/admin/locations/birth/references", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(candidate),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) { router.replace("/login"); return; }
+      if (!response.ok) throw new Error(data.message ?? "Candidate submit नहीं हुआ।");
+      setCandidateJson("");
+      setNotice("Candidate review queue में pending status के साथ submit हुआ। अभी customer search में उपलब्ध नहीं होगा।");
+      if (canReview) await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Candidate submit नहीं हुआ।");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function verify() {
     if (!selected || notes.trim().length < 20 || !allChecked) return;
@@ -97,7 +137,13 @@ export default function BirthPlaceReviewPage() {
     </header>
     {error && <p role="alert" style={{ color: "#b42318", background: "#fff1f0", padding: 12 }}>{error}</p>}
     {notice && <p role="status" style={{ color: "#176b3a", background: "#eefaf1", padding: 12 }}>{notice}</p>}
-    <section style={panel}>
+    {canSubmit && <section style={panel}>
+      <h2 style={{ marginTop: 0 }}>Sourced candidate submit करें</h2>
+      <p style={muted}>Candidate builder की JSONL file से एक पूरी JSON line paste करें। GeoNames candidate में crosswalk evidence, reviewer ID और reviewed timestamp मौजूद होने चाहिए। Submit करने पर record pending रहेगा।</p>
+      <textarea value={candidateJson} onChange={e => setCandidateJson(e.target.value)} rows={7} style={{ display: "block", width: "100%", padding: 10, fontFamily: "monospace" }} placeholder='{"localityName":"...","localityType":"village","sourceProvider":"geonames",...}' />
+      <button disabled={submitting || !candidateJson.trim()} onClick={() => void submitCandidate()} style={{ marginTop: 10, padding: "10px 16px" }}>{submitting ? "Submitting…" : "Submit pending candidate"}</button>
+    </section>}
+    {canReview && <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Review queue ({items.length})</h2>
       {loading ? <p style={muted}>लोड हो रहा है…</p> : items.length === 0 ? <p style={muted}>कोई pending location नहीं है।</p> :
         <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
@@ -111,8 +157,8 @@ export default function BirthPlaceReviewPage() {
             <td style={{ padding: 10, borderBottom: "1px solid #eee" }}><button onClick={() => { setSelectedId(item.id); setNotes(""); setChecks(emptyChecks); }} style={{ padding: "7px 11px" }}>Review</button></td>
           </tr>)}</tbody>
         </table></div>}
-    </section>
-    {selected && <section style={panel}>
+    </section>}
+    {canReview && selected && <section style={panel}>
       <h2 style={{ marginTop: 0 }}>स्थान विवरण</h2>
       <h3>{selected.displayLabel}</h3>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 }}>
