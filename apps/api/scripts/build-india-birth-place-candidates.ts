@@ -71,10 +71,17 @@ function parseCsv(text: string): string[][] {
   if (cell.length || row.length) { row.push(cell.replace(/\r$/, "")); if (row.some(v => v.trim())) rows.push(row); }
   return rows;
 }
-function csvObjects(text: string): Array<Record<string, string>> {
+export function csvObjects(text: string): Array<Record<string, string>> {
   const rows = parseCsv(text);
   if (!rows.length) throw new Error("CSV is empty.");
   const headers = rows[0].map((h, index) => (index === 0 ? h.replace(/^\uFEFF/, "") : h).trim());
+  if (headers.some((header) => !header)) throw new Error("CSV contains an empty column header.");
+  const seenHeaders = new Set<string>();
+  for (const header of headers) {
+    const normalized = header.toLowerCase();
+    if (seenHeaders.has(normalized)) throw new Error("CSV contains duplicate column headers.");
+    seenHeaders.add(normalized);
+  }
   return rows.slice(1).map((values, index) => {
     if (values.length !== headers.length) throw new Error(`CSV row ${index + 2} has ${values.length} cells; expected ${headers.length}.`);
     return Object.fromEntries(headers.map((header, i) => [header, values[i].trim()]));
