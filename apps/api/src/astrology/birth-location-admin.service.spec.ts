@@ -29,7 +29,21 @@ function mockDatabase(submitterId: string | null = null) {
     },
     release: () => undefined,
   };
-  const database = { getPool: () => ({ connect: async () => client }) } as never;
+  const database = {
+    getPool: () => ({ connect: async () => client }),
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      return { rows: [{
+        id: "00000000-0000-4000-8000-000000000001",
+        localityName: "Jaipur", localityType: "city", subdistrictName: "Sanganer",
+        districtName: "Jaipur", stateProvinceName: "Rajasthan", countryName: "India",
+        administrativeHierarchy: [{ level: "locality", name: "Jaipur" }],
+        crosswalkReviewReference: "https://lgdirectory.gov.in/review/12345",
+        crosswalkReviewerId: "reviewer-account-123",
+        crosswalkReviewedAt: "2026-12-15T10:30:00.000Z",
+      }], rowCount: 1 };
+    },
+  } as never;
   return { database, calls };
 }
 
@@ -45,6 +59,19 @@ test("submits complete sourced locations as pending, records submitter and write
   assert.ok(mock.calls.some((call) => call.sql.includes("location.birth_reference_submitted")));
 });
 
+
+test("pending queue exposes saved crosswalk provenance for Super Admin review", async () => {
+  const mock = mockDatabase();
+  const service = new BirthLocationAdminService(mock.database);
+  const rows = await service.listPending();
+  assert.equal(rows[0].crosswalkReviewReference, "https://lgdirectory.gov.in/review/12345");
+  assert.equal(rows[0].crosswalkReviewerId, "reviewer-account-123");
+  assert.equal(rows[0].crosswalkReviewedAt, "2026-12-15T10:30:00.000Z");
+  const query = mock.calls.find((call) => call.sql.includes("FROM birth_place_references"));
+  assert.ok(query?.sql.includes("crosswalk_review_reference"));
+  assert.ok(query?.sql.includes("crosswalk_reviewer_id"));
+  assert.ok(query?.sql.includes("crosswalk_reviewed_at"));
+});
 
 test("persists GeoNames crosswalk provenance while keeping the candidate pending", async () => {
   const mock = mockDatabase();
