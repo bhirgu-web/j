@@ -41,7 +41,7 @@ Obtain the official GeoNames India country extract from `https://download.geonam
 Run:
 
 ```sh
-pnpm --filter @karma-phal/api catalogue:preflight-geonames-india -- --geonames ./IN.txt
+pnpm --filter @karma-phal/api catalogue:preflight-geonames-india -- --geonames ./IN.txt --source-url https://download.geonames.org/export/dump/IN.zip --release-date YYYY-MM-DD
 ```
 
 The read-only report checks unique numeric GeoNames IDs, country identity, populated-place feature counts, coordinate/elevation/timezone coverage, and the number of populated places with all three fields suitable for further review. It rejects malformed rows, duplicate IDs, and records outside India. Missing or invalid candidate fields are reported separately; they are not silently filled.
