@@ -156,9 +156,10 @@ test("rejects invalid release dates and non-HTTPS source URLs", () => {
 
 test("rejects malformed manifest generation timestamps", () => {
  const base = {lgdText:"a",geoText:"b",lgdSourceUrl:"https://example.org/lgd",geoSourceUrl:"https://example.org/geo",lgdReleaseDate:"2026-12-01",geoReleaseDate:"2026-12-02"};
- for (const generatedAt of ["yesterday", "2026-12-12T07:00:00", "2026-02-30T07:00:00Z"]) {
+ for (const generatedAt of ["yesterday", "2026-12-12T07:00:00", "2026-02-30T07:00:00Z", "2026-12-12T07:00:00+14:30"]) {
   assert.throws(()=>buildSourceManifest({...base,generatedAt}),/generatedAt must be a valid ISO-8601 timestamp/);
  }
+ assert.doesNotThrow(()=>buildSourceManifest({...base,generatedAt:"2026-12-12T07:00:00+14:00"}));
 });
 
 test("rejects invalid calendar dates and timestamps without seconds or timezone",()=>{
