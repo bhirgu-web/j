@@ -38,6 +38,7 @@ export default function BirthPlaceReviewPage() {
   const [roles, setRoles] = useState<string[]>([]);
   const [candidateJson, setCandidateJson] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [batchProgress, setBatchProgress] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [notes, setNotes] = useState("");
   const [checks, setChecks] = useState<Checks>(emptyChecks);
@@ -91,23 +92,42 @@ export default function BirthPlaceReviewPage() {
   useEffect(() => { void load(); }, [load]);
 
   async function submitCandidate() {
-    setSubmitting(true); setError(""); setNotice("");
+    setSubmitting(true); setError(""); setNotice(""); setBatchProgress("");
     try {
-      const candidate = JSON.parse(candidateJson.trim()) as Record<string, unknown>;
-      if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) throw new Error("एक JSON object paste करें।");
-      const response = await fetch("/api/admin/locations/birth/references", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(candidate),
+      const lines = candidateJson.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+      if (lines.length === 0) throw new Error("कम-से-कम एक JSONL candidate line दें।");
+      const candidates = lines.map((line, index) => {
+        try {
+          const value = JSON.parse(line) as unknown;
+          if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("JSON object required");
+          return value;
+        } catch (e) {
+          throw new Error("Line " + (index + 1) + ": " + (e instanceof Error ? e.message : "Invalid JSON"));
+        }
       });
-      const data = await response.json().catch(() => ({}));
-      if (response.status === 401) { router.replace("/login"); return; }
-      if (!response.ok) throw new Error(data.message ?? "Candidate submit नहीं हुआ।");
+      let submitted = 0;
+      let failed = 0;
+      const batchCount = Math.ceil(candidates.length / 100);
+      for (let offset = 0; offset < candidates.length; offset += 100) {
+        const batch = candidates.slice(offset, offset + 100);
+        setBatchProgress("Batch " + (Math.floor(offset / 100) + 1) + "/" + batchCount + " · " + offset + "/" + candidates.length);
+        const response = await fetch("/api/admin/locations/birth/references/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ candidates: batch }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) { router.replace("/login"); return; }
+        if (!response.ok) throw new Error(data.message ?? "Batch submission रुक गई।");
+        submitted += Number(data.submitted) || 0;
+        failed += Number(data.failed) || 0;
+      }
       setCandidateJson("");
-      setNotice("Candidate review queue में pending status के साथ submit हुआ। अभी customer search में उपलब्ध नहीं होगा।");
+      setBatchProgress("");
+      setNotice("Import पूरा हुआ: " + submitted + " pending submit, " + failed + " failed. सभी सफल records pending हैं; customer search में तभी आएँगे जब अलग reviewer verify करेगा।");
       if (canReview) await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Candidate submit नहीं हुआ।");
+      setError(e instanceof Error ? e.message : "Candidate batch submit नहीं हुआ।");
     } finally {
       setSubmitting(false);
     }
@@ -151,8 +171,9 @@ export default function BirthPlaceReviewPage() {
     {canSubmit && <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Sourced candidate submit करें</h2>
       <p style={muted}>Candidate builder की JSONL file से एक पूरी JSON line paste करें। GeoNames candidate में crosswalk evidence, reviewer ID और reviewed timestamp मौजूद होने चाहिए। Submit करने पर record pending रहेगा।</p>
-      <textarea value={candidateJson} onChange={e => setCandidateJson(e.target.value)} rows={7} style={{ display: "block", width: "100%", padding: 10, fontFamily: "monospace" }} placeholder='{"localityName":"...","localityType":"village","sourceProvider":"geonames",...}' />
-      <button disabled={submitting || !candidateJson.trim()} onClick={() => void submitCandidate()} style={{ marginTop: 10, padding: "10px 16px" }}>{submitting ? "Submitting…" : "Submit pending candidate"}</button>
+      <textarea value={candidateJson} onChange={e => setCandidateJson(e.target.value)} rows={7} style={{ display: "block", width: "100%", padding: 10, fontFamily: "monospace" }} placeholder='हर line पर एक JSON candidate…' />
+      <button disabled={submitting || !candidateJson.trim()} onClick={() => void submitCandidate()} style={{ marginTop: 10, padding: "10px 16px" }}>{submitting ? "Submitting…" : "Submit JSONL batch"}</button>
+       {batchProgress && <p style={muted} role="status">{batchProgress}</p>}
     </section>}
     {canReview && stats && <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Customer place-search readiness</h2>
