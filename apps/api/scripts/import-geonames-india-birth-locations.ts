@@ -139,6 +139,12 @@ async function main() {
     throw new Error("--apply requires --geonames-admin1-code=NN, --feature-codes=..., and --geonames-id-allowlist=/absolute/path/ids.txt.");
   }
   if (apply && !process.env.DATABASE_URL) throw new Error("DATABASE_URL is required with --apply.");
+  if (apply && process.env.KARMA_PHAL_ENV !== "staging") {
+    throw new Error("--apply is staging-only: set KARMA_PHAL_ENV=staging in the approved staging runtime. Production and unmarked environments are rejected.");
+  }
+  if (apply && !process.argv.includes("--confirm-staging")) {
+    throw new Error("--apply requires the explicit --confirm-staging acknowledgement.");
+  }
   const maps = await loadAdminMaps(inputPath);
   const stats = { sourceRows: 0, candidates: 0, skipped: 0, allowlistSize: allowlistedIds?.size ?? null, allowlistMatched: 0 };
   const samples: Array<{ localityName: string; districtName: string; subdistrictName: string; latitude: number; longitude: number; featureCode: string }> = [];
