@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import KundliChartVisual from "./kundli-chart-visual";
 
 type Place = { id:string; displayLabel:string; localityName:string; districtName:string; stateProvinceName:string; countryName:string; timeZone:string };
 type DirectoryPlace = { id:string; displayLabel:string; localityName:string; localityNameLocal?:string|null; villageStatus?:string; placeType?:"district"|"subdistrict"|"local_body"; verificationStatus:"administrative_only"; calculationReady:false; coordinateStatus:"not_provided_by_lgd" };
@@ -103,11 +104,7 @@ export default function KundliPage() {
           <option value="bphs">BPHS literal Aries-based</option><option value="natal">Natal-sign-count alternative</option>
         </select>
       </label>}
-      {activeChartLayout&&<div aria-label={`D${division} कुंडली चार्ट`} style={{display:"grid",gridTemplateColumns:`repeat(${chartStyle==="northIndian"?3:4},minmax(0,1fr))`,gap:4,margin:"14px 0"}}>
-        {activeChartLayout.cells.map(cell=><div key={cell.cellIndex} style={{minHeight:78,border:"1px solid #cdbb9e",borderRadius:5,padding:6,background:cell.houseNumber===1?"#f5ead8":"#fffdf9",fontSize:12}}>
-          {cell.houseNumber>0?<><strong>{chartStyle==="northIndian"?"भाव "+cell.houseNumber:"राशि "+signNames[cell.signIndex]}</strong><div>{cell.placements.map(p=>p.id).join(", ")||"—"}</div><small>{chartStyle==="southIndian"?"भाव "+cell.houseNumber:"राशि "+signNames[cell.signIndex]}</small></>:""}
-        </div>)}
-      </div>}
+      {activeChartLayout&&<KundliChartVisual layout={activeChartLayout} chartStyle={chartStyle} division={division} signNames={signNames}/>}
       <label style={{display:"block",margin:"18px 0 10px"}}>विभाजित कुंडली (Shodashavarga)
         <select value={division} onChange={e=>setDivision(e.target.value)} style={field}>
           {[[1,"D1 · राशि"],[2,"D2 · होरा"],[3,"D3 · द्रेष्काण"],[4,"D4 · चतुर्थांश"],[7,"D7 · सप्तांश"],[9,"D9 · नवांश"],[10,"D10 · दशांश"],[12,"D12 · द्वादशांश"],[16,"D16 · षोडशांश"],[20,"D20 · विंशांश"],[24,"D24 · चतुर्विंशांश"],[27,"D27 · भांश"],[30,"D30 · त्रिंशांश"],[40,"D40 · खवेदांश"],[45,"D45 · अक्षवेदांश"],[60,"D60 · षष्ट्यांश"]].map(([n,label])=><option key={n} value={String(n)}>{label}</option>)}
