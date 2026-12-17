@@ -11,8 +11,9 @@
     "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
     "test": "tsx --test src/strict-iso-date-time.spec.ts src/auth/*.spec.ts src/astrology/*.spec.ts src/pandits/*.spec.ts src/jyotishis/*.spec.ts src/payments/*.spec.ts src/coin-wallet/*.spec.ts src/refund-review/*.spec.ts src/database/*.spec.ts src/health.controller.spec.ts",
     "catalogue:build-india-candidates": "tsx scripts/build-india-birth-place-candidates.ts",
-    "catalogue:test": "tsx --test scripts/build-india-birth-place-candidates.spec.ts scripts/preflight-rajasthan-lgd-villages.spec.ts",
-    "catalogue:preflight-rajasthan": "tsx scripts/preflight-rajasthan-lgd-villages.ts"
+    "catalogue:test": "tsx --test scripts/build-india-birth-place-candidates.spec.ts",
+    "catalogue:preflight-rajasthan": "tsx scripts/preflight-rajasthan-lgd-villages.ts",
+    "catalogue:preflight:test": "tsx --test scripts/preflight-rajasthan-lgd-villages.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
