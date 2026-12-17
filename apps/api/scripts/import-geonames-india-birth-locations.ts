@@ -133,15 +133,33 @@ async function main() {
         item.sourcePlaceId, item.sourceEvidenceUrl, item.verificationStatus);
       return `(${Array.from({ length: 16 }, (_, column) => `$${offset + column + 1}`).join(",")}, now(), now())`;
     });
-    await pool.query(
-      `INSERT INTO birth_place_references
-        (locality_name, locality_type, subdistrict_name, district_name, state_province_name,
-         country_name, country_code, administrative_hierarchy, latitude, longitude, elevation_meters,
-         time_zone, source_provider, source_place_id, source_evidence_url, verification_status, created_at, updated_at)
-       VALUES ${tuples.join(",")}
-       ON CONFLICT (source_provider, source_place_id) DO NOTHING`,
-      values,
-    );
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const inserted = await client.query(
+        `INSERT INTO birth_place_references
+          (locality_name, locality_type, subdistrict_name, district_name, state_province_name,
+           country_name, country_code, administrative_hierarchy, latitude, longitude, elevation_meters,
+           time_zone, source_provider, source_place_id, source_evidence_url, verification_status, created_at, updated_at)
+         VALUES ${tuples.join(",")}
+         ON CONFLICT (source_provider, source_place_id) DO NOTHING
+         RETURNING id`,
+        values,
+      );
+      if (inserted.rowCount && inserted.rowCount > 0) {
+        await client.query(
+          "INSERT INTO audit_logs (action, entity_type, metadata) VALUES ($1, $2, $3::jsonb)",
+          ["location.birth_reference_imported", "birth_place_reference_import_batch",
+            JSON.stringify({ sourceProvider: "geonames", insertedCount: inserted.rowCount, stateCode })],
+        );
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   };
 
   try {
