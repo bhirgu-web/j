@@ -66,8 +66,12 @@ export function buildUrbanCrosswalkManifest(input: {
     throw new Error("--release-date must be a valid YYYY-MM-DD date.");
   }
   const generatedAt = input.generatedAt ?? new Date().toISOString();
-  if (!Number.isFinite(Date.parse(generatedAt)) || !/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(generatedAt)) {
-    throw new Error("generatedAt must be an ISO-8601 timestamp with timezone.");
+  const timestamp = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/.exec(generatedAt);
+  const timestampDate = timestamp ? new Date(Date.UTC(Number(timestamp[1]), Number(timestamp[2]) - 1, Number(timestamp[3]))) : null;
+  if (!timestamp || !timestampDate
+    || timestampDate.toISOString().slice(0, 10) !== `${timestamp[1]}-${timestamp[2]}-${timestamp[3]}`
+    || !Number.isFinite(Date.parse(generatedAt))) {
+    throw new Error("generatedAt must be a valid ISO-8601 timestamp with seconds and timezone.");
   }
   const template = buildIndiaUrbanCrosswalkTemplate(input.geoText);
   return {
