@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renderToStaticMarkup } from "react-dom/server";
 import KundliChartVisual, { isCompleteLayout } from "./kundli-chart-visual";
 
 type Cell = { cellIndex: number; houseNumber: number; signIndex: number; placements: Array<{id:string}> };
@@ -62,33 +61,50 @@ test("rejects empty placement identifiers",()=>{
 
 const signNames = ["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुम्भ","मीन"];
 
+type RenderNode = { type?: string | ((props: any) => unknown); props?: { children?: unknown; [key: string]: unknown } };
+function collectNodes(node: unknown, type: string, output: RenderNode[] = []): RenderNode[] {
+  if (Array.isArray(node)) { for (const child of node) collectNodes(child, type, output); return output; }
+  if (!node || typeof node !== "object") return output;
+  const element = node as RenderNode;
+  if (element.type === type) output.push(element);
+  collectNodes(element.props?.children, type, output);
+  return output;
+}
+function renderedText(node: unknown): string {
+  if (node === null || node === undefined || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(renderedText).join("");
+  if (typeof node === "object") return renderedText((node as RenderNode).props?.children);
+  return "";
+}
+
 test("North Indian chart renders all twelve traditional regions and their labels", () => {
-  const markup = renderToStaticMarkup(
-    KundliChartVisual({ layout: northLayout(), chartStyle: "northIndian", division: "1", signNames }),
-  );
-  assert.equal((markup.match(/<polygon/g) ?? []).length, 12);
-  assert.match(markup, /उत्तर भारतीय हीरे के आकार का बारह भाव कुंडली चार्ट/);
-  assert.match(markup, /मेष/);
-  assert.match(markup, /Ascendant/);
+  const tree = KundliChartVisual({ layout: northLayout(), chartStyle: "northIndian", division: "1", signNames });
+  assert.equal(collectNodes(tree, "polygon").length, 12);
+  const svg = collectNodes(tree, "svg")[0];
+  assert.ok(svg);
+  assert.match(String(svg.props?.["aria-label"]), /उत्तर भारतीय हीरे के आकार का बारह भाव कुंडली चार्ट/);
+  const textNodes = collectNodes(tree, "text").map((node) => renderedText(node));
+  assert.ok(textNodes.some((value) => value.includes("मेष")));
+  assert.ok(textNodes.some((value) => value.includes("Lagna")));
 });
 
 test("South Indian chart renders all sixteen cells and twelve occupied signs", () => {
-  const markup = renderToStaticMarkup(
-    KundliChartVisual({ layout: southLayout(), chartStyle: "southIndian", division: "9", signNames }),
-  );
-  assert.equal((markup.match(/भाव /g) ?? []).length, 12);
-  assert.match(markup, /दक्षिण भारतीय जन्म कुंडली/);
-  assert.match(markup, /मीन/);
+  const tree = KundliChartVisual({ layout: southLayout(), chartStyle: "southIndian", division: "9", signNames });
+  assert.equal(collectNodes(tree, "div").length, 17);
+  const text = renderedText(tree);
+  assert.equal((text.match(/भाव /g) ?? []).length, 12);
+  assert.match(String((tree as RenderNode).props?.["aria-label"]), /दक्षिण भारतीय जन्म कुंडली/);
+  assert.match(text, /मीन/);
 });
 
+
 test("malformed chart data renders the safe fallback instead of throwing", () => {
-  const markup = renderToStaticMarkup(
-    KundliChartVisual({
-      layout: { ascendantSignIndex: 0, cells: [] },
-      chartStyle: "northIndian",
-      division: "1",
-      signNames,
-    }),
-  );
-  assert.match(markup, /कुंडली चार्ट का डेटा अधूरा या असंगत है/);
+  const tree = KundliChartVisual({
+    layout: { ascendantSignIndex: 0, cells: [] },
+    chartStyle: "northIndian",
+    division: "1",
+    signNames,
+  });
+  assert.match(renderedText(tree), /कुंडली चार्ट का डेटा अधूरा या असंगत है/);
 });
