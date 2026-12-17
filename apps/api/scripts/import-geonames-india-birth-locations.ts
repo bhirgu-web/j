@@ -1,0 +1,167 @@
+import { createReadStream } from "node:fs";
+import { createInterface } from "node:readline";
+import { Pool } from "pg";
+
+type GeoRow = string[];
+type AdminRecord = { name: string; geonameId: string };
+
+const FEATURE_CODES = new Set(["PPL", "PPLA", "PPLA2", "PPLA3", "PPLA4", "PPLC", "PPLG", "PPLL"]);
+const COUNTRY_NAME = "India";
+const COUNTRY_CODE = "IN";
+const BATCH_SIZE = 200;
+
+function key(...parts: string[]): string {
+  return parts.join(".");
+}
+
+function safeName(row: GeoRow): string {
+  return (row[2] || row[1] || "").trim();
+}
+
+function finiteNumber(value: string | undefined, fallback?: number): number | undefined {
+  if (!value?.trim()) return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function classifyLocality(featureCode: string): "city" | "town" {
+  return ["PPLC", "PPLA", "PPLA2", "PPLA3", "PPLA4", "PPLG"].includes(featureCode) ? "city" : "town";
+}
+
+function parseAdminMaps(rows: GeoRow[]) {
+  const states = new Map<string, AdminRecord>();
+  const districts = new Map<string, AdminRecord>();
+  const subdistricts = new Map<string, AdminRecord>();
+  for (const row of rows) {
+    if (row.length < 19 || row[8] !== COUNTRY_CODE || row[6] !== "A") continue;
+    const name = safeName(row);
+    if (!name) continue;
+    const record = { name, geonameId: row[0] };
+    if (row[7] === "ADM1" && row[10]) states.set(row[10], record);
+    if (row[7] === "ADM2" && row[10] && row[11]) districts.set(key(row[10], row[11]), record);
+    if (row[7] === "ADM3" && row[10] && row[11] && row[12]) {
+      subdistricts.set(key(row[10], row[11], row[12]), record);
+    }
+  }
+  return { states, districts, subdistricts };
+}
+
+async function readRows(filePath: string): Promise<GeoRow[]> {
+  const rows: GeoRow[] = [];
+  const input = createInterface({ input: createReadStream(filePath, { encoding: "utf8" }), crlfDelay: Infinity });
+  for await (const line of input) {
+    const row = line.split("\t");
+    if (row.length === 19) rows.push(row);
+  }
+  return rows;
+}
+
+function buildCandidate(row: GeoRow, maps: ReturnType<typeof parseAdminMaps>) {
+  const [geonameId, originalName, asciiName, , latText, lonText, featureClass, featureCode,
+    countryCode, , admin1, admin2, admin3, , , elevationText, , timeZone] = row;
+  if (countryCode !== COUNTRY_CODE || featureClass !== "P" || !FEATURE_CODES.has(featureCode)) return null;
+  if (!admin1 || !admin2 || !admin3) return null;
+
+  const state = maps.states.get(admin1);
+  const district = maps.districts.get(key(admin1, admin2));
+  const subdistrict = maps.subdistricts.get(key(admin1, admin2, admin3));
+  const localityName = (asciiName || originalName || "").trim();
+  const latitude = finiteNumber(latText);
+  const longitude = finiteNumber(lonText);
+  if (!state || !district || !subdistrict || !localityName || localityName.length < 2 ||
+      localityName.length > 120 || subdistrict.name.length < 2 || subdistrict.name.length > 120 ||
+      !Number.isFinite(latitude) || !Number.isFinite(longitude) || !timeZone?.trim()) return null;
+
+  const elevationMeters = finiteNumber(elevationText, 0);
+  const hierarchy = [
+    { level: "locality", name: localityName, code: geonameId },
+    { level: "subdistrict", name: subdistrict.name, code: subdistrict.geonameId },
+    { level: "district", name: district.name, code: district.geonameId },
+    { level: "state", name: state.name, code: state.geonameId },
+    { level: "country", name: COUNTRY_NAME, code: COUNTRY_CODE },
+  ];
+
+  return {
+    localityName,
+    localityType: classifyLocality(featureCode),
+    subdistrictName: subdistrict.name,
+    districtName: district.name,
+    stateProvinceName: state.name,
+    countryName: COUNTRY_NAME,
+    countryCode: COUNTRY_CODE,
+    administrativeHierarchy: JSON.stringify(hierarchy),
+    latitude,
+    longitude,
+    elevationMeters,
+    timeZone: timeZone.trim(),
+    sourceProvider: "geonames",
+    sourcePlaceId: geonameId,
+    sourceEvidenceUrl: `https://www.geonames.org/${geonameId}/`,
+    verificationStatus: "pending",
+  };
+}
+
+async function main() {
+  const inputArg = process.argv.find((arg) => arg.startsWith("--input="));
+  const inputPath = inputArg?.slice("--input=".length) || process.argv[2];
+  const apply = process.argv.includes("--apply");
+  if (!inputPath || inputPath.startsWith("--")) {
+    throw new Error("Usage: pnpm --filter @karma-phal/api locations:import:geonames -- --input=/absolute/path/IN.txt [--apply]");
+  }
+
+  const rows = await readRows(inputPath);
+  const maps = parseAdminMaps(rows);
+  const stats = { sourceRows: rows.length, candidates: 0, skipped: 0 };
+  const pool = apply
+    ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "false" ? false : { rejectUnauthorized: true }, max: 1 })
+    : null;
+  if (apply && !process.env.DATABASE_URL) throw new Error("DATABASE_URL is required with --apply.");
+
+  const batch: ReturnType<typeof buildCandidate>[] = [];
+  const insertBatch = async () => {
+    if (!pool || batch.length === 0) return;
+    const candidates = batch.splice(0, batch.length).filter((item): item is NonNullable<typeof item> => item !== null);
+    if (!candidates.length) return;
+    const values: unknown[] = [];
+    const tuples = candidates.map((item, index) => {
+      const offset = index * 16;
+      values.push(item.localityName, item.localityType, item.subdistrictName, item.districtName,
+        item.stateProvinceName, item.countryName, item.countryCode, item.administrativeHierarchy,
+        item.latitude, item.longitude, item.elevationMeters, item.timeZone, item.sourceProvider,
+        item.sourcePlaceId, item.sourceEvidenceUrl, item.verificationStatus);
+      return `(${Array.from({ length: 16 }, (_, column) => `$${offset + column + 1}`).join(",")}, now(), now())`;
+    });
+    await pool.query(
+      `INSERT INTO birth_place_references
+        (locality_name, locality_type, subdistrict_name, district_name, state_province_name,
+         country_name, country_code, administrative_hierarchy, latitude, longitude, elevation_meters,
+         time_zone, source_provider, source_place_id, source_evidence_url, verification_status, created_at, updated_at)
+       VALUES ${tuples.join(",")}
+       ON CONFLICT (source_provider, source_place_id) DO NOTHING`,
+      values,
+    );
+  };
+
+  try {
+    for (const row of rows) {
+      const candidate = buildCandidate(row, maps);
+      if (!candidate) { stats.skipped += 1; continue; }
+      stats.candidates += 1;
+      if (pool) {
+        batch.push(candidate);
+        if (batch.length >= BATCH_SIZE) await insertBatch();
+      }
+    }
+    await insertBatch();
+    process.stdout.write(JSON.stringify({ mode: apply ? "apply" : "dry-run", ...stats,
+      adminRecords: { states: maps.states.size, districts: maps.districts.size, subdistricts: maps.subdistricts.size },
+      note: "All inserted records remain pending and are excluded from public search until independently verified." }, null, 2) + "\n");
+  } finally {
+    await pool?.end();
+  }
+}
+
+main().catch((error: unknown) => {
+  process.stderr.write((error instanceof Error ? error.message : String(error)) + "\n");
+  process.exitCode = 1;
+});
