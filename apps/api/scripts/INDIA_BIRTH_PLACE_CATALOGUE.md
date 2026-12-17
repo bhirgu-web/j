@@ -23,8 +23,8 @@ Urban crosswalks are a separate reviewer-prepared file/list using the same colum
 
 Run these read-only checks before building candidates:
 
-- Rajasthan LGD inhabited-village CSV: `pnpm --filter @karma-phal/api catalogue:preflight-rajasthan -- --input ./sources/lgd-villages.csv`.
-- GeoNames India extract: `pnpm --filter @karma-phal/api catalogue:preflight-geonames-india -- --input ./sources/IN.txt`.
+- Rajasthan LGD inhabited-village CSV: `pnpm --filter @karma-phal/api catalogue:preflight-rajasthan -- --lgd ./sources/lgd-villages.csv`.
+- GeoNames India extract: `pnpm --filter @karma-phal/api catalogue:preflight-geonames-india -- --geonames ./sources/IN.txt --source-url https://download.geonames.org/export/dump/IN.zip --release-date YYYY-MM-DD`.
 - Automated checks: `pnpm --filter @karma-phal/api catalogue:preflight:test` and `pnpm --filter @karma-phal/api catalogue:preflight-geonames-india:test`.
 
 Preflight validates file structure and source fields only. It does not prove that a GeoNames feature is the same real-world village as an LGD row; the evidence-backed, human-reviewed crosswalk remains mandatory. Keep the original source files and their SHA-256 hashes for provenance.
