@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 
 const columns = [
@@ -53,14 +54,48 @@ function arg(name: string): string {
   return process.argv[index + 1];
 }
 
+export function buildUrbanCrosswalkManifest(input: {
+  geoText: string; sourceUrl: string; releaseDate: string; generatedAt?: string;
+}): { generatedAt: string; sourceUrl: string; releaseDate: string; sha256: string; rows: number; attribution: string } {
+  let source: URL;
+  try { source = new URL(input.sourceUrl); } catch { throw new Error("--source-url must be a valid HTTPS URL."); }
+  if (source.protocol !== "https:") throw new Error("--source-url must use HTTPS.");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.releaseDate)
+    || !Number.isFinite(Date.parse(input.releaseDate + "T00:00:00Z"))
+    || new Date(input.releaseDate + "T00:00:00Z").toISOString().slice(0, 10) !== input.releaseDate) {
+    throw new Error("--release-date must be a valid YYYY-MM-DD date.");
+  }
+  const generatedAt = input.generatedAt ?? new Date().toISOString();
+  if (!Number.isFinite(Date.parse(generatedAt)) || !/^\\d{4}-\\d{2}-\\d{2}T.*(?:Z|[+-]\\d{2}:\\d{2})$/.test(generatedAt)) {
+    throw new Error("generatedAt must be an ISO-8601 timestamp with timezone.");
+  }
+  const template = buildIndiaUrbanCrosswalkTemplate(input.geoText);
+  return {
+    generatedAt,
+    sourceUrl: source.toString(),
+    releaseDate: input.releaseDate,
+    sha256: createHash("sha256").update(input.geoText, "utf8").digest("hex"),
+    rows: template.rows,
+    attribution: "GeoNames geographical database; CC BY 4.0 attribution required (https://www.geonames.org/)",
+  };
+}
+
 async function main() {
   const input = arg("--geonames");
   const output = arg("--out");
-  const result = buildIndiaUrbanCrosswalkTemplate(await readFile(input, "utf8"));
+  const sourceUrl = arg("--source-url");
+  const releaseDate = arg("--release-date");
+  const geoText = await readFile(input, "utf8");
+  const result = buildIndiaUrbanCrosswalkTemplate(geoText);
+  const manifest = buildUrbanCrosswalkManifest({ geoText, sourceUrl, releaseDate });
   await writeFile(output, result.csv, "utf8");
+  const manifestPath = output + ".manifest.json";
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\\n", "utf8");
   console.log(JSON.stringify({
     rows: result.rows,
     output,
+    manifest: manifestPath,
+    sourceSha256: manifest.sha256,
     reviewFieldsLeftBlank: ["village_code", "reviewed_subdistrict_code", "review_reference", "reviewer_id", "reviewed_at", "locality_type"],
     mode: "human review template only; no LGD matching, locality classification, candidate creation, database connection or writes",
   }, null, 2));
