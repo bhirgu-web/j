@@ -11,17 +11,20 @@ const row = (overrides: Record<string, string> = {}) => ({
 
 test("reports Rajasthan village coverage without creating calculation candidates", () => {
   const result = inspectRajasthanLgdVillages([row(), row({
-    village_code: "1002", village_status: "Uninhabited", village_name_local: "स्थानीय नाम",
+    village_code: "1002", village_name_local: "स्थानीय नाम",
   })]);
   assert.equal(result.rows, 2);
-  assert.equal(result.inhabitedRows, 1);
+  assert.equal(result.inhabitedRows, 2);
   assert.equal(result.uniqueVillageCodes, 2);
   assert.equal(result.districts, 1);
   assert.equal(result.subdistricts, 1);
   assert.deepEqual(result.states, [{ code: "8", name: "Rajasthan" }]);
-  assert.equal(result.statusCounts.Inhabitant, 1);
-  assert.equal(result.statusCounts.Uninhabited, 1);
+  assert.equal(result.statusCounts.Inhabitant, 2);
   assert.equal(result.missingOptionalLocalNames, 1);
+});
+
+test("rejects non-inhabited rows from the inhabited builder input", () => {
+  assert.throws(() => inspectRajasthanLgdVillages([row({ village_status: "Uninhabited" })]), /only Inhabitant villages/);
 });
 
 test("rejects non-Rajasthan rows and duplicate village identities", () => {
