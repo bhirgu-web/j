@@ -252,7 +252,10 @@ export function classifySiderealCoordinate(longitude: number): SiderealCoordinat
   const padaSegmentIndex = Math.min(107, Math.floor((normalized * 108 + 1e-10) / 360));
   const nakshatraIndex = Math.floor(padaSegmentIndex / 4);
   const pada = (padaSegmentIndex % 4) + 1;
-  const totalArcSeconds = Math.round(degreesInSign * 3600);
+  // Round to the nearest arc-second, but keep the displayed coordinate inside
+  // its classified sign. Values within half an arc-second of 30° must not
+  // render as 30°00'00" in the preceding Rashi.
+  const totalArcSeconds = Math.min(107999, Math.round(degreesInSign * 3600));
   const dmsDegrees = Math.floor(totalArcSeconds / 3600);
   const dmsMinutes = Math.floor((totalArcSeconds - dmsDegrees * 3600) / 60);
   const dmsSeconds = totalArcSeconds - dmsDegrees * 3600 - dmsMinutes * 60;
