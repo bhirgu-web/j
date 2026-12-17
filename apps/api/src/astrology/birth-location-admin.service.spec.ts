@@ -47,6 +47,37 @@ function mockDatabase(submitterId: string | null = null) {
   return { database, calls };
 }
 
+test("catalogue stats separates verified readiness from pending review records", async () => {
+  const calls: string[] = [];
+  const rows = [
+    { verificationStatus: "verified", sourceProvider: "geonames", count: 12, latestCreatedAt: "2026-12-16T10:00:00.000Z" },
+    { verificationStatus: "pending", sourceProvider: "geonames", count: 4, latestCreatedAt: "2026-12-17T09:00:00.000Z" },
+    { verificationStatus: "needs_review", sourceProvider: "government_registry", count: 2, latestCreatedAt: "2026-12-15T09:00:00.000Z" },
+  ];
+  const database = {
+    query: async (sql: string) => { calls.push(sql); return { rows }; },
+  } as never;
+  const service = new BirthLocationAdminService(database);
+  const stats = await service.getCatalogueStats();
+  assert.equal(stats.total, 18);
+  assert.equal(stats.verified, 12);
+  assert.equal(stats.pending, 6);
+  assert.deepEqual(stats.statuses, { verified: 12, pending: 4, needs_review: 2 });
+  assert.deepEqual(stats.sources, { geonames: 16, government_registry: 2 });
+  assert.equal(stats.latestCreatedAt, "2026-12-17T09:00:00.000Z");
+  assert.equal(stats.customerSearchReady, true);
+  assert.match(calls[0], /GROUP BY verification_status, source_provider/);
+});
+
+test("empty catalogue stats explicitly report customer search as not ready", async () => {
+  const database = { query: async () => ({ rows: [] }) } as never;
+  const service = new BirthLocationAdminService(database);
+  assert.deepEqual(await service.getCatalogueStats(), {
+    total: 0, verified: 0, pending: 0, statuses: {}, sources: {},
+    latestCreatedAt: null, customerSearchReady: false,
+  });
+});
+
 test("submits complete sourced locations as pending, records submitter and writes audit log", async () => {
   const mock = mockDatabase();
   const service = new BirthLocationAdminService(mock.database);
