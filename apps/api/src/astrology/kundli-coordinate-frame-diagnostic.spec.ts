@@ -8,10 +8,15 @@ import {
 import { calculateTropicalAscendant } from "./kundli-calculation.js";
 
 // Diagnostic only. This deliberately does not alter the production/research
-// Kundli pipeline. It tests whether mapping true ecliptic-of-date vectors
-// through EQJ into the J2000 mean ecliptic frame reduces disagreement with
-// independent Swiss standard true-Lahiri sidereal fixtures.
-const J2000_MEAN_LAHIRI_ANCHOR =
+// Kundli pipeline. It projects true ecliptic-of-date vectors into the J2000
+// mean ecliptic and subtracts the J2000 mean Lahiri anchor.
+//
+// IMPORTANT: this is NOT coordinate-equivalent to Swiss SIDM_LAHIRI's
+// traditional date-ecliptic method, nor to Swiss's Lahiri fixed-reference
+// ecliptic option (whose reference epoch is 1956, not J2000). The comparisons
+// below are exploratory residuals against standard Swiss Lahiri fixtures;
+// they cannot validate or authorize a production sidereal implementation.
+const J2000_MEAN_LAHIRI_AYANAMSHA_ANCHOR =
   23 + 51 / 60 + 25.5324 / 3600;
 
 const fixtures = [
@@ -94,7 +99,7 @@ function trueEclipticOfDateToJ2000MeanEcliptic(
   return normalize(Astronomy.SphereFromVector(eclVector).lon);
 }
 
-test("diagnostic: compare ECT->EQJ->ECL frame with Swiss true-Lahiri fixtures", () => {
+test("diagnostic: compare J2000 fixed-ecliptic projection with Swiss standard Lahiri fixtures", () => {
   const report = fixtures.map((fixture) => {
     const instant = new Date(fixture.utc);
     const tropicalAscendant = calculateTropicalAscendant(
@@ -107,7 +112,7 @@ test("diagnostic: compare ECT->EQJ->ECL frame with Swiss true-Lahiri fixtures", 
         tropicalAscendant,
         0,
         instant,
-      ) - J2000_MEAN_LAHIRI_ANCHOR,
+      ) - J2000_MEAN_LAHIRI_AYANAMSHA_ANCHOR,
     );
 
     const rows: Record<string, {
@@ -132,7 +137,7 @@ test("diagnostic: compare ECT->EQJ->ECL frame with Swiss true-Lahiri fixtures", 
           tropical.longitudeDegrees,
           tropical.latitudeDegrees,
           instant,
-        ) - J2000_MEAN_LAHIRI_ANCHOR,
+        ) - J2000_MEAN_LAHIRI_AYANAMSHA_ANCHOR,
       );
       const expectedSwiss = fixture.expected[body];
       rows[body] = {
@@ -171,5 +176,8 @@ test("diagnostic: compare ECT->EQJ->ECL frame with Swiss true-Lahiri fixtures", 
     }
   }
 
-  console.info("Experimental ECT-EQJ-ECL Lahiri diagnostic", JSON.stringify(report, null, 2));
+  console.info(
+    "Exploratory J2000 fixed-ecliptic vs Swiss Lahiri comparison (non-equivalent frames)",
+    JSON.stringify(report, null, 2),
+  );
 });
