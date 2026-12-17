@@ -1143,6 +1143,7 @@ test("research Kundli positions cross-check independent Swiss standard true-Lahi
       assert.ok(placement, `${body} missing at ${fixture.utc}`);
       const expectedLongitude = fixture.expected[body];
       const error = angularDifference(placement.longitudeDegrees, expectedLongitude);
+      fixtureErrors[body] = error;
       const tolerance = body === "moon" ? 0.03 : 0.01;
       assert.ok(
         error <= tolerance,
@@ -1154,6 +1155,14 @@ test("research Kundli positions cross-check independent Swiss standard true-Lahi
       assert.equal(placement.nakshatra, expectedClass.nakshatra, `${body} Nakshatra mismatch at ${fixture.utc}`);
       assert.equal(placement.pada, expectedClass.pada, `${body} Pada mismatch at ${fixture.utc}`);
     }
+    const errors = Object.values(fixtureErrors);
+    const rms = Math.sqrt(errors.reduce((sum, value) => sum + value * value, 0) / errors.length);
+    console.info("Swiss Lahiri fixture error report", {
+      utc: fixture.utc,
+      errorsArcseconds: Object.fromEntries(Object.entries(fixtureErrors).map(([key, value]) => [key, Number((value * 3600).toFixed(4))])),
+      maxArcseconds: Number((Math.max(...errors) * 3600).toFixed(4)),
+      rmsArcseconds: Number((rms * 3600).toFixed(4)),
+    });
     assert.equal(result.releaseStatus, "research_only");
   }
 });
