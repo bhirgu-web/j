@@ -13,6 +13,14 @@ test("birth-place admin controller is mounted behind both admin authentication a
   ]);
 });
 
+test("catalogue stats is GET-only and requires the locations:verify permission", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(BirthLocationAdminController.prototype, "getCatalogueStats");
+  assert.ok(descriptor);
+  assert.equal(Reflect.getMetadata(PATH_METADATA, descriptor.value), "stats");
+  assert.equal(Reflect.getMetadata(METHOD_METADATA, descriptor.value), 0);
+  assert.equal(Reflect.getMetadata(ADMIN_PERMISSION_KEY, descriptor.value), "locations:verify");
+});
+
 test("pending queue is GET-only and requires the locations:verify permission", () => {
   const descriptor = Object.getOwnPropertyDescriptor(BirthLocationAdminController.prototype, "listPending");
   assert.ok(descriptor);
@@ -40,6 +48,7 @@ test("verification is a POST endpoint and requires the locations:verify permissi
 test("controller forwards the authenticated actor and exact review payloads to the service", async () => {
   const calls: unknown[][] = [];
   const service = {
+    getCatalogueStats: async () => ({ total: 0, verified: 0, pending: 0 }),
     listPending: async () => [{ id: "pending-id" }],
     submit: async (...args: unknown[]) => { calls.push(["submit", ...args]); return { verificationStatus: "pending" }; },
     verify: async (...args: unknown[]) => { calls.push(["verify", ...args]); return { verificationStatus: "verified" }; },
@@ -52,6 +61,7 @@ test("controller forwards the authenticated actor and exact review payloads to t
     verificationChecks: { sourceIdentity: true, administrativeHierarchy: true, coordinates: true, timeZone: true },
   };
 
+  assert.deepEqual(await controller.getCatalogueStats(), { total: 0, verified: 0, pending: 0 });
   assert.deepEqual(await controller.listPending(), [{ id: "pending-id" }]);
   assert.deepEqual(await controller.submit(request, candidate as never), { verificationStatus: "pending" });
   assert.deepEqual(await controller.verify(request, "00000000-0000-4000-8000-000000000001", verification), {
