@@ -27,6 +27,12 @@ export class BirthLocationAdminController {
     return this.locations.submit(request.adminUser.id, body);
   }
 
+  @Post("references/batch")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "locations:submit")
+  submitBatch(@Req() request: { adminUser: { id: string } }, @Body() body: { candidates?: unknown }) {
+    return this.locations.submitBatch(request.adminUser.id, body?.candidates);
+  }
+
   @Post("references/:id/verify")
   @SetMetadata(ADMIN_PERMISSION_KEY, "locations:verify")
   verify(@Req() request: { adminUser: { id: string } }, @Param("id") id: string, @Body() body: { verificationNotes?: unknown; verificationChecks?: unknown }) {
