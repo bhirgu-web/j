@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/customer-kundli-panchang-staging", "integration/customer-kundli-panchang-full"]
   pull_request:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/customer-kundli-panchang-staging"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "integration/foundation-kundli-panchang-db", "feat/customer-kundli-panchang-staging", "integration/customer-kundli-panchang-full"]
 
 permissions:
   contents: read
