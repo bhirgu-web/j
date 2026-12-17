@@ -128,7 +128,8 @@ async function main() {
   const stateArg = process.argv.find((arg) => arg.startsWith("--geonames-admin1-code="));
   const geoNamesAdmin1Code = stateArg?.slice("--geonames-admin1-code=".length);
   const featureArg = process.argv.find((arg) => arg.startsWith("--feature-codes="));
-  const featureCodes = new Set((featureArg?.slice("--feature-codes=".length) || [...FEATURE_CODES].join(",")).split(",").map((code) => code.trim()).filter(Boolean));
+  const featureCodeValue = featureArg === undefined ? [...FEATURE_CODES].join(",") : featureArg.slice("--feature-codes=".length);
+  const featureCodes = new Set(featureCodeValue.split(",").map((code) => code.trim()).filter(Boolean));
   const allowlistArg = process.argv.find((arg) => arg.startsWith("--geonames-id-allowlist="));
   const allowlistPath = allowlistArg?.slice("--geonames-id-allowlist=".length);
   const allowlistedIds = allowlistPath ? parseGeoNamesIdAllowlist(await readFile(allowlistPath, "utf8")) : null;
