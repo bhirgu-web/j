@@ -109,7 +109,10 @@ async function main() {
   const inputArg = process.argv.find((arg) => arg.startsWith("--input="));
   const inputPath = inputArg?.slice("--input=".length) || process.argv[2];
   const apply = process.argv.includes("--apply");
-  const stateArg = process.argv.find((arg) => arg.startsWith("--state-code="));\n  const stateCode = stateArg?.slice("--state-code=".length);\n  const featureArg = process.argv.find((arg) => arg.startsWith("--feature-codes="));\n  const featureCodes = new Set((featureArg?.slice("--feature-codes=".length) || [...FEATURE_CODES].join(",")).split(",").map((code) => code.trim()).filter(Boolean));
+  const stateArg = process.argv.find((arg) => arg.startsWith("--state-code="));
+  const stateCode = stateArg?.slice("--state-code=".length);
+  const featureArg = process.argv.find((arg) => arg.startsWith("--feature-codes="));
+  const featureCodes = new Set((featureArg?.slice("--feature-codes=".length) || [...FEATURE_CODES].join(",")).split(",").map((code) => code.trim()).filter(Boolean));
   if (!inputPath || inputPath.startsWith("--")) {
     throw new Error("Usage: pnpm --filter @karma-phal/api locations:import:geonames -- --input=/absolute/path/IN.txt [--state-code=NN] [--feature-codes=PPLA,PPLA2,...] [--apply]");
   }
@@ -184,13 +187,15 @@ async function main() {
       filters: { stateCode: stateCode || "all", featureCodes: [...featureCodes] },
       adminRecords: { states: maps.states.size, districts: maps.districts.size, subdistricts: maps.subdistricts.size },
       note: "All inserted records remain pending and are excluded from public search until independently verified.",
-    }, null, 2) + "\n");
+    }, null, 2) + "
+");
   } finally {
     await pool?.end();
   }
 }
 
 main().catch((error: unknown) => {
-  process.stderr.write((error instanceof Error ? error.message : String(error)) + "\n");
+  process.stderr.write((error instanceof Error ? error.message : String(error)) + "
+");
   process.exitCode = 1;
 });
