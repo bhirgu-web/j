@@ -120,7 +120,7 @@ async function main() {
   let parsedUrl: URL;
   try { parsedUrl = new URL(sourceUrl); } catch { throw new Error("--source-url must be a valid HTTPS URL."); }
   if (parsedUrl.protocol !== "https:") throw new Error("--source-url must use HTTPS.");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(releaseDate) || !Number.isFinite(Date.parse(`${releaseDate}T00:00:00Z`)) || new Date(`${releaseDate}T00:00:00Z`).toISOString().slice(0, 10) !== releaseDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) || !Number.isFinite(Date.parse(`${releaseDate}T00:00:00Z`)) || new Date(`${releaseDate}T00:00:00Z`).toISOString().slice(0, 10) !== releaseDate) {
     throw new Error("--release-date must be a valid YYYY-MM-DD date.");
   }
   const sourceText = await readFile(input, "utf8");
