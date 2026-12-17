@@ -29,6 +29,7 @@ test("search returns only verified locations with full hierarchy labels", async 
   assert.equal(result.catalogueReady, true);
   assert.equal(result.results[0].displayLabel, "Jaipur, Sanganer, Jaipur, Rajasthan, India");
   assert.match(mock.calls[0].sql, /verification_status = 'verified'/);
+  assert.match(mock.calls[0].sql, /lower\(locality_name\) LIKE lower\(\$4\) \|\| '%'/);
   assert.equal(mock.calls[0].values[0], "%Jai pur%");
   assert.equal(mock.calls[0].values[1], "IN");
 });
