@@ -7,14 +7,14 @@ type Cell = { cellIndex: number; houseNumber: number; signIndex: number; placeme
 type Layout = { cells: Cell[] };
 
 function northLayout(): Layout {
-  return { cells: Array.from({length:12},(_,i)=>({
+  return { ascendantSignIndex:0, cells: Array.from({length:12},(_,i)=>({
     cellIndex:i, houseNumber:i+1, signIndex:i, placements:i===0?[{id:"Ascendant"}]:[]
   })) };
 }
 function southLayout(): Layout {
   const blank = new Set([5,6,9,10]);
   let house = 1;
-  return { cells: Array.from({length:16},(_,i)=> blank.has(i)
+  return { ascendantSignIndex:0, cells: Array.from({length:16},(_,i)=> blank.has(i)
     ? {cellIndex:i,houseNumber:0,signIndex:-1,placements:[]}
     : {cellIndex:i,houseNumber:house,signIndex:house++-1,placements:[]}) };
 }
@@ -41,6 +41,10 @@ test("rejects duplicate house and sign assignments",()=>{
   const duplicateSign=northLayout(); duplicateSign.cells[1].signIndex=0;
   assert.equal(isCompleteLayout(duplicateHouse,"northIndian"),false);
   assert.equal(isCompleteLayout(duplicateSign,"northIndian"),false);
+});
+test("rejects a unique but incorrect ascendant-to-house sign mapping",()=>{
+  const layout=northLayout(); layout.cells[1].signIndex=4;
+  assert.equal(isCompleteLayout(layout,"northIndian"),false);
 });
 test("rejects duplicate placement identities ignoring case and whitespace",()=>{
   const layout=northLayout(); layout.cells[1].placements=[{id:" ascendant "}];
@@ -80,7 +84,7 @@ test("South Indian chart renders all sixteen cells and twelve occupied signs", (
 test("malformed chart data renders the safe fallback instead of throwing", () => {
   const markup = renderToStaticMarkup(
     KundliChartVisual({
-      layout: { cells: [] },
+      layout: { ascendantSignIndex: 0, cells: [] },
       chartStyle: "northIndian",
       division: "1",
       signNames,
