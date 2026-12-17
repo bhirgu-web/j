@@ -28,7 +28,37 @@ const NORTH_REGIONS: Array<{ points: string; x: number; y: number }> = [
   { points: "400,0 300,100 200,0", x: 300, y: 43 },
 ];
 
+function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]): boolean {
+  const expectedCellCount = chartStyle === "northIndian" ? 12 : 16;
+  if (!Array.isArray(layout.cells) || layout.cells.length !== expectedCellCount) return false;
+
+  const cellIndexes = new Set<number>();
+  const houses = new Set<number>();
+  const signs = new Set<number>();
+  for (const cell of layout.cells) {
+    if (!Number.isInteger(cell.cellIndex) || cell.cellIndex < 0 || cell.cellIndex >= expectedCellCount) return false;
+    if (cellIndexes.has(cell.cellIndex) || !Array.isArray(cell.placements)) return false;
+    cellIndexes.add(cell.cellIndex);
+
+    if (cell.houseNumber === 0 && chartStyle === "southIndian") continue;
+    if (!Number.isInteger(cell.houseNumber) || cell.houseNumber < 1 || cell.houseNumber > 12) return false;
+    if (!Number.isInteger(cell.signIndex) || cell.signIndex < 0 || cell.signIndex > 11) return false;
+    if (houses.has(cell.houseNumber) || signs.has(cell.signIndex)) return false;
+    houses.add(cell.houseNumber);
+    signs.add(cell.signIndex);
+  }
+  return houses.size === 12 && signs.size === 12 && cellIndexes.size === expectedCellCount;
+}
+
 export default function KundliChartVisual({ layout, chartStyle, division, signNames }: Props) {
+  if (!isCompleteLayout(layout, chartStyle)) {
+    return (
+      <p role="status" aria-live="polite" style={{ padding: 12, border: "1px solid #d9cdbb", borderRadius: 8, color: "#765b3b" }}>
+        कुंडली चार्ट का डेटा अधूरा या असंगत है। कृपया गणना दोबारा करें।
+      </p>
+    );
+  }
+
   if (chartStyle === "northIndian") {
     return (
       <div aria-label={`D${division} उत्तर भारतीय जन्म कुंडली`} style={{ width: "100%", maxWidth: 520, margin: "14px auto" }}>
