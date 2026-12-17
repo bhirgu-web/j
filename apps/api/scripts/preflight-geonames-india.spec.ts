@@ -1,12 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inspectGeoNamesIndiaExtract } from "./preflight-geonames-india";
+import { inspectGeoNamesIndiaExtract, validateGeoNamesSourceMetadata } from "./preflight-geonames-india";
 
 const line = (overrides: Record<number, string> = {}) => {
   const fields = ["12345", "Example", "Example", "", "26.9", "75.8", "P", "PPL", "IN", "", "24", "001", "", "", "1000", "430", "", "Asia/Kolkata", "2026-01-01"];
   for (const [index, value] of Object.entries(overrides)) fields[Number(index)] = value;
   return fields.join("\t");
 };
+
+test("validates HTTPS source URL and real calendar release date", () => {
+  assert.doesNotThrow(() => validateGeoNamesSourceMetadata("https://download.geonames.org/export/dump/IN.zip", "2026-12-17"));
+  assert.throws(() => validateGeoNamesSourceMetadata("http://download.geonames.org/export/dump/IN.zip", "2026-12-17"), /HTTPS/);
+  assert.throws(() => validateGeoNamesSourceMetadata("https://download.geonames.org/export/dump/IN.zip", "2026-02-30"), /YYYY-MM-DD/);
+  assert.throws(() => validateGeoNamesSourceMetadata("https://download.geonames.org/export/dump/IN.zip", "2026/12/17"), /YYYY-MM-DD/);
+});
 
 test("summarizes India populated places and source-field coverage", () => {
   const result = inspectGeoNamesIndiaExtract([line(), line({ 0: "12346", 1: "No Elevation", 15: "", 17: "" })].join("\n"));
