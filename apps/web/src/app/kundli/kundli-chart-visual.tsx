@@ -30,13 +30,16 @@ const NORTH_REGIONS: Array<{ points: string; x: number; y: number }> = [
 
 function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]): boolean {
   const expectedCellCount = chartStyle === "northIndian" ? 12 : 16;
-  if (!Array.isArray(layout.cells) || layout.cells.length !== expectedCellCount) return false;
+  // API responses are runtime data: reject null or malformed containers before
+  // reading nested fields so the fallback UI itself cannot throw.
+  if (!layout || typeof layout !== "object" || !Array.isArray(layout.cells) || layout.cells.length !== expectedCellCount) return false;
 
   const cellIndexes = new Set<number>();
   const houses = new Set<number>();
   const signs = new Set<number>();
   const placementIds = new Set<string>();
   for (const cell of layout.cells) {
+    if (!cell || typeof cell !== "object") return false;
     if (!Number.isInteger(cell.cellIndex) || cell.cellIndex < 0 || cell.cellIndex >= expectedCellCount) return false;
     if (cellIndexes.has(cell.cellIndex) || !Array.isArray(cell.placements)) return false;
     cellIndexes.add(cell.cellIndex);
@@ -51,7 +54,7 @@ function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]):
     houses.add(cell.houseNumber);
     signs.add(cell.signIndex);
     for (const placement of cell.placements) {
-      if (typeof placement.id !== "string" || placement.id.trim().length === 0) return false;
+      if (!placement || typeof placement !== "object" || typeof placement.id !== "string" || placement.id.trim().length === 0) return false;
       const identity = placement.id.trim().toLocaleLowerCase("en-US");
       if (placementIds.has(identity)) return false;
       placementIds.add(identity);
