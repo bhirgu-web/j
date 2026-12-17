@@ -35,7 +35,13 @@ test("rejects malformed row widths, nonnumeric IDs, duplicate IDs and non-India 
   assert.throws(() => inspectGeoNamesIndiaExtract(line({ 8: "NP" })), /expected IN/);
 });
 
-test("accepts valid multi-segment IANA timezone names", () => {\n  const result = inspectGeoNamesIndiaExtract(line({ 17: "America/Argentina/Buenos_Aires" }));\n  assert.equal(result.populatedPlacesWithTimezone, 1);\n  assert.equal(result.invalidTimezone, 0);\n});\n\ntest("reports invalid coordinates, elevation and timezone without coercing blanks", () => {
+test("accepts valid multi-segment IANA timezone names", () => {
+  const result = inspectGeoNamesIndiaExtract(line({ 17: "America/Argentina/Buenos_Aires" }));
+  assert.equal(result.populatedPlacesWithTimezone, 1);
+  assert.equal(result.invalidTimezone, 0);
+});
+
+test("reports invalid coordinates, elevation and timezone without coercing blanks", () => {
   const result = inspectGeoNamesIndiaExtract(line({ 4: "91", 5: "75.8", 15: "99999", 17: "Mars/Olympus" }));
   assert.equal(result.invalidCoordinates, 1);
   assert.equal(result.invalidElevation, 1);
