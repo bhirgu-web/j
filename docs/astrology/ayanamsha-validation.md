@@ -125,3 +125,16 @@ The implementation currently subtracts a linearized **mean** Lahiri scalar from 
 2. A specifically defined mean-coordinate / mean-Lahiri convention, with both the tropical coordinate treatment and ayanamsha reference specified.
 
 Do not silently compare one target to the other. Keep the preview research-only until one target is selected and end-to-end independent fixtures, error budgets, and classification-boundary checks pass.
+
+
+## Swiss API guidance: use direct sidereal outputs as the oracle
+
+The Swiss Ephemeris programming documentation makes an important distinction:
+
+- `get_ayanamsa_ex_ut()` returns the ayanamsha with nutation unless `FLG_NONUT` is set. The value is useful for displaying the ayanamsha.
+- Swiss explicitly recommends **not** calculating sidereal planetary positions by subtracting the ayanamsha function from tropical positions; for planets, use `calc_ut(..., FLG_SIDEREAL)`.
+- The standard sidereal algorithm is traditionally described as tropical longitude minus ayanamsha, but Swiss also documents reference-plane limitations and its more consistent sidereal projection modes.
+
+Therefore, the direct `SIDM_LAHIRI` values in the new regression test are the authoritative cross-engine comparison targets for the selected standard Swiss Lahiri mode. The test's current tolerances are deliberately broad cross-model envelopes; they do not make the in-house mean-Lahiri implementation equivalent to Swiss Ephemeris. A future implementation must either reproduce the selected direct sidereal convention with independent tests or document and approve a different convention and error budget.
+
+Swiss API reference: https://www.astro.com/swisseph/swephprg.htm (section 12.2; sidereal positions via `swe_calc_ut` with `SEFLG_SIDEREAL`).
