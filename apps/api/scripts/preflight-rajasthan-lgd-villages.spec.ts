@@ -34,7 +34,7 @@ test("rejects conflicting district and subdistrict parent mappings", () => {
     row(), row({ village_code: "1002", district_name: "Different District" }),
   ]), /conflicting district hierarchy/);
   assert.throws(() => inspectRajasthanLgdVillages([
-    row(), row({ village_code: "1002", subdistrict_code: "202", subdistrict_name: "Other Tehsil" }),
+    row(), row({ village_code: "1002", subdistrict_name: "Other Tehsil" }),
   ]), /conflicting subdistrict hierarchy/);
 });
 
