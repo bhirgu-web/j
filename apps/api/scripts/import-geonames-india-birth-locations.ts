@@ -62,7 +62,8 @@ async function loadAdminMaps(filePath: string): Promise<AdminMaps> {
 function buildCandidate(row: GeoRow, maps: AdminMaps, stateCode: string | undefined, featureCodes: Set<string>) {
   const [geonameId, originalName, asciiName, , latText, lonText, featureClass, featureCode,
     countryCode, , admin1, admin2, admin3, , , elevationText, , timeZone] = row;
-  if (countryCode !== COUNTRY_CODE || featureClass !== "P" || !featureCodes.has(featureCode)) return null;\n  if (stateCode && admin1 !== stateCode) return null;
+  if (countryCode !== COUNTRY_CODE || featureClass !== "P" || !featureCodes.has(featureCode)) return null;
+  if (stateCode && admin1 !== stateCode) return null;
   if (!admin1 || !admin2 || !admin3) return null;
 
   const state = maps.states.get(admin1);
