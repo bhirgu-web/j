@@ -118,7 +118,10 @@ jobs:
 
       - name: Test Rajasthan LGD village preflight
         run: pnpm --filter @karma-phal/api catalogue:preflight:test
-\n      - name: Test Rajasthan village crosswalk template\n        run: pnpm --filter @karma-phal/api catalogue:crosswalk-template:test\n
+
+      - name: Test Rajasthan village crosswalk template
+        run: pnpm --filter @karma-phal/api catalogue:crosswalk-template:test
+
       - name: Test customer web request security
         run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/lib/customer-request-security.spec.ts
 
