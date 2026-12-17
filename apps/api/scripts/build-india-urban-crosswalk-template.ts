@@ -1,0 +1,74 @@
+import { readFile, writeFile } from "node:fs/promises";
+
+const columns = [
+  "geoname_id", "village_code", "reviewed_subdistrict_code", "review_reference",
+  "reviewer_id", "reviewed_at", "locality_type", "geoname_name", "feature_code",
+  "country_code", "admin1_code", "admin2_code",
+] as const;
+const allowedFeatureCodes = new Set(["PPL", "PPLA", "PPLA2", "PPLA3", "PPLA4", "PPLC"]);
+
+function csvCell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+export function buildIndiaUrbanCrosswalkTemplate(geoText: string): { csv: string; rows: number } {
+  const seen = new Set<string>();
+  const lines = [columns.join(",")];
+  let rows = 0;
+  for (const [index, line] of geoText.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    const fields = line.split("\t");
+    if (fields.length !== 19) throw new Error(`GeoNames row ${index + 1} has ${fields.length} columns; expected 19.`);
+    const id = fields[0].trim();
+    if (!/^\d+$/.test(id)) throw new Error(`GeoNames row ${index + 1} has an invalid numeric place ID.`);
+    if (seen.has(id)) throw new Error(`GeoNames extract contains duplicate place ID "${id}".`);
+    seen.add(id);
+    if (fields[6] !== "P" || fields[8] !== "IN" || !allowedFeatureCodes.has(fields[7])) continue;
+    const name = fields[1].trim();
+    if (name.length < 2) continue;
+    const values: Record<(typeof columns)[number], string> = {
+      geoname_id: id,
+      village_code: "",
+      reviewed_subdistrict_code: "",
+      review_reference: "",
+      reviewer_id: "",
+      reviewed_at: "",
+      locality_type: "",
+      geoname_name: name,
+      feature_code: fields[7],
+      country_code: fields[8],
+      admin1_code: fields[10],
+      admin2_code: fields[11],
+    };
+    lines.push(columns.map((column) => csvCell(values[column])).join(","));
+    rows++;
+  }
+  if (!rows) throw new Error("GeoNames extract contains no eligible India populated-place rows.");
+  return { csv: lines.join("\n") + "\n", rows };
+}
+
+function arg(name: string): string {
+  const index = process.argv.indexOf(name);
+  if (index < 0 || !process.argv[index + 1]) throw new Error(`Missing required argument ${name}`);
+  return process.argv[index + 1];
+}
+
+async function main() {
+  const input = arg("--geonames");
+  const output = arg("--out");
+  const result = buildIndiaUrbanCrosswalkTemplate(await readFile(input, "utf8"));
+  await writeFile(output, result.csv, "utf8");
+  console.log(JSON.stringify({
+    rows: result.rows,
+    output,
+    reviewFieldsLeftBlank: ["village_code", "reviewed_subdistrict_code", "review_reference", "reviewer_id", "reviewed_at", "locality_type"],
+    mode: "human review template only; no LGD matching, locality classification, candidate creation, database connection or writes",
+  }, null, 2));
+}
+
+if (process.argv[1]?.endsWith("build-india-urban-crosswalk-template.ts")) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}
