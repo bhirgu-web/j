@@ -54,8 +54,16 @@ export class BirthLocationService {
         LIMIT $5`,
       [pattern, countryCode, district, query, requestedLimit],
     );
+    let catalogueReady = result.rows.length > 0;
+    if (!catalogueReady) {
+      const readiness = await this.database.query(
+        "SELECT COUNT(*)::int AS count FROM birth_place_references WHERE verification_status = 'verified'",
+      );
+      catalogueReady = Number(readiness.rows[0]?.count ?? 0) > 0;
+    }
     return {
       query,
+      catalogueReady,
       results: result.rows.map((row) => ({
         ...row,
         displayLabel: Array.isArray(row.administrativeHierarchy) ? row.administrativeHierarchy.map((item: { name: string }) => item.name).join(", ") : [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].filter(Boolean).join(", "),
