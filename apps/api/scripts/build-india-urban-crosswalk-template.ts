@@ -37,8 +37,8 @@ export function buildIndiaUrbanCrosswalkTemplate(geoText: string): { csv: string
       geoname_name: name,
       feature_code: fields[7],
       country_code: fields[8],
-      admin1_code: fields[10],
-      admin2_code: fields[11],
+      admin1_code: fields[10].trim(),
+      admin2_code: fields[11].trim(),
     };
     lines.push(columns.map((column) => csvCell(values[column])).join(","));
     rows++;
