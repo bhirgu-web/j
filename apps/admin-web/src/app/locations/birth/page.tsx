@@ -37,6 +37,7 @@ export default function BirthPlaceReviewPage() {
   const [stats, setStats] = useState<CatalogueStats | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
   const [candidateJson, setCandidateJson] = useState("");
+  const [candidateFileName, setCandidateFileName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [batchProgress, setBatchProgress] = useState("");
   const [batchFailures, setBatchFailures] = useState<Array<{ record: number; message: string }>>([]);
@@ -136,6 +137,7 @@ export default function BirthPlaceReviewPage() {
         }
       }
       setCandidateJson(retryLines.join("\n"));
+      if (retryLines.length === 0) setCandidateFileName("");
       setBatchProgress("");
       setNotice("Import पूरा हुआ: " + submitted + " pending submit, " + failed + " failed. " + (failed > 0 ? "केवल failed JSONL records retry के लिए textbox में रखे हैं। " : "सभी input records submit हो गए। ") + "सभी सफल records pending हैं; customer search में तभी आएँगे जब अलग reviewer verify करेगा।");
       if (canReview) await load();
@@ -184,7 +186,12 @@ export default function BirthPlaceReviewPage() {
     {canSubmit && <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Sourced candidate submit करें</h2>
       <p style={muted}>Candidate builder की JSONL file की lines paste करें। यह 100 records के batches में submit होगी। GeoNames candidate में crosswalk evidence, reviewer ID और reviewed timestamp मौजूद होने चाहिए। हर successful record pending रहेगा।</p>
-      <textarea value={candidateJson} onChange={e => setCandidateJson(e.target.value)} rows={7} style={{ display: "block", width: "100%", padding: 10, fontFamily: "monospace" }} placeholder='हर line पर एक JSON candidate…' />
+      <label style={field}>JSONL file चुनें (.jsonl / .ndjson / .txt)
+        <input type="file" accept=".jsonl,.ndjson,.txt,application/x-ndjson,text/plain" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; try { const content = await file.text(); setCandidateJson(content); setCandidateFileName(file.name); setError(""); } catch { setError("JSONL file पढ़ी नहीं जा सकी।"); } }} />
+      </label>
+      {candidateFileName && <p style={muted}>Selected file: {candidateFileName}</p>}
+      <p style={muted}>या JSONL lines नीचे paste करें:</p>
+      <textarea value={candidateJson} onChange={e => { setCandidateJson(e.target.value); setCandidateFileName(""); }} rows={7} style={{ display: "block", width: "100%", padding: 10, fontFamily: "monospace" }} placeholder='हर line पर एक JSON candidate…' />
       <button disabled={submitting || !candidateJson.trim()} onClick={() => void submitCandidate()} style={{ marginTop: 10, padding: "10px 16px" }}>{submitting ? "Submitting…" : "Submit JSONL batch"}</button>
        {batchProgress && <p style={muted} role="status">{batchProgress}</p>}
       {batchFailures.length > 0 && <div role="alert" style={{ marginTop: 12, padding: 12, background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 8 }}>
