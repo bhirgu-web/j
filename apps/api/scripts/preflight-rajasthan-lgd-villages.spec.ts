@@ -41,6 +41,12 @@ test("rejects conflicting district and subdistrict parent mappings", () => {
   ]), /conflicting subdistrict hierarchy/);
 });
 
-test("rejects malformed non-numeric LGD identity codes", () => {\n  assert.throws(() => inspectRajasthanLgdVillages([row({ village_code: "V-1001" })]), /village_code must contain only digits/);\n  assert.throws(() => inspectRajasthanLgdVillages([row({ subdistrict_code: "T-201" })]), /subdistrict_code must contain only digits/);\n  assert.throws(() => inspectRajasthanLgdVillages([row({ district_code: "D-301" })]), /district_code must contain only digits/);\n});\n\ntest("rejects missing required LGD fields", () => {
+test("rejects malformed non-numeric LGD identity codes", () => {
+  assert.throws(() => inspectRajasthanLgdVillages([row({ village_code: "V-1001" })]), /village_code must contain only digits/);
+  assert.throws(() => inspectRajasthanLgdVillages([row({ subdistrict_code: "T-201" })]), /subdistrict_code must contain only digits/);
+  assert.throws(() => inspectRajasthanLgdVillages([row({ district_code: "D-301" })]), /district_code must contain only digits/);
+});
+
+test("rejects missing required LGD fields", () => {
   assert.throws(() => inspectRajasthanLgdVillages([row({ village_status: "" })]), /village_status/);
 });
