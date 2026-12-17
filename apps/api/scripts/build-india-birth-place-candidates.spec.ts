@@ -181,3 +181,12 @@ test("rejects crosswalk review timestamps beyond the ISO-8601 maximum timezone o
  const valid=buildCandidates(lgd,geo,[{...base,reviewed_at:"2026-12-12T06:00:00+14:00"}]);
  assert.equal(valid.candidates.length,1);
 });
+
+test("rejects a second GeoNames place mapped to the same LGD village code",()=>{
+ const secondGeo=geo+"\n67890\tAnother Example\tAnother Example\t\t26.8\t75.7\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t430\t\tAsia/Kolkata\t2026-01-01";
+ const base={village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/duplicate-village",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"};
+ const result=buildCandidates(lgd,secondGeo,[{...base,geoname_id:"12345"},{...base,geoname_id:"67890"}]);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.rejected.length,1);
+ assert.match(result.rejected[0].reason,/duplicate LGD village code/);
+});
