@@ -712,12 +712,9 @@ test("integrates independently checked Ascendant and planetary references into w
       const planet = result.planets.find((item) => item.body === body);
       assert.ok(planet, `${body} missing at ${fixture.utcInstant}`);
       const expectedTropical = fixture[body];
-      fixtureErrors[body] = error;
+      const error = angularError(planet.longitudeDegrees, expectedTropical - result.ayanamshaDegrees);
       const tolerance = body === "moon" ? 0.03 : 0.01;
-      assert.ok(
-        angularError(planet.longitudeDegrees, expectedTropical - result.ayanamshaDegrees) <= tolerance,
-        `${body} longitude mismatch at ${fixture.utcInstant}`,
-      );
+      assert.ok(error <= tolerance, `${body} longitude mismatch at ${fixture.utcInstant}`);
       assert.equal(
         planet.wholeSignHouse,
         expectedHouse(expectedTropical, fixture.tropicalAscendant, result.ayanamshaDegrees),
@@ -725,18 +722,9 @@ test("integrates independently checked Ascendant and planetary references into w
       );
     }
     assert.equal(result.ascendant.wholeSignHouse, 1);
-    const errors = Object.values(fixtureErrors);
-    const rms = Math.sqrt(errors.reduce((sum, value) => sum + value * value, 0) / errors.length);
-    console.info("Swiss Lahiri fixture error report", {
-      utc: fixture.utc,
-      errorsArcseconds: Object.fromEntries(Object.entries(fixtureErrors).map(([key, value]) => [key, Number((value * 3600).toFixed(4))])),
-      maxArcseconds: Number((Math.max(...errors) * 3600).toFixed(4)),
-      rmsArcseconds: Number((rms * 3600).toFixed(4)),
-    });
     assert.equal(result.releaseStatus, "research_only");
   }
 });
-
 
 test("integrates independent mean-node and Ascendant references into Rahu/Ketu whole-sign Bhavas", () => {
   // Mean-node longitudes are independent Swiss Ephemeris Moshier fixtures;
