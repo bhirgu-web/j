@@ -71,11 +71,11 @@ async function loadAdminMaps(filePath: string): Promise<AdminMaps> {
   return { states, districts, subdistricts };
 }
 
-function buildCandidate(row: GeoRow, maps: AdminMaps, stateCode: string | undefined, featureCodes: Set<string>) {
+function buildCandidate(row: GeoRow, maps: AdminMaps, geoNamesAdmin1Code: string | undefined, featureCodes: Set<string>) {
   const [geonameId, originalName, asciiName, , latText, lonText, featureClass, featureCode,
     countryCode, , admin1, admin2, admin3, , , elevationText, , timeZone] = row;
   if (countryCode !== COUNTRY_CODE || featureClass !== "P" || !featureCodes.has(featureCode)) return null;
-  if (stateCode && admin1 !== stateCode) return null;
+  if (geoNamesAdmin1Code && admin1 !== geoNamesAdmin1Code) return null;
   if (!admin1 || !admin2 || !admin3) return null;
 
   const state = maps.states.get(admin1);
@@ -123,20 +123,20 @@ async function main() {
   const inputArg = process.argv.find((arg) => arg.startsWith("--input="));
   const inputPath = inputArg?.slice("--input=".length) || process.argv[2];
   const apply = process.argv.includes("--apply");
-  const stateArg = process.argv.find((arg) => arg.startsWith("--state-code="));
-  const stateCode = stateArg?.slice("--state-code=".length);
+  const stateArg = process.argv.find((arg) => arg.startsWith("--geonames-admin1-code="));
+  const geoNamesAdmin1Code = stateArg?.slice("--geonames-admin1-code=".length);
   const featureArg = process.argv.find((arg) => arg.startsWith("--feature-codes="));
   const featureCodes = new Set((featureArg?.slice("--feature-codes=".length) || [...FEATURE_CODES].join(",")).split(",").map((code) => code.trim()).filter(Boolean));
-  if (stateCode && !/^[0-9]{2}$/.test(stateCode)) throw new Error("--state-code must be a two-digit administrative code.");
+  if (geoNamesAdmin1Code && !/^[0-9]{2}$/.test(geoNamesAdmin1Code)) throw new Error("--GeoNames ADM1 code must be a two-digit code (not an LGD state code).");
   if (featureCodes.size === 0 || [...featureCodes].some((code) => !FEATURE_CODES.has(code))) {
     throw new Error(`Unsupported feature code. Allowed values: ${[...FEATURE_CODES].join(",")}.`);
   }
   if (!inputPath || inputPath.startsWith("--")) {
-    throw new Error("Usage: pnpm --filter @karma-phal/api locations:import:geonames -- --input=/absolute/path/IN.txt [--state-code=NN] [--feature-codes=PPLA,PPLA2,...] [--apply]");
+    throw new Error("Usage: pnpm --filter @karma-phal/api locations:import:geonames -- --input=/absolute/path/IN.txt [--geonames-admin1-code=NN] [--feature-codes=PPLA,PPLA2,...] [--apply]");
   }
 
-  if (apply && (!stateCode || !/^[0-9]{2}$/.test(stateCode) || !featureArg)) {
-    throw new Error("--apply requires an explicit --state-code=NN and --feature-codes=... to prevent an unbounded nationwide import.");
+  if (apply && (!geoNamesAdmin1Code || !/^[0-9]{2}$/.test(geoNamesAdmin1Code) || !featureArg)) {
+    throw new Error("--apply requires an explicit --geonames-admin1-code=NN and --feature-codes=... to prevent an unbounded nationwide import.");
   }
   if (apply && !process.env.DATABASE_URL) throw new Error("DATABASE_URL is required with --apply.");
   const maps = await loadAdminMaps(inputPath);
@@ -176,7 +176,7 @@ async function main() {
         await client.query(
           "INSERT INTO audit_logs (action, entity_type, metadata) VALUES ($1, $2, $3::jsonb)",
           ["location.birth_reference_imported", "birth_place_reference_import_batch",
-            JSON.stringify({ sourceProvider: "geonames", insertedCount: inserted.rowCount, stateCode })],
+            JSON.stringify({ sourceProvider: "geonames", insertedCount: inserted.rowCount, geoNamesAdmin1Code })],
         );
       }
       await client.query("COMMIT");
@@ -191,7 +191,7 @@ async function main() {
   try {
     await forEachGeoNamesRow(inputPath, async (row) => {
       stats.sourceRows += 1;
-      const candidate = buildCandidate(row, maps, stateCode, featureCodes);
+      const candidate = buildCandidate(row, maps, geoNamesAdmin1Code, featureCodes);
       if (!candidate) { stats.skipped += 1; return; }
       stats.candidates += 1;
       if (samples.length < 10) {
@@ -208,7 +208,7 @@ async function main() {
     process.stdout.write(JSON.stringify({
       mode: apply ? "apply" : "dry-run",
       ...stats,
-      filters: { stateCode: stateCode || "all", featureCodes: [...featureCodes] },
+      filters: { geoNamesAdmin1Code: geoNamesAdmin1Code || "all", featureCodes: [...featureCodes] },
       adminRecords: { states: maps.states.size, districts: maps.districts.size, subdistricts: maps.subdistricts.size },
       sampleCandidates: samples,
       note: "All inserted records remain pending and are excluded from public search until independently verified.",
