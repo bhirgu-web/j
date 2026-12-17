@@ -69,7 +69,7 @@ Customer autocomplete reads only `verification_status = 'verified'`.
   CC BY 4.0; attribution required. Keep the GeoNames ID and evidence URL.
 - The database migration `0062_birth_place_geonames_source_provider.sql` adds `geonames` as an allowed source provider only.
   It does not insert candidate data.
-- Candidate output always carries `verificationStatus: pending`. A candidate is rejected unless GeoNames supplies an explicit finite elevation between -500 m and 9000 m; the builder never fabricates sea-level `0` or omits elevation to bypass the Admin submission validator. A different authorized reviewer must independently verify source identity, hierarchy, coordinates, elevation and timezone before customer search can return a record.
+- Candidate output always carries `verificationStatus: pending`. A candidate is accepted only when GeoNames supplies a finite elevation between -500 m and 9000 m in either its explicit elevation field or its DEM field. The builder prefers explicit elevation and falls back to the source-provided DEM value; it never fabricates sea-level `0` or omits elevation to bypass the Admin submission validator. A different authorized reviewer must independently verify source identity, hierarchy, coordinates, elevation and timezone before customer search can return a record.
 
 Do not put downloaded source extracts or generated candidate files in Git.
 
