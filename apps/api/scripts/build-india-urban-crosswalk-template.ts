@@ -60,13 +60,13 @@ export function buildUrbanCrosswalkManifest(input: {
   let source: URL;
   try { source = new URL(input.sourceUrl); } catch { throw new Error("--source-url must be a valid HTTPS URL."); }
   if (source.protocol !== "https:") throw new Error("--source-url must use HTTPS.");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.releaseDate)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.releaseDate)
     || !Number.isFinite(Date.parse(input.releaseDate + "T00:00:00Z"))
     || new Date(input.releaseDate + "T00:00:00Z").toISOString().slice(0, 10) !== input.releaseDate) {
     throw new Error("--release-date must be a valid YYYY-MM-DD date.");
   }
   const generatedAt = input.generatedAt ?? new Date().toISOString();
-  if (!Number.isFinite(Date.parse(generatedAt)) || !/^\\d{4}-\\d{2}-\\d{2}T.*(?:Z|[+-]\\d{2}:\\d{2})$/.test(generatedAt)) {
+  if (!Number.isFinite(Date.parse(generatedAt)) || !/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(generatedAt)) {
     throw new Error("generatedAt must be an ISO-8601 timestamp with timezone.");
   }
   const template = buildIndiaUrbanCrosswalkTemplate(input.geoText);
@@ -90,7 +90,7 @@ async function main() {
   const manifest = buildUrbanCrosswalkManifest({ geoText, sourceUrl, releaseDate });
   await writeFile(output, result.csv, "utf8");
   const manifestPath = output + ".manifest.json";
-  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\\n", "utf8");
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
   console.log(JSON.stringify({
     rows: result.rows,
     output,
