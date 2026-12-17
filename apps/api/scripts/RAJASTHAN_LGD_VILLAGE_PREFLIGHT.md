@@ -46,4 +46,7 @@ pnpm --filter @karma-phal/api catalogue:preflight-geonames-india -- --geonames .
 
 The read-only report checks unique numeric GeoNames IDs, country identity, populated-place feature counts, coordinate/elevation/timezone coverage, and the number of populated places with all three fields suitable for further review. It rejects malformed rows, duplicate IDs, and records outside India. Missing or invalid candidate fields are reported separately; they are not silently filled.
 
+
+The candidate source manifest records SHA-256 hashes for the exact LGD, GeoNames, and reviewed crosswalk inputs. It also records the crosswalk row count, alongside the LGD and GeoNames source URLs and release dates. Keep the original reviewed crosswalk file with the generated outputs so the provenance can be independently reproduced.
+
 This report does not establish that a GeoNames place is the same settlement as an LGD village. The LGD-to-GeoNames match still requires independent human review and evidence. Record the exact source URL, release/retrieval date and source hash in the candidate source manifest. Keep GeoNames attribution and license obligations with any downstream use.
