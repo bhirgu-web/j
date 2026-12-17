@@ -33,5 +33,5 @@ test("urban crosswalk template refuses empty eligible datasets", () => {
 test("urban crosswalk template CSV-escapes names containing commas and quotes", () => {
   const result = buildIndiaUrbanCrosswalkTemplate(geoRow("104", 'Dadra, "New Town"', "P", "PPLA"));
   assert.equal(result.rows, 1);
-  assert.match(result.csv, /104,,,,,,,"Dadra, ""New Town""",PPLA,IN,/);
+  assert.match(result.csv, /104,,,,,,"Dadra, ""New Town""",PPLA,IN,/);
 });
