@@ -17,8 +17,8 @@ test("urban crosswalk template lists India populated places and leaves every rev
   assert.equal(result.rows, 2);
   const [header, ...rows] = result.csv.trimEnd().split("\n");
   assert.equal(header, "geoname_id,village_code,reviewed_subdistrict_code,review_reference,reviewer_id,reviewed_at,locality_type,geoname_name,feature_code,country_code,admin1_code,admin2_code");
-  assert.match(rows[0], /^100,,,,,,Jaipur,PPLA,IN,24,/);
-  assert.match(rows[1], /^101,,,,,,Small Town,PPL,IN,24,/);
+  assert.match(rows[0], /^100,,,,,,,Jaipur,PPLA,IN,24,/);
+  assert.match(rows[1], /^101,,,,,,,Small Town,PPL,IN,24,/);
 });
 
 test("urban crosswalk template rejects malformed and duplicate GeoNames records", () => {
@@ -33,5 +33,5 @@ test("urban crosswalk template refuses empty eligible datasets", () => {
 test("urban crosswalk template CSV-escapes names containing commas and quotes", () => {
   const result = buildIndiaUrbanCrosswalkTemplate(geoRow("104", 'Dadra, "New Town"', "P", "PPLA"));
   assert.equal(result.rows, 1);
-  assert.match(result.csv, /104,,,,,,"Dadra, ""New Town""",PPLA,IN,/);
+  assert.match(result.csv, /104,,,,,,,"Dadra, ""New Town""",PPLA,IN,/);
 });
