@@ -33,6 +33,21 @@ Run these read-only checks before building candidates:
 
 Preflight validates file structure and source fields only. It does not prove that a GeoNames feature is the same real-world village as an LGD row; the evidence-backed, human-reviewed crosswalk remains mandatory. Keep the original source files and their SHA-256 hashes for provenance.
 
+## Exact-name GeoNames review suggestions (Rajasthan pilot)
+
+Before manually reviewing thousands of village rows, generate a separate suggestion worksheet from the official GeoNames India extract:
+
+```sh
+pnpm --filter @karma-phal/api catalogue:geonames-suggestions -- \\
+  --lgd ./sources/lgd_villages_rajasthan_inhabited_builder_input.csv \\
+  --geonames ./sources/IN.txt \\
+  --out ./artifacts/rajasthan-geonames-name-suggestions.csv
+```
+
+This helper matches only normalized exact names (including GeoNames alternate names) and emits all matching GeoNames IDs with coordinates, elevation/DEM, timezone and GeoNames admin-code context. It labels zero, one and multiple matches separately. It does **not** populate the reviewed crosswalk, select a winner, infer a tehsil from GeoNames admin codes, or create candidates. Even a single exact-name match still requires a human to confirm settlement identity and the LGD hierarchy from independent evidence. Multiple matches must remain ambiguous until reviewed. No fuzzy or substring matching is performed.
+
+Run its tests with `pnpm --filter @karma-phal/api catalogue:geonames-suggestions:test`.
+
 ## Run
 
 ```sh
