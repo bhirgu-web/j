@@ -29,7 +29,9 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
       if (!response.ok) throw new Error(data.message || "जन्म स्थान खोजा नहीं जा सका।");
       if (placeSearchController.current !== controller) return;
       setPlaces(Array.isArray(data.results) ? data.results : []);
-      if (!data.results?.length) setError("इस समय सत्यापित जन्म-स्थान निर्देशिका में कोई मिलान उपलब्ध नहीं है। कृपया बाद में प्रयास करें या सहायता से स्थान सत्यापन करवाएँ।");
+      if (!data.results?.length) setError(data.catalogueReady === false
+        ? "जन्म-स्थान निर्देशिका में अभी कोई सत्यापित स्थान उपलब्ध नहीं है। स्थान सत्यापन पूरा होने के बाद खोज चालू होगी।"
+        : "इस नाम से कोई सत्यापित स्थान नहीं मिला। कृपया नाम की वर्तनी जाँचें या दूसरा नाम लिखें।");
     } catch (e) {
       if (!(e instanceof Error && e.name === "AbortError") && placeSearchController.current === controller) {
         setError(e instanceof Error ? e.message : "स्थान खोजने में समस्या हुई।");
