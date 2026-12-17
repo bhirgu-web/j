@@ -118,7 +118,7 @@ function geonamesRows(text: string): Map<string, Record<string, string>> {
     result.set(id, {
       id, name: v[1], latitude: v[4], longitude: v[5],
       featureClass: v[6], featureCode: v[7], countryCode: v[8], admin1: v[10],
-      admin2: v[11], elevation: v[15], timeZone: v[17],
+      admin2: v[11], elevation: v[15], dem: v[16], timeZone: v[17],
     });
   }
   if (!result.size) throw new Error("GeoNames extract contains no valid rows.");
@@ -190,9 +190,16 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
       rejected.push({geonameId:id,reason:"invalid WGS84 coordinates"}); continue;
     }
-    const elevationMeters = place.elevation?.trim() ? Number(place.elevation) : Number.NaN;
-    if (!Number.isFinite(elevationMeters) || elevationMeters < -500 || elevationMeters > 9000) {
-      rejected.push({geonameId:id,reason:"missing or invalid source-backed elevation"}); continue;
+    const validElevation = (value: string | undefined) => {
+      if (!value?.trim()) return null;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) && parsed >= -500 && parsed <= 9000 ? parsed : null;
+    };
+    // GeoNames field 15 is explicit elevation; field 16 is its DEM elevation.
+    // Prefer explicit elevation, then use the source-provided DEM value.
+    const elevationMeters = validElevation(place.elevation) ?? validElevation(place.dem);
+    if (elevationMeters === null) {
+      rejected.push({geonameId:id,reason:"missing or invalid source-backed elevation/DEM"}); continue;
     }
     if (!place.timeZone || !/^[A-Za-z_+-]+\/[A-Za-z0-9_+.-]+(?:\/[A-Za-z0-9_+.-]+)?$/.test(place.timeZone)) {
       rejected.push({geonameId:id,reason:"missing or invalid IANA timezone"}); continue;
