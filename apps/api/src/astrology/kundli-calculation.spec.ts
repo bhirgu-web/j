@@ -73,6 +73,29 @@ test("sidereal coordinate includes exact DMS display, sign lord and Nakshatra lo
   assert.equal(rohini.nakshatraLord, "Moon");
 });
 
+test("classifies all 108 exact Pada boundaries and epsilon probes consistently", () => {
+  const segment = 360 / 108;
+  const epsilon = 1e-8;
+
+  for (let boundaryIndex = 0; boundaryIndex < 108; boundaryIndex++) {
+    const boundary = boundaryIndex * segment;
+    const previousIndex = (boundaryIndex + 107) % 108;
+    const expectedAtBoundaryNakshatra = Math.floor(boundaryIndex / 4) + 1;
+    const expectedAtBoundaryPada = (boundaryIndex % 4) + 1;
+
+    const before = classifySiderealCoordinate(boundary - epsilon);
+    const exact = classifySiderealCoordinate(boundary);
+    const after = classifySiderealCoordinate(boundary + epsilon);
+
+    assert.equal(before.nakshatraIndex, Math.floor(previousIndex / 4) + 1, `Nakshatra immediately before boundary ${boundaryIndex}`);
+    assert.equal(before.pada, (previousIndex % 4) + 1, `Pada immediately before boundary ${boundaryIndex}`);
+    assert.equal(exact.nakshatraIndex, expectedAtBoundaryNakshatra, `Nakshatra at boundary ${boundaryIndex}`);
+    assert.equal(exact.pada, expectedAtBoundaryPada, `Pada at boundary ${boundaryIndex}`);
+    assert.equal(after.nakshatraIndex, expectedAtBoundaryNakshatra, `Nakshatra immediately after boundary ${boundaryIndex}`);
+    assert.equal(after.pada, expectedAtBoundaryPada, `Pada immediately after boundary ${boundaryIndex}`);
+  }
+});
+
 test("whole-sign Bhava calculation covers all 144 sign pairs and validates indices", () => {
   for (let ascendantSign = 0; ascendantSign < 12; ascendantSign++) {
     for (let planetSign = 0; planetSign < 12; planetSign++) {
