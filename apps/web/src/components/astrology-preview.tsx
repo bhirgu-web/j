@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 
 type Mode = "kundli" | "panchang";
 type Place = { id: string; displayLabel: string; timeZone: string; countryCode: string };
@@ -14,17 +14,32 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<unknown>(null);
+  const placeSearchController = useRef<AbortController | null>(null);
+
+  useEffect(() => () => placeSearchController.current?.abort(), []);
 
   async function searchPlaces() {
+    placeSearchController.current?.abort();
+    const controller = new AbortController();
+    placeSearchController.current = controller;
     setLoadingPlaces(true); setError(""); setPlaces([]); setPlace(null);
     try {
-      const response = await fetch(`/api/birth-locations/search?q=${encodeURIComponent(query)}&countryCode=IN&limit=10`, { cache: "no-store" });
+      const response = await fetch(`/api/birth-locations/search?q=${encodeURIComponent(query)}&countryCode=IN&limit=10`, { cache: "no-store", signal: controller.signal });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "जन्म स्थान खोजा नहीं जा सका।");
+      if (placeSearchController.current !== controller) return;
       setPlaces(Array.isArray(data.results) ? data.results : []);
       if (!data.results?.length) setError("इस समय सत्यापित जन्म-स्थान निर्देशिका में कोई मिलान उपलब्ध नहीं है। कृपया बाद में प्रयास करें या सहायता से स्थान सत्यापन करवाएँ।");
-    } catch (e) { setError(e instanceof Error ? e.message : "स्थान खोजने में समस्या हुई।"); }
-    finally { setLoadingPlaces(false); }
+    } catch (e) {
+      if (!(e instanceof Error && e.name === "AbortError") && placeSearchController.current === controller) {
+        setError(e instanceof Error ? e.message : "स्थान खोजने में समस्या हुई।");
+      }
+    } finally {
+      if (placeSearchController.current === controller) {
+        placeSearchController.current = null;
+        setLoadingPlaces(false);
+      }
+    }
   }
 
   async function submit(event: FormEvent) {
@@ -51,7 +66,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
         {mode === "kundli" && <div><label htmlFor="kundli-jatak-name">जातक का नाम</label><input id="kundli-jatak-name" name="jatakName" type="text" value={jatakName} onChange={e=>setJatakName(e.target.value)} placeholder="जातक का पूरा नाम लिखें" minLength={1} maxLength={100} autoComplete="name" required /></div>}
         <label htmlFor={`${mode}-place`}>जन्म स्थान / शहर</label>
         <div className="astrology-search-row">
-          <input id={`${mode}-place`} value={query} onChange={e=>{setQuery(e.target.value);setPlace(null);setPlaces([]);setResult(null);setError("");}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();if(!loadingPlaces&&query.trim().length>=2)void searchPlaces();}}} placeholder="जैसे Jaipur, Varanasi, Delhi" minLength={2} required aria-describedby={`${mode}-place-help`} />
+          <input id={`${mode}-place`} value={query} onChange={e=>{placeSearchController.current?.abort();placeSearchController.current=null;setLoadingPlaces(false);setQuery(e.target.value);setPlace(null);setPlaces([]);setResult(null);setError("");}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();if(!loadingPlaces&&query.trim().length>=2)void searchPlaces();}}} placeholder="जैसे Jaipur, Varanasi, Delhi" minLength={2} required aria-describedby={`${mode}-place-help`} />
           <span id={`${mode}-place-help`} className="sr-only">शहर या गाँव का नाम लिखकर Enter दबाएँ या खोजें बटन चुनें।</span>
           <button type="button" onClick={searchPlaces} disabled={loadingPlaces || query.trim().length<2}>{loadingPlaces ? "खोज रहे हैं…" : "खोजें"}</button>
         </div>
