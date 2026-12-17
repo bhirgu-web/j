@@ -1,6 +1,6 @@
 import React from "react";
 
-type Placement = { id: string; signIndex: number };
+type Placement = { id: string };
 type ChartCell = { cellIndex: number; houseNumber: number; signIndex: number; placements: Placement[] };
 type ChartLayout = { cells: ChartCell[] };
 
@@ -53,7 +53,7 @@ function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]):
     for (const placement of cell.placements) {
       if (typeof placement.id !== "string" || placement.id.trim().length === 0) return false;
       const identity = placement.id.trim().toLocaleLowerCase("en-US");
-      if (placementIds.has(identity) || placement.signIndex !== cell.signIndex) return false;
+      if (placementIds.has(identity)) return false;
       placementIds.add(identity);
     }
   }
