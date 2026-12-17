@@ -78,7 +78,7 @@ test("rejects GeoNames candidates when source-backed elevation is absent",()=>{
  const noElevation=geo.replace("\t430\t", "\t\t");
  const result=buildCandidates(lgd,noElevation,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
  assert.equal(result.candidates.length,0);
- assert.ok(result.rejected[0].reason.includes("source-backed elevation/DEM"));
+ assert.ok(result.rejected[0].reason.startsWith("missing or invalid source-backed elevation"));
 });
 
 test("uses GeoNames DEM elevation when explicit elevation is blank",()=>{
