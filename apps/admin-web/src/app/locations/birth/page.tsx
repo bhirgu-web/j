@@ -33,7 +33,8 @@ const emptyChecks: Checks = { sourceIdentity: false, administrativeHierarchy: fa
 
 export default function BirthPlaceReviewPage() {
   const router = useRouter();
-  const [items, setItems] = useState<Place[]>([]);\n  const [stats, setStats] = useState<CatalogueStats | null>(null);
+  const [items, setItems] = useState<Place[]>([]);
+  const [stats, setStats] = useState<CatalogueStats | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
   const [candidateJson, setCandidateJson] = useState("");
   const [submitting, setSubmitting] = useState(false);
