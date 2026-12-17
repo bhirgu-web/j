@@ -125,6 +125,9 @@ jobs:
       - name: Test GeoNames India extract preflight
         run: pnpm --filter @karma-phal/api catalogue:preflight-geonames-india:test
 
+      - name: Test Rajasthan GeoNames exact-name review suggestions
+        run: pnpm --filter @karma-phal/api catalogue:geonames-suggestions:test
+
       - name: Test India urban crosswalk template
         run: pnpm --filter @karma-phal/api catalogue:urban-crosswalk-template:test
 
