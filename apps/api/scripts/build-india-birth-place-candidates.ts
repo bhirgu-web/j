@@ -40,8 +40,12 @@ export function buildSourceManifest(input: {
   const validHttps = (value: string) => { try { return new URL(value).protocol === "https:"; } catch { return false; } };
   if (!validDate(input.lgdReleaseDate) || !validDate(input.geoReleaseDate)) throw new Error("Source release dates must use valid YYYY-MM-DD dates.");
   if (!validHttps(input.lgdSourceUrl) || !validHttps(input.geoSourceUrl)) throw new Error("Source URLs must use HTTPS.");
+  const generatedAt = input.generatedAt ?? new Date().toISOString();
+  if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-](?:0\\d|1[0-4]):[0-5]\\d)$/.test(generatedAt) || !Number.isFinite(Date.parse(generatedAt))) {
+    throw new Error("Manifest generatedAt must be a valid ISO-8601 timestamp with seconds and timezone.");
+  }
   return {
-    generatedAt: input.generatedAt ?? new Date().toISOString(),
+    generatedAt,
     attribution: {
       lgd: "Local Government Directory, Ministry of Panchayati Raj, Government of India",
       geonames: "GeoNames geographical database; CC BY 4.0 attribution required (https://www.geonames.org/)",
