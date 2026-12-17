@@ -26,9 +26,9 @@ The importer is intentionally **dry-run by default**. It does not update existin
 1. Confirm the selected API/database is Karma Phal **staging**, never production.
 2. Upload `IN.txt` to a private execution environment accessible to the API script. Do not commit the dataset or database credentials.
 3. Apply migrations through the normal staging deployment/migration process.
-4. Run a bounded dry run for Rajasthan populated-place candidates (including generic populated places, not only administrative seats): `pnpm --filter @karma-phal/api locations:import:geonames -- --input=/absolute/path/IN.txt --state-code=24 --feature-codes=PPL,PPLA,PPLA2,PPLA3,PPLA4,PPLC,PPLG,PPLL`. Generic GeoNames `PPL`/`PPLL` rows are classified as `other`, not guessed to be villages or towns. Cross-check names and hierarchy against the current official LGD district/sub-district/village datasets before any apply run.
+4. Run a bounded dry run for Rajasthan populated-place candidates (including generic populated places, not only administrative seats): `pnpm --filter @karma-phal/api locations:import:geonames -- --input=/absolute/path/IN.txt --geonames-admin1-code=24 --feature-codes=PPL,PPLA,PPLA2,PPLA3,PPLA4,PPLC,PPLG,PPLL`. Generic GeoNames `PPL`/`PPLL` rows are classified as `other`, not guessed to be villages or towns. Cross-check names and hierarchy against the current official LGD district/sub-district/village datasets before any apply run.
 5. Review candidate/skipped totals and sample rows using a separate read-only audit before any import.
-6. Only after approving those results, run the same bounded command with `--apply` and the staging-only `DATABASE_URL`. The importer refuses `--apply` unless both a two-digit state code and explicit feature-code list are supplied.
+6. Only after approving those results, run the same bounded command with `--apply` and the staging-only `DATABASE_URL`. The importer refuses `--apply` unless both a two-digit GeoNames ADM1 code and explicit feature-code list are supplied.
 7. Verify inserted counts and Jaipur search results. Independently review candidates in the admin workflow before marking any as verified.
 
 Never use a production database URL for this command. The script is idempotent by GeoNames ID and does not overwrite an existing source record.
