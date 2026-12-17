@@ -38,9 +38,11 @@ function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]):
   const houses = new Set<number>();
   const signs = new Set<number>();
   const placementIds = new Set<string>();
-  for (const cell of layout.cells) {
+  for (const [arrayIndex, cell] of layout.cells.entries()) {
     if (!cell || typeof cell !== "object") return false;
-    if (!Number.isInteger(cell.cellIndex) || cell.cellIndex < 0 || cell.cellIndex >= expectedCellCount) return false;
+    // South Indian rendering uses array order as the 4x4 grid position.
+    // Reject shuffled API cells instead of silently drawing signs in wrong boxes.
+    if (!Number.isInteger(cell.cellIndex) || cell.cellIndex !== arrayIndex || cell.cellIndex < 0 || cell.cellIndex >= expectedCellCount) return false;
     if (cellIndexes.has(cell.cellIndex) || !Array.isArray(cell.placements)) return false;
     cellIndexes.add(cell.cellIndex);
 
@@ -64,7 +66,11 @@ function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]):
 }
 
 export default function KundliChartVisual({ layout, chartStyle, division, signNames }: Props) {
-  if (!isCompleteLayout(layout, chartStyle)) {
+  const validSignNames =
+    Array.isArray(signNames) &&
+    signNames.length === 12 &&
+    signNames.every((name) => typeof name === "string" && name.trim().length > 0);
+  if (!validSignNames || !isCompleteLayout(layout, chartStyle)) {
     return (
       <p role="status" aria-live="polite" style={{ padding: 12, border: "1px solid #d9cdbb", borderRadius: 8, color: "#765b3b" }}>
         कुंडली चार्ट का डेटा अधूरा या असंगत है। कृपया गणना दोबारा करें।
