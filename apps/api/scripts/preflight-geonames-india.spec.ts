@@ -23,10 +23,21 @@ test("summarizes India populated places and source-field coverage", () => {
   assert.equal(result.populatedPlaces, 2);
   assert.equal(result.populatedPlacesWithCoordinates, 2);
   assert.equal(result.populatedPlacesWithElevation, 1);
+  assert.equal(result.populatedPlacesWithDem, 0);
+  assert.equal(result.populatedPlacesWithElevationOrDem, 1);
   assert.equal(result.populatedPlacesWithTimezone, 1);
   assert.equal(result.populatedPlacesReadyForCandidateReview, 1);
   assert.equal(result.missingElevation, 1);
+  assert.equal(result.missingElevationAndDem, 1);
   assert.equal(result.missingTimezone, 1);
+});
+
+test("counts DEM as sourced elevation coverage when explicit elevation is blank", () => {
+  const result = inspectGeoNamesIndiaExtract(line({ 15: "", 16: "420" }));
+  assert.equal(result.populatedPlacesWithElevation, 0);
+  assert.equal(result.populatedPlacesWithDem, 1);
+  assert.equal(result.populatedPlacesWithElevationOrDem, 1);
+  assert.equal(result.populatedPlacesReadyForCandidateReview, 1);
 });
 
 test("excludes non-populated-place features from candidate field coverage", () => {
