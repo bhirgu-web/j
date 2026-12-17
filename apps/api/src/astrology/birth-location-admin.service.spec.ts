@@ -310,3 +310,28 @@ test("rolls back location verification when its audit record cannot be written",
   assert.ok(!calls.includes("COMMIT"));
   assert.equal(released, true);
 });
+
+test("batch candidate submission is bounded and reports per-row partial outcomes", async () => {
+  const service = new BirthLocationAdminService({} as never);
+  const calls: unknown[][] = [];
+  service.submit = async (actorId: string, candidate: never) => {
+    calls.push([actorId, candidate]);
+    if ((candidate as unknown as { fail?: boolean }).fail) throw new BadRequestException("invalid candidate");
+    return { id: "pending-id", verificationStatus: "pending", displayLabel: "Jaipur, Rajasthan, India" };
+  };
+  const result = await service.submitBatch("admin-1", [
+    { localityName: "Jaipur" },
+    { fail: true },
+    null,
+    { localityName: "Jodhpur" },
+  ]);
+  assert.deepEqual({ total: result.total, submitted: result.submitted, failed: result.failed }, {
+    total: 4, submitted: 2, failed: 2,
+  });
+  assert.deepEqual(result.results.map((row) => row.status), ["submitted", "failed", "failed", "submitted"]);
+  assert.equal(result.results[1].message, "invalid candidate");
+  assert.equal(result.results[2].message, "Candidate must be a JSON object.");
+  assert.equal(calls.length, 3);
+  await assert.rejects(() => service.submitBatch("admin-1", []), /between 1 and 100/);
+  await assert.rejects(() => service.submitBatch("admin-1", Array.from({ length: 101 }, () => ({}))), /between 1 and 100/);
+});
