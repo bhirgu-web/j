@@ -110,6 +110,7 @@ export default function BirthPlaceReviewPage() {
       let failed = 0;
       const failureDetails: Array<{ record: number; message: string }> = [];
       const batchCount = Math.ceil(candidates.length / 100);
+      const retryLines: string[] = [];
       for (let offset = 0; offset < candidates.length; offset += 100) {
         const batch = candidates.slice(offset, offset + 100);
         setBatchProgress("Batch " + (Math.floor(offset / 100) + 1) + "/" + batchCount + " · " + offset + "/" + candidates.length);
@@ -126,15 +127,17 @@ export default function BirthPlaceReviewPage() {
         if (Array.isArray(data.results)) {
           for (const result of data.results) {
             if (result?.status === "failed") {
-              failureDetails.push({ record: offset + Number(result.index || 0) + 1, message: String(result.message ?? "Candidate submission failed.") });
+              const localIndex = Number(result.index || 0);
+              failureDetails.push({ record: offset + localIndex + 1, message: String(result.message ?? "Candidate submission failed.") });
+              if (Number.isInteger(localIndex) && localIndex >= 0 && localIndex < batch.length) retryLines.push(lines[offset + localIndex]);
             }
           }
           setBatchFailures([...failureDetails]);
         }
       }
-      setCandidateJson("");
+      setCandidateJson(retryLines.join("\n"));
       setBatchProgress("");
-      setNotice("Import पूरा हुआ: " + submitted + " pending submit, " + failed + " failed. सभी सफल records pending हैं; customer search में तभी आएँगे जब अलग reviewer verify करेगा।");
+      setNotice("Import पूरा हुआ: " + submitted + " pending submit, " + failed + " failed. " + (failed > 0 ? "केवल failed JSONL records retry के लिए textbox में रखे हैं। " : "सभी input records submit हो गए। ") + "सभी सफल records pending हैं; customer search में तभी आएँगे जब अलग reviewer verify करेगा।");
       if (canReview) await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Candidate batch submit नहीं हुआ।");
