@@ -36,9 +36,9 @@ pnpm --filter @karma-phal/api catalogue:build-india-candidates -- \
   --lgd ./sources/lgd-villages.csv \
   --geonames ./sources/IN.txt \
   --crosswalk ./sources/reviewed-crosswalk.csv \
-  --lgd-source-url https://data.gov.in/catalog/local-government-directory-lgd \\
-  --lgd-release-date YYYY-MM-DD \\
-  --geonames-source-url https://download.geonames.org/export/dump/IN.zip \\
+  --lgd-source-url https://data.gov.in/catalog/local-government-directory-lgd \
+  --lgd-release-date YYYY-MM-DD \
+  --geonames-source-url https://download.geonames.org/export/dump/IN.zip \
   --geonames-release-date YYYY-MM-DD \
   --out ./artifacts/india-birth-place-candidates.jsonl
 ```
