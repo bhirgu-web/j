@@ -53,26 +53,29 @@ The 21 March 1956 epoch values above are documented as true ayanamsha values, wh
 - Swiss Ephemeris 2.10.04 documentation, Appendix E (IAE/ICRC comparison and `swetest` commands): https://www.astro.com/swisseph/swisseph.htm
 - Repository tests: `apps/api/src/astrology/kundli-calculation.spec.ts` and `apps/api/src/astrology/kundli-ayanamsha-historical-reference.spec.ts`
 
-## Newly identified frame-consistency blocker
+## Coordinate-frame validation: precise scope
 
-The current planetary provider returns true ecliptic-of-date (ECT) longitudes:
+The provider currently returns geocentric tropical longitudes in the true ecliptic of date:
 
-- Sun: `Astronomy.SunPosition()` (true equinox of date).
-- Moon: `Astronomy.EclipticGeoMoon()` (ECT).
-- Mercury through Saturn: `Astronomy.GeoVector(..., true)` followed by `Astronomy.Ecliptic()` (ECT).
+- Sun: `Astronomy.SunPosition()`.
+- Moon: `Astronomy.EclipticGeoMoon()`.
+- Mercury through Saturn: `Astronomy.GeoVector(..., true)` followed by `Astronomy.Ecliptic()`.
 
-Astronomy Engine documents ECT as corrected for precession and nutation. The current ayanamsha implementation, however, is explicitly a *mean* Lahiri linear model. Subtracting a mean ayanamsha from true-ecliptic longitudes mixes reference frames. The resulting sidereal longitudes are therefore not yet validated as a consistent mean or true sidereal coordinate set.
+This fact alone does **not** prove that subtracting the current mean Lahiri scalar is categorically invalid. Swiss Ephemeris documents the traditional sidereal algorithm as `sidereal = tropical - ayanamsha`, while also explicitly warning that its traditional reference-plane construction is not geometrically exact over long spans. It documents separate consistent ecliptic-of-date and reference-epoch projection modes. The exact convention must therefore be chosen and matched in the independent comparison; do not silently treat “mean” and “true” labels as a complete coordinate specification.
 
-This is a release blocker, not a proven numeric error estimate. Do not patch it by blindly adding a generic nutation value: the correction must match the selected Lahiri definition, reference epoch, precession/nutation model, and the planetary coordinate frame.
+The confirmed issue is narrower: the current repository has not yet demonstrated that its linearized J2000 mean Lahiri approximation, Astronomy Engine tropical coordinates, and intended Kundli convention reproduce one explicitly selected reference method across the supported date range. This is a validation gap, not a measured planetary-position error.
 
-Before changing calculation code, choose and test one coherent route:
+Next validation steps:
 
-1. **Mean-coordinate route:** transform all provider positions to the matching mean ecliptic/equinox of date, then subtract the matching mean Lahiri ayanamsha; or
-2. **True-coordinate route:** use true-ecliptic positions and a true Lahiri ayanamsha generated from the same documented precession/nutation convention.
+1. Declare the target convention precisely: traditional Lahiri sidereal positions, or an explicitly selected consistent ecliptic-of-date / reference-epoch projection.
+2. Generate complete planetary sidereal-longitude fixtures using a pinned Swiss Ephemeris version, recording ephemeris source, flags, sidereal mode, nutation handling, time scale, and coordinate projection.
+3. Compare the current end-to-end outputs (not just the ayanamsha scalar) against those fixtures for Sun through Saturn and the ascendant.
+4. Report maximum and RMS angular error, plus whether any error changes Rashi, Nakshatra, Pada, or Lagna classifications.
+5. Keep `releaseStatus: research_only` until the convention, error budget, and independent tests are approved.
 
-The independent reference suite must compare the complete sidereal longitudes (not only the ayanamsha scalar), and record the exact Swiss Ephemeris flags and time scale. Keep the calculation research-only until this gate passes.
+Do not “fix” this by blindly adding or removing nutation. Such a correction is only valid when it follows the chosen reference convention.
 
 References:
-- Astronomy Engine 2.1.19 API documentation: `Ecliptic()` converts to true ecliptic of date; `EclipticGeoMoon()` reports ECT coordinates: https://www.npmjs.com/package/astronomy-engine
-- Swiss Ephemeris programming documentation: sidereal planetary positions should be obtained with `swe_calc_ut()` / `swe_calc()` and `SEFLG_SIDEREAL`; ayanamsha APIs have distinct nutation handling: https://www.astro.com/swisseph/swephprg.pdf
-- U.S. Naval Observatory Circular 179: nutation in longitude shifts ecliptic longitude by `dpsi`: https://aa.usno.navy.mil/downloads/Circular_179.pdf
+- Swiss Ephemeris 2.10.04, section 2.8.12: traditional subtraction and its limitations; alternative ecliptic-of-date and reference-epoch projections: https://www.astro.com/swisseph/swisseph.htm
+- Swiss Ephemeris 2.10.04, section 2.8.5 and Appendix E: Lahiri epoch definition and separate true/mean reference discussions: https://www.astro.com/swisseph/swisseph.htm
+- Astronomy Engine 2.1.19 API documentation: https://www.npmjs.com/package/astronomy-engine
