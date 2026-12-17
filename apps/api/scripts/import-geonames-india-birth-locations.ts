@@ -108,12 +108,16 @@ function buildCandidate(row: GeoRow, maps: AdminMaps, stateCode: string | undefi
 async function main() {
   const inputArg = process.argv.find((arg) => arg.startsWith("--input="));
   const inputPath = inputArg?.slice("--input=".length) || process.argv[2];
-  const apply = process.argv.includes("--apply");\n  const stateArg = process.argv.find((arg) => arg.startsWith("--state-code="));\n  const stateCode = stateArg?.slice("--state-code=".length);\n  const featureArg = process.argv.find((arg) => arg.startsWith("--feature-codes="));\n  const featureCodes = new Set((featureArg?.slice("--feature-codes=".length) || [...FEATURE_CODES].join(",")).split(",").map((code) => code.trim()).filter(Boolean));
+  const apply = process.argv.includes("--apply");
+  const stateArg = process.argv.find((arg) => arg.startsWith("--state-code="));\n  const stateCode = stateArg?.slice("--state-code=".length);\n  const featureArg = process.argv.find((arg) => arg.startsWith("--feature-codes="));\n  const featureCodes = new Set((featureArg?.slice("--feature-codes=".length) || [...FEATURE_CODES].join(",")).split(",").map((code) => code.trim()).filter(Boolean));
   if (!inputPath || inputPath.startsWith("--")) {
     throw new Error("Usage: pnpm --filter @karma-phal/api locations:import:geonames -- --input=/absolute/path/IN.txt [--state-code=NN] [--feature-codes=PPLA,PPLA2,...] [--apply]");
   }
 
-  if (apply && (!stateCode || !/^[0-9]{2}$/.test(stateCode) || !featureArg)) {\n    throw new Error("--apply requires an explicit --state-code=NN and --feature-codes=... to prevent an unbounded nationwide import.");\n  }\n  const maps = await loadAdminMaps(inputPath);
+  if (apply && (!stateCode || !/^[0-9]{2}$/.test(stateCode) || !featureArg)) {
+    throw new Error("--apply requires an explicit --state-code=NN and --feature-codes=... to prevent an unbounded nationwide import.");
+  }
+  const maps = await loadAdminMaps(inputPath);
   const stats = { sourceRows: 0, candidates: 0, skipped: 0 };
   const pool = apply
     ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "false" ? false : { rejectUnauthorized: true }, max: 1 })
@@ -177,7 +181,8 @@ async function main() {
     process.stdout.write(JSON.stringify({
       mode: apply ? "apply" : "dry-run",
       ...stats,
-      filters: { stateCode: stateCode || "all", featureCodes: [...featureCodes] },\n      adminRecords: { states: maps.states.size, districts: maps.districts.size, subdistricts: maps.subdistricts.size },
+      filters: { stateCode: stateCode || "all", featureCodes: [...featureCodes] },
+      adminRecords: { states: maps.states.size, districts: maps.districts.size, subdistricts: maps.subdistricts.size },
       note: "All inserted records remain pending and are excluded from public search until independently verified.",
     }, null, 2) + "\n");
   } finally {
