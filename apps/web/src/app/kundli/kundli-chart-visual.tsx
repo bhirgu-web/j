@@ -2,7 +2,7 @@ import React from "react";
 
 type Placement = { id: string };
 type ChartCell = { cellIndex: number; houseNumber: number; signIndex: number; placements: Placement[] };
-type ChartLayout = { cells: ChartCell[] };
+type ChartLayout = { ascendantSignIndex: number; cells: ChartCell[] };
 
 type Props = {
   layout: ChartLayout;
@@ -35,7 +35,7 @@ export function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartSt
   const expectedCellCount = chartStyle === "northIndian" ? 12 : 16;
   // API responses are runtime data: reject null or malformed containers before
   // reading nested fields so the fallback UI itself cannot throw.
-  if (!layout || typeof layout !== "object" || !Array.isArray(layout.cells) || layout.cells.length !== expectedCellCount) return false;
+  if (!layout || typeof layout !== "object" || !Number.isInteger(layout.ascendantSignIndex) || layout.ascendantSignIndex < 0 || layout.ascendantSignIndex > 11 || !Array.isArray(layout.cells) || layout.cells.length !== expectedCellCount) return false;
 
   const cellIndexes = new Set<number>();
   const houses = new Set<number>();
@@ -55,6 +55,7 @@ export function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartSt
     }
     if (!Number.isInteger(cell.houseNumber) || cell.houseNumber < 1 || cell.houseNumber > 12) return false;
     if (!Number.isInteger(cell.signIndex) || cell.signIndex < 0 || cell.signIndex > 11) return false;
+    if (cell.signIndex !== (layout.ascendantSignIndex + cell.houseNumber - 1) % 12) return false;
     if (houses.has(cell.houseNumber) || signs.has(cell.signIndex)) return false;
     houses.add(cell.houseNumber);
     signs.add(cell.signIndex);
