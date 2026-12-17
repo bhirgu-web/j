@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { Pool } from "pg";
+import { parseGeoNamesIdAllowlist } from "./geonames-id-allowlist";
 
 type GeoRow = string[];
 type AdminRecord = { name: string; geonameId: string };
@@ -130,14 +131,7 @@ async function main() {
   const featureCodes = new Set((featureArg?.slice("--feature-codes=".length) || [...FEATURE_CODES].join(",")).split(",").map((code) => code.trim()).filter(Boolean));
   const allowlistArg = process.argv.find((arg) => arg.startsWith("--geonames-id-allowlist="));
   const allowlistPath = allowlistArg?.slice("--geonames-id-allowlist=".length);
-  const allowlistedIds = allowlistPath ? new Set((await readFile(allowlistPath, "utf8")).split(/\r?\n/).map((id) => id.trim()).filter(Boolean)) : null;
-  if (allowlistedIds && (allowlistedIds.size === 0 || [...allowlistedIds].some((id) => !/^[0-9]+$/.test(id)))) {
-    throw new Error("--geonames-id-allowlist must contain one numeric GeoNames ID per line.");
-  }
-  if (allowlistPath) {
-    const rawIds = (await readFile(allowlistPath, "utf8")).split(/\r?\n/).map((id) => id.trim()).filter(Boolean);
-    if (rawIds.length !== allowlistedIds?.size) throw new Error("--geonames-id-allowlist contains duplicate IDs.");
-  }
+  const allowlistedIds = allowlistPath ? parseGeoNamesIdAllowlist(await readFile(allowlistPath, "utf8")) : null;
   if (geoNamesAdmin1Code && !/^[0-9]{2}$/.test(geoNamesAdmin1Code)) throw new Error("--geonames-admin1-code must be a two-digit GeoNames ADM1 code, not an LGD state code.");
   if (featureCodes.size === 0 || [...featureCodes].some((code) => !FEATURE_CODES.has(code))) {
     throw new Error(`Unsupported feature code. Allowed values: ${[...FEATURE_CODES].join(",")}.`);
@@ -159,6 +153,7 @@ async function main() {
 
   const batch: NonNullable<ReturnType<typeof buildCandidate>>[] = [];
   const matchedAllowlistIds = new Set<string>();
+  const seenAllowlistSourceIds = new Set<string>();
   const insertBatch = async () => {
     if (!pool || batch.length === 0) return;
     const candidates = batch.splice(0, batch.length);
@@ -204,6 +199,12 @@ async function main() {
     await forEachGeoNamesRow(inputPath, async (row) => {
       stats.sourceRows += 1;
       if (allowlistedIds && !allowlistedIds.has(row[0])) return;
+      if (allowlistedIds) {
+        if (seenAllowlistSourceIds.has(row[0])) {
+          throw new Error(`GeoNames source contains duplicate allowlisted ID ${row[0]}; no allowlisted batch was inserted.`);
+        }
+        seenAllowlistSourceIds.add(row[0]);
+      }
       const candidate = buildCandidate(row, maps, geoNamesAdmin1Code, featureCodes);
       if (!candidate) { stats.skipped += 1; return; }
       stats.candidates += 1;
