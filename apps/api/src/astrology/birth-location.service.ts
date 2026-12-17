@@ -50,7 +50,7 @@ export class BirthLocationService {
             OR district_name ILIKE $1 ESCAPE E'\\\\'
             OR state_province_name ILIKE $1 ESCAPE E'\\\\')
         ORDER BY CASE WHEN lower(locality_name) = lower($4) THEN 0
-                  WHEN lower(locality_name) LIKE lower($4) || '%' THEN 1
+                  WHEN starts_with(lower(locality_name), lower($4)) THEN 1
                   ELSE 2 END,
                  locality_name, subdistrict_name, district_name, state_province_name
         LIMIT $5`,
