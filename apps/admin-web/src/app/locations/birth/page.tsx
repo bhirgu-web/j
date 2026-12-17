@@ -39,6 +39,7 @@ export default function BirthPlaceReviewPage() {
   const [candidateJson, setCandidateJson] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [batchProgress, setBatchProgress] = useState("");
+  const [batchFailures, setBatchFailures] = useState<Array<{ record: number; message: string }>>([]);
   const [selectedId, setSelectedId] = useState("");
   const [notes, setNotes] = useState("");
   const [checks, setChecks] = useState<Checks>(emptyChecks);
@@ -92,7 +93,7 @@ export default function BirthPlaceReviewPage() {
   useEffect(() => { void load(); }, [load]);
 
   async function submitCandidate() {
-    setSubmitting(true); setError(""); setNotice(""); setBatchProgress("");
+    setSubmitting(true); setError(""); setNotice(""); setBatchProgress(""); setBatchFailures([]);
     try {
       const lines = candidateJson.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       if (lines.length === 0) throw new Error("कम-से-कम एक JSONL candidate line दें।");
@@ -107,6 +108,7 @@ export default function BirthPlaceReviewPage() {
       });
       let submitted = 0;
       let failed = 0;
+      const failureDetails: Array<{ record: number; message: string }> = [];
       const batchCount = Math.ceil(candidates.length / 100);
       for (let offset = 0; offset < candidates.length; offset += 100) {
         const batch = candidates.slice(offset, offset + 100);
@@ -121,6 +123,14 @@ export default function BirthPlaceReviewPage() {
         if (!response.ok) throw new Error(data.message ?? "Batch submission रुक गई।");
         submitted += Number(data.submitted) || 0;
         failed += Number(data.failed) || 0;
+        if (Array.isArray(data.results)) {
+          for (const result of data.results) {
+            if (result?.status === "failed") {
+              failureDetails.push({ record: offset + Number(result.index || 0) + 1, message: String(result.message ?? "Candidate submission failed.") });
+            }
+          }
+          setBatchFailures([...failureDetails]);
+        }
       }
       setCandidateJson("");
       setBatchProgress("");
@@ -174,6 +184,13 @@ export default function BirthPlaceReviewPage() {
       <textarea value={candidateJson} onChange={e => setCandidateJson(e.target.value)} rows={7} style={{ display: "block", width: "100%", padding: 10, fontFamily: "monospace" }} placeholder='हर line पर एक JSON candidate…' />
       <button disabled={submitting || !candidateJson.trim()} onClick={() => void submitCandidate()} style={{ marginTop: 10, padding: "10px 16px" }}>{submitting ? "Submitting…" : "Submit JSONL batch"}</button>
        {batchProgress && <p style={muted} role="status">{batchProgress}</p>}
+      {batchFailures.length > 0 && <div role="alert" style={{ marginTop: 12, padding: 12, background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 8 }}>
+        <strong>Failed records ({batchFailures.length})</strong>
+        <ul style={{ maxHeight: 220, overflowY: "auto", paddingLeft: 22 }}>
+          {batchFailures.slice(0, 100).map(item => <li key={item.record}>Record #{item.record}: {item.message}</li>)}
+        </ul>
+        {batchFailures.length > 100 && <p style={muted}>पहले 100 errors दिखाए गए हैं। बाकी errors भी batch response में दर्ज हुए हैं।</p>}
+      </div>}
     </section>}
     {canReview && stats && <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Customer place-search readiness</h2>
