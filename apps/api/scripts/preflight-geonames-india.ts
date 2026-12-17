@@ -20,7 +20,7 @@ type GeoNamesSummary = {
 };
 
 function validTimezone(value: string): boolean {
-  if (!/^[A-Za-z_+-]+\/[A-Za-z0-9_+.-]+(?:\/[A-Za-z0-9_+.-]+)?$/.test(value)) return false;
+  if (!/^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+.-]+)+$/.test(value)) return false;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date(0));
     return true;
