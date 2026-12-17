@@ -9,6 +9,12 @@ import { ResolvedBirthLocationInput } from "./location";
 export class BirthLocationAdminController {
   constructor(private readonly locations: BirthLocationAdminService) {}
 
+  @Get("stats")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "locations:verify")
+  getCatalogueStats() {
+    return this.locations.getCatalogueStats();
+  }
+
   @Get("pending")
   @SetMetadata(ADMIN_PERMISSION_KEY, "locations:verify")
   listPending() {
