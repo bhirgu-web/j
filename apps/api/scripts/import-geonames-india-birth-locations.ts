@@ -4,6 +4,7 @@ import { createInterface } from "node:readline";
 import { Pool } from "pg";
 import { parseGeoNamesIdAllowlist } from "./geonames-id-allowlist";
 import { classifyGeoNamesLocalityType } from "./geonames-locality";
+import { assertGeoNamesApplySafety } from "./geonames-apply-safety";
 
 type GeoRow = string[];
 type AdminRecord = { name: string; geonameId: string };
@@ -138,12 +139,12 @@ async function main() {
   if (apply && (!geoNamesAdmin1Code || !/^[0-9]{2}$/.test(geoNamesAdmin1Code) || !featureArg || !allowlistedIds)) {
     throw new Error("--apply requires --geonames-admin1-code=NN, --feature-codes=..., and --geonames-id-allowlist=/absolute/path/ids.txt.");
   }
-  if (apply && !process.env.DATABASE_URL) throw new Error("DATABASE_URL is required with --apply.");
-  if (apply && process.env.KARMA_PHAL_ENV !== "staging") {
-    throw new Error("--apply is staging-only: set KARMA_PHAL_ENV=staging in the approved staging runtime. Production and unmarked environments are rejected.");
-  }
-  if (apply && !process.argv.includes("--confirm-staging")) {
-    throw new Error("--apply requires the explicit --confirm-staging acknowledgement.");
+  if (apply) {
+    assertGeoNamesApplySafety({
+      databaseUrl: process.env.DATABASE_URL,
+      environment: process.env.KARMA_PHAL_ENV,
+      confirmedStaging: process.argv.includes("--confirm-staging"),
+    });
   }
   const maps = await loadAdminMaps(inputPath);
   const stats = { sourceRows: 0, candidates: 0, skipped: 0, allowlistSize: allowlistedIds?.size ?? null, allowlistMatched: 0 };
