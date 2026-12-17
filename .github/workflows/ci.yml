@@ -116,6 +116,9 @@ jobs:
       - name: Test India birth-place candidate builder
         run: pnpm --filter @karma-phal/api catalogue:test
 
+      - name: Test Rajasthan LGD village preflight
+        run: pnpm --filter @karma-phal/api catalogue:preflight:test
+
       - name: Test customer web request security
         run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/lib/customer-request-security.spec.ts
 
