@@ -27,13 +27,14 @@ export type SourceManifest = {
   sources: {
     lgd: { sourceUrl: string; releaseDate: string; sha256: string };
     geonames: { sourceUrl: string; releaseDate: string; sha256: string };
+    crosswalk: { sha256: string; rowCount: number };
   };
 };
 function sourceSha256(content: string): string {
   return createHash("sha256").update(content, "utf8").digest("hex");
 }
 export function buildSourceManifest(input: {
-  lgdText: string; geoText: string; lgdSourceUrl: string; geoSourceUrl: string;
+  lgdText: string; geoText: string; crosswalkText: string; lgdSourceUrl: string; geoSourceUrl: string;
   lgdReleaseDate: string; geoReleaseDate: string; generatedAt?: string;
 }): SourceManifest {
   const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
@@ -55,6 +56,7 @@ export function buildSourceManifest(input: {
     sources: {
       lgd: { sourceUrl: input.lgdSourceUrl, releaseDate: input.lgdReleaseDate, sha256: sourceSha256(input.lgdText) },
       geonames: { sourceUrl: input.geoSourceUrl, releaseDate: input.geoReleaseDate, sha256: sourceSha256(input.geoText) },
+      crosswalk: { sha256: sourceSha256(input.crosswalkText), rowCount: csvObjects(input.crosswalkText).length },
     },
   };
 }
@@ -247,7 +249,7 @@ async function main() {
   const lgdReleaseDate=arg("--lgd-release-date"), geoReleaseDate=arg("--geonames-release-date");
   const [lgdText,geoText,crosswalkText]=await Promise.all([readFile(lgdPath,"utf8"),readFile(geoPath,"utf8"),readFile(crosswalkPath,"utf8")]);
   const result=buildCandidates(csvObjects(lgdText),geoText,csvObjects(crosswalkText));
-  const manifest=buildSourceManifest({lgdText,geoText,lgdSourceUrl,geoSourceUrl,lgdReleaseDate,geoReleaseDate});
+  const manifest=buildSourceManifest({lgdText,geoText,crosswalkText,lgdSourceUrl,geoSourceUrl,lgdReleaseDate,geoReleaseDate});
   await writeFile(outPath,result.candidates.map(item=>JSON.stringify(item)).join("\n")+(result.candidates.length?"\n":""),"utf8");
   const manifestPath=outPath+".manifest.json";
   await writeFile(manifestPath,JSON.stringify(manifest,null,2)+"\n","utf8");
