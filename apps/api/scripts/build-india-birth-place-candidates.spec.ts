@@ -146,7 +146,7 @@ test("records source URLs, explicit release dates, attribution and SHA-256 check
  assert.equal(manifest.sources.lgd.releaseDate,"2026-12-01");
  assert.equal(manifest.sources.lgd.sha256,createHash("sha256").update("lgd source").digest("hex"));
  assert.equal(manifest.sources.geonames.sha256,createHash("sha256").update("geonames source").digest("hex"));
- assert.equal(manifest.sources.crosswalk.sha256,createHash("sha256").update("geoname_id,village_code\\n12345,V1").digest("hex"));
+ assert.equal(manifest.sources.crosswalk.sha256,createHash("sha256").update("geoname_id,village_code\n12345,V1").digest("hex"));
  assert.equal(manifest.sources.crosswalk.rowCount,1);
  assert.match(manifest.attribution.geonames,/CC BY 4.0/);
 });
