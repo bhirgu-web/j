@@ -142,6 +142,7 @@ async function main() {
   if (apply) {
     assertGeoNamesApplySafety({
       databaseUrl: process.env.DATABASE_URL,
+      expectedStagingDatabaseUrl: process.env.KARMA_PHAL_STAGING_DATABASE_URL,
       environment: process.env.KARMA_PHAL_ENV,
       confirmedStaging: process.argv.includes("--confirm-staging"),
     });
