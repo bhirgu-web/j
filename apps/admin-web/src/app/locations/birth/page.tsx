@@ -95,8 +95,11 @@ export default function BirthPlaceReviewPage() {
 
   async function submitCandidate() {
     setSubmitting(true); setError(""); setNotice(""); setBatchProgress(""); setBatchFailures([]);
+    let lines: string[] = [];
+    let retryLines: string[] = [];
+    let nextOffset = 0;
     try {
-      const lines = candidateJson.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      lines = candidateJson.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       if (lines.length === 0) throw new Error("कम-से-कम एक JSONL candidate line दें।");
       const candidates = lines.map((line, index) => {
         try {
@@ -111,8 +114,8 @@ export default function BirthPlaceReviewPage() {
       let failed = 0;
       const failureDetails: Array<{ record: number; message: string }> = [];
       const batchCount = Math.ceil(candidates.length / 100);
-      const retryLines: string[] = [];
       for (let offset = 0; offset < candidates.length; offset += 100) {
+        nextOffset = offset;
         const batch = candidates.slice(offset, offset + 100);
         setBatchProgress("Batch " + (Math.floor(offset / 100) + 1) + "/" + batchCount + " · " + offset + "/" + candidates.length);
         const response = await fetch("/api/admin/locations/birth/references/batch", {
@@ -123,18 +126,36 @@ export default function BirthPlaceReviewPage() {
         const data = await response.json().catch(() => ({}));
         if (response.status === 401) { router.replace("/login"); return; }
         if (!response.ok) throw new Error(data.message ?? "Batch submission रुक गई।");
-        submitted += Number(data.submitted) || 0;
-        failed += Number(data.failed) || 0;
-        if (Array.isArray(data.results)) {
-          for (const result of data.results) {
-            if (result?.status === "failed") {
-              const localIndex = Number(result.index || 0);
-              failureDetails.push({ record: offset + localIndex + 1, message: String(result.message ?? "Candidate submission failed.") });
-              if (Number.isInteger(localIndex) && localIndex >= 0 && localIndex < batch.length) retryLines.push(lines[offset + localIndex]);
-            }
-          }
-          setBatchFailures([...failureDetails]);
+        if (!Array.isArray(data.results) || data.total !== batch.length ||
+            !Number.isInteger(data.submitted) || !Number.isInteger(data.failed) ||
+            data.submitted < 0 || data.failed < 0 || data.submitted + data.failed !== batch.length) {
+          throw new Error("Batch response अधूरा या invalid है; इस batch को retry के लिए सुरक्षित रखा गया है।");
         }
+        const seen = new Set<number>();
+        let rowSubmitted = 0;
+        let rowFailed = 0;
+        for (const result of data.results) {
+          const localIndex = result?.index;
+          if (!Number.isInteger(localIndex) || localIndex < 0 || localIndex >= batch.length ||
+              seen.has(localIndex) || !["submitted", "failed"].includes(result.status)) {
+            throw new Error("Batch response में record status/index invalid है; इस batch को retry के लिए सुरक्षित रखा गया है।");
+          }
+          seen.add(localIndex);
+          if (result.status === "submitted") {
+            rowSubmitted++;
+          } else {
+            rowFailed++;
+            failureDetails.push({ record: offset + localIndex + 1, message: String(result.message ?? "Candidate submission failed.") });
+            retryLines.push(lines[offset + localIndex]);
+          }
+        }
+        if (seen.size !== batch.length || rowSubmitted !== data.submitted || rowFailed !== data.failed) {
+          throw new Error("Batch response count match नहीं हुआ; इस batch को retry के लिए सुरक्षित रखा गया है।");
+        }
+        submitted += rowSubmitted;
+        failed += rowFailed;
+        setBatchFailures([...failureDetails]);
+        nextOffset = offset + batch.length;
       }
       setCandidateJson(retryLines.join("\n"));
       if (retryLines.length === 0) setCandidateFileName("");
@@ -142,7 +163,8 @@ export default function BirthPlaceReviewPage() {
       setNotice("Import पूरा हुआ: " + submitted + " pending submit, " + failed + " failed. " + (failed > 0 ? "केवल failed JSONL records retry के लिए textbox में रखे हैं। " : "सभी input records submit हो गए। ") + "सभी सफल records pending हैं; customer search में तभी आएँगे जब अलग reviewer verify करेगा।");
       if (canReview) await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Candidate batch submit नहीं हुआ।");
+      if (lines.length > 0) setCandidateJson([...retryLines, ...lines.slice(nextOffset)].join("\n"));
+      setError(e instanceof Error ? e.message : "Candidate batch submit नहीं हुआ। Unconfirmed records textbox में सुरक्षित रखे हैं।");
     } finally {
       setSubmitting(false);
     }
