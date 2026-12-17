@@ -137,7 +137,7 @@ test("rejects malformed GeoNames rows instead of silently skipping source data",
 
 test("records source URLs, explicit release dates, attribution and SHA-256 checksums", () => {
  const manifest = buildSourceManifest({
-  lgdText:"lgd source", geoText:"geonames source",
+  lgdText:"lgd source", geoText:"geonames source", crosswalkText:"geoname_id,village_code\n12345,V1",
   lgdSourceUrl:"https://data.gov.in/catalog/local-government-directory-lgd",
   geoSourceUrl:"https://download.geonames.org/export/dump/IN.zip",
   lgdReleaseDate:"2026-12-01", geoReleaseDate:"2026-12-12",
@@ -149,7 +149,7 @@ test("records source URLs, explicit release dates, attribution and SHA-256 check
  assert.match(manifest.attribution.geonames,/CC BY 4.0/);
 });
 test("rejects invalid release dates and non-HTTPS source URLs", () => {
- const base = {lgdText:"a",geoText:"b",lgdSourceUrl:"https://example.org/lgd",geoSourceUrl:"https://example.org/geo",lgdReleaseDate:"2026-12-01",geoReleaseDate:"2026-12-02"};
+ const base = {lgdText:"a",geoText:"b",crosswalkText:"geoname_id\n",lgdSourceUrl:"https://example.org/lgd",geoSourceUrl:"https://example.org/geo",lgdReleaseDate:"2026-12-01",geoReleaseDate:"2026-12-02"};
  assert.throws(()=>buildSourceManifest({...base,lgdReleaseDate:"unknown"}),/valid YYYY-MM-DD/);
  assert.throws(()=>buildSourceManifest({...base,geoSourceUrl:"http://example.org/geo"}),/HTTPS/);
 });
