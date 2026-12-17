@@ -152,3 +152,52 @@ export function calculateLocalSunrise(input: LocalSunriseInput): LocalSunriseRes
     convention: "apparent_sun_upper_limb_with_standard_refraction",
   };
 }
+
+
+export interface LocalSunsetResult extends LocalSunriseResult {
+  convention: "apparent_sun_upper_limb_with_standard_refraction";
+}
+
+/**
+ * Finds the first apparent sunset on a local civil date.
+ * Returns null when no sunset occurs on that date. Uses the same observer,
+ * horizon dip, refraction and IANA local-date checks as the sunrise routine.
+ */
+export function calculateLocalSunset(input: LocalSunriseInput): LocalSunsetResult | null {
+  if (!input || typeof input !== "object") throw new TypeError("Sunset input is required.");
+  // Reuse the sunrise validator so both solar events enforce identical
+  // coordinate, elevation, date and timezone constraints. A null sunrise is
+  // valid at high latitudes and does not prevent a sunset search.
+  calculateLocalSunrise(input);
+
+  const start = localMidnightUtc(input.localDate, input.timeZone);
+  const observer = new Astronomy.Observer(input.latitude, input.longitude, input.elevationMeters ?? 0);
+  const sunset = Astronomy.SearchRiseSet(
+    Astronomy.Body.Sun,
+    observer,
+    -1,
+    start,
+    1.1,
+    input.heightAboveGroundMeters ?? 0,
+  );
+  if (!sunset) return null;
+
+  const instant = sunset.date;
+  if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) {
+    throw new Error("Astronomy Engine returned an invalid sunset instant.");
+  }
+  const local = zonedParts(instant, input.timeZone);
+  const resultDate = [local.year, local.month, local.day]
+    .map((value, index) => String(value).padStart(index === 0 ? 4 : 2, "0"))
+    .join("-");
+  if (resultDate !== input.localDate) return null;
+
+  return {
+    localDate: input.localDate,
+    timeZone: input.timeZone,
+    utcInstant: instant.toISOString(),
+    localTime: formatLocalTime(instant, input.timeZone),
+    algorithm: SUNRISE_ALGORITHM,
+    convention: "apparent_sun_upper_limb_with_standard_refraction",
+  };
+}
