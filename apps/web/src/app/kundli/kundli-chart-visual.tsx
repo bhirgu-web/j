@@ -28,7 +28,7 @@ const NORTH_REGIONS: Array<{ points: string; x: number; y: number }> = [
   { points: "400,0 300,100 200,0", x: 300, y: 43 },
 ];
 
-function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]): boolean {
+export function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]): boolean {
   // Runtime callers can bypass TypeScript; never interpret an unknown style as
   // South Indian merely because it is not equal to "northIndian".
   if (chartStyle !== "northIndian" && chartStyle !== "southIndian") return false;
