@@ -73,6 +73,25 @@ test("sidereal coordinate includes exact DMS display, sign lord and Nakshatra lo
   assert.equal(rohini.nakshatraLord, "Moon");
 });
 
+test("keeps rounded DMS display inside the classified Rashi at every sign boundary", () => {
+  const signCodes = [
+    "mesha", "vrishabha", "mithuna", "karka", "simha", "kanya",
+    "tula", "vrishchika", "dhanu", "makara", "kumbha", "meena",
+  ];
+  for (let signIndex = 0; signIndex < 12; signIndex++) {
+    const justBeforeBoundary = classifySiderealCoordinate((signIndex + 1) * 30 - 1e-7);
+    assert.equal(justBeforeBoundary.sign.code, signCodes[signIndex]);
+    assert.ok(justBeforeBoundary.degreesMinutesSeconds.degrees <= 29);
+    assert.ok(justBeforeBoundary.degreesMinutesSeconds.minutes < 60);
+    assert.ok(justBeforeBoundary.degreesMinutesSeconds.seconds < 60);
+
+    const atBoundary = classifySiderealCoordinate((signIndex + 1) * 30);
+    assert.equal(atBoundary.degreesMinutesSeconds.degrees, 0);
+    assert.equal(atBoundary.degreesMinutesSeconds.minutes, 0);
+    assert.equal(atBoundary.degreesMinutesSeconds.seconds, 0);
+  }
+});
+
 test("classifies all 108 exact Pada boundaries and epsilon probes consistently", () => {
   const segment = 360 / 108;
   const epsilon = 1e-8;
