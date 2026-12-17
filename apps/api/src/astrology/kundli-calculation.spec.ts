@@ -986,3 +986,84 @@ test("builds both chart styles for all sixteen divisional charts and both D60 co
   assert.equal(result.vargaChartLayouts["60"].alternateNorthIndian?.cells.flatMap((cell) => cell.placements).length, 10);
   assert.equal(result.vargaChartLayouts["60"].alternateSouthIndian?.cells.flatMap((cell) => cell.placements).length, 10);
 });
+
+
+test("integrated sidereal grahas and Lagna preserve independent Swiss tropical reference fixtures across epochs", () => {
+  // Swiss Ephemeris 2.10.03 Moshier apparent geocentric tropical longitudes
+  // and independent houses_ex Ascendant fixtures. The selected mean-Lahiri
+  // convention is applied by the Kundli calculation under test; this verifies
+  // the complete tropical-to-sidereal wiring at each independently sampled epoch.
+  const fixtures = [
+    {
+      utc: "1990-05-20T09:05:00.000Z",
+      latitude: 26.9124,
+      longitude: 75.7873,
+      ascendantTropical: 179.823035160,
+      tropical: {
+        sun: 59.096070670,
+        moon: 1.516777143,
+        mercury: 38.330633138,
+        venus: 18.401368539,
+        mars: 351.951929934,
+        jupiter: 100.479007833,
+        saturn: 295.148203680,
+      },
+    },
+    {
+      utc: "2000-01-01T12:00:00.000Z",
+      latitude: 0,
+      longitude: 0,
+      ascendantTropical: 11.373899605,
+      tropical: {
+        sun: 280.368919675,
+        moon: 223.323775438,
+        mercury: 271.889275007,
+        venus: 241.565798326,
+        mars: 327.963313319,
+        jupiter: 25.253030309,
+        saturn: 40.395638956,
+      },
+    },
+    {
+      utc: "2024-04-08T18:00:00.000Z",
+      latitude: -33.8688,
+      longitude: 151.2093,
+      ascendantTropical: 350.460301820,
+      tropical: {
+        sun: 19.386208077,
+        moon: 19.182674032,
+        mercury: 24.807093669,
+        venus: 4.427215751,
+        mars: 343.040171413,
+        jupiter: 49.042597435,
+        saturn: 344.453721129,
+      },
+    },
+  ] as const;
+  const normalize = (value: number) => ((value % 360) + 360) % 360;
+  const angularDifference = (actual: number, expected: number) =>
+    Math.abs(((actual - expected + 540) % 360) - 180);
+
+  for (const fixture of fixtures) {
+    const result = calculateKundliResearchPreview({
+      utcInstant: fixture.utc,
+      latitude: fixture.latitude,
+      longitude: fixture.longitude,
+    });
+    const expectedLagna = normalize(fixture.ascendantTropical - result.ayanamshaDegrees);
+    assert.ok(
+      angularDifference(result.ascendant.longitudeDegrees, expectedLagna) <= 0.01,
+      `sidereal Lagna mismatch at ${fixture.utc}`,
+    );
+    for (const [body, tropicalLongitude] of Object.entries(fixture.tropical)) {
+      const placement = result.planets.find((planet) => planet.body === body);
+      assert.ok(placement, `missing ${body} at ${fixture.utc}`);
+      const expectedSidereal = normalize(tropicalLongitude - result.ayanamshaDegrees);
+      assert.ok(
+        angularDifference(placement.longitudeDegrees, expectedSidereal) <= 0.01,
+        `${body} sidereal longitude mismatch at ${fixture.utc}`,
+      );
+    }
+    assert.equal(result.releaseStatus, "research_only");
+  }
+});
