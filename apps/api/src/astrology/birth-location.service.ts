@@ -49,13 +49,27 @@ export class BirthLocationService {
             OR subdistrict_name ILIKE $1 ESCAPE E'\\\\'
             OR district_name ILIKE $1 ESCAPE E'\\\\'
             OR state_province_name ILIKE $1 ESCAPE E'\\\\')
-        ORDER BY CASE WHEN lower(locality_name) = lower($4) THEN 0 ELSE 1 END,
+        ORDER BY CASE WHEN lower(locality_name) = lower($4) THEN 0
+                  WHEN starts_with(lower(locality_name), lower($4)) THEN 1
+                  ELSE 2 END,
                  locality_name, subdistrict_name, district_name, state_province_name
         LIMIT $5`,
       [pattern, countryCode, district, query, requestedLimit],
     );
+    let catalogueReady = result.rows.length > 0;
+    if (!catalogueReady) {
+      const readiness = await this.database.query(
+        `SELECT COUNT(*)::int AS count
+           FROM birth_place_references
+          WHERE verification_status = 'verified'
+            AND ($1::char(2) IS NULL OR country_code = $1)`,
+        [countryCode],
+      );
+      catalogueReady = Number(readiness.rows[0]?.count ?? 0) > 0;
+    }
     return {
       query,
+      catalogueReady,
       results: result.rows.map((row) => ({
         ...row,
         displayLabel: Array.isArray(row.administrativeHierarchy) ? row.administrativeHierarchy.map((item: { name: string }) => item.name).join(", ") : [row.localityName, row.subdistrictName, row.districtName, row.stateProvinceName, row.countryName].filter(Boolean).join(", "),

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, PipeTransform } from "@nestjs/common";
 
 export interface CustomerKundliPreviewDto {
   birthPlaceId: string;
+  jatakName: string;
   localDate: string;
   localTime: string;
 }
@@ -18,7 +19,7 @@ export class CustomerKundliPreviewValidationPipe implements PipeTransform {
       throw new BadRequestException("A JSON object with birthPlaceId, localDate and localTime is required.");
     }
     const body = value as Record<string, unknown>;
-    const allowed = new Set(["birthPlaceId", "localDate", "localTime"]);
+    const allowed = new Set(["birthPlaceId", "jatakName", "localDate", "localTime"]);
     const unexpected = Object.keys(body).filter((key) => !allowed.has(key));
     if (unexpected.length) {
       throw new BadRequestException(`Unexpected Kundli preview field(s): ${unexpected.join(", ")}.`);
@@ -26,6 +27,9 @@ export class CustomerKundliPreviewValidationPipe implements PipeTransform {
     if (typeof body.birthPlaceId !== "string" ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.birthPlaceId)) {
       throw new BadRequestException("birthPlaceId must be a valid selected location UUID.");
+    }
+    if (typeof body.jatakName !== "string" || body.jatakName.trim().length < 1 || body.jatakName.trim().length > 100) {
+      throw new BadRequestException("jatakName must contain between 1 and 100 characters.");
     }
     if (typeof body.localDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.localDate)) {
       throw new BadRequestException("localDate must use YYYY-MM-DD format.");
@@ -41,6 +45,7 @@ export class CustomerKundliPreviewValidationPipe implements PipeTransform {
     }
     return {
       birthPlaceId: body.birthPlaceId,
+      jatakName: body.jatakName.trim(),
       localDate: body.localDate,
       localTime: body.localTime,
     };

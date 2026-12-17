@@ -9,6 +9,12 @@ import { ResolvedBirthLocationInput } from "./location";
 export class BirthLocationAdminController {
   constructor(private readonly locations: BirthLocationAdminService) {}
 
+  @Get("stats")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "locations:verify")
+  getCatalogueStats() {
+    return this.locations.getCatalogueStats();
+  }
+
   @Get("pending")
   @SetMetadata(ADMIN_PERMISSION_KEY, "locations:verify")
   listPending() {
@@ -17,8 +23,14 @@ export class BirthLocationAdminController {
 
   @Post("references")
   @SetMetadata(ADMIN_PERMISSION_KEY, "locations:submit")
-  submit(@Req() request: { adminUser: { id: string } }, @Body() body: ResolvedBirthLocationInput & { sourceEvidenceUrl?: unknown }) {
+  submit(@Req() request: { adminUser: { id: string } }, @Body() body: ResolvedBirthLocationInput & { sourceEvidenceUrl?: unknown; importReviewReference?: unknown; crosswalkReviewerId?: unknown; crosswalkReviewedAt?: unknown }) {
     return this.locations.submit(request.adminUser.id, body);
+  }
+
+  @Post("references/batch")
+  @SetMetadata(ADMIN_PERMISSION_KEY, "locations:submit")
+  submitBatch(@Req() request: { adminUser: { id: string } }, @Body() body: { candidates?: unknown }) {
+    return this.locations.submitBatch(request.adminUser.id, body?.candidates);
   }
 
   @Post("references/:id/verify")

@@ -27,6 +27,11 @@ test("rejects a bare place name without tehsil, district and state", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, stateProvinceName: null }), /State\/province/);
 });
 
+test("rejects missing elevation rather than assuming sea level", () => {
+  const { elevationMeters: _elevation, ...withoutElevation } = jaipurVillage;
+  assert.throws(() => validateResolvedBirthLocation(withoutElevation), /source-backed elevation/);
+});
+
 test("rejects invalid coordinates, country codes and timezones", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, latitude: 91 }), /Latitude/);
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, countryCode: "IND" }), /ISO 3166/);
@@ -75,6 +80,12 @@ test("normalizes repeated whitespace in every displayed location component", () 
   assert.equal(place.displayLabel, "Jaipur Rural, Sanganer, Jaipur, Rajasthan, India");
 });
 
+
+test("accepts GeoNames as a provenance provider for reviewed pending candidates", () => {
+  const place = validateResolvedBirthLocation({ ...jaipurVillage, sourceProvider: "geonames", sourcePlaceId: "geonames:12345" });
+  assert.equal(place.sourceProvider, "geonames");
+  assert.equal(place.sourcePlaceId, "geonames:12345");
+});
 
 test("rejects manual coordinates from the named-place verification workflow", () => {
   assert.throws(() => validateResolvedBirthLocation({
