@@ -33,7 +33,7 @@ export function inspectRajasthanLgdVillages(rows: Array<Record<string, string>>)
     if (row.village_name.trim().length < 2) throw new Error(`${context}: village_name must contain at least 2 characters.`);
     const villageCode = row.village_code.trim();
     for (const [field, value] of [["village_code", villageCode], ["subdistrict_code", row.subdistrict_code.trim()], ["district_code", row.district_code.trim()]] as const) {
-      if (!/^\\d+$/.test(value)) throw new Error(`${context}: ${field} must contain only digits.`);
+      if (!/^\d+$/.test(value)) throw new Error(`${context}: ${field} must contain only digits.`);
     }
     if (villages.has(villageCode)) throw new Error(`${context}: duplicate village_code "${villageCode}".`);
     villages.add(villageCode);
