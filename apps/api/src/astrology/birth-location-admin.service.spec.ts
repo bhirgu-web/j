@@ -335,3 +335,18 @@ test("batch candidate submission is bounded and reports per-row partial outcomes
   await assert.rejects(() => service.submitBatch("admin-1", []), /between 1 and 100/);
   await assert.rejects(() => service.submitBatch("admin-1", Array.from({ length: 101 }, () => ({}))), /between 1 and 100/);
 });
+
+test("batch candidate submission aborts on unexpected infrastructure errors", async () => {
+  const service = new BirthLocationAdminService({} as never);
+  const databaseFailure = new Error("database connection lost");
+  let attempts = 0;
+  service.submit = async () => {
+    attempts++;
+    throw databaseFailure;
+  };
+  await assert.rejects(
+    () => service.submitBatch("admin-1", [{ localityName: "Jaipur" }, { localityName: "Jodhpur" }]),
+    (error: unknown) => error === databaseFailure,
+  );
+  assert.equal(attempts, 1, "the batch must stop immediately after an infrastructure failure");
+});
