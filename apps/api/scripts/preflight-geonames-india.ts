@@ -29,6 +29,15 @@ function validTimezone(value: string): boolean {
   }
 }
 
+export function validateGeoNamesSourceMetadata(sourceUrl: string, releaseDate: string): void {
+  let parsedUrl: URL;
+  try { parsedUrl = new URL(sourceUrl); } catch { throw new Error("--source-url must be a valid HTTPS URL."); }
+  if (parsedUrl.protocol !== "https:") throw new Error("--source-url must use HTTPS.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) || !Number.isFinite(Date.parse(`${releaseDate}T00:00:00Z`)) || new Date(`${releaseDate}T00:00:00Z`).toISOString().slice(0, 10) !== releaseDate) {
+    throw new Error("--release-date must be a valid YYYY-MM-DD date.");
+  }
+}
+
 export function inspectGeoNamesIndiaExtract(text: string): GeoNamesSummary {
   const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
   if (!lines.length) throw new Error("GeoNames extract contains no data rows.");
@@ -117,12 +126,7 @@ async function main() {
   const input = arg("--geonames");
   const sourceUrl = arg("--source-url");
   const releaseDate = arg("--release-date");
-  let parsedUrl: URL;
-  try { parsedUrl = new URL(sourceUrl); } catch { throw new Error("--source-url must be a valid HTTPS URL."); }
-  if (parsedUrl.protocol !== "https:") throw new Error("--source-url must use HTTPS.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) || !Number.isFinite(Date.parse(`${releaseDate}T00:00:00Z`)) || new Date(`${releaseDate}T00:00:00Z`).toISOString().slice(0, 10) !== releaseDate) {
-    throw new Error("--release-date must be a valid YYYY-MM-DD date.");
-  }
+  validateGeoNamesSourceMetadata(sourceUrl, releaseDate);
   const sourceText = await readFile(input, "utf8");
   const summary = inspectGeoNamesIndiaExtract(sourceText);
   console.log(JSON.stringify({
