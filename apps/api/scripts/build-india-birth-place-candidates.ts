@@ -195,7 +195,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
     const reviewerId = required(crosswalk,"reviewer_id","Crosswalk").trim();
     if (reviewerId.length < 2 || reviewerId.length > 200) { rejected.push({geonameId:id,reason:"reviewer_id must contain 2 to 200 characters"}); continue; }
     const reviewedAt = required(crosswalk,"reviewed_at","Crosswalk");
-    const reviewedAtMatch = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(reviewedAt);
+    const reviewedAtMatch = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/.exec(reviewedAt);
     const reviewedAtDate = reviewedAtMatch ? new Date(Date.UTC(Number(reviewedAtMatch[1]), Number(reviewedAtMatch[2]) - 1, Number(reviewedAtMatch[3]))) : null;
     if (!reviewedAtMatch || !reviewedAtDate || reviewedAtDate.toISOString().slice(0, 10) !== `${reviewedAtMatch[1]}-${reviewedAtMatch[2]}-${reviewedAtMatch[3]}` || !Number.isFinite(Date.parse(reviewedAt))) { rejected.push({geonameId:id,reason:"reviewed_at must be a valid ISO-8601 timestamp with seconds and timezone"}); continue; }
     candidates.push({
