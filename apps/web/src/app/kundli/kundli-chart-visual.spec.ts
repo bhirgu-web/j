@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isCompleteLayout } from "./kundli-chart-visual";
+import { renderToStaticMarkup } from "react-dom/server";
+import KundliChartVisual, { isCompleteLayout } from "./kundli-chart-visual";
 
 type Cell = { cellIndex: number; houseNumber: number; signIndex: number; placements: Array<{id:string}> };
 type Layout = { cells: Cell[] };
@@ -52,4 +53,38 @@ test("rejects placements inside South Indian blank cells",()=>{
 test("rejects empty placement identifiers",()=>{
   const layout=northLayout(); layout.cells[0].placements=[{id:"  "}];
   assert.equal(isCompleteLayout(layout,"northIndian"),false);
+});
+
+
+const signNames = ["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुम्भ","मीन"];
+
+test("North Indian chart renders all twelve traditional regions and their labels", () => {
+  const markup = renderToStaticMarkup(
+    KundliChartVisual({ layout: northLayout(), chartStyle: "northIndian", division: "1", signNames }),
+  );
+  assert.equal((markup.match(/<polygon/g) ?? []).length, 12);
+  assert.match(markup, /उत्तर भारतीय हीरे के आकार का बारह भाव कुंडली चार्ट/);
+  assert.match(markup, /मेष/);
+  assert.match(markup, /Ascendant/);
+});
+
+test("South Indian chart renders all sixteen cells and twelve occupied signs", () => {
+  const markup = renderToStaticMarkup(
+    KundliChartVisual({ layout: southLayout(), chartStyle: "southIndian", division: "9", signNames }),
+  );
+  assert.equal((markup.match(/भाव /g) ?? []).length, 12);
+  assert.match(markup, /दक्षिण भारतीय जन्म कुंडली/);
+  assert.match(markup, /मीन/);
+});
+
+test("malformed chart data renders the safe fallback instead of throwing", () => {
+  const markup = renderToStaticMarkup(
+    KundliChartVisual({
+      layout: { cells: [] },
+      chartStyle: "northIndian",
+      division: "1",
+      signNames,
+    }),
+  );
+  assert.match(markup, /कुंडली चार्ट का डेटा अधूरा या असंगत है/);
 });
