@@ -57,7 +57,11 @@ export class BirthLocationService {
     let catalogueReady = result.rows.length > 0;
     if (!catalogueReady) {
       const readiness = await this.database.query(
-        "SELECT COUNT(*)::int AS count FROM birth_place_references WHERE verification_status = 'verified'",
+        `SELECT COUNT(*)::int AS count
+           FROM birth_place_references
+          WHERE verification_status = 'verified'
+            AND ($1::char(2) IS NULL OR country_code = $1)`,
+        [countryCode],
       );
       catalogueReady = Number(readiness.rows[0]?.count ?? 0) > 0;
     }
