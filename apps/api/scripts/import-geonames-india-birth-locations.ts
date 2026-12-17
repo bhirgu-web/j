@@ -29,6 +29,15 @@ function finiteNumber(value: string | undefined, fallback?: number): number | un
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+function isValidTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function classifyLocality(featureCode: string): "city" | "town" | "other" {
   if (["PPLC", "PPLA", "PPLA2", "PPLA3", "PPLA4"].includes(featureCode)) return "city";
   if (featureCode === "PPLG") return "town";
@@ -80,7 +89,7 @@ function buildCandidate(row: GeoRow, maps: AdminMaps, stateCode: string | undefi
       localityName.length > 120 || subdistrict.name.length < 2 || subdistrict.name.length > 120 ||
       latitude === undefined || latitude < -90 || latitude > 90 ||
       longitude === undefined || longitude < -180 || longitude > 180 ||
-      elevationMeters === undefined || !timeZone?.trim()) return null;
+      elevationMeters === undefined || !timeZone?.trim() || !isValidTimeZone(timeZone.trim())) return null;
 
   const hierarchy = [
     { level: "locality", name: localityName, code: geonameId },
@@ -118,6 +127,10 @@ async function main() {
   const stateCode = stateArg?.slice("--state-code=".length);
   const featureArg = process.argv.find((arg) => arg.startsWith("--feature-codes="));
   const featureCodes = new Set((featureArg?.slice("--feature-codes=".length) || [...FEATURE_CODES].join(",")).split(",").map((code) => code.trim()).filter(Boolean));
+  if (stateCode && !/^[0-9]{2}$/.test(stateCode)) throw new Error("--state-code must be a two-digit administrative code.");
+  if (featureCodes.size === 0 || [...featureCodes].some((code) => !FEATURE_CODES.has(code))) {
+    throw new Error(`Unsupported feature code. Allowed values: ${[...FEATURE_CODES].join(",")}.`);
+  }
   if (!inputPath || inputPath.startsWith("--")) {
     throw new Error("Usage: pnpm --filter @karma-phal/api locations:import:geonames -- --input=/absolute/path/IN.txt [--state-code=NN] [--feature-codes=PPLA,PPLA2,...] [--apply]");
   }
