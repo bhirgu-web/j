@@ -19,6 +19,16 @@ The builder supports two distinct reviewed crosswalk paths:
 
 Urban crosswalks are a separate reviewer-prepared file/list using the same columns; include only verified locality-to-tehsil associations backed by explicit evidence. GeoNames populated-place feature codes are checked against the selected locality type. The crosswalk also requires an HTTPS evidence reference, reviewer identifier and ISO-8601 review timestamp. Candidate submission preserves these three fields in dedicated database columns and exposes them in the Admin pending queue. This records who reviewed the LGD-to-GeoNames mapping; it is not the later independent geographic verification. GeoNames administrative codes do not provide the required LGD subdistrict identity. No fuzzy matching or district-centroid fallback is performed. The review reference must identify the independent evidence used to associate the GeoNames feature with the LGD unit.
 
+## Preflight checks
+
+Run these read-only checks before building candidates:
+
+- Rajasthan LGD inhabited-village CSV: `pnpm --filter @karma-phal/api catalogue:preflight-rajasthan -- --input ./sources/lgd-villages.csv`.
+- GeoNames India extract: `pnpm --filter @karma-phal/api catalogue:preflight-geonames-india -- --input ./sources/IN.txt`.
+- Automated checks: `pnpm --filter @karma-phal/api catalogue:preflight:test` and `pnpm --filter @karma-phal/api catalogue:preflight-geonames-india:test`.
+
+Preflight validates file structure and source fields only. It does not prove that a GeoNames feature is the same real-world village as an LGD row; the evidence-backed, human-reviewed crosswalk remains mandatory. Keep the original source files and their SHA-256 hashes for provenance.
+
 ## Run
 
 ```sh
