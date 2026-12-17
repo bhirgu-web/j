@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 type LgdRow = {
   village_code: string; village_name: string; subdistrict_code: string;
   subdistrict_name: string; district_code: string; district_name: string;
-  state_code: string; state_name: string;
+  state_code: string; state_name: string; village_status: string;
 };
 type CrosswalkRow = {
   geoname_id: string; village_code: string; reviewed_subdistrict_code: string;
@@ -132,10 +132,17 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
       subdistrict_code: required(row,"subdistrict_code","LGD"), subdistrict_name: required(row,"subdistrict_name","LGD"),
       district_code: required(row,"district_code","LGD"), district_name: required(row,"district_name","LGD"),
       state_code: required(row,"state_code","LGD"), state_name: required(row,"state_name","LGD"),
+      village_status: required(row,"village_status","LGD"),
     });
   }
   const subdistricts = new Map<string, LgdRow>();
+  const districts = new Map<string, { district_name: string; state_code: string; state_name: string }>();
   for (const unit of lgd.values()) {
+    const district = districts.get(unit.district_code);
+    if (district && (district.district_name !== unit.district_name || district.state_code !== unit.state_code || district.state_name !== unit.state_name)) {
+      throw new Error(`LGD district code "${unit.district_code}" has conflicting name or state hierarchy.`);
+    }
+    if (!district) districts.set(unit.district_code, { district_name: unit.district_name, state_code: unit.state_code, state_name: unit.state_name });
     const prior = subdistricts.get(unit.subdistrict_code);
     if (prior && (prior.subdistrict_name !== unit.subdistrict_name || prior.district_code !== unit.district_code || prior.state_code !== unit.state_code)) {
       throw new Error(`LGD subdistrict code "${unit.subdistrict_code}" has conflicting parent hierarchy.`);
@@ -163,6 +170,7 @@ export function buildCandidates(lgdRows: Array<Record<string,string>>, geoText: 
       villageCodeForCandidate = villageCode;
       unit = lgd.get(villageCode);
       if (!unit) { rejected.push({geonameId:id,reason:"LGD village code not found"}); continue; }
+      if (unit.village_status.toLowerCase() !== "inhabitant") { rejected.push({geonameId:id,reason:"LGD village is not marked Inhabitant"}); continue; }
       if (unit.subdistrict_code !== reviewedSubdistrictCode) { rejected.push({geonameId:id,reason:"reviewed subdistrict code does not match LGD village hierarchy"}); continue; }
     } else {
       if (crosswalk.village_code?.trim()) { rejected.push({geonameId:id,reason:"urban locality crosswalk must not contain a village_code"}); continue; }
