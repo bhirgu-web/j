@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 import { ResolvedBirthLocationInput, validateResolvedBirthLocation } from "./location";
 
@@ -171,7 +171,11 @@ export class BirthLocationAdminService {
         });
         results.push({ index, status: "submitted", id: submitted.id, displayLabel: submitted.displayLabel });
       } catch (error) {
-        results.push({ index, status: "failed", message: error instanceof Error ? error.message : "Candidate submission failed." });
+        // Validation and duplicate conflicts are row-level outcomes. Infrastructure,
+        // database and unexpected errors must abort the batch so the client can
+        // retain this and all later records for a safe retry.
+        if (!(error instanceof HttpException)) throw error;
+        results.push({ index, status: "failed", message: error.message });
       }
     }
     const submitted = results.filter((item) => item.status === "submitted").length;
