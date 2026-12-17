@@ -7,7 +7,7 @@ or mark a place verified.
 ## Inputs
 
 1. LGD village CSV normalized to these exact columns:
-   `village_code,village_name,subdistrict_code,subdistrict_name,district_code,district_name,state_code,state_name`
+   `village_code,village_name,subdistrict_code,subdistrict_name,district_code,district_name,state_code,state_name,village_status`
 2. GeoNames India `IN.txt` tab-separated dump.
 3. A human-reviewed crosswalk CSV with exact columns:
    `geoname_id,village_code,reviewed_subdistrict_code,locality_type,review_reference,reviewer_id,reviewed_at`
