@@ -712,6 +712,7 @@ test("integrates independently checked Ascendant and planetary references into w
       const planet = result.planets.find((item) => item.body === body);
       assert.ok(planet, `${body} missing at ${fixture.utcInstant}`);
       const expectedTropical = fixture[body];
+      fixtureErrors[body] = error;
       const tolerance = body === "moon" ? 0.03 : 0.01;
       assert.ok(
         angularError(planet.longitudeDegrees, expectedTropical - result.ayanamshaDegrees) <= tolerance,
@@ -724,6 +725,14 @@ test("integrates independently checked Ascendant and planetary references into w
       );
     }
     assert.equal(result.ascendant.wholeSignHouse, 1);
+    const errors = Object.values(fixtureErrors);
+    const rms = Math.sqrt(errors.reduce((sum, value) => sum + value * value, 0) / errors.length);
+    console.info("Swiss Lahiri fixture error report", {
+      utc: fixture.utc,
+      errorsArcseconds: Object.fromEntries(Object.entries(fixtureErrors).map(([key, value]) => [key, Number((value * 3600).toFixed(4))])),
+      maxArcseconds: Number((Math.max(...errors) * 3600).toFixed(4)),
+      rmsArcseconds: Number((rms * 3600).toFixed(4)),
+    });
     assert.equal(result.releaseStatus, "research_only");
   }
 });
@@ -1134,6 +1143,7 @@ test("research Kundli positions cross-check independent Swiss standard true-Lahi
     });
 
     const lagnaError = angularDifference(result.ascendant.longitudeDegrees, fixture.expected.lagna);
+    const fixtureErrors: Record<string, number> = { lagna: lagnaError };
     assert.ok(lagnaError <= 0.01, `Swiss true-Lahiri Lagna envelope exceeded at ${fixture.utc}: ${lagnaError}°`);
     const expectedLagnaClass = classifySiderealCoordinate(fixture.expected.lagna);
     assert.equal(result.ascendant.sign.code, expectedLagnaClass.sign.code);
