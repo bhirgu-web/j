@@ -49,4 +49,10 @@ test("urban crosswalk manifest records source checksum, release date and attribu
   assert.match(manifest.attribution, /CC BY 4.0/);
   assert.throws(() => buildUrbanCrosswalkManifest({ geoText, sourceUrl: "http://example.com/data", releaseDate: "2026-12-01" }), /HTTPS/);
   assert.throws(() => buildUrbanCrosswalkManifest({ geoText, sourceUrl: "https://example.com/data", releaseDate: "2026-02-30" }), /valid YYYY-MM-DD/);
+  assert.throws(() => buildUrbanCrosswalkManifest({
+    geoText, sourceUrl: "https://example.com/data", releaseDate: "2026-12-01", generatedAt: "2026-02-30T10:00:00Z",
+  }), /valid ISO-8601 timestamp/);
+  assert.throws(() => buildUrbanCrosswalkManifest({
+    geoText, sourceUrl: "https://example.com/data", releaseDate: "2026-12-01", generatedAt: "2026-12-01T10:00:00+14:01",
+  }), /valid ISO-8601 timestamp/);
 });
