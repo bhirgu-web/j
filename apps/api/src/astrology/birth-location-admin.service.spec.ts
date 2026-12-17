@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import { BirthLocationAdminService } from "./birth-location-admin.service";
 
 const place = {
@@ -338,7 +338,7 @@ test("batch candidate submission is bounded and reports per-row partial outcomes
 
 test("batch candidate submission aborts on unexpected infrastructure errors", async () => {
   const service = new BirthLocationAdminService({} as never);
-  const databaseFailure = new Error("database connection lost");
+  const databaseFailure = new InternalServerErrorException("database connection lost");
   let attempts = 0;
   service.submit = async () => {
     attempts++;
