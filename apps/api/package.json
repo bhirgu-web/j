@@ -15,7 +15,9 @@
     "catalogue:preflight-rajasthan": "tsx scripts/preflight-rajasthan-lgd-villages.ts",
     "catalogue:preflight:test": "tsx --test scripts/preflight-rajasthan-lgd-villages.spec.ts",
     "catalogue:crosswalk-template": "tsx scripts/build-rajasthan-village-crosswalk-template.ts",
-    "catalogue:crosswalk-template:test": "tsx --test scripts/build-rajasthan-village-crosswalk-template.spec.ts"
+    "catalogue:crosswalk-template:test": "tsx --test scripts/build-rajasthan-village-crosswalk-template.spec.ts",
+    "catalogue:preflight-geonames-india": "tsx scripts/preflight-geonames-india.ts",
+    "catalogue:preflight-geonames-india:test": "tsx --test scripts/preflight-geonames-india.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
