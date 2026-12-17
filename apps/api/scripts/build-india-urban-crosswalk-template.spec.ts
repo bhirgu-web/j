@@ -1,4 +1,5 @@
 import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { buildIndiaUrbanCrosswalkTemplate, buildUrbanCrosswalkManifest } from "./build-india-urban-crosswalk-template";
 
@@ -45,7 +46,8 @@ test("urban crosswalk manifest records source checksum, release date and attribu
   });
   assert.equal(manifest.releaseDate, "2026-12-01");
   assert.equal(manifest.rows, 1);
-  assert.equal(manifest.sha256.length, 64);
+  assert.equal(manifest.sha256, createHash("sha256").update(geoText, "utf8").digest("hex"));
+  assert.notEqual(manifest.sha256, buildUrbanCrosswalkManifest({ geoText: geoText + "\\n", sourceUrl: "https://download.geonames.org/export/dump/IN.zip", releaseDate: "2026-12-01", generatedAt: "2026-12-17T10:00:00Z" }).sha256);
   assert.match(manifest.attribution, /CC BY 4.0/);
   assert.throws(() => buildUrbanCrosswalkManifest({ geoText, sourceUrl: "http://example.com/data", releaseDate: "2026-12-01" }), /HTTPS/);
   assert.throws(() => buildUrbanCrosswalkManifest({ geoText, sourceUrl: "https://example.com/data", releaseDate: "2026-02-30" }), /valid YYYY-MM-DD/);
