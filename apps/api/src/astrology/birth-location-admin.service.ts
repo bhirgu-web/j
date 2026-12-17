@@ -155,6 +155,29 @@ export class BirthLocationAdminService {
     }
   }
 
+  async submitBatch(actorId: string, candidates: unknown) {
+    if (!Array.isArray(candidates) || candidates.length < 1 || candidates.length > 100) {
+      throw new BadRequestException("Batch must contain between 1 and 100 candidate records.");
+    }
+    const results: Array<{ index: number; status: "submitted" | "failed"; id?: string; displayLabel?: string; message?: string }> = [];
+    for (const [index, candidate] of candidates.entries()) {
+      if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
+        results.push({ index, status: "failed", message: "Candidate must be a JSON object." });
+        continue;
+      }
+      try {
+        const submitted = await this.submit(actorId, candidate as ResolvedBirthLocationInput & {
+          sourceEvidenceUrl?: unknown; importReviewReference?: unknown; crosswalkReviewerId?: unknown; crosswalkReviewedAt?: unknown;
+        });
+        results.push({ index, status: "submitted", id: submitted.id, displayLabel: submitted.displayLabel });
+      } catch (error) {
+        results.push({ index, status: "failed", message: error instanceof Error ? error.message : "Candidate submission failed." });
+      }
+    }
+    const submitted = results.filter((item) => item.status === "submitted").length;
+    return { total: results.length, submitted, failed: results.length - submitted, results };
+  }
+
   async verify(actorId: string, id: string, input: { verificationNotes?: unknown; verificationChecks?: unknown }) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
       throw new BadRequestException("A valid birth location reference ID is required.");
