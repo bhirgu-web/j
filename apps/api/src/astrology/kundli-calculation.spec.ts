@@ -1067,3 +1067,95 @@ test("integrated sidereal grahas and Lagna preserve independent Swiss tropical r
     assert.equal(result.releaseStatus, "research_only");
   }
 });
+
+
+test("research Kundli positions cross-check independent Swiss standard true-Lahiri sidereal fixtures", () => {
+  // Swiss Ephemeris 2.10.03, Moshier, standard SIDM_LAHIRI:
+  // calc_ut(..., FLG_MOSEPH | FLG_SIDEREAL) and houses_ex(..., FLG_SIDEREAL).
+  // This is an independent broad cross-model envelope, not a production
+  // precision claim: the current preview still uses its declared linear mean
+  // Lahiri scalar, so true-vs-mean nutation differences are expected.
+  const fixtures = [
+    {
+      utc: "1990-05-20T09:05:00.000Z",
+      latitude: 26.9124,
+      longitude: 75.7873,
+      expected: {
+        lagna: 156.097077982,
+        sun: 35.370113491,
+        moon: 337.790819964,
+        mercury: 14.604675959,
+        venus: 354.675411360,
+        mars: 328.225972755,
+        jupiter: 76.753050654,
+        saturn: 271.422246501,
+      },
+    },
+    {
+      utc: "2000-01-01T12:00:00.000Z",
+      latitude: 0,
+      longitude: 0,
+      expected: {
+        lagna: 347.520677119,
+        sun: 256.515697189,
+        moon: 199.470552952,
+        mercury: 248.036052521,
+        venus: 217.712575840,
+        mars: 304.110090832,
+        jupiter: 1.399807823,
+        saturn: 16.542416470,
+      },
+    },
+    {
+      utc: "2024-04-08T18:00:00.000Z",
+      latitude: -33.8688,
+      longitude: 151.2093,
+      expected: {
+        lagna: 326.265662297,
+        sun: 355.191568554,
+        moon: 354.988034509,
+        mercury: 0.612454147,
+        venus: 340.232576228,
+        mars: 318.845531891,
+        jupiter: 24.847957913,
+        saturn: 320.259081606,
+      },
+    },
+  ] as const;
+
+  const angularDifference = (actual: number, expected: number) =>
+    Math.abs(((actual - expected + 540) % 360) - 180);
+
+  for (const fixture of fixtures) {
+    const result = calculateKundliResearchPreview({
+      utcInstant: fixture.utc,
+      latitude: fixture.latitude,
+      longitude: fixture.longitude,
+    });
+
+    const lagnaError = angularDifference(result.ascendant.longitudeDegrees, fixture.expected.lagna);
+    assert.ok(lagnaError <= 0.01, `Swiss true-Lahiri Lagna envelope exceeded at ${fixture.utc}: ${lagnaError}°`);
+    const expectedLagnaClass = classifySiderealCoordinate(fixture.expected.lagna);
+    assert.equal(result.ascendant.sign.code, expectedLagnaClass.sign.code);
+    assert.equal(result.ascendant.nakshatra, expectedLagnaClass.nakshatra);
+    assert.equal(result.ascendant.pada, expectedLagnaClass.pada);
+
+    for (const body of ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"] as const) {
+      const placement = result.planets.find((planet) => planet.body === body);
+      assert.ok(placement, `${body} missing at ${fixture.utc}`);
+      const expectedLongitude = fixture.expected[body];
+      const error = angularDifference(placement.longitudeDegrees, expectedLongitude);
+      const tolerance = body === "moon" ? 0.03 : 0.01;
+      assert.ok(
+        error <= tolerance,
+        `Swiss true-Lahiri ${body} envelope exceeded at ${fixture.utc}: ${error}° (limit ${tolerance}°)`,
+      );
+
+      const expectedClass = classifySiderealCoordinate(expectedLongitude);
+      assert.equal(placement.sign.code, expectedClass.sign.code, `${body} Rashi mismatch at ${fixture.utc}`);
+      assert.equal(placement.nakshatra, expectedClass.nakshatra, `${body} Nakshatra mismatch at ${fixture.utc}`);
+      assert.equal(placement.pada, expectedClass.pada, `${body} Pada mismatch at ${fixture.utc}`);
+    }
+    assert.equal(result.releaseStatus, "research_only");
+  }
+});
