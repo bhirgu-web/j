@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { buildIndiaUrbanCrosswalkTemplate } from "./build-india-urban-crosswalk-template";
+import { buildIndiaUrbanCrosswalkTemplate, buildUrbanCrosswalkManifest } from "./build-india-urban-crosswalk-template";
 
 function geoRow(id: string, name: string, featureClass = "P", featureCode = "PPL", country = "IN") {
   const fields = [id, name, "", "", "26.9", "75.7", featureClass, featureCode, country, "", "24", " Jaipur ", "", "", "", "430", "420", "Asia/Kolkata", ""];
@@ -34,4 +34,19 @@ test("urban crosswalk template CSV-escapes names containing commas and quotes", 
   const result = buildIndiaUrbanCrosswalkTemplate(geoRow("104", 'Dadra, "New Town"', "P", "PPLA"));
   assert.equal(result.rows, 1);
   assert.match(result.csv, /104,,,,,,,"Dadra, ""New Town""",PPLA,IN,/);
+});
+test("urban crosswalk manifest records source checksum, release date and attribution", () => {
+  const geoText = geoRow("105", "Ajmer", "P", "PPLA");
+  const manifest = buildUrbanCrosswalkManifest({
+    geoText,
+    sourceUrl: "https://download.geonames.org/export/dump/IN.zip",
+    releaseDate: "2026-12-01",
+    generatedAt: "2026-12-17T10:00:00Z",
+  });
+  assert.equal(manifest.releaseDate, "2026-12-01");
+  assert.equal(manifest.rows, 1);
+  assert.equal(manifest.sha256.length, 64);
+  assert.match(manifest.attribution, /CC BY 4.0/);
+  assert.throws(() => buildUrbanCrosswalkManifest({ geoText, sourceUrl: "http://example.com/data", releaseDate: "2026-12-01" }), /HTTPS/);
+  assert.throws(() => buildUrbanCrosswalkManifest({ geoText, sourceUrl: "https://example.com/data", releaseDate: "2026-02-30" }), /valid YYYY-MM-DD/);
 });
