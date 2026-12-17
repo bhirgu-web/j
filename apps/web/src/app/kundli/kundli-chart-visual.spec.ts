@@ -13,12 +13,12 @@ function northLayout(): Layout {
 }
 function southLayout(): Layout {
   const blank = new Set([5,6,9,10]);
-  let house = 1;
+  const signCell = [1,2,3,7,11,15,14,13,12,8,4,0];
+  const cellSign = new Map(signCell.map((cellIndex, signIndex) => [cellIndex, signIndex]));
   return { ascendantSignIndex:0, cells: Array.from({length:16},(_,i)=> blank.has(i)
     ? {cellIndex:i,houseNumber:0,signIndex:-1,placements:[]}
-    : {cellIndex:i,houseNumber:house,signIndex:house++-1,placements:[]}) };
+    : {cellIndex:i,houseNumber:(cellSign.get(i) as number)+1,signIndex:cellSign.get(i) as number,placements:[]}) };
 }
-
 test("accepts a complete North Indian layout",()=>assert.equal(isCompleteLayout(northLayout(),"northIndian"),true));
 test("accepts a complete South Indian layout with four blank cells",()=>assert.equal(isCompleteLayout(southLayout(),"southIndian"),true));
 test("rejects an unknown runtime chart style",()=>assert.equal(isCompleteLayout(northLayout(),"unknown" as "northIndian"),false));
