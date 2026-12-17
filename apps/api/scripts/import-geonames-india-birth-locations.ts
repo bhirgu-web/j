@@ -127,7 +127,7 @@ async function main() {
   const geoNamesAdmin1Code = stateArg?.slice("--geonames-admin1-code=".length);
   const featureArg = process.argv.find((arg) => arg.startsWith("--feature-codes="));
   const featureCodes = new Set((featureArg?.slice("--feature-codes=".length) || [...FEATURE_CODES].join(",")).split(",").map((code) => code.trim()).filter(Boolean));
-  if (geoNamesAdmin1Code && !/^[0-9]{2}$/.test(geoNamesAdmin1Code)) throw new Error("--GeoNames ADM1 code must be a two-digit code (not an LGD state code).");
+  if (geoNamesAdmin1Code && !/^[0-9]{2}$/.test(geoNamesAdmin1Code)) throw new Error("--geonames-admin1-code must be a two-digit GeoNames ADM1 code, not an LGD state code.");
   if (featureCodes.size === 0 || [...featureCodes].some((code) => !FEATURE_CODES.has(code))) {
     throw new Error(`Unsupported feature code. Allowed values: ${[...FEATURE_CODES].join(",")}.`);
   }
