@@ -29,6 +29,9 @@ const NORTH_REGIONS: Array<{ points: string; x: number; y: number }> = [
 ];
 
 function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]): boolean {
+  // Runtime callers can bypass TypeScript; never interpret an unknown style as
+  // South Indian merely because it is not equal to "northIndian".
+  if (chartStyle !== "northIndian" && chartStyle !== "southIndian") return false;
   const expectedCellCount = chartStyle === "northIndian" ? 12 : 16;
   // API responses are runtime data: reject null or malformed containers before
   // reading nested fields so the fallback UI itself cannot throw.
