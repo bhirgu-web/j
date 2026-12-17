@@ -86,12 +86,12 @@ test("North Indian chart renders all twelve traditional regions and their labels
   assert.match(String(svg.props?.["aria-label"]), /उत्तर भारतीय हीरे के आकार का बारह भाव कुंडली चार्ट/);
   const textNodes = collectNodes(tree, "text").map((node) => renderedText(node));
   assert.ok(textNodes.some((value) => value.includes("मेष")));
-  assert.ok(textNodes.some((value) => value.includes("Lagna")));
+  assert.ok(textNodes.some((value) => value.includes("Ascendant")));
 });
 
 test("South Indian chart renders all sixteen cells and twelve occupied signs", () => {
   const tree = KundliChartVisual({ layout: southLayout(), chartStyle: "southIndian", division: "9", signNames });
-  assert.equal(collectNodes(tree, "div").length, 17);
+  assert.equal(Array.isArray((tree as RenderNode).props?.children) ? ((tree as RenderNode).props?.children as unknown[]).length : 0, 16);
   const text = renderedText(tree);
   assert.equal((text.match(/भाव /g) ?? []).length, 12);
   assert.match(String((tree as RenderNode).props?.["aria-label"]), /दक्षिण भारतीय जन्म कुंडली/);
