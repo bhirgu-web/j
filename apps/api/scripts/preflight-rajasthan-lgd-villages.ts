@@ -30,6 +30,7 @@ export function inspectRajasthanLgdVillages(rows: Array<Record<string, string>>)
     for (const field of required) {
       if (!row[field]?.trim()) throw new Error(`${context}: required field "${field}" is empty.`);
     }
+    if (row.village_name.trim().length < 2) throw new Error(`${context}: village_name must contain at least 2 characters.`);
     const villageCode = row.village_code.trim();
     if (villages.has(villageCode)) throw new Error(`${context}: duplicate village_code "${villageCode}".`);
     villages.add(villageCode);
@@ -60,7 +61,10 @@ export function inspectRajasthanLgdVillages(rows: Array<Record<string, string>>)
 
     const status = row.village_status.trim();
     statusCounts[status] = (statusCounts[status] ?? 0) + 1;
-    if (status.toLowerCase() === "inhabitant") inhabitedRows++;
+    if (status.toLowerCase() !== "inhabitant") {
+      throw new Error(`${context}: inhabited builder input must contain only Inhabitant villages; found "${status}".`);
+    }
+    inhabitedRows++;
     if (!row.village_name_local?.trim()) missingOptionalLocalNames++;
   }
 
