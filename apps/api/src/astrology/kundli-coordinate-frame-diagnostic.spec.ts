@@ -171,5 +171,5 @@ test("diagnostic: compare ECT->EQJ->ECL frame with Swiss true-Lahiri fixtures", 
     }
   }
 
-  console.info("Experimental ECT-EQJ-ECL Lahiri diagnostic", report);
+  console.info("Experimental ECT-EQJ-ECL Lahiri diagnostic", JSON.stringify(report, null, 2));
 });
