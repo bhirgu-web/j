@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { Pool } from "pg";
 import { parseGeoNamesIdAllowlist } from "./geonames-id-allowlist";
+import { classifyGeoNamesLocalityType } from "./geonames-locality";
 
 type GeoRow = string[];
 type AdminRecord = { name: string; geonameId: string };
@@ -38,13 +39,6 @@ function isValidTimeZone(value: string): boolean {
   } catch {
     return false;
   }
-}
-
-function classifyLocality(featureCode: string): "city" | "town" | "other" {
-  if (["PPLC", "PPLA", "PPLA2", "PPLA3", "PPLA4"].includes(featureCode)) return "city";
-  if (featureCode === "PPLG") return "town";
-  // PPL/PPLL describe populated places without reliably distinguishing a village from a town.
-  return "other";
 }
 
 async function forEachGeoNamesRow(filePath: string, visit: (row: GeoRow) => void | Promise<void>) {
@@ -103,7 +97,7 @@ function buildCandidate(row: GeoRow, maps: AdminMaps, geoNamesAdmin1Code: string
 
   return {
     localityName,
-    localityType: classifyLocality(featureCode),
+    localityType: classifyGeoNamesLocalityType(featureCode),
     subdistrictName: subdistrict.name,
     districtName: district.name,
     stateProvinceName: state.name,
