@@ -13,3 +13,22 @@
 7. Remove the temporary bootstrap variables from the private environment after successful creation.
 
 The bootstrap script performs a database write. Do not run this procedure until the operator has explicitly approved the target environment and account details. This document does not authorize a deployment or account creation.
+
+
+# GeoNames India birth-location candidate import
+
+This importer consumes the official GeoNames `IN.txt` tab-separated dump. It resolves India locality rows against ADM1 (state), ADM2 (district), and ADM3 (subdistrict/tehsil) rows in the same file. It skips any locality without all three matching administrative records, valid coordinates, or an IANA timezone.
+
+The importer is intentionally **dry-run by default**. It does not update existing rows. With `--apply`, it inserts candidates using `source_provider='geonames'` and `verification_status='pending'`; the normal birth-location review workflow remains the only path to public visibility. It does not mark any imported row verified.
+
+## Staging-only procedure
+
+1. Confirm the selected API/database is Karma Phal **staging**, never production.
+2. Upload `IN.txt` to a private execution environment accessible to the API script. Do not commit the dataset or database credentials.
+3. Apply migrations through the normal staging deployment/migration process.
+4. Run a dry run: `pnpm --filter @karma-phal/api locations:import:geonames -- --input=/absolute/path/IN.txt`.
+5. Review candidate/skipped totals and sample rows using a separate read-only audit before any import.
+6. Only after approving those results, run the same command with `--apply` and the staging-only `DATABASE_URL`.
+7. Verify inserted counts and Jaipur search results. Independently review candidates in the admin workflow before marking any as verified.
+
+Never use a production database URL for this command. The script is idempotent by GeoNames ID and does not overwrite an existing source record.
