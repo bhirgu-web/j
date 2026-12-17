@@ -78,7 +78,14 @@ test("rejects GeoNames candidates when source-backed elevation is absent",()=>{
  const noElevation=geo.replace("\t430\t", "\t\t");
  const result=buildCandidates(lgd,noElevation,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/1",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
  assert.equal(result.candidates.length,0);
- assert.match(result.rejected[0].reason,/source-backed elevation/);
+ assert.match(result.rejected[0].reason,/source-backed elevation\\/DEM/);
+});
+
+test("uses GeoNames DEM elevation when explicit elevation is blank",()=>{
+ const demGeo=geo.replace("\t430\t\tAsia/Kolkata", "\t\t420\tAsia/Kolkata");
+ const result=buildCandidates(lgd,demGeo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/dem",reviewer_id:"reviewer-dem",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.candidates[0].elevationMeters,420);
 });
 
 test("rejects unsupported locality types rather than assigning them to an urban or village hierarchy",()=>{
