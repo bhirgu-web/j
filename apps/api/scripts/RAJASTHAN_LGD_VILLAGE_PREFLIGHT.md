@@ -33,3 +33,17 @@ pnpm --filter @karma-phal/api catalogue:crosswalk-template -- --lgd ./lgd_villag
 The worksheet contains one row per inhabited LGD village. LGD village identity and hierarchy are supplied as context, but `geoname_id`, `reviewed_subdistrict_code`, `review_reference`, `reviewer_id`, and `reviewed_at` are intentionally blank. A human reviewer must independently identify the matching GeoNames place, confirm its subdistrict, provide evidence, and record reviewer identity and timestamp. The generator performs no fuzzy matching and creates no candidate records. Do not fill review fields by guessing or bulk-copying values.
 
 The resulting CSV can be supplied as the `--crosswalk` input to the candidate builder only after each row has been genuinely reviewed. Candidate output remains pending.
+
+## GeoNames India source preflight
+
+Obtain the official GeoNames India country extract from `https://download.geonames.org/export/dump/IN.zip`, retain the downloaded archive and its retrieval date, and extract `IN.txt`. Do not edit the source TSV. GeoNames country files use 19 tab-separated columns; the preflight checks this structure and the India country code.
+
+Run:
+
+```sh
+pnpm --filter @karma-phal/api catalogue:preflight-geonames-india -- --geonames ./IN.txt
+```
+
+The read-only report checks unique numeric GeoNames IDs, country identity, populated-place feature counts, coordinate/elevation/timezone coverage, and the number of populated places with all three fields suitable for further review. It rejects malformed rows, duplicate IDs, and records outside India. Missing or invalid candidate fields are reported separately; they are not silently filled.
+
+This report does not establish that a GeoNames place is the same settlement as an LGD village. The LGD-to-GeoNames match still requires independent human review and evidence. Record the exact source URL, release/retrieval date and source hash in the candidate source manifest. Keep GeoNames attribution and license obligations with any downstream use.
