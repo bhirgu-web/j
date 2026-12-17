@@ -122,6 +122,9 @@ jobs:
       - name: Test Rajasthan village crosswalk template
         run: pnpm --filter @karma-phal/api catalogue:crosswalk-template:test
 
+      - name: Test GeoNames India extract preflight
+        run: pnpm --filter @karma-phal/api catalogue:preflight-geonames-india:test
+
       - name: Test customer web request security
         run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/lib/customer-request-security.spec.ts
 
