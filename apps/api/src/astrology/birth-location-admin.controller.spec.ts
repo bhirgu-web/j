@@ -37,6 +37,14 @@ test("candidate submission is POST-only and requires the locations:submit permis
   assert.equal(Reflect.getMetadata(ADMIN_PERMISSION_KEY, descriptor.value), "locations:submit");
 });
 
+test("batch candidate submission is POST-only and requires the locations:submit permission", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(BirthLocationAdminController.prototype, "submitBatch");
+  assert.ok(descriptor);
+  assert.equal(Reflect.getMetadata(PATH_METADATA, descriptor.value), "references/batch");
+  assert.equal(Reflect.getMetadata(METHOD_METADATA, descriptor.value), 1);
+  assert.equal(Reflect.getMetadata(ADMIN_PERMISSION_KEY, descriptor.value), "locations:submit");
+});
+
 test("verification is a POST endpoint and requires the locations:verify permission", () => {
   const descriptor = Object.getOwnPropertyDescriptor(BirthLocationAdminController.prototype, "verify");
   assert.ok(descriptor);
@@ -51,6 +59,7 @@ test("controller forwards the authenticated actor and exact review payloads to t
     getCatalogueStats: async () => ({ total: 0, verified: 0, pending: 0 }),
     listPending: async () => [{ id: "pending-id" }],
     submit: async (...args: unknown[]) => { calls.push(["submit", ...args]); return { verificationStatus: "pending" }; },
+    submitBatch: async (...args: unknown[]) => { calls.push(["submitBatch", ...args]); return { total: 1, submitted: 1, failed: 0 }; },
     verify: async (...args: unknown[]) => { calls.push(["verify", ...args]); return { verificationStatus: "verified" }; },
   };
   const controller = new BirthLocationAdminController(service as never);
@@ -64,11 +73,14 @@ test("controller forwards the authenticated actor and exact review payloads to t
   assert.deepEqual(await controller.getCatalogueStats(), { total: 0, verified: 0, pending: 0 });
   assert.deepEqual(await controller.listPending(), [{ id: "pending-id" }]);
   assert.deepEqual(await controller.submit(request, candidate as never), { verificationStatus: "pending" });
+  const batch = { candidates: [candidate] };
+  assert.deepEqual(await controller.submitBatch(request, batch), { total: 1, submitted: 1, failed: 0 });
   assert.deepEqual(await controller.verify(request, "00000000-0000-4000-8000-000000000001", verification), {
     verificationStatus: "verified",
   });
   assert.deepEqual(calls, [
     ["submit", "authenticated-admin-id", candidate],
+    ["submitBatch", "authenticated-admin-id", batch.candidates],
     ["verify", "authenticated-admin-id", "00000000-0000-4000-8000-000000000001", verification],
   ]);
 });
