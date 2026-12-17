@@ -94,7 +94,7 @@ export default function BirthPlaceReviewPage() {
   async function submitCandidate() {
     setSubmitting(true); setError(""); setNotice(""); setBatchProgress("");
     try {
-      const lines = candidateJson.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
+      const lines = candidateJson.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       if (lines.length === 0) throw new Error("कम-से-कम एक JSONL candidate line दें।");
       const candidates = lines.map((line, index) => {
         try {
@@ -170,7 +170,7 @@ export default function BirthPlaceReviewPage() {
     {notice && <p role="status" style={{ color: "#176b3a", background: "#eefaf1", padding: 12 }}>{notice}</p>}
     {canSubmit && <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Sourced candidate submit करें</h2>
-      <p style={muted}>Candidate builder की JSONL file से एक पूरी JSON line paste करें। GeoNames candidate में crosswalk evidence, reviewer ID और reviewed timestamp मौजूद होने चाहिए। Submit करने पर record pending रहेगा।</p>
+      <p style={muted}>Candidate builder की JSONL file की lines paste करें। यह 100 records के batches में submit होगी। GeoNames candidate में crosswalk evidence, reviewer ID और reviewed timestamp मौजूद होने चाहिए। हर successful record pending रहेगा।</p>
       <textarea value={candidateJson} onChange={e => setCandidateJson(e.target.value)} rows={7} style={{ display: "block", width: "100%", padding: 10, fontFamily: "monospace" }} placeholder='हर line पर एक JSON candidate…' />
       <button disabled={submitting || !candidateJson.trim()} onClick={() => void submitCandidate()} style={{ marginTop: 10, padding: "10px 16px" }}>{submitting ? "Submitting…" : "Submit JSONL batch"}</button>
        {batchProgress && <p style={muted} role="status">{batchProgress}</p>}
