@@ -170,3 +170,14 @@ test("rejects invalid calendar dates and timestamps without seconds or timezone"
   assert.match(result.rejected[0].reason,/valid ISO-8601 timestamp/);
  }
 });
+
+test("rejects crosswalk review timestamps beyond the ISO-8601 maximum timezone offset",()=>{
+ const base={geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/offset",reviewer_id:"reviewer-1",locality_type:"village"};
+ for (const reviewed_at of ["2026-12-12T06:00:00+14:01","2026-12-12T06:00:00+14:30","2026-12-12T06:00:00-14:01"]) {
+  const result=buildCandidates(lgd,geo,[{...base,reviewed_at}]);
+  assert.equal(result.candidates.length,0);
+  assert.match(result.rejected[0].reason,/valid ISO-8601 timestamp/);
+ }
+ const valid=buildCandidates(lgd,geo,[{...base,reviewed_at:"2026-12-12T06:00:00+14:00"}]);
+ assert.equal(valid.candidates.length,1);
+});
