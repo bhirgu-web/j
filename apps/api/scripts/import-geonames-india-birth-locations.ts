@@ -78,7 +78,9 @@ function buildCandidate(row: GeoRow, maps: AdminMaps, stateCode: string | undefi
   const elevationMeters = finiteNumber(elevationText, 0);
   if (!state || !district || !subdistrict || !localityName || localityName.length < 2 ||
       localityName.length > 120 || subdistrict.name.length < 2 || subdistrict.name.length > 120 ||
-      latitude === undefined || longitude === undefined || elevationMeters === undefined || !timeZone?.trim()) return null;
+      latitude === undefined || latitude < -90 || latitude > 90 ||
+      longitude === undefined || longitude < -180 || longitude > 180 ||
+      elevationMeters === undefined || !timeZone?.trim()) return null;
 
   const hierarchy = [
     { level: "locality", name: localityName, code: geonameId },
@@ -123,12 +125,13 @@ async function main() {
   if (apply && (!stateCode || !/^[0-9]{2}$/.test(stateCode) || !featureArg)) {
     throw new Error("--apply requires an explicit --state-code=NN and --feature-codes=... to prevent an unbounded nationwide import.");
   }
+  if (apply && !process.env.DATABASE_URL) throw new Error("DATABASE_URL is required with --apply.");
   const maps = await loadAdminMaps(inputPath);
   const stats = { sourceRows: 0, candidates: 0, skipped: 0 };
+  const samples: Array<{ localityName: string; districtName: string; subdistrictName: string; latitude: number; longitude: number; featureCode: string }> = [];
   const pool = apply
     ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "false" ? false : { rejectUnauthorized: true }, max: 1 })
     : null;
-  if (apply && !process.env.DATABASE_URL) throw new Error("DATABASE_URL is required with --apply.");
 
   const batch: NonNullable<ReturnType<typeof buildCandidate>>[] = [];
   const insertBatch = async () => {
@@ -178,6 +181,11 @@ async function main() {
       const candidate = buildCandidate(row, maps, stateCode, featureCodes);
       if (!candidate) { stats.skipped += 1; return; }
       stats.candidates += 1;
+      if (samples.length < 10) {
+        samples.push({ localityName: candidate.localityName, districtName: candidate.districtName,
+          subdistrictName: candidate.subdistrictName, latitude: candidate.latitude,
+          longitude: candidate.longitude, featureCode: row[7] });
+      }
       if (pool) {
         batch.push(candidate);
         if (batch.length >= BATCH_SIZE) await insertBatch();
@@ -189,6 +197,7 @@ async function main() {
       ...stats,
       filters: { stateCode: stateCode || "all", featureCodes: [...featureCodes] },
       adminRecords: { states: maps.states.size, districts: maps.districts.size, subdistricts: maps.subdistricts.size },
+      sampleCandidates: samples,
       note: "All inserted records remain pending and are excluded from public search until independently verified.",
     }, null, 2) + "
 ");
