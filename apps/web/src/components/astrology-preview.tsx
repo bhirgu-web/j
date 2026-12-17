@@ -51,7 +51,8 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
         {mode === "kundli" && <div><label htmlFor="kundli-jatak-name">जातक का नाम</label><input id="kundli-jatak-name" name="jatakName" type="text" value={jatakName} onChange={e=>setJatakName(e.target.value)} placeholder="जातक का पूरा नाम लिखें" minLength={1} maxLength={100} autoComplete="name" required /></div>}
         <label htmlFor={`${mode}-place`}>जन्म स्थान / शहर</label>
         <div className="astrology-search-row">
-          <input id={`${mode}-place`} value={query} onChange={e=>{setQuery(e.target.value);setPlace(null);setResult(null);}} placeholder="जैसे Jaipur, Varanasi, Delhi" minLength={2} required />
+          <input id={`${mode}-place`} value={query} onChange={e=>{setQuery(e.target.value);setPlace(null);setPlaces([]);setResult(null);setError("");}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();if(!loadingPlaces&&query.trim().length>=2)void searchPlaces();}}} placeholder="जैसे Jaipur, Varanasi, Delhi" minLength={2} required aria-describedby={`${mode}-place-help`} />
+          <span id={`${mode}-place-help`} className="sr-only">शहर या गाँव का नाम लिखकर Enter दबाएँ या खोजें बटन चुनें।</span>
           <button type="button" onClick={searchPlaces} disabled={loadingPlaces || query.trim().length<2}>{loadingPlaces ? "खोज रहे हैं…" : "खोजें"}</button>
         </div>
         {places.length>0 && <div className="astrology-place-list" role="listbox" aria-label="सत्यापित स्थान">
