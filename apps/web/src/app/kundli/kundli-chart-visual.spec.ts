@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import KundliChartVisual, { isCompleteLayout } from "./kundli-chart-visual";
 
 type Cell = { cellIndex: number; houseNumber: number; signIndex: number; placements: Array<{id:string}> };
-type Layout = { cells: Cell[] };
+type Layout = { ascendantSignIndex: number; cells: Cell[] };
 
 function northLayout(): Layout {
   return { ascendantSignIndex:0, cells: Array.from({length:12},(_,i)=>({
