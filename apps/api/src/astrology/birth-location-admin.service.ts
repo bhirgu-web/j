@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 import { ResolvedBirthLocationInput, validateResolvedBirthLocation } from "./location";
 
@@ -174,7 +174,7 @@ export class BirthLocationAdminService {
         // Validation and duplicate conflicts are row-level outcomes. Infrastructure,
         // database and unexpected errors must abort the batch so the client can
         // retain this and all later records for a safe retry.
-        if (!(error instanceof HttpException)) throw error;
+        if (!(error instanceof BadRequestException) && !(error instanceof ConflictException)) throw error;
         results.push({ index, status: "failed", message: error.message });
       }
     }
