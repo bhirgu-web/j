@@ -62,3 +62,20 @@ test("reports when the verified customer catalogue is empty", async () => {
   assert.equal(mock.calls.length, 2);
   assert.match(mock.calls[1].sql, /verification_status = 'verified'/);
 });
+
+
+test("catalogue readiness is scoped to the requested country", async () => {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const database = {
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      return { rows: [] };
+    },
+  } as never;
+  const service = new BirthLocationService(database);
+  const result = await service.search({ q: "Jaipur", countryCode: "IN" });
+  assert.equal(result.catalogueReady, false);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].sql, /country_code = \$1/);
+  assert.deepEqual(calls[1].values, ["IN"]);
+});
