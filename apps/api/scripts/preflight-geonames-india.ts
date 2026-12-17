@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 
 type GeoNamesSummary = {
   rows: number;
@@ -114,10 +115,22 @@ function arg(name: string): string {
 
 async function main() {
   const input = arg("--geonames");
-  const summary = inspectGeoNamesIndiaExtract(await readFile(input, "utf8"));
+  const sourceUrl = arg("--source-url");
+  const releaseDate = arg("--release-date");
+  let parsedUrl: URL;
+  try { parsedUrl = new URL(sourceUrl); } catch { throw new Error("--source-url must be a valid HTTPS URL."); }
+  if (parsedUrl.protocol !== "https:") throw new Error("--source-url must use HTTPS.");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(releaseDate) || !Number.isFinite(Date.parse(`${releaseDate}T00:00:00Z`)) || new Date(`${releaseDate}T00:00:00Z`).toISOString().slice(0, 10) !== releaseDate) {
+    throw new Error("--release-date must be a valid YYYY-MM-DD date.");
+  }
+  const sourceText = await readFile(input, "utf8");
+  const summary = inspectGeoNamesIndiaExtract(sourceText);
   console.log(JSON.stringify({
     ...summary,
     source: input,
+    sourceUrl,
+    releaseDate,
+    sha256: createHash("sha256").update(sourceText, "utf8").digest("hex"),
     mode: "read-only source preflight; no LGD matching, candidate generation, database connection or writes",
     note: "Readiness counts indicate source-field coverage only; they do not verify locality identity or crosswalk evidence.",
   }, null, 2));
