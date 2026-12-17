@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { buildCandidates, buildSourceManifest, csvObjects } from "./build-india-birth-place-candidates";
 
-const lgd=[{village_code:"LGD-V1",village_name:"Example",subdistrict_code:"LGD-S1",subdistrict_name:"Tehsil A",district_code:"LGD-D1",district_name:"District A",state_code:"RJ",state_name:"Rajasthan"}];
+const lgd=[{village_code:"LGD-V1",village_name:"Example",subdistrict_code:"LGD-S1",subdistrict_name:"Tehsil A",district_code:"LGD-D1",district_name:"District A",state_code:"RJ",state_name:"Rajasthan",village_status:"Inhabitant"}];
 const geo=["12345\tExample\tExample\t\t26.9\t75.8\tP\tPPL\tIN\t\t24\t001\t\t\t1000\t430\t\tAsia/Kolkata\t2026-01-01"].join("\n");
 
 test("CSV reader rejects empty and duplicate headers before mapping source fields", () => {
@@ -189,4 +189,16 @@ test("rejects a second GeoNames place mapped to the same LGD village code",()=>{
  assert.equal(result.candidates.length,1);
  assert.equal(result.rejected.length,1);
  assert.match(result.rejected[0].reason,/duplicate LGD village code/);
+});
+
+test("rejects a crosswalk for a village not marked Inhabitant in LGD",()=>{
+ const uninhabited=[{...lgd[0],village_status:"Uninhabited"}];
+ const result=buildCandidates(uninhabited,geo,[{geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/uninhabited",reviewer_id:"reviewer-1",reviewed_at:"2026-12-12T06:00:00Z",locality_type:"village"}]);
+ assert.equal(result.candidates.length,0);
+ assert.match(result.rejected[0].reason,/not marked Inhabitant/);
+});
+
+test("rejects LGD district codes with conflicting parent state hierarchy",()=>{
+ const conflicting=[...lgd,{...lgd[0],village_code:"LGD-V2",district_name:"Other District",subdistrict_code:"LGD-S2",subdistrict_name:"Tehsil B"}];
+ assert.throws(()=>buildCandidates(conflicting,geo,[]),/conflicting name or state hierarchy/);
 });
