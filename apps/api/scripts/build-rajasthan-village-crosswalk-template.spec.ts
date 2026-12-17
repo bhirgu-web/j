@@ -14,8 +14,8 @@ test("creates one manual-review row per inhabited village and leaves proof field
   const lines = csv.trimEnd().split("\n");
   assert.equal(lines.length, 3);
   assert.match(lines[0], /^geoname_id,village_code,reviewed_subdistrict_code,/);
-  assert.match(lines[1], /^,"1001",,,,"",village,"Example, Village",/);
-  assert.match(lines[2], /^,"1002",,,,"",village,/);
+  assert.match(lines[1], /^,1001,,,,,village,"Example, Village",/);
+  assert.match(lines[2], /^,1002,,,,,village,/);
   assert.doesNotMatch(lines[1], /geonames\.org/);
 });
 
