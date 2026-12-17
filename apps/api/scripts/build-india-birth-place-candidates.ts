@@ -41,7 +41,9 @@ export function buildSourceManifest(input: {
   if (!validDate(input.lgdReleaseDate) || !validDate(input.geoReleaseDate)) throw new Error("Source release dates must use valid YYYY-MM-DD dates.");
   if (!validHttps(input.lgdSourceUrl) || !validHttps(input.geoSourceUrl)) throw new Error("Source URLs must use HTTPS.");
   const generatedAt = input.generatedAt ?? new Date().toISOString();
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.test(generatedAt) || !Number.isFinite(Date.parse(generatedAt))) {
+  const generatedAtMatch = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/.exec(generatedAt);
+  const generatedAtDate = generatedAtMatch ? new Date(Date.UTC(Number(generatedAtMatch[1]), Number(generatedAtMatch[2]) - 1, Number(generatedAtMatch[3]))) : null;
+  if (!generatedAtMatch || !generatedAtDate || generatedAtDate.toISOString().slice(0, 10) !== `${generatedAtMatch[1]}-${generatedAtMatch[2]}-${generatedAtMatch[3]}` || !Number.isFinite(Date.parse(generatedAt))) {
     throw new Error("Manifest generatedAt must be a valid ISO-8601 timestamp with seconds and timezone.");
   }
   return {
