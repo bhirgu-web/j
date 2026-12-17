@@ -1,6 +1,6 @@
 import React from "react";
 
-type Placement = { id: string };
+type Placement = { id: string; signIndex: number };
 type ChartCell = { cellIndex: number; houseNumber: number; signIndex: number; placements: Placement[] };
 type ChartLayout = { cells: ChartCell[] };
 
@@ -35,17 +35,27 @@ function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]):
   const cellIndexes = new Set<number>();
   const houses = new Set<number>();
   const signs = new Set<number>();
+  const placementIds = new Set<string>();
   for (const cell of layout.cells) {
     if (!Number.isInteger(cell.cellIndex) || cell.cellIndex < 0 || cell.cellIndex >= expectedCellCount) return false;
     if (cellIndexes.has(cell.cellIndex) || !Array.isArray(cell.placements)) return false;
     cellIndexes.add(cell.cellIndex);
 
-    if (cell.houseNumber === 0 && chartStyle === "southIndian") continue;
+    if (cell.houseNumber === 0 && chartStyle === "southIndian") {
+      if (cell.placements.length !== 0) return false;
+      continue;
+    }
     if (!Number.isInteger(cell.houseNumber) || cell.houseNumber < 1 || cell.houseNumber > 12) return false;
     if (!Number.isInteger(cell.signIndex) || cell.signIndex < 0 || cell.signIndex > 11) return false;
     if (houses.has(cell.houseNumber) || signs.has(cell.signIndex)) return false;
     houses.add(cell.houseNumber);
     signs.add(cell.signIndex);
+    for (const placement of cell.placements) {
+      if (typeof placement.id !== "string" || placement.id.trim().length === 0) return false;
+      const identity = placement.id.trim().toLocaleLowerCase("en-US");
+      if (placementIds.has(identity) || placement.signIndex !== cell.signIndex) return false;
+      placementIds.add(identity);
+    }
   }
   return houses.size === 12 && signs.size === 12 && cellIndexes.size === expectedCellCount;
 }
