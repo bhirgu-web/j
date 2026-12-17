@@ -8,12 +8,16 @@ type GeoNamesSummary = {
   populatedPlaces: number;
   populatedPlacesWithCoordinates: number;
   populatedPlacesWithElevation: number;
+  populatedPlacesWithDem: number;
+  populatedPlacesWithElevationOrDem: number;
   populatedPlacesWithTimezone: number;
   populatedPlacesReadyForCandidateReview: number;
   missingCoordinates: number;
   invalidCoordinates: number;
   missingElevation: number;
   invalidElevation: number;
+  missingElevationAndDem: number;
+  invalidElevationAndDem: number;
   missingTimezone: number;
   invalidTimezone: number;
   featureCodes: Record<string, number>;
@@ -47,10 +51,13 @@ export function inspectGeoNamesIndiaExtract(text: string): GeoNamesSummary {
   let populatedPlaces = 0;
   let populatedPlacesWithCoordinates = 0;
   let populatedPlacesWithElevation = 0;
+  let populatedPlacesWithDem = 0;
+  let populatedPlacesWithElevationOrDem = 0;
   let populatedPlacesWithTimezone = 0;
   let populatedPlacesReadyForCandidateReview = 0;
   let missingCoordinates = 0, invalidCoordinates = 0;
   let missingElevation = 0, invalidElevation = 0;
+  let missingElevationAndDem = 0, invalidElevationAndDem = 0;
   let missingTimezone = 0, invalidTimezone = 0;
 
   for (const [index, line] of lines.entries()) {
@@ -87,6 +94,15 @@ export function inspectGeoNamesIndiaExtract(text: string): GeoNamesSummary {
     if (!elevationText) missingElevation++;
     else if (!elevationValid) invalidElevation++;
     if (elevationValid) populatedPlacesWithElevation++;
+    const demText = fields[16].trim();
+    const dem = Number(demText);
+    const demValid = Boolean(demText) && Number.isFinite(dem) && dem >= -500 && dem <= 9000;
+    if (demValid) populatedPlacesWithDem++;
+    if (elevationValid || demValid) populatedPlacesWithElevationOrDem++;
+    if (!elevationValid && !demValid) {
+      if (!elevationText && !demText) missingElevationAndDem++;
+      else invalidElevationAndDem++;
+    }
 
     const timezone = fields[17].trim();
     const timezoneValid = validTimezone(timezone);
@@ -94,7 +110,7 @@ export function inspectGeoNamesIndiaExtract(text: string): GeoNamesSummary {
     else if (!timezoneValid) invalidTimezone++;
     if (timezoneValid) populatedPlacesWithTimezone++;
 
-    if (coordinatesValid && elevationValid && timezoneValid) populatedPlacesReadyForCandidateReview++;
+    if (coordinatesValid && (elevationValid || demValid) && timezoneValid) populatedPlacesReadyForCandidateReview++;
   }
 
   return {
@@ -104,12 +120,16 @@ export function inspectGeoNamesIndiaExtract(text: string): GeoNamesSummary {
     populatedPlaces,
     populatedPlacesWithCoordinates,
     populatedPlacesWithElevation,
+    populatedPlacesWithDem,
+    populatedPlacesWithElevationOrDem,
     populatedPlacesWithTimezone,
     populatedPlacesReadyForCandidateReview,
     missingCoordinates,
     invalidCoordinates,
     missingElevation,
     invalidElevation,
+    missingElevationAndDem,
+    invalidElevationAndDem,
     missingTimezone,
     invalidTimezone,
     featureCodes,
