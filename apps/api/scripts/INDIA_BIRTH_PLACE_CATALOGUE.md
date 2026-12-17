@@ -19,6 +19,10 @@ The builder supports two distinct reviewed crosswalk paths:
 
 Urban crosswalks are a separate reviewer-prepared file/list using the same columns; include only verified locality-to-tehsil associations backed by explicit evidence. GeoNames populated-place feature codes are checked against the selected locality type. The crosswalk also requires an HTTPS evidence reference, reviewer identifier and ISO-8601 review timestamp. Candidate submission preserves these three fields in dedicated database columns and exposes them in the Admin pending queue. This records who reviewed the LGD-to-GeoNames mapping; it is not the later independent geographic verification. GeoNames administrative codes do not provide the required LGD subdistrict identity. No fuzzy matching or district-centroid fallback is performed. The review reference must identify the independent evidence used to associate the GeoNames feature with the LGD unit.
 
+For urban localities, generate a reviewer worksheet from the GeoNames India extract:
+`pnpm --filter @karma-phal/api catalogue:urban-crosswalk-template -- --geonames ./sources/IN.txt --out ./artifacts/india-urban-crosswalk-review.csv`.
+It lists eligible populated-place features and their GeoNames/admin-code context, but deliberately leaves `locality_type`, `reviewed_subdistrict_code`, evidence URL, reviewer and review timestamp blank. A human must classify each locality as town or city and establish its exact LGD tehsil association from independent evidence. GeoNames admin codes are context only; they are not LGD codes. The worksheet does not perform matching or create candidates.
+
 ## Preflight checks
 
 Run these read-only checks before building candidates:
@@ -56,7 +60,9 @@ Admin endpoint:
 
 - `POST /api/v1/admin/locations/birth/references` (permission
   `locations:submit`). The Admin portal's **Birth Place Review** screen accepts
-  one JSONL line at a time and submits it as a pending candidate.
+  a JSONL file or pasted JSONL lines and submits bounded batches of up to 100
+  pending candidates. Failed rows are retained for correction/retry; unexpected
+  server failures retain all unconfirmed rows.
 - GeoNames submissions must include `importReviewReference`,
   `crosswalkReviewerId`, and `crosswalkReviewedAt`; migration
   `0065_birth_place_crosswalk_review_provenance.sql` stores these separately
