@@ -52,3 +52,27 @@ The 21 March 1956 epoch values above are documented as true ayanamsha values, wh
 - Swiss Ephemeris 2.10.04 documentation, section 2.8.5 (Lahiri definitions): https://www.astro.com/swisseph/swisseph.htm
 - Swiss Ephemeris 2.10.04 documentation, Appendix E (IAE/ICRC comparison and `swetest` commands): https://www.astro.com/swisseph/swisseph.htm
 - Repository tests: `apps/api/src/astrology/kundli-calculation.spec.ts` and `apps/api/src/astrology/kundli-ayanamsha-historical-reference.spec.ts`
+
+## Newly identified frame-consistency blocker
+
+The current planetary provider returns true ecliptic-of-date (ECT) longitudes:
+
+- Sun: `Astronomy.SunPosition()` (true equinox of date).
+- Moon: `Astronomy.EclipticGeoMoon()` (ECT).
+- Mercury through Saturn: `Astronomy.GeoVector(..., true)` followed by `Astronomy.Ecliptic()` (ECT).
+
+Astronomy Engine documents ECT as corrected for precession and nutation. The current ayanamsha implementation, however, is explicitly a *mean* Lahiri linear model. Subtracting a mean ayanamsha from true-ecliptic longitudes mixes reference frames. The resulting sidereal longitudes are therefore not yet validated as a consistent mean or true sidereal coordinate set.
+
+This is a release blocker, not a proven numeric error estimate. Do not patch it by blindly adding a generic nutation value: the correction must match the selected Lahiri definition, reference epoch, precession/nutation model, and the planetary coordinate frame.
+
+Before changing calculation code, choose and test one coherent route:
+
+1. **Mean-coordinate route:** transform all provider positions to the matching mean ecliptic/equinox of date, then subtract the matching mean Lahiri ayanamsha; or
+2. **True-coordinate route:** use true-ecliptic positions and a true Lahiri ayanamsha generated from the same documented precession/nutation convention.
+
+The independent reference suite must compare the complete sidereal longitudes (not only the ayanamsha scalar), and record the exact Swiss Ephemeris flags and time scale. Keep the calculation research-only until this gate passes.
+
+References:
+- Astronomy Engine 2.1.19 API documentation: `Ecliptic()` converts to true ecliptic of date; `EclipticGeoMoon()` reports ECT coordinates: https://www.npmjs.com/package/astronomy-engine
+- Swiss Ephemeris programming documentation: sidereal planetary positions should be obtained with `swe_calc_ut()` / `swe_calc()` and `SEFLG_SIDEREAL`; ayanamsha APIs have distinct nutation handling: https://www.astro.com/swisseph/swephprg.pdf
+- U.S. Naval Observatory Circular 179: nutation in longitude shifts ecliptic longitude by `dpsi`: https://aa.usno.navy.mil/downloads/Circular_179.pdf
