@@ -54,6 +54,41 @@ function validateReviewNotes(value: unknown): string {
 export class BirthLocationAdminService {
   constructor(private readonly database: DatabaseService) {}
 
+  async getCatalogueStats() {
+    const result = await this.database.query(
+      `SELECT verification_status AS "verificationStatus",
+              source_provider AS "sourceProvider",
+              COUNT(*)::int AS count,
+              MAX(created_at) AS "latestCreatedAt"
+         FROM birth_place_references
+        GROUP BY verification_status, source_provider
+        ORDER BY verification_status, source_provider`,
+    );
+    const statuses: Record<string, number> = {};
+    const sources: Record<string, number> = {};
+    let total = 0;
+    let latestCreatedAt: string | null = null;
+    for (const row of result.rows) {
+      const count = Number(row.count) || 0;
+      const status = String(row.verificationStatus ?? "unknown");
+      const source = String(row.sourceProvider ?? "unknown");
+      statuses[status] = (statuses[status] ?? 0) + count;
+      sources[source] = (sources[source] ?? 0) + count;
+      total += count;
+      const createdAt = row.latestCreatedAt ? new Date(row.latestCreatedAt).toISOString() : null;
+      if (createdAt && (!latestCreatedAt || createdAt > latestCreatedAt)) latestCreatedAt = createdAt;
+    }
+    return {
+      total,
+      verified: statuses.verified ?? 0,
+      pending: (statuses.pending ?? 0) + (statuses.needs_review ?? 0),
+      statuses,
+      sources,
+      latestCreatedAt,
+      customerSearchReady: (statuses.verified ?? 0) > 0,
+    };
+  }
+
   async listPending() {
     const result = await this.database.query(
       `SELECT id, locality_name AS "localityName", locality_type AS "localityType",
