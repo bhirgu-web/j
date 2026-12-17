@@ -29,8 +29,11 @@ function finiteNumber(value: string | undefined, fallback?: number): number | un
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function classifyLocality(featureCode: string): "city" | "town" {
-  return ["PPLC", "PPLA", "PPLA2", "PPLA3", "PPLA4", "PPLG"].includes(featureCode) ? "city" : "town";
+function classifyLocality(featureCode: string): "city" | "town" | "other" {
+  if (["PPLC", "PPLA", "PPLA2", "PPLA3", "PPLA4"].includes(featureCode)) return "city";
+  if (featureCode === "PPLG") return "town";
+  // PPL/PPLL describe populated places without reliably distinguishing a village from a town.
+  return "other";
 }
 
 async function forEachGeoNamesRow(filePath: string, visit: (row: GeoRow) => void | Promise<void>) {
