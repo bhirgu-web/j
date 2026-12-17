@@ -154,6 +154,13 @@ test("rejects invalid release dates and non-HTTPS source URLs", () => {
  assert.throws(()=>buildSourceManifest({...base,geoSourceUrl:"http://example.org/geo"}),/HTTPS/);
 });
 
+test("rejects malformed manifest generation timestamps", () => {
+ const base = {lgdText:"a",geoText:"b",lgdSourceUrl:"https://example.org/lgd",geoSourceUrl:"https://example.org/geo",lgdReleaseDate:"2026-12-01",geoReleaseDate:"2026-12-02"};
+ for (const generatedAt of ["yesterday", "2026-12-12T07:00:00", "2026-02-30T07:00:00Z"]) {
+  assert.throws(()=>buildSourceManifest({...base,generatedAt}),/generatedAt must be a valid ISO-8601 timestamp/);
+ }
+});
+
 test("rejects invalid calendar dates and timestamps without seconds or timezone",()=>{
  const base={geoname_id:"12345",village_code:"LGD-V1",reviewed_subdistrict_code:"LGD-S1",review_reference:"https://review.example/case/time",reviewer_id:"reviewer-1",locality_type:"village"};
  for (const reviewed_at of ["2026-02-30T06:00:00Z","2026-12-12T06:00Z","2026-12-12T06:00:00"]) {
