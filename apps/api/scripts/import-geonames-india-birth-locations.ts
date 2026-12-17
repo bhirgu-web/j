@@ -130,12 +130,12 @@ async function main() {
   const featureCodes = new Set((featureArg?.slice("--feature-codes=".length) || [...FEATURE_CODES].join(",")).split(",").map((code) => code.trim()).filter(Boolean));
   const allowlistArg = process.argv.find((arg) => arg.startsWith("--geonames-id-allowlist="));
   const allowlistPath = allowlistArg?.slice("--geonames-id-allowlist=".length);
-  const allowlistedIds = allowlistPath ? new Set((await readFile(allowlistPath, "utf8")).split(/\\r?\\n/).map((id) => id.trim()).filter(Boolean)) : null;
+  const allowlistedIds = allowlistPath ? new Set((await readFile(allowlistPath, "utf8")).split(/\r?\n/).map((id) => id.trim()).filter(Boolean)) : null;
   if (allowlistedIds && (allowlistedIds.size === 0 || [...allowlistedIds].some((id) => !/^[0-9]+$/.test(id)))) {
     throw new Error("--geonames-id-allowlist must contain one numeric GeoNames ID per line.");
   }
   if (allowlistPath) {
-    const rawIds = (await readFile(allowlistPath, "utf8")).split(/\\r?\\n/).map((id) => id.trim()).filter(Boolean);
+    const rawIds = (await readFile(allowlistPath, "utf8")).split(/\r?\n/).map((id) => id.trim()).filter(Boolean);
     if (rawIds.length !== allowlistedIds?.size) throw new Error("--geonames-id-allowlist contains duplicate IDs.");
   }
   if (geoNamesAdmin1Code && !/^[0-9]{2}$/.test(geoNamesAdmin1Code)) throw new Error("--geonames-admin1-code must be a two-digit GeoNames ADM1 code, not an LGD state code.");
