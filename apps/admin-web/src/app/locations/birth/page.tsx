@@ -27,12 +27,13 @@ type Place = {
   createdAt: string;
   displayLabel: string;
 };
+type CatalogueStats = { total: number; verified: number; pending: number; statuses: Record<string, number>; sources: Record<string, number>; latestCreatedAt: string | null; customerSearchReady: boolean };
 type Checks = { sourceIdentity: boolean; administrativeHierarchy: boolean; coordinates: boolean; timeZone: boolean };
 const emptyChecks: Checks = { sourceIdentity: false, administrativeHierarchy: false, coordinates: false, timeZone: false };
 
 export default function BirthPlaceReviewPage() {
   const router = useRouter();
-  const [items, setItems] = useState<Place[]>([]);
+  const [items, setItems] = useState<Place[]>([]);\n  const [stats, setStats] = useState<CatalogueStats | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
   const [candidateJson, setCandidateJson] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -59,14 +60,23 @@ export default function BirthPlaceReviewPage() {
       const currentRoles: string[] = Array.isArray(me.roles) ? me.roles : [];
       setRoles(currentRoles);
       if (currentRoles.includes("super_admin")) {
-        const response = await fetch("/api/admin/locations/birth/pending", { cache: "no-store" });
-        const data = await response.json().catch(() => ({}));
-        if (response.status === 401) { router.replace("/login"); return; }
-        if (!response.ok) throw new Error(data.message ?? "Birth-place review queue load नहीं हुई।");
-        const rows: Place[] = Array.isArray(data) ? data : [];
+        const [statsResponse, queueResponse] = await Promise.all([
+          fetch("/api/admin/locations/birth/stats", { cache: "no-store" }),
+          fetch("/api/admin/locations/birth/pending", { cache: "no-store" }),
+        ]);
+        const [statsData, queueData] = await Promise.all([
+          statsResponse.json().catch(() => ({})),
+          queueResponse.json().catch(() => ({})),
+        ]);
+        if (statsResponse.status === 401 || queueResponse.status === 401) { router.replace("/login"); return; }
+        if (!statsResponse.ok) throw new Error(statsData.message ?? "Catalogue stats load नहीं हुए।");
+        if (!queueResponse.ok) throw new Error(queueData.message ?? "Birth-place review queue load नहीं हुई।");
+        setStats(statsData as CatalogueStats);
+        const rows: Place[] = Array.isArray(queueData) ? queueData : [];
         setItems(rows);
         setSelectedId((current) => current && rows.some((item) => item.id === current) ? current : "");
       } else {
+        setStats(null);
         setItems([]);
         setSelectedId("");
       }
@@ -142,6 +152,19 @@ export default function BirthPlaceReviewPage() {
       <p style={muted}>Candidate builder की JSONL file से एक पूरी JSON line paste करें। GeoNames candidate में crosswalk evidence, reviewer ID और reviewed timestamp मौजूद होने चाहिए। Submit करने पर record pending रहेगा।</p>
       <textarea value={candidateJson} onChange={e => setCandidateJson(e.target.value)} rows={7} style={{ display: "block", width: "100%", padding: 10, fontFamily: "monospace" }} placeholder='{"localityName":"...","localityType":"village","sourceProvider":"geonames",...}' />
       <button disabled={submitting || !candidateJson.trim()} onClick={() => void submitCandidate()} style={{ marginTop: 10, padding: "10px 16px" }}>{submitting ? "Submitting…" : "Submit pending candidate"}</button>
+    </section>}
+    {canReview && stats && <section style={panel}>
+      <h2 style={{ marginTop: 0 }}>Customer place-search readiness</h2>
+      <p style={muted}>यह आँकड़े birth_place_references से हैं। केवल independently verified records ही Kundli/Panchang autocomplete में आते हैं; district/tehsil directory इसमें शामिल नहीं है।</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>
+        <article><small style={muted}>Total records</small><h2>{stats.total}</h2></article>
+        <article><small style={muted}>Verified / searchable</small><h2>{stats.verified}</h2></article>
+        <article><small style={muted}>Pending review</small><h2>{stats.pending}</h2></article>
+      </div>
+      <p role="status" style={{ color: stats.customerSearchReady ? "#176b3a" : "#9a3412" }}>
+        {stats.customerSearchReady ? "At least one verified place is available for customer search." : "अभी कोई verified place नहीं है — इसलिए Kundli/Panchang में city/village suggestions खाली रहेंगे।"}
+      </p>
+      <p style={muted}>Source breakdown: {Object.entries(stats.sources).map(([source, count]) => source + ": " + count).join(" · ") || "कोई source record नहीं"} · Last candidate: {stats.latestCreatedAt ? new Date(stats.latestCreatedAt).toLocaleString("en-IN") : "—"}</p>
     </section>}
     {canReview && <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Review queue ({items.length})</h2>
