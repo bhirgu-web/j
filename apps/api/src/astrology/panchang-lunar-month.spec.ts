@@ -190,3 +190,28 @@ test("keeps the IMD Jyaishtha Adhika and Nija pair on the same month-name sign",
   assert.equal(nija.monthNameRashiIndex, 1);
   assert.equal(adhika.nextNewMoonUtc, nija.newMoonStartUtc);
 });
+
+
+test("rejects a first ingress inconsistent with the initial new-moon solar rashi", () => {
+  assert.throws(() => classifyLunarMonth({
+    newMoonStartUtc: start,
+    nextNewMoonUtc: end,
+    solarRashiAtNewMoon: 9,
+    solarIngresses: [
+      { utcInstant: "2026-02-13T10:00:00.000Z", rashiIndex: 11 },
+    ],
+  }, "amanta"), /first solar ingress/);
+});
+
+test("accepts a solar ingress exactly at new moon when its entered sign matches the boundary sign", () => {
+  const result = classifyLunarMonth({
+    newMoonStartUtc: start,
+    nextNewMoonUtc: end,
+    solarRashiAtNewMoon: 10,
+    solarIngresses: [
+      { utcInstant: start, rashiIndex: 10 },
+    ],
+  }, "amanta");
+  assert.equal(result.kind, "regular");
+  assert.equal(result.monthNameRashiIndex, 10);
+});
