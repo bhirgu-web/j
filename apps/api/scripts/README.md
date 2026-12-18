@@ -21,6 +21,21 @@ This importer consumes the GeoNames `IN.txt` tab-separated dump. Its `--geonames
 
 The importer is intentionally **dry-run by default**. It does not update existing rows. With `--apply`, it inserts candidates using `source_provider='geonames'` and `verification_status='pending'`; the normal birth-location review workflow remains the only path to public visibility. It does not mark any imported row verified. Each inserted batch is wrapped in a transaction and recorded in `audit_logs`.
 
+
+## Practical locality matching and Jyotish coordinate policy
+
+The crosswalk is a review aid, not an identity oracle. Apply the following policy when comparing GeoNames, LGD and legacy Survey of India (SOI) records:
+
+- **Acceptable name variation:** case, punctuation, spacing, diacritics, transliteration and clear spelling variants may be accepted when the administrative identity and geographic evidence agree. Preserve the original GeoNames name; record the LGD preferred name and accepted alias separately. Do not silently replace source labels.
+- **Hamlet / dhani / nagla names:** a GeoNames populated place may be a hamlet or named settlement within an LGD revenue village. It may be accepted as a distinct locality under the parent LGD village only when the same village-code lineage and point-in-polygon evidence support that parent relationship. Preserve its own GeoNames ID and name; do not relabel it as the parent village.
+- **Multiple GeoNames IDs in one LGD village:** do not deduplicate solely because the LGD village code is the same. Keep separate candidates when names or coordinates indicate distinct hamlets/localities. Flag same-name, near-identical-coordinate records for duplicate review; never choose an ID automatically.
+- **Coordinate differences:** do not apply an arbitrary kilometre tolerance and do not snap source coordinates to a village centroid. Preserve the original GeoNames latitude/longitude. A small coordinate difference may be accepted only when the locality identity, parent village, and current administrative geography are consistent. Record the coordinate delta and its calculated effect on the relevant Jyotish outputs before accepting it for calculation use.
+- **Jyotish calculation quality:** location matching approval and calculation suitability are separate decisions. Longitude changes local solar time (approximately 4 minutes per degree of longitude); latitude and longitude together affect sunrise/sunset, ascendant and house calculations. Do not assume every small-looking map distance is negligible. If the calculated output delta exceeds the product's approved calculation tolerance, keep the candidate pending or use a better-verified coordinate.
+- **Hard blockers:** wrong state/district/subdistrict, invalid coordinates/timezone, point outside the supported parent geography, or no defensible locality identity. A name similarity score alone is never sufficient.
+- **Evidence tiers:** Tier A = strong cross-source candidate for manual review, not verified; Tier B = plausible alias/hamlet or spelling candidate requiring review; Tier C = weak/ambiguous candidate and excluded from an import allowlist. Only the normal authorized verification workflow may set `verification_status='verified'`.
+
+No numeric distance or Jyotish-output tolerance is implied by this policy. Such thresholds must be explicitly approved and tested against the application's sunrise/sunset and chart calculations before they are used as automatic acceptance rules. All newly imported candidates remain `pending`.
+
 ## Staging-only procedure
 
 1. Confirm the selected API/database is Karma Phal **staging**, never production.
