@@ -122,3 +122,29 @@ test("matches the IMD 2026 Rajasthan/NW India Jyaishtha Adhika lunation at minut
   assert.equal(result.nominalRashiIndex, null);
   assert.equal(result.releaseStatus, "research_only");
 });
+
+
+test("matches the IMD 2026 Rajasthan/NW India Jyaishtha Nija lunation at minute precision", () => {
+  // IMD PAC June 2026 star chart: Amavasya ends at 08:24 IST on 15 June
+  // (02:54 UTC). The Sun enters Nirayana Mithuna at 12:53 IST that day
+  // (07:23 UTC), inside this lunation. IMD PAC July 2026 star chart:
+  // Amavasya is shown ending at 15:14 on 14 July (09:44 UTC), before
+  // the next Nirayana Karkata ingress on 16 July at 23:39 IST.
+  // Therefore this [new moon, next new moon) interval contains exactly
+  // one ingress, Mithuna (rashi index 2), and is the Jyaishtha Nija
+  // counterpart to the preceding Jyaishtha Adhika lunation.
+  // IMD times are minute-resolution calendar references, not sub-minute
+  // ephemeris certification. The profile is specifically the IMD
+  // Rajasthan/NW India Gauna Mana regional calendar.
+  const result = classifyLunarMonth({
+    newMoonStartUtc: "2026-06-15T02:54:00.000Z",
+    nextNewMoonUtc: "2026-07-14T09:44:00.000Z",
+    solarIngresses: [
+      { utcInstant: "2026-06-15T07:23:00.000Z", rashiIndex: 2 },
+    ],
+  }, "amanta");
+  assert.equal(result.kind, "regular");
+  assert.equal(result.solarIngressCount, 1);
+  assert.equal(result.nominalRashiIndex, 2);
+  assert.equal(result.releaseStatus, "research_only");
+});
