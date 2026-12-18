@@ -54,3 +54,22 @@ The lunar-month feature remains `research_only` until fixtures cover ordinary, A
 ## Implementation note — classifier v2
 
 `new-moon-solar-ingress-classifier-v2` requires `solarRashiAtNewMoon` and returns it as `monthNameRashiIndex`. The value must be supplied by the independently validated sidereal ephemeris layer at the initial conjunction instant. It is intentionally not inferred by subtracting or incrementing ingress counts. Tests assert that the IMD Jyaishtha Adhika and Nija fixtures share Vrisha as the boundary sign even though only the Nija interval contains the Mithuna ingress. This prevents the later ingress sign from being mistaken for the month-name anchor.
+
+
+## Kshaya sequence evidence and implementation boundary
+
+The historical calendar references agree on the astronomical detection condition but describe naming at different levels:
+
+- Sewell and Dikshit, *The Indian Calendar*, §§45 and 48, describe a lunar interval with two solar ingress events as a Kshaya candidate and explain that the omitted month name is derived from the solar-month sequence. The text also distinguishes the Adhika/Nija pair surrounding unusual sequences. Source: https://ignca.gov.in/Asi_data/34958.pdf
+- S. K. Chatterjee, *Indian Calendars*, describes Kshaya as a void month when a short nirayana solar month has no new moon, and notes that a Kshaya occurrence is accompanied by two Adhika lunar months in neighboring solar months; one is treated as intercalary and the other as normal to preserve the year sequence. Source: https://www.cambridge.org/core/services/aop-cambridge-core/content/view/0661941482297D73847158FD39140765/S0252921100105901a.pdf
+- Historical summaries also document differing naming practices for a suppressed month, including compound labels in some traditions. These differences are a reason not to hard-code a universal skipped-name rule. Source: https://en.wikisource.org/wiki/Page:Sewell_Dikshit_The_Indian_Calendar_(1896)_proc.djvu/44
+
+Engineering consequences:
+
+1. Keep solarIngressCount > 1 as a Kshaya candidate only.
+2. Do not assign the skipped rashi name from the first or second ingress in isolation. Resolve it from a complete ordered sequence of solar months, new moons, and adjacent lunar intervals under an explicit regional/convention profile.
+3. Require the sequence to include the neighboring intervals before and after the candidate; a single-lunation API cannot determine the surrounding Adhika/Nija treatment safely.
+4. Preserve both the astronomical event sequence and the convention's rendered label as separate fields. A compound label, where required by a reviewed profile, must not overwrite the underlying skipped solar-month identity.
+5. Add regression fixtures for the full Kshaya episode, including both neighboring Adhika candidates, exact conjunction/ingress instants, the selected profile, and published calendar labels, before implementing customer-visible labels.
+
+No sequence-level Kshaya label assignment is implemented by this ADR or classifier v2. This is deliberate until an authoritative regional profile and complete independently sourced event sequence are available.
