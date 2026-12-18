@@ -62,7 +62,7 @@ export function buildKundliChartLayout(
   }
 
   const cells: KundliChartCell[] = Array.from({ length: style === "north_indian" ? 12 : 16 }, (_, cellIndex) => ({
-    cellIndex, houseNumber: 0, signIndex: 0, placements: [],
+    cellIndex, houseNumber: 0, signIndex: -1, placements: [],
   }));
   if (style === "north_indian") {
     for (let house = 1; house <= 12; house++) {
