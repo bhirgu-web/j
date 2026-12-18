@@ -70,6 +70,12 @@ jobs:
       - name: Build web
         run: pnpm build:web
 
+      - name: Install Playwright Chromium
+        run: pnpm --filter @karma-phal/web exec playwright install --with-deps chromium
+
+      - name: Test Kundli mobile browser layouts
+        run: pnpm --filter @karma-phal/web test:e2e
+
       - name: Build API
         run: pnpm build:api
 
