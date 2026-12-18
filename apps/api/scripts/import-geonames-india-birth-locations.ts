@@ -250,15 +250,13 @@ async function main() {
       adminRecords: { states: maps.states.size, districts: maps.districts.size, subdistricts: maps.subdistricts.size },
       sampleCandidates: samples,
       note: "All inserted records remain pending and are excluded from public search until independently verified.",
-    }, null, 2) + "
-");
+    }, null, 2) + "\n");
   } finally {
     await pool?.end();
   }
 }
 
 main().catch((error: unknown) => {
-  process.stderr.write((error instanceof Error ? error.message : String(error)) + "
-");
+  process.stderr.write((error instanceof Error ? error.message : String(error)) + "\n");
   process.exitCode = 1;
 });
