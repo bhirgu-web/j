@@ -15,7 +15,7 @@ export type LunarMonthResearchRootStatus =
 export interface LunarMonthResearchSource {
   title: string;
   url: string;
-  publishedPrecision: "one_second" | "one_minute" | "daily_sample";
+  publishedPrecision: "one_second" | "one_minute" | "daily_sample" | "civil_date_only";
   note: string;
 }
 
@@ -215,7 +215,7 @@ export const LUNAR_MONTH_1982_1983_REGIONAL_LABELS: readonly LunarMonthRegionalL
     source: {
       title: "Chatterjee & Chakravarty, History of Astronomy in India, Table 9.14",
       url: "https://www.multifaiths.com/pdf/astrononyindia.pdf",
-      publishedPrecision: "daily_sample",
+      publishedPrecision: "civil_date_only",
       note: "Historical civil-date interval and regional calendar label; not an exact UTC event source.",
     },
     labelOnly: true,
