@@ -86,3 +86,18 @@ The research-only `validateLunarMonthSequence` primitive validates a supplied or
 - intervals use half-open event ownership: an ingress at a new-moon boundary belongs to the interval beginning at that boundary, never the preceding interval.
 
 The output calls multi-ingress intervals `kshaya_candidate`; it does not infer a skipped month name, regional month label, Adhika/Nija pair semantics, or observance date. The primitive is a sequence-consistency gate, not an ephemeris and not a customer-facing calendar engine. A release fixture still needs sufficient neighboring intervals to represent the complete Kshaya episode and its regional convention. These checks do not independently validate the astronomical event instants supplied by the caller.
+
+
+## Historical Kshaya episode: 1904 Saka / 1982–83 CE
+
+S. K. Chatterjee and Apurba Kumar Chakravarty, *History of Astronomy in India*, Table 9.14 (pp. 290–291), documents the 1982–83 Amanta sequence and explicitly compares three regional naming schools. The tabulated civil-date intervals are:
+
+- 14 Jan–13 Feb 1983: the lunar interval beginning in Pausa/Dhanus and containing two solar ingresses; the book labels this interval differently by school.
+- 13 Feb–14 Mar 1983: the following interval beginning in Phalguna/Kumbha, treated as Phalguna adhika by the South/West and North-West schools, but as Māgha in the Eastern school.
+- 14 Mar–13 Apr 1983: Phalguna śuddha in the South/West and North-West schools.
+
+For the **North-Western India** school, the table labels the 14 Jan–13 Feb interval **Māgha (kṣaya)** and the 13 Feb–14 Mar interval **Phālguna (adhika)**. The Eastern school instead labels the first interval Pausa (kṣaya) and the next interval Māgha; the South/West school uses a dual Pausa–Māgha treatment. This is direct evidence that the skipped-name mapping must be profile-specific, not a universal function of ingress count.
+
+The same chapter explains the underlying event topology: a lunar interval with two saṃkrāntis corresponds to a kṣaya episode; the two adhika months and the missing month are reconciled differently by the three schools (pp. 288–291). Source: https://www.multifaiths.com/pdf/astrononyindia.pdf
+
+**Fixture status:** this is currently a *published calendar-label regression target*, not yet an astronomical event fixture. The source table provides civil-date interval boundaries and regional labels, but not exact UTC new-moon conjunction or sidereal ingress instants. Do not synthesize those instants from the civil dates. Before using this episode as a timestamp-level test, obtain exact conjunction and ingress roots from an independently versioned ephemeris, document the sidereal mode and event convention, and cross-check the resulting interval ownership against the published table. The current sequence validator can validate those supplied roots once independently sourced; it cannot certify them.
