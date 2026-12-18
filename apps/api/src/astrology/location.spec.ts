@@ -109,3 +109,14 @@ test("still requires tehsil/subdistrict for Indian locations", () => {
     administrativeHierarchy: jaipurVillage.administrativeHierarchy.filter((item) => item.level !== "subdistrict"),
   }), /Indian birth locations require exactly one tehsil/);
 });
+
+
+test("accepts GeoNames as a traceable source for independently verified birth locations", () => {
+  const place = validateResolvedBirthLocation({
+    ...jaipurVillage,
+    sourceProvider: "geonames",
+    sourcePlaceId: "10437645",
+  });
+  assert.equal(place.sourceProvider, "geonames");
+  assert.equal(place.sourcePlaceId, "10437645");
+});
