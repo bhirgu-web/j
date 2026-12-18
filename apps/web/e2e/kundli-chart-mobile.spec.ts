@@ -108,10 +108,20 @@ for (const width of [320, 360, 390]) {
 
         const chart = page.getByLabel(style.chartName);
         await expect(chart).toBeVisible();
-        for (const planet of ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]) {
-          await expect(chart).toContainText(planet);
+        if (style.value === "northIndian") {
+          const fullPlacementList = page.getByRole("region", { name: "ग्रहों की पूरी सूची" });
+          await expect(fullPlacementList).toBeVisible();
+          for (const planet of ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]) {
+            await expect(fullPlacementList).toContainText(planet);
+          }
+          await expect(chart).toContainText("10 स्थितियाँ");
+          await page.getByLabel(/D1 उत्तर भारतीय जन्म कुंडली/).screenshot({ path: testInfo.outputPath("kundli-chart.png") });
+        } else {
+          for (const planet of ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]) {
+            await expect(chart).toContainText(planet);
+          }
+          await chart.screenshot({ path: testInfo.outputPath("kundli-chart.png") });
         }
-        await chart.screenshot({ path: testInfo.outputPath("kundli-chart.png") });
         await expect.poll(async () => page.evaluate(() => ({
           viewport: document.documentElement.clientWidth,
           document: document.documentElement.scrollWidth,
