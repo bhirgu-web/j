@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { Pool } from "pg";
 import { parseGeoNamesIdAllowlist } from "./geonames-id-allowlist";
 import { classifyGeoNamesLocalityType } from "./geonames-locality";
-import { assertGeoNamesApplySafety } from "./geonames-apply-safety";
+import { assertGeoNamesApplySafety, assertGeoNamesStagingDatabaseIdentity } from "./geonames-apply-safety";
 
 type GeoRow = string[];
 type AdminRecord = { name: string; geonameId: string };
@@ -163,6 +163,8 @@ async function main() {
   const pool = apply
     ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "false" ? false : { rejectUnauthorized: true }, max: 1 })
     : null;
+
+  if (pool) await assertGeoNamesStagingDatabaseIdentity(pool);
 
   const batch: NonNullable<ReturnType<typeof buildCandidate>>[] = [];
   const matchedAllowlistIds = new Set<string>();
