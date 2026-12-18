@@ -114,9 +114,11 @@ export function validateLunarMonthSequence(
     const start = boundaries[i];
     const end = boundaries[i + 1];
 
-    // Apply an ingress exactly at the new-moon boundary before checking the
-    // boundary's solar sign. Such an event belongs to the interval starting here.
-    while (ingressCursor < ingresses.length && ingresses[ingressCursor].ms <= start.ms) {
+    // An ingress exactly at this new-moon boundary belongs to the interval
+    // starting here. Keep it in this interval's count and transition list.
+    const intervalIngresses: typeof ingresses = [];
+    while (ingressCursor < ingresses.length && ingresses[ingressCursor].ms === start.ms) {
+      intervalIngresses.push(ingresses[ingressCursor]);
       currentRashi = ingresses[ingressCursor].rashiIndex;
       ingressCursor++;
     }
@@ -124,7 +126,6 @@ export function validateLunarMonthSequence(
       throw new RangeError("New-moon solar rashi does not match the ordered ingress sequence.");
     }
 
-    const intervalIngresses: typeof ingresses = [];
     while (ingressCursor < ingresses.length && ingresses[ingressCursor].ms < end.ms) {
       intervalIngresses.push(ingresses[ingressCursor]);
       currentRashi = ingresses[ingressCursor].rashiIndex;
