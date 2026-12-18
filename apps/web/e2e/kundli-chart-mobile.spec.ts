@@ -1,7 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const signNames = ["मेष", "वृषभ", "मिथुन", "कर्क", "सिंह", "कन्या", "तुला", "वृश्चिक", "धनु", "मकर", "कुम्भ", "मीन"];
-
 function northIndianLayout() {
   return {
     ascendantSignIndex: 0,
