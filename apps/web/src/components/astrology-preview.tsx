@@ -176,7 +176,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
               {chartLayout?.cells?.length ? <div className={`astrology-chart-grid ${chartStyle === "northIndian" ? "north" : "south"}`}>
                 {chartLayout.cells.map(cell => <article className={`astrology-chart-cell ${cell.houseNumber === 0 ? "empty" : ""}`} key={cell.cellIndex}>
                   {cell.houseNumber > 0 && <><span className="astrology-chart-sign">{rashiNames[cell.signIndex] || "—"}</span><small>भाव {cell.houseNumber}</small>
-                    <div className="astrology-chart-placements">{cell.placements.map(item => <span key={item.id}>{item.id === "lagna" ? "लग्न" : item.id.toUpperCase()}</span>)}</div></>}
+                    <div className="astrology-chart-placements">{cell.placements.map(item => <span key={item.id}>{item.id.toLowerCase() === "lagna" ? "लग्न" : ({ sun: "सूर्य", moon: "चंद्र", mercury: "बुध", venus: "शुक्र", mars: "मंगल", jupiter: "गुरु", saturn: "शनि", rahu: "राहु", ketu: "केतु" } as Record<string, string>)[item.id.toLowerCase()] || item.id}</span>)}</div></>}
                 </article>)}
               </div> : <p className="astrology-selected">इस API version में राशि चार्ट layout उपलब्ध नहीं है।</p>}
             </section>
