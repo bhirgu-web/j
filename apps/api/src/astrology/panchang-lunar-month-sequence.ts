@@ -85,6 +85,15 @@ export function validateLunarMonthSequence(
     };
   });
 
+  if (ingresses.length > 0) {
+    const expectedFirstRashi = ingresses[0].ms === first
+      ? boundaries[0].solarRashiIndex
+      : (boundaries[0].solarRashiIndex + 1) % 12;
+    if (ingresses[0].rashiIndex !== expectedFirstRashi) {
+      throw new RangeError("The first ingress must follow the initial new-moon solar rashi.");
+    }
+  }
+
   for (let i = 0; i < ingresses.length; i++) {
     if (ingresses[i].ms < first || ingresses[i].ms > last) {
       throw new RangeError("Every ingress must fall within the inclusive sequence boundary range.");
