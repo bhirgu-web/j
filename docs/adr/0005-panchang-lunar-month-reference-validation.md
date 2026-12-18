@@ -31,6 +31,10 @@ Every astronomical regression fixture must record:
 
 Do not use an Amavasya tithi's beginning as the new-moon instant: Amavasya spans the final 12-degree elongation interval and its end is the conjunction. Published tithi boundary times can serve as an independently sourced conjunction reference only after that event definition and the source's rounding precision are recorded.
 
+## New-moon boundary sign contract
+
+The input to the per-lunation classifier must include `solarRashiAtNewMoon`, the sidereal solar sign occupied at the exact initial new-moon instant. The nominal Amanta month-name mapping is anchored to this boundary sign, not to the sign entered later during the lunation. The ingress stream remains independently required for Adhika/Kshaya classification. The IMD Rajasthan/NW India 2026 Jyaishtha Adhika and Jyaishtha Nija fixtures both begin with the Sun in Nirayana Vrisha (rashi index 1), while the Nija lunation contains a later Mithuna ingress (index 2). Therefore both expose the same `monthNameRashiIndex` despite different ingress counts. This is only a naming input; it does not implement regional label mapping or Kshaya skipped-name assignment.
+
 ## Required sequence-level rules before month names can ship
 
 - Evaluate consecutive new-moon intervals and the ordered sidereal solar-ingress stream together.
