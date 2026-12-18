@@ -104,3 +104,24 @@ test("classifies the 1983-01-14 to 1983-02-13 research Kshaya candidate sequence
   assert.deepEqual(result[0].ingressRashiIndices, [9, 10]);
   assert.equal(result[0].kind, "kshaya_candidate");
 });
+
+
+test("rejects impossible calendar dates instead of accepting JavaScript date normalization", () => {
+  assert.throws(() => validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "2026-02-30T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-03-31T00:00:00.000Z", solarRashiIndex: 1 },
+    ],
+    solarIngresses: [],
+  }), /valid UTC instant/);
+
+  assert.throws(() => validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "2026-01-01T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-01-31T00:00:00.000Z", solarRashiIndex: 1 },
+    ],
+    solarIngresses: [
+      { utcInstant: "2026-01-32T00:00:00.000Z", rashiIndex: 1 },
+    ],
+  }), /valid UTC instant/);
+});
