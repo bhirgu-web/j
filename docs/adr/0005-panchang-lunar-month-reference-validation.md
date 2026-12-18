@@ -73,3 +73,16 @@ Engineering consequences:
 5. Add regression fixtures for the full Kshaya episode, including both neighboring Adhika candidates, exact conjunction/ingress instants, the selected profile, and published calendar labels, before implementing customer-visible labels.
 
 No sequence-level Kshaya label assignment is implemented by this ADR or classifier v2. This is deliberate until an authoritative regional profile and complete independently sourced event sequence are available.
+
+
+## Sequence validator implementation boundary
+
+The research-only `validateLunarMonthSequence` primitive validates a supplied ordered stream of at least two consecutive new-moon boundaries and the solar-ingress events within that inclusive outer range. It enforces:
+
+- each adjacent conjunction interval is within the supported 20–35 day guard;
+- every ingress is within the supplied sequence range, strictly time-ordered, and advances exactly one sidereal rashi;
+- the first ingress is consistent with the initial new-moon solar sign, including an ingress exactly at the initial boundary;
+- each supplied new-moon boundary's solar sign agrees with the ingress sequence;
+- intervals use half-open event ownership: an ingress at a new-moon boundary belongs to the interval beginning at that boundary, never the preceding interval.
+
+The output calls multi-ingress intervals `kshaya_candidate`; it does not infer a skipped month name, regional month label, Adhika/Nija pair semantics, or observance date. The primitive is a sequence-consistency gate, not an ephemeris and not a customer-facing calendar engine. A release fixture still needs sufficient neighboring intervals to represent the complete Kshaya episode and its regional convention. These checks do not independently validate the astronomical event instants supplied by the caller.
