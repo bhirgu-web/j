@@ -1,0 +1,84 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { validateLunarMonthSequence } from "./panchang-lunar-month-sequence";
+
+test("validates a sequence containing an Adhika lunation, a Kshaya candidate, and its successor", () => {
+  const result = validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "2026-01-01T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-01-31T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-03-02T00:00:00.000Z", solarRashiIndex: 2 },
+      { utcInstant: "2026-04-01T00:00:00.000Z", solarRashiIndex: 3 },
+    ],
+    solarIngresses: [
+      { utcInstant: "2026-02-10T00:00:00.000Z", rashiIndex: 1 },
+      { utcInstant: "2026-02-25T00:00:00.000Z", rashiIndex: 2 },
+      { utcInstant: "2026-03-15T00:00:00.000Z", rashiIndex: 3 },
+    ],
+  });
+
+  assert.deepEqual(result.map((interval) => interval.kind), ["adhika", "kshaya_candidate", "regular"]);
+  assert.deepEqual(result[1].ingressRashiIndices, [1, 2]);
+  assert.equal(result[2].solarRashiAtStart, 2);
+});
+
+test("assigns an ingress exactly at new moon to the interval that starts there", () => {
+  const result = validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "2026-01-01T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-01-31T00:00:00.000Z", solarRashiIndex: 1 },
+      { utcInstant: "2026-03-02T00:00:00.000Z", solarRashiIndex: 1 },
+    ],
+    solarIngresses: [
+      { utcInstant: "2026-01-31T00:00:00.000Z", rashiIndex: 1 },
+    ],
+  });
+  assert.equal(result[0].solarIngressCount, 0);
+  assert.equal(result[1].solarIngressCount, 1);
+  assert.equal(result[1].ingressRashiIndices[0], 1);
+});
+
+test("rejects a boundary solar sign inconsistent with the complete ingress sequence", () => {
+  assert.throws(() => validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "2026-01-01T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-01-31T00:00:00.000Z", solarRashiIndex: 1 },
+    ],
+    solarIngresses: [],
+  }), /does not match/);
+});
+
+test("rejects an impossible first ingress relative to the initial new-moon sign", () => {
+  assert.throws(() => validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "2026-01-01T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-01-31T00:00:00.000Z", solarRashiIndex: 1 },
+    ],
+    solarIngresses: [
+      { utcInstant: "2026-01-15T00:00:00.000Z", rashiIndex: 2 },
+    ],
+  }), /first ingress/);
+});
+
+test("rejects unsorted or non-consecutive solar ingresses", () => {
+  assert.throws(() => validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "2026-01-01T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-01-31T00:00:00.000Z", solarRashiIndex: 2 },
+    ],
+    solarIngresses: [
+      { utcInstant: "2026-01-20T00:00:00.000Z", rashiIndex: 2 },
+      { utcInstant: "2026-01-10T00:00:00.000Z", rashiIndex: 1 },
+    ],
+  }), /strictly ordered/);
+});
+
+test("requires consecutive new-moon intervals within the supported duration range", () => {
+  assert.throws(() => validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "2026-01-01T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-01-10T00:00:00.000Z", solarRashiIndex: 0 },
+    ],
+    solarIngresses: [],
+  }), /between 20 and 35 days/);
+});
