@@ -128,3 +128,12 @@ Combining these candidate ingress roots with the Government Jiwaji Observatory c
 - next new moon: 1983-02-13T00:32:00Z (Jiwaji ephemeris, 06:02 IST).
 
 Thus the two ingresses lie strictly inside the half-open lunation, and the Sun at its initial new moon is in Dhanu (rashi index 8). This is strong cross-source support for a two-ingress Kshaya candidate and the North-West India Māgha Kṣaya calendar label. However, the exact ingress minutes are still sourced from a secondary ephemeris, not directly recomputed from the pinned DE441/Swiss Ephemeris runtime; treat them as **candidate fixture values**, not a certified root. Do not add them to release-gating astronomical fixtures until a pinned ephemeris root calculation independently reproduces them within the documented one-minute source precision.
+
+
+### Additional independent Lahiri transition bracket (1983)
+
+The Vedic Ephemeris 1983 annual event table explicitly lists Sun ingress into Makara at 14 Jan 14:21 IST and into Kumbha at 13 Feb 03:21 IST. Its monthly daily tables state that positions are geocentric sidereal Lahiri at 05:30 IST (00:00 UT): Sun is Dhanu 29°37′28″ on 14 Jan and Makara 00°38′36″ on 15 Jan; it is Makara 29°04′46″ on 12 Feb and Kumbha 00°05′27″ on 13 Feb. This brackets both annual-table ingress events independently at daily sample resolution. Sources: https://vedicephemeris.com/ephemeris/1983 (annual event table); https://vedicephemeris.com/ephemeris/1983/january; https://vedicephemeris.com/ephemeris/1983/february.
+
+The Swiss Ephemeris documentation describes sidereal positions as tropical positions minus the selected ayanamsha and documents SE_SIDM_LAHIRI with SEFLG_SIDEREAL. It also documents licensing choices (AGPL or a separately purchased professional license). This project must not add Swiss Ephemeris as a runtime dependency without a deliberate legal/licensing decision. Sources: https://www.astro.com/swisseph/swisseph3.htm and https://www.astro.com/swisseph/swephprg3.htm.
+
+These sources agree on the two transition dates and the minute-resolution secondary event table, but they are not an independent execution of the same pinned DE441 root-finding implementation. Keep the 14:21 IST and 03:21 IST values in research documentation only until a separately licensed/pinned calculation reproduces them. The one-minute published precision must not be confused with a one-minute verified numerical error bound.
