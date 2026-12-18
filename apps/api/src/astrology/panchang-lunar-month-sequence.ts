@@ -44,7 +44,7 @@ export function validateLunarMonthSequence(
   }
 
   const parse = (value: string, field: string): number => {
-    if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) {
       throw new TypeError(field + " must be a canonical UTC ISO timestamp ending in Z.");
     }
     const ms = Date.parse(value);
