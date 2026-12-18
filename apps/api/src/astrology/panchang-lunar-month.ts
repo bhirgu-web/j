@@ -49,8 +49,10 @@ function parseUtc(value: string, field: string): number {
 }
 
 /**
- * Classifies the solar-ingress count inside one new-moon lunation.
- * Zero ingress => Adhika; one => regular; more than one => Kshaya.
+ * Classifies the Amanta lunation by its solar-ingress count.
+ * Purnimanta presentation is mapped to the corresponding Amanta month;
+ * its explicit full-moon interval is descriptive and does not independently
+ * reclassify Adhika/Kshaya. Zero ingress => Adhika; one => regular; >1 => Kshaya.
  *
  * This is deliberately a narrow research primitive, not a complete
  * traditional month-naming or festival decision engine. In particular,
@@ -84,8 +86,8 @@ export function classifyLunarMonth(
     if (ingresses[i].ms < start || ingresses[i].ms >= end) {
       throw new RangeError("Every solar ingress must fall inside the half-open new-moon interval.");
     }
-    if (i > 0 && (ingresses[i].ms === ingresses[i - 1].ms || ingresses[i].rashiIndex === ingresses[i - 1].rashiIndex)) {
-      throw new RangeError("Solar ingress events must be unique and must enter successive distinct rashis.");
+    if (i > 0 && (ingresses[i].ms === ingresses[i - 1].ms || ingresses[i].rashiIndex !== (ingresses[i - 1].rashiIndex + 1) % 12)) {
+      throw new RangeError("Solar ingress events must be unique and enter consecutive rashis in zodiac order.");
     }
   }
 
