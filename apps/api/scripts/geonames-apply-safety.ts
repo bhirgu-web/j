@@ -24,7 +24,9 @@ export function assertGeoNamesApplySafety(input: {
  */
 export const APPROVED_STAGING_DATABASE_IDENTITY = {
   databaseName: "kpfj_staging",
-  databaseUser: "kpfjstagingdbqxli_9wlo_user",
+  // Render metadata's owner login and the live read-only query role are
+  // distinct in this service. Both are explicitly observed staging roles.
+  databaseUsers: ["kpfj_staging_user", "kpfjstagingdbqxli_9wlo_user"],
 } as const;
 
 type IdentityPool = {
@@ -43,7 +45,7 @@ export async function assertGeoNamesStagingDatabaseIdentity(pool: IdentityPool):
     const actual = result.rows[0];
     if (!actual ||
       actual.database_name !== APPROVED_STAGING_DATABASE_IDENTITY.databaseName ||
-      actual.database_user !== APPROVED_STAGING_DATABASE_IDENTITY.databaseUser) {
+      !APPROVED_STAGING_DATABASE_IDENTITY.databaseUsers.includes(actual.database_user)) {
       throw new Error(
         "GeoNames apply refused: connected PostgreSQL database identity does not match the approved Render staging database.",
       );
