@@ -1,4 +1,5 @@
 import { createReadStream } from "node:fs";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { Pool } from "pg";
@@ -25,6 +26,12 @@ function key(...parts: string[]): string {
 
 function safeName(row: GeoRow): string {
   return (row[2] || row[1] || "").trim();
+}
+
+async function sha256File(filePath: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(filePath)) hash.update(chunk);
+  return hash.digest("hex");
 }
 
 function finiteNumber(value: string | undefined, fallback?: number): number | undefined {
@@ -127,7 +134,8 @@ async function main() {
   const featureCodes = new Set(featureCodeValue.split(",").map((code) => code.trim()).filter(Boolean));
   const allowlistArg = process.argv.find((arg) => arg.startsWith("--geonames-id-allowlist="));
   const allowlistPath = allowlistArg?.slice("--geonames-id-allowlist=".length);
-  const allowlistedIds = allowlistPath ? parseGeoNamesIdAllowlist(await readFile(allowlistPath, "utf8")) : null;
+  const allowlistContent = allowlistPath ? await readFile(allowlistPath) : null;
+  const allowlistedIds = allowlistContent ? parseGeoNamesIdAllowlist(allowlistContent.toString("utf8")) : null;
   if (geoNamesAdmin1Code && !/^[0-9]{2}$/.test(geoNamesAdmin1Code)) throw new Error("--geonames-admin1-code must be a two-digit GeoNames ADM1 code, not an LGD state code.");
   if (featureCodes.size === 0 || [...featureCodes].some((code) => !FEATURE_CODES.has(code))) {
     throw new Error(`Unsupported feature code. Allowed values: ${[...FEATURE_CODES].join(",")}.`);
@@ -148,6 +156,8 @@ async function main() {
     });
   }
   const maps = await loadAdminMaps(inputPath);
+  const sourceDumpSha256 = await sha256File(inputPath);
+  const allowlistSha256 = allowlistContent ? createHash("sha256").update(allowlistContent).digest("hex") : null;
   const stats = { sourceRows: 0, candidates: 0, skipped: 0, allowlistSize: allowlistedIds?.size ?? null, allowlistMatched: 0 };
   const samples: Array<{ localityName: string; districtName: string; subdistrictName: string; latitude: number; longitude: number; featureCode: string }> = [];
   const pool = apply
@@ -186,7 +196,8 @@ async function main() {
         await client.query(
           "INSERT INTO audit_logs (action, entity_type, metadata) VALUES ($1, $2, $3::jsonb)",
           ["location.birth_reference_imported", "birth_place_reference_import_batch",
-            JSON.stringify({ sourceProvider: "geonames", insertedCount: inserted.rowCount, geoNamesAdmin1Code })],
+            JSON.stringify({ sourceProvider: "geonames", insertedCount: inserted.rowCount, geoNamesAdmin1Code,
+              featureCodes: [...featureCodes].sort(), sourceDumpSha256, allowlistSha256 })],
         );
       }
       await client.query("COMMIT");
@@ -233,7 +244,9 @@ async function main() {
     process.stdout.write(JSON.stringify({
       mode: apply ? "apply" : "dry-run",
       ...stats,
-      filters: { geoNamesAdmin1Code: geoNamesAdmin1Code || "all", featureCodes: [...featureCodes] },
+      sourceDumpSha256,
+      allowlistSha256,
+      filters: { geoNamesAdmin1Code: geoNamesAdmin1Code || "all", featureCodes: [...featureCodes].sort() },
       adminRecords: { states: maps.states.size, districts: maps.districts.size, subdistricts: maps.subdistricts.size },
       sampleCandidates: samples,
       note: "All inserted records remain pending and are excluded from public search until independently verified.",
