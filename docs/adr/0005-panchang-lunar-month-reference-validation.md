@@ -137,3 +137,25 @@ The Vedic Ephemeris 1983 annual event table explicitly lists Sun ingress into Ma
 The Swiss Ephemeris documentation describes sidereal positions as tropical positions minus the selected ayanamsha and documents SE_SIDM_LAHIRI with SEFLG_SIDEREAL. It also documents licensing choices (AGPL or a separately purchased professional license). This project must not add Swiss Ephemeris as a runtime dependency without a deliberate legal/licensing decision. Sources: https://www.astro.com/swisseph/swisseph3.htm and https://www.astro.com/swisseph/swephprg3.htm.
 
 These sources agree on the two transition dates and the minute-resolution secondary event table, but they are not an independent execution of the same pinned DE441 root-finding implementation. Keep the 14:21 IST and 03:21 IST values in research documentation only until a separately licensed/pinned calculation reproduces them. The one-minute published precision must not be confused with a one-minute verified numerical error bound.
+
+
+
+### 1983 neighboring conjunction and ingress evidence — research extension
+
+The earlier OCR warning about the March 1983 new-moon row can now be narrowed: the OCR transcription of the Jiwaji phenomena table is not a safe source for that row, but independent phase tables agree on the event. Astrodienst's 1900–2000 UT phase table gives the March 1983 new moon at **1983-03-14 17:43:26 UT** and the April new moon at **1983-04-13 07:58:19 UT**. A separate DE442s-based phase calculation reports the March conjunction at 17:43:25 UTC. These are geocentric phase-event references, not a reproduction of the Jiwaji page. Sources: https://www.astro.com/swisseph/ae/lphase_1900.pdf (1983 section); https://twelvera.com/en/tools/lunar-calendar/1983/03 .
+
+For the sidereal solar-ingress stream, the Vedic Ephemeris 1983 monthly event tables report:
+- Sun enters Meena on 15 March at 00:15 IST = **1983-03-14 18:45 UTC**;
+- Sun enters Mesha on 14 April at 08:46 IST = **1983-04-14 03:16 UTC**.
+Its monthly pages state Lahiri sidereal positions and geocentric calculation. The Swiss Ephemeris DE441 Lahiri daily table independently brackets the March Sun transition between the 14 and 15 March 00:00 UT samples. Sources: https://vedicephemeris.com/ephemeris/1983/march ; https://vedicephemeris.com/ephemeris/1983/april ; https://www.astro.com/swisseph/slae/1900/slae_1983d.pdf .
+
+This gives a useful **research-only extension** around the previously identified interval:
+- 1983-02-13 00:32 UTC new moon (Jiwaji minute-resolution conjunction);
+- 1983-03-14 17:43:26 UTC new moon (Astrodienst phase table; DE442s source corroborates to the nearest second);
+- 1983-03-14 18:45 UTC candidate Lahiri ingress into Meena (secondary annual event table);
+- 1983-04-13 07:58:19 UTC new moon (Astrodienst phase table);
+- 1983-04-14 03:16 UTC candidate Lahiri ingress into Mesha (secondary annual event table).
+
+Important boundary implication: the March Meena ingress occurs **after** the 14 March new moon, so under the validator's half-open ownership rule it belongs to the lunation that starts at that new moon, not to the preceding [13 February, 14 March) interval. This is consistent with the regional table's February–March Adhika followed by March–April regular treatment, but does not by itself certify the complete Kshaya episode or resolve all regional month labels.
+
+These newly collated events are not added as release-gating fixtures. The sequence still needs the preceding December 1982 conjunction/ingress interval to represent the full neighboring Adhika/Kshaya episode, and the exact sidereal ingress roots must be independently reproduced from a pinned, licensed ephemeris implementation with documented tolerances. Published minute-resolution secondary ingress times and independently bracketed daily samples are not equivalent to independently verified root times. Keep the feature research-only.
