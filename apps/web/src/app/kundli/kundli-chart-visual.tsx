@@ -101,8 +101,9 @@ export default function KundliChartVisual({ layout, chartStyle, division, signNa
           {layout.cells.filter((cell) => cell.houseNumber > 0).map((cell) => {
             const region = NORTH_REGIONS[cell.houseNumber - 1];
             if (!region) return null;
-            const placementLines = wrapPlacementLabels(cell.placements);
-            const lineHeight = placementLines.length > 4 ? 10 : 12;
+            const crowded = cell.placements.length > 4;
+            const placementLines = crowded ? [`${cell.placements.length} ग्रह`] : wrapPlacementLabels(cell.placements);
+            const lineHeight = 12;
             return (
               <g key={cell.cellIndex}>
                 <polygon points={region.points} fill={cell.houseNumber === 1 ? "#f5ead8" : "#fffdf9"} stroke="#9d805a" strokeWidth="1.4" />
@@ -115,6 +116,21 @@ export default function KundliChartVisual({ layout, chartStyle, division, signNa
             );
           })}
         </svg>
+        {layout.cells.some((cell) => cell.placements.length > 4) ? (
+          <section aria-label="ग्रहों की पूरी सूची" style={{ marginTop: 10, padding: 12, border: "1px solid #cdbb9e", borderRadius: 8, background: "#fffdf9" }}>
+            <strong style={{ display: "block", marginBottom: 8 }}>ग्रह स्थिति — पूरा विवरण</strong>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 8 }}>
+              {layout.cells.filter((cell) => cell.placements.length > 0).map((cell) => (
+                <div key={cell.cellIndex} style={{ minWidth: 0 }}>
+                  <strong style={{ fontSize: 12 }}>भाव {cell.houseNumber} · {signNames[cell.signIndex]}</strong>
+                  <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 13, lineHeight: 1.5, overflowWrap: "anywhere" }}>
+                    {cell.placements.map((placement) => <li key={placement.id}>{placement.id}</li>)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     );
   }
