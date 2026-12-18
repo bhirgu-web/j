@@ -102,7 +102,7 @@ export default function KundliChartVisual({ layout, chartStyle, division, signNa
             const region = NORTH_REGIONS[cell.houseNumber - 1];
             if (!region) return null;
             const crowded = cell.placements.length > 4;
-            const placementLines = crowded ? [`${cell.placements.length} ग्रह`] : wrapPlacementLabels(cell.placements);
+            const placementLines = crowded ? [`${cell.placements.length} स्थितियाँ`] : wrapPlacementLabels(cell.placements);
             const lineHeight = 12;
             return (
               <g key={cell.cellIndex}>
