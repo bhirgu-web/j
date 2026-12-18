@@ -91,7 +91,14 @@ export function classifyLunarMonth(
     if (ingresses[i].ms < start || ingresses[i].ms >= end) {
       throw new RangeError("Every solar ingress must fall inside the half-open new-moon interval.");
     }
-    if (i > 0 && (ingresses[i].ms === ingresses[i - 1].ms || ingresses[i].rashiIndex !== (ingresses[i - 1].rashiIndex + 1) % 12)) {
+    if (i === 0) {
+      const expectedFirstRashi = ingresses[i].ms === start
+        ? input.solarRashiAtNewMoon
+        : (input.solarRashiAtNewMoon + 1) % 12;
+      if (ingresses[i].rashiIndex !== expectedFirstRashi) {
+        throw new RangeError("The first solar ingress must follow the initial new-moon solar rashi in zodiac order.");
+      }
+    } else if (ingresses[i].ms === ingresses[i - 1].ms || ingresses[i].rashiIndex !== (ingresses[i - 1].rashiIndex + 1) % 12) {
       throw new RangeError("Solar ingress events must be unique and enter consecutive rashis in zodiac order.");
     }
   }
