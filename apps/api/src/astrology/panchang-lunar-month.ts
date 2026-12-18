@@ -14,6 +14,8 @@ export interface LunarMonthClassificationInput {
   /** Consecutive geocentric new-moon instants; interval is [start, end). */
   newMoonStartUtc: string;
   nextNewMoonUtc: string;
+  /** Sidereal solar rashi occupied at the new-moon instant (Mesha=0 ... Meena=11). */
+  solarRashiAtNewMoon: number;
   /** Solar ingress events from an independently validated ephemeris layer. */
   solarIngresses: SolarIngressEvent[];
   /** Purnimanta boundaries are supplied explicitly; never inferred from civil dates. */
@@ -30,8 +32,8 @@ export interface LunarMonthClassification {
   nextNewMoonUtc: string;
   solarIngressCount: number;
   ingressRashiIndices: number[];
-  /** Null when the interval has no ingress (Adhika) or multiple ingresses (Kshaya). */
-  nominalRashiIndex: number | null;
+  /** Solar rashi at the initial new moon; basis for nominal Amanta month-name mapping. */
+  monthNameRashiIndex: number;
   /** Present only when explicit consecutive full-moon boundaries were supplied. */
   purnimantaInterval: { startUtc: string; endUtc: string } | null;
   limitations: string[];
@@ -70,6 +72,9 @@ export function classifyLunarMonth(
   const end = parseUtc(input.nextNewMoonUtc, "nextNewMoonUtc");
   if (end <= start || end - start > 35 * 86_400_000 || end - start < 20 * 86_400_000) {
     throw new RangeError("Consecutive new-moon instants must span between 20 and 35 days.");
+  }
+  if (!Number.isInteger(input.solarRashiAtNewMoon) || input.solarRashiAtNewMoon < 0 || input.solarRashiAtNewMoon > 11) {
+    throw new TypeError("solarRashiAtNewMoon must be a sidereal rashi index from 0 through 11.");
   }
   if (!Array.isArray(input.solarIngresses)) {
     throw new TypeError("solarIngresses must be an array.");
@@ -120,10 +125,13 @@ export function classifyLunarMonth(
     nextNewMoonUtc: new Date(end).toISOString(),
     solarIngressCount: count,
     ingressRashiIndices: ingresses.map((event) => event.rashiIndex),
-    nominalRashiIndex: count === 1 ? ingresses[0].rashiIndex : null,
+    // Month naming is anchored to the solar sign at the initial new moon,
+    // not the sign entered later inside the lunation. Adhika/Nija pairs
+    // can therefore share the same month-name sign.
+    monthNameRashiIndex: input.solarRashiAtNewMoon,
     purnimantaInterval,
     limitations: [
-      "Month-name mapping, regional Amanta/Purnimanta naming rules and Kshaya-month skipped-name assignment are not implemented.",
+      "The initial-new-moon solar rashi is exposed as a month-name mapping input; regional month labels and Kshaya skipped-name assignment are not implemented.",
       "Adhika/Kshaya classification depends on independently validated new-moon and sidereal solar-ingress instants supplied by the caller.",
       "No festival, vrata, muhurta or observance date is inferred by this classifier.",
       "Research-only primitive; not enabled for customer-facing Panchang.",
