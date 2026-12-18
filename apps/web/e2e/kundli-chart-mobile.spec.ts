@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+const crowdedHousePlacements = ["लग्न", "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"].map((id) => ({ id }));
+
 function northIndianLayout() {
   return {
     ascendantSignIndex: 0,
@@ -7,7 +9,7 @@ function northIndianLayout() {
       cellIndex: index,
       houseNumber: index + 1,
       signIndex: index,
-      placements: index === 0 ? [{ id: "लग्न" }] : [],
+      placements: index === 0 ? crowdedHousePlacements : [],
     })),
   };
 }
@@ -27,7 +29,7 @@ function southIndianLayout() {
         cellIndex,
         houseNumber: signIndex + 1,
         signIndex,
-        placements: signIndex === 0 ? [{ id: "लग्न" }] : [],
+        placements: signIndex === 0 ? crowdedHousePlacements : [],
       };
     }),
   };
