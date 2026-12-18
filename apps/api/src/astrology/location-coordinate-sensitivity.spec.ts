@@ -69,8 +69,8 @@ test("reports exact-engine solar and ascendant sensitivity for reviewed Deeg coo
       measurements.push({
         pair: pair.label,
         localDate,
-        sunriseDeltaSeconds: Math.round((Date.parse(sunriseB.utcInstant) - Date.parse(sunriseA.utcInstant)) * 10) / 10,
-        sunsetDeltaSeconds: Math.round((Date.parse(sunsetB.utcInstant) - Date.parse(sunsetA.utcInstant)) * 10) / 10,
+        sunriseDeltaSeconds: Math.round(((Date.parse(sunriseB.utcInstant) - Date.parse(sunriseA.utcInstant)) / 1000) * 10) / 10,
+        sunsetDeltaSeconds: Math.round(((Date.parse(sunsetB.utcInstant) - Date.parse(sunsetA.utcInstant)) / 1000) * 10) / 10,
         tropicalAscendantDeltaDegrees: Math.round(angularDifferenceDegrees(ascendantA, ascendantB) * 1e6) / 1e6,
       });
     }
