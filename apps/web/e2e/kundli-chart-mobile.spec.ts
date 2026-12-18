@@ -100,7 +100,7 @@ for (const width of [320, 360, 390]) {
       { value: "northIndian", label: "उत्तर भारतीय (भाव-आधारित)", chartName: /उत्तर भारतीय हीरे के आकार का बारह भाव कुंडली चार्ट/ },
       { value: "southIndian", label: "दक्षिण भारतीय (राशि-आधारित)", chartName: /दक्षिण भारतीय जन्म कुंडली/ },
     ]) {
-      test(`${style.value} chart fits without horizontal page overflow`, async ({ page }, testInfo) => {
+      test(`${style.value} crowded chart keeps every placement visible without horizontal overflow`, async ({ page }, testInfo) => {
         await openCalculatedChart(page);
         if (style.value === "southIndian") {
           await page.getByLabel("चार्ट शैली").selectOption(style.value);
@@ -108,6 +108,9 @@ for (const width of [320, 360, 390]) {
 
         const chart = page.getByLabel(style.chartName);
         await expect(chart).toBeVisible();
+        for (const planet of ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]) {
+          await expect(chart).toContainText(planet);
+        }
         await chart.screenshot({ path: testInfo.outputPath("kundli-chart.png") });
         await expect.poll(async () => page.evaluate(() => ({
           viewport: document.documentElement.clientWidth,
@@ -120,9 +123,7 @@ for (const width of [320, 360, 390]) {
         });
 
         if (style.value === "northIndian") {
-          const svg = chart;
-          await expect(svg).toBeVisible();
-          const box = await svg.boundingBox();
+          const box = await chart.boundingBox();
           expect(box).not.toBeNull();
           expect(box!.width).toBeLessThanOrEqual(width - 36);
         } else {
