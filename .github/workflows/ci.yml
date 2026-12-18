@@ -76,6 +76,15 @@ jobs:
       - name: Test Kundli mobile browser layouts
         run: pnpm --filter @karma-phal/web test:e2e
 
+      - name: Upload Kundli mobile visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kundli-mobile-visual-evidence
+          path: apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: Build API
         run: pnpm build:api
 
