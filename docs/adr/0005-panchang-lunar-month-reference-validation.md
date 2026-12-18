@@ -13,6 +13,9 @@ A per-lunation ingress count is only a detection primitive. It is not sufficient
 3. IMD's 2026–27 Rashtriya Panchang preface identifies the Positional Astronomy Centre as publisher and describes its astronomical content and calculation basis. Source: https://packolkata.imd.gov.in/panchang/or/preface
 4. Swiss Ephemeris documentation says sidereal positions should be computed using its sidereal calculation flag and selected sidereal mode, rather than casually subtracting an ayanamsha from tropical positions. Source: https://www.astro.com/swisseph/doc/pyswisseph3.htm
 
+
+5. IMD PAC May 2026 star chart records Amavasya ending at 25:31 on 16 May (i.e. 01:31 IST on 17 May), followed by Mala Jyaishtha Sukla Pratipad. The June 2026 chart records Amavasya ending at 08:24 on 15 June and Nirayana Mithuna ingress at 12:53 that day. The regional calendar lists Jyaishtha Adhika from 17 May and Jyaishtha Nija from 15 June for UP/Bihar/MP/Rajasthan/NW India Gauna Mana. Together these published minute-resolution data support a **calendar regression** for the zero-ingress Adhika lunation; they do not certify sub-minute conjunction or ingress roots. Sources: https://packolkata.imd.gov.in/panchang/bn/vaishaka ; https://packolkata.imd.gov.in/panchang/bn/jyaishtha ; https://packolkata.imd.gov.in/panchang/en/transist_rasis ; https://packolkata.imd.gov.in/panchang/en/regional-calendars
+
 ## Required fixture record
 
 Every astronomical regression fixture must record:
