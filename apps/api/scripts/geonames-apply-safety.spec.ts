@@ -52,7 +52,7 @@ test("accepts only the exact connected Render staging database identity", async 
       query: async () => ({
         rows: [{
           database_name: APPROVED_STAGING_DATABASE_IDENTITY.databaseName,
-          database_user: APPROVED_STAGING_DATABASE_IDENTITY.databaseUser,
+          database_user: "kpfj_staging_user",
         }],
       }),
       release: () => undefined,
