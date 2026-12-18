@@ -67,8 +67,8 @@ test("rejects unsorted or non-consecutive solar ingresses", () => {
       { utcInstant: "2026-01-31T00:00:00.000Z", solarRashiIndex: 2 },
     ],
     solarIngresses: [
-      { utcInstant: "2026-01-20T00:00:00.000Z", rashiIndex: 2 },
-      { utcInstant: "2026-01-10T00:00:00.000Z", rashiIndex: 1 },
+      { utcInstant: "2026-01-20T00:00:00.000Z", rashiIndex: 1 },
+      { utcInstant: "2026-01-10T00:00:00.000Z", rashiIndex: 2 },
     ],
   }), /strictly ordered/);
 });
