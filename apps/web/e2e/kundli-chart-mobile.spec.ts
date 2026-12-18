@@ -117,7 +117,7 @@ for (const width of [320, 360, 390]) {
         });
 
         if (style.value === "northIndian") {
-          const svg = chart.locator("svg");
+          const svg = chart;
           await expect(svg).toBeVisible();
           const box = await svg.boundingBox();
           expect(box).not.toBeNull();
