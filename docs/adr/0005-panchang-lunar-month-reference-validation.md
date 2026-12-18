@@ -42,3 +42,6 @@ Do not use an Amavasya tithi's beginning as the new-moon instant: Amavasya spans
 ## Release gate
 
 The lunar-month feature remains `research_only` until fixtures cover ordinary, Adhika, and Kshaya sequences; all fixture metadata above is present; at least one independent IMD calendar regression is reproduced for the selected region/profile; and a domain reviewer signs off the regional convention mapping. No fixture timestamp may be reverse-engineered from a civil-date label or fabricated to make a test pass.
+
+
+6. IMD PAC July 2026 star chart records Jyaishtha Krishna Amavasya ending at 15:14 on 14 July, followed by Ashadha Sukla Pratipad on 15 July; it records Nirayana Karkata ingress at 23:39 on 16 July. Combined with the June chart's Mithuna ingress at 12:53 on 15 June, this supports a minute-resolution **Jyaishtha Nija** calendar regression: the [15 June new moon, 14 July new moon) lunation contains exactly one ingress (Mithuna). The July chart is the primary source for the 14 July boundary (09:44 UTC) and 16 July ingress; third-party calendar listings are corroborative only. This remains a calendar regression, not a sub-minute ephemeris certification. Source: https://packolkata.imd.gov.in/panchang/bn/ashadha
