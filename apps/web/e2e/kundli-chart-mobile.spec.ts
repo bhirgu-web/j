@@ -98,7 +98,7 @@ for (const width of [320, 360, 390]) {
       { value: "northIndian", label: "उत्तर भारतीय (भाव-आधारित)", chartName: /उत्तर भारतीय हीरे के आकार का बारह भाव कुंडली चार्ट/ },
       { value: "southIndian", label: "दक्षिण भारतीय (राशि-आधारित)", chartName: /दक्षिण भारतीय जन्म कुंडली/ },
     ]) {
-      test(`${style.value} chart fits without horizontal page overflow`, async ({ page }) => {
+      test(`${style.value} chart fits without horizontal page overflow`, async ({ page }, testInfo) => {
         await openCalculatedChart(page);
         if (style.value === "southIndian") {
           await page.getByLabel("चार्ट शैली").selectOption(style.value);
@@ -106,6 +106,7 @@ for (const width of [320, 360, 390]) {
 
         const chart = page.getByLabel(style.chartName);
         await expect(chart).toBeVisible();
+        await chart.screenshot({ path: testInfo.outputPath("kundli-chart.png") });
         await expect.poll(async () => page.evaluate(() => ({
           viewport: document.documentElement.clientWidth,
           document: document.documentElement.scrollWidth,
