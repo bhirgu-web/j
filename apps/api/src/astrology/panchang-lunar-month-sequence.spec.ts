@@ -82,3 +82,25 @@ test("requires consecutive new-moon intervals within the supported duration rang
     solarIngresses: [],
   }), /between 20 and 35 days/);
 });
+
+
+test("classifies the 1983-01-14 to 1983-02-13 research Kshaya candidate sequence", () => {
+  // Published minute-resolution Lahiri ingress times; research regression only.
+  // These values are not a release-certified ephemeris root fixture.
+  const result = validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "1983-01-14T05:08:00.000Z", solarRashiIndex: 8 },
+      { utcInstant: "1983-02-13T00:32:00.000Z", solarRashiIndex: 10 },
+    ],
+    solarIngresses: [
+      { utcInstant: "1983-01-14T08:51:00.000Z", rashiIndex: 9 },
+      { utcInstant: "1983-02-12T21:51:00.000Z", rashiIndex: 10 },
+    ],
+  });
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].solarRashiAtStart, 8);
+  assert.equal(result[0].solarIngressCount, 2);
+  assert.deepEqual(result[0].ingressRashiIndices, [9, 10]);
+  assert.equal(result[0].kind, "kshaya_candidate");
+});
