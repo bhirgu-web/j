@@ -11,8 +11,6 @@ type Props = {
   signNames: string[];
 };
 
-// North Indian charts use twelve fixed diamond/triangle regions. Cell order
-// follows the API's house order (1 through 12), independent of the ascendant.
 const NORTH_REGIONS: Array<{ points: string; x: number; y: number }> = [
   { points: "200,0 300,100 200,200 100,100", x: 200, y: 88 },
   { points: "0,0 200,0 100,100", x: 100, y: 43 },
@@ -28,13 +26,29 @@ const NORTH_REGIONS: Array<{ points: string; x: number; y: number }> = [
   { points: "400,0 300,100 200,0", x: 300, y: 43 },
 ];
 
+// Keep full planet names, but wrap them into SVG tspans instead of allowing
+// the browser to paint one clipped, unbroken line across a house boundary.
+function wrapPlacementLabels(placements: Placement[], maxChars = 18): string[] {
+  const words = placements.map((placement) => placement.id);
+  if (words.length === 0) return ["—"];
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} · ${word}` : word;
+    if (line && candidate.length > maxChars) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
 export function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartStyle"]): boolean {
-  // Runtime callers can bypass TypeScript; never interpret an unknown style as
-  // South Indian merely because it is not equal to "northIndian".
   if (chartStyle !== "northIndian" && chartStyle !== "southIndian") return false;
   const expectedCellCount = chartStyle === "northIndian" ? 12 : 16;
-  // API responses are runtime data: reject null or malformed containers before
-  // reading nested fields so the fallback UI itself cannot throw.
   if (!layout || typeof layout !== "object" || !Number.isInteger(layout.ascendantSignIndex) || layout.ascendantSignIndex < 0 || layout.ascendantSignIndex > 11 || !Array.isArray(layout.cells) || layout.cells.length !== expectedCellCount) return false;
 
   const cellIndexes = new Set<number>();
@@ -43,8 +57,6 @@ export function isCompleteLayout(layout: ChartLayout, chartStyle: Props["chartSt
   const placementIds = new Set<string>();
   for (const [arrayIndex, cell] of layout.cells.entries()) {
     if (!cell || typeof cell !== "object") return false;
-    // South Indian rendering uses array order as the 4x4 grid position.
-    // Reject shuffled API cells instead of silently drawing signs in wrong boxes.
     if (!Number.isInteger(cell.cellIndex) || cell.cellIndex !== arrayIndex || cell.cellIndex < 0 || cell.cellIndex >= expectedCellCount) return false;
     if (cellIndexes.has(cell.cellIndex) || !Array.isArray(cell.placements)) return false;
     cellIndexes.add(cell.cellIndex);
@@ -89,13 +101,15 @@ export default function KundliChartVisual({ layout, chartStyle, division, signNa
           {layout.cells.filter((cell) => cell.houseNumber > 0).map((cell) => {
             const region = NORTH_REGIONS[cell.houseNumber - 1];
             if (!region) return null;
+            const placementLines = wrapPlacementLabels(cell.placements);
+            const lineHeight = placementLines.length > 4 ? 10 : 12;
             return (
               <g key={cell.cellIndex}>
                 <polygon points={region.points} fill={cell.houseNumber === 1 ? "#f5ead8" : "#fffdf9"} stroke="#9d805a" strokeWidth="1.4" />
                 <text x={region.x} y={region.y - 10} textAnchor="middle" fontSize="11" fill="#8a6736">भाव {cell.houseNumber}</text>
                 <text x={region.x} y={region.y + 7} textAnchor="middle" fontSize="13" fontWeight="600" fill="#30251e">{signNames[cell.signIndex] ?? "—"}</text>
-                <text x={region.x} y={region.y + 25} textAnchor="middle" fontSize="11" fill="#30251e">
-                  {cell.placements.map((placement) => placement.id).join(" · ") || "—"}
+                <text x={region.x} y={region.y + 23} textAnchor="middle" fontSize={placementLines.length > 4 ? "8.5" : "10"} fill="#30251e">
+                  {placementLines.map((line, index) => <tspan key={index} x={region.x} dy={index === 0 ? 0 : lineHeight}>{line}</tspan>)}
                 </text>
               </g>
             );
@@ -106,12 +120,14 @@ export default function KundliChartVisual({ layout, chartStyle, division, signNa
   }
 
   return (
-    <div aria-label={`D${division} दक्षिण भारतीय जन्म कुंडली`} style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 4, margin: "14px 0" }}>
+    <div aria-label={`D${division} दक्षिण भारतीय जन्म कुंडली`} style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", alignItems: "start", gap: 4, margin: "14px 0" }}>
       {layout.cells.map((cell) => (
-        <div key={cell.cellIndex} style={{ minHeight: 78, border: "1px solid #cdbb9e", borderRadius: 5, padding: 6, background: cell.houseNumber === 1 ? "#f5ead8" : "#fffdf9", fontSize: 12 }}>
+        <div key={cell.cellIndex} style={{ minHeight: 78, alignSelf: "start", minWidth: 0, border: "1px solid #cdbb9e", borderRadius: 5, padding: 6, background: cell.houseNumber === 1 ? "#f5ead8" : "#fffdf9", fontSize: 12, overflowWrap: "anywhere" }}>
           {cell.houseNumber > 0 ? <>
             <strong>राशि {signNames[cell.signIndex]}</strong>
-            <div>{cell.placements.map((placement) => placement.id).join(", ") || "—"}</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 3, fontSize: 10, lineHeight: 1.25 }}>
+              {cell.placements.length > 0 ? cell.placements.map((placement) => <span key={placement.id}>{placement.id}</span>) : <span>—</span>}
+            </div>
             <small>भाव {cell.houseNumber}</small>
           </> : ""}
         </div>
