@@ -112,3 +112,19 @@ This independently corroborates the two outer conjunction boundaries of the hist
 A separate Astrodienst Swiss Ephemeris sidereal (Lahiri), geocentric 1983 daily table is available at https://www.astro.com/swisseph/slae/1900/slae_1983.pdf . It is a candidate independent source for the Sun's sidereal position around the ingress roots, but daily 00:00 UT samples are not exact ingress timestamps. Compute and record roots using a pinned ephemeris implementation and verify against the printed table; do not round a daily sample into an ingress event.
 
 **Fixture status remains:** regional calendar-label target plus independently corroborated minute-resolution conjunction endpoints. Not yet a complete timestamp-level Kshaya fixture. Exact ingress roots, the chosen Lahiri/ayanamsha convention, and the neighboring intervals still gate a full sequence test.
+
+
+### Candidate Lahiri solar-ingress roots for the 1983 Kshaya interval
+
+A minute-resolution secondary Lahiri ephemeris lists Sun entering Makara on 14 January 1983 at 14:21 IST and entering Kumbha on 13 February 1983 at 03:21 IST (UTC+05:30). Converted without rounding, these are 1983-01-14T08:51:00Z and 1983-02-12T21:51:00Z. Source: https://vedicephemeris.com/ephemeris/1983 (year-in-dates table; source states Lahiri and IST).
+
+The Astrodienst/Swiss Ephemeris DE441 sidereal Lahiri geocentric daily table independently brackets both transitions: its Sun is still at 29°37'28 Dhanu at 00:00 UT on 14 January and at 0°38'36 Makara at 00:00 UT on 15 January; it is at 29°04'46 Makara at 00:00 UT on 12 February and at 0°05'27 Kumbha at 00:00 UT on 13 February. Source: https://www.astro.com/swisseph/slae/1900/slae_1983d.pdf (January and February 1983 daily tables; DE441, Lahiri, geocentric).
+
+Combining these candidate ingress roots with the Government Jiwaji Observatory conjunction endpoints gives the following **minute-resolution candidate sequence** for the 14 Jan–13 Feb 1983 interval:
+
+- new moon: 1983-01-14T05:08:00Z (Jiwaji ephemeris, 10:38 IST);
+- Dhanu → Makara ingress: 1983-01-14T08:51:00Z (secondary Lahiri ephemeris; independently bracketed by DE441 daily positions);
+- Makara → Kumbha ingress: 1983-02-12T21:51:00Z (secondary Lahiri ephemeris; independently bracketed by DE441 daily positions);
+- next new moon: 1983-02-13T00:32:00Z (Jiwaji ephemeris, 06:02 IST).
+
+Thus the two ingresses lie strictly inside the half-open lunation, and the Sun at its initial new moon is in Dhanu (rashi index 8). This is strong cross-source support for a two-ingress Kshaya candidate and the North-West India Māgha Kṣaya calendar label. However, the exact ingress minutes are still sourced from a secondary ephemeris, not directly recomputed from the pinned DE441/Swiss Ephemeris runtime; treat them as **candidate fixture values**, not a certified root. Do not add them to release-gating astronomical fixtures until a pinned ephemeris root calculation independently reproduces them within the documented one-minute source precision.
