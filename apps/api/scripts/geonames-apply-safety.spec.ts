@@ -29,3 +29,34 @@ test("rejects a DATABASE_URL that differs from the staging allowlist URL", () =>
 test("rejects apply when the staging database URL allowlist is not configured", () => {
   assert.throws(() => assertGeoNamesApplySafety({ databaseUrl: "postgres://redacted", environment: "staging", confirmedStaging: true }), /exactly match/);
 });
+
+
+test("rejects a connected database whose name or user is not the approved staging identity", async () => {
+  const { assertGeoNamesStagingDatabaseIdentity } = await import("./geonames-apply-safety");
+  const pool = {
+    connect: async () => ({
+      query: async () => ({ rows: [{ database_name: "production", database_user: "prod_user" }] }),
+      release: () => undefined,
+    }),
+  };
+  await assert.rejects(
+    () => assertGeoNamesStagingDatabaseIdentity(pool),
+    /does not match the approved Render staging database/,
+  );
+});
+
+test("accepts only the exact connected Render staging database identity", async () => {
+  const { assertGeoNamesStagingDatabaseIdentity, APPROVED_STAGING_DATABASE_IDENTITY } = await import("./geonames-apply-safety");
+  const pool = {
+    connect: async () => ({
+      query: async () => ({
+        rows: [{
+          database_name: APPROVED_STAGING_DATABASE_IDENTITY.databaseName,
+          database_user: APPROVED_STAGING_DATABASE_IDENTITY.databaseUser,
+        }],
+      }),
+      release: () => undefined,
+    }),
+  };
+  await assert.doesNotReject(() => assertGeoNamesStagingDatabaseIdentity(pool));
+});
