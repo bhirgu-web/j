@@ -43,6 +43,16 @@ test("classifies multiple ingresses as Kshaya without guessing the skipped month
   assert.equal(result.monthNameRashiIndex, 9);
 });
 
+
+test("rejects an invalid solar rashi at the initial new moon", () => {
+  assert.throws(() => classifyLunarMonth({
+    newMoonStartUtc: start,
+    nextNewMoonUtc: end,
+    solarRashiAtNewMoon: 12,
+    solarIngresses: [],
+  }, "amanta"), /solarRashiAtNewMoon/);
+});
+
 test("rejects ingress outside the half-open lunation interval", () => {
   assert.throws(() => classifyLunarMonth({
     newMoonStartUtc: start,
@@ -60,11 +70,11 @@ test("requires explicit full-moon boundaries for Purnimanta", () => {
 
 test("rejects invalid rashi indices and duplicate ingress events", () => {
   assert.throws(() => classifyLunarMonth({
-    newMoonStartUtc: start, nextNewMoonUtc: end,
+    newMoonStartUtc: start, nextNewMoonUtc: end, solarRashiAtNewMoon: 9,
     solarIngresses: [{ utcInstant: "2026-02-01T00:00:00.000Z", rashiIndex: 12 }],
   }, "amanta"), /rashiIndex/);
   assert.throws(() => classifyLunarMonth({
-    newMoonStartUtc: start, nextNewMoonUtc: end,
+    newMoonStartUtc: start, nextNewMoonUtc: end, solarRashiAtNewMoon: 9,
     solarIngresses: [
       { utcInstant: "2026-02-01T00:00:00.000Z", rashiIndex: 10 },
       { utcInstant: "2026-02-01T00:00:00.000Z", rashiIndex: 11 },
