@@ -5,6 +5,7 @@ type Mode = "kundli" | "panchang";
 type Place = { id: string; displayLabel: string; timeZone: string; countryCode: string };
 export function AstrologyPreview({ mode }: { mode: Mode }) {
   const [query, setQuery] = useState("");
+  const [jatakName, setJatakName] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
   const [place, setPlace] = useState<Place | null>(null);
   const [date, setDate] = useState(() => { const today = new Date(); return `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`; });
@@ -31,7 +32,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
     try {
       if (!place) throw new Error("पहले सूची से सत्यापित जन्म स्थान चुनें।");
       const response = mode === "kundli"
-        ? await fetch("/api/customer/kundli/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ birthPlaceId: place.id, localDate: date, localTime: time }) })
+        ? await fetch("/api/customer/kundli/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ birthPlaceId: place.id, jatakName: jatakName.trim(), localDate: date, localTime: time }) })
         : await fetch(`/api/panchang/preview?birthPlaceId=${encodeURIComponent(place.id)}&localDate=${encodeURIComponent(date)}`, { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "गणना preview उपलब्ध नहीं है।");
@@ -56,6 +57,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
           {places.map(item=><button type="button" key={item.id} className={place?.id===item.id?"selected":""} onClick={()=>{setPlace(item);setPlaces([]);setQuery(item.displayLabel);}}>{item.displayLabel}<small>{item.timeZone}</small></button>)}
         </div>}
         {place && <p className="astrology-selected">चुना गया स्थान: {place.displayLabel} · {place.timeZone}</p>}
+        {mode === "kundli" && <div><label htmlFor="kundli-jatak-name">जातक का नाम</label><input id="kundli-jatak-name" value={jatakName} onChange={e=>setJatakName(e.target.value)} maxLength={100} autoComplete="name" required /></div>}
         <div className="astrology-fields">
           <div><label htmlFor={`${mode}-date`}>{mode==="kundli"?"जन्म तिथि":"पंचांग दिनांक"}</label><input id={`${mode}-date`} type="date" value={date} onChange={e=>setDate(e.target.value)} required /></div>
           {mode==="kundli" && <div><label htmlFor="kundli-time">जन्म का स्थानीय समय</label><input id="kundli-time" type="time" value={time} onChange={e=>setTime(e.target.value)} required /></div>}
