@@ -47,8 +47,23 @@ export function validateLunarMonthSequence(
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) {
       throw new TypeError(field + " must be a canonical UTC ISO timestamp ending in Z.");
     }
+    const parts = value.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/);
     const ms = Date.parse(value);
-    if (!Number.isFinite(ms) || new Date(ms).toISOString() !== new Date(value).toISOString()) {
+    if (!parts || !Number.isFinite(ms)) {
+      throw new TypeError(field + " must be a valid UTC instant.");
+    }
+    const parsed = new Date(ms);
+    const expected = [
+      Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]),
+      Number(parts[4]), Number(parts[5]), Number(parts[6]),
+      Number((parts[7] ?? "").padEnd(3, "0") || "0"),
+    ];
+    const actual = [
+      parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate(),
+      parsed.getUTCHours(), parsed.getUTCMinutes(), parsed.getUTCSeconds(),
+      parsed.getUTCMilliseconds(),
+    ];
+    if (actual.some((part, index) => part !== expected[index])) {
       throw new TypeError(field + " must be a valid UTC instant.");
     }
     return ms;
