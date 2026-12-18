@@ -319,3 +319,22 @@ html[data-theme="traditional"] .service-card { border-radius:3px; box-shadow:non
 .astrology-d9-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; min-width:280px; padding:10px 12px; border-bottom:1px solid var(--line); font-size:13px; }
 .astrology-d9-row:last-child { border-bottom:0; }
 .astrology-d9-table { margin-top:12px; }
+
+
+/* Accessible Kundli Rashi chart layouts */
+.astrology-chart-section{display:grid;gap:12px;margin:24px 0}
+.astrology-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.astrology-chart-heading h3{margin:0}
+.astrology-chart-switch{display:flex;gap:6px;flex-wrap:wrap}
+.astrology-chart-switch button{padding:8px 11px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:4px;cursor:pointer}
+.astrology-chart-switch button[aria-pressed="true"]{background:var(--ink);color:white;border-color:var(--ink)}
+.astrology-chart-grid{display:grid;gap:2px;padding:2px;background:var(--gold);border:1px solid var(--gold);aspect-ratio:1}
+.astrology-chart-grid.north{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(90px,1fr));aspect-ratio:4/3}
+.astrology-chart-grid.south{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(72px,1fr))}
+.astrology-chart-cell{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:5px;background:var(--paper);text-align:center}
+.astrology-chart-cell.empty{background:var(--cream)}
+.astrology-chart-sign{font-size:13px;font-weight:700;color:var(--saffron)}
+.astrology-chart-cell small{font-size:10px;color:var(--muted)}
+.astrology-chart-placements{display:flex;justify-content:center;flex-wrap:wrap;gap:3px}
+.astrology-chart-placements span{font-size:10px;font-weight:650;padding:2px 4px;border-radius:3px;background:var(--cream)}
+@media(max-width:480px){.astrology-chart-grid.north{grid-template-rows:repeat(3,minmax(76px,1fr))}.astrology-chart-grid.south{grid-template-rows:repeat(4,minmax(58px,1fr))}.astrology-chart-sign{font-size:11px}.astrology-chart-cell small,.astrology-chart-placements span{font-size:9px}}
