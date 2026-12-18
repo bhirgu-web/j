@@ -99,3 +99,26 @@ test("rejects solar ingresses that skip or reverse zodiac order", () => {
     ],
   }, "amanta"), /consecutive rashis/);
 });
+
+
+test("matches the IMD 2026 Rajasthan/NW India Jyaishtha Adhika lunation at minute precision", () => {
+  // IMD PAC May 2026 star chart: Amavasya ends at 25:31 on 16 May
+  // (17 May 01:31 IST = 16 May 20:01 UTC). This is the conjunction
+  // boundary at the end of Amavasya, published to the nearest minute.
+  // IMD PAC June 2026 star chart: Amavasya ends at 08:24 on 15 June
+  // (02:54 UTC). Sun enters Nirayana Mithuna at 12:53 IST (07:23 UTC),
+  // after this new-moon boundary. The previous Nirayana Vrisha ingress
+  // is 15 May 06:22 IST (00:52 UTC), before the first new moon.
+  // Thus the [new moon, next new moon) lunation contains zero ingresses.
+  // This is a date/minute-resolution calendar regression, not a sub-minute
+  // ephemeris certification; source convention is IMD PAC 2026–27.
+  const result = classifyLunarMonth({
+    newMoonStartUtc: "2026-05-16T20:01:00.000Z",
+    nextNewMoonUtc: "2026-06-15T02:54:00.000Z",
+    solarIngresses: [],
+  }, "amanta");
+  assert.equal(result.kind, "adhika");
+  assert.equal(result.solarIngressCount, 0);
+  assert.equal(result.nominalRashiIndex, null);
+  assert.equal(result.releaseStatus, "research_only");
+});
