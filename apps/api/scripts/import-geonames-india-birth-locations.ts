@@ -164,7 +164,6 @@ async function main() {
     ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "false" ? false : { rejectUnauthorized: true }, max: 1 })
     : null;
 
-  if (pool) await assertGeoNamesStagingDatabaseIdentity(pool);
 
   const batch: NonNullable<ReturnType<typeof buildCandidate>>[] = [];
   const matchedAllowlistIds = new Set<string>();
@@ -212,6 +211,7 @@ async function main() {
   };
 
   try {
+    if (pool) await assertGeoNamesStagingDatabaseIdentity(pool);
     await forEachGeoNamesRow(inputPath, async (row) => {
       stats.sourceRows += 1;
       if (allowlistedIds && !allowlistedIds.has(row[0])) return;
