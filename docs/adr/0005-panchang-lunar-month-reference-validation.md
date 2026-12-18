@@ -1,0 +1,47 @@
+# Panchang lunar-month reference and validation contract
+
+Status: proposed engineering contract; research-only. No customer-facing calendar behavior is enabled by this document.
+
+## Why this boundary exists
+
+A per-lunation ingress count is only a detection primitive. It is not sufficient to assign a regional month name, decide a skipped Kshaya month name, or choose a festival observance date. Those decisions require a convention profile and surrounding lunation/solar-ingress sequence.
+
+## Authoritative calendar references
+
+1. The India Meteorological Department (IMD) Positional Astronomy Centre describes Rashtriya Panchang's Amanta/Sukladi month reckoning: the month begins after new moon and is named after the nirayana solar month in which the initial new moon falls. Solar months are bounded by exact solar ingress instants. Source: https://packolkata.imd.gov.in/panchang/en/explanation
+2. IMD's 2026–27 regional calendar explicitly lists the UP, Bihar, MP, Rajasthan and NW India Gauna Mana sequence with **Jyaishtha Adhika** beginning 17 May 2026 and **Jyaishtha Nija** beginning 15 June 2026. This is a valuable Rajasthan-region regression target, but it is a regional Gauna Mana profile and must not be silently treated as the national Amanta Mukhya Mana profile. Source: https://packolkata.imd.gov.in/panchang/en/regional-calendars
+3. IMD's 2026–27 Rashtriya Panchang preface identifies the Positional Astronomy Centre as publisher and describes its astronomical content and calculation basis. Source: https://packolkata.imd.gov.in/panchang/or/preface
+4. Swiss Ephemeris documentation says sidereal positions should be computed using its sidereal calculation flag and selected sidereal mode, rather than casually subtracting an ayanamsha from tropical positions. Source: https://www.astro.com/swisseph/doc/pyswisseph3.htm
+
+
+5. IMD PAC May 2026 star chart records Amavasya ending at 25:31 on 16 May (i.e. 01:31 IST on 17 May), followed by Mala Jyaishtha Sukla Pratipad. The June 2026 chart records Amavasya ending at 08:24 on 15 June and Nirayana Mithuna ingress at 12:53 that day. The regional calendar lists Jyaishtha Adhika from 17 May and Jyaishtha Nija from 15 June for UP/Bihar/MP/Rajasthan/NW India Gauna Mana. Together these published minute-resolution data support a **calendar regression** for the zero-ingress Adhika lunation; they do not certify sub-minute conjunction or ingress roots. Sources: https://packolkata.imd.gov.in/panchang/bn/vaishaka ; https://packolkata.imd.gov.in/panchang/bn/jyaishtha ; https://packolkata.imd.gov.in/panchang/en/transist_rasis ; https://packolkata.imd.gov.in/panchang/en/regional-calendars
+
+## Required fixture record
+
+Every astronomical regression fixture must record:
+
+- exact UTC instant and the corresponding published local time/date, where available;
+- event kind (geocentric conjunction/new moon, full moon, or sidereal solar ingress);
+- ephemeris/provider and exact version;
+- coordinate frame, apparent/true/geometric convention, and geocentric/topocentric choice;
+- sidereal mode/ayanamsha definition for ingress events;
+- independent source and source edition/page or stable URL;
+- numeric tolerance and why that tolerance is appropriate;
+- convention profile (for example, IMD Rashtriya Panchang Mukhya Mana vs IMD Rajasthan/NW India Gauna Mana).
+
+Do not use an Amavasya tithi's beginning as the new-moon instant: Amavasya spans the final 12-degree elongation interval and its end is the conjunction. Published tithi boundary times can serve as an independently sourced conjunction reference only after that event definition and the source's rounding precision are recorded.
+
+## Required sequence-level rules before month names can ship
+
+- Evaluate consecutive new-moon intervals and the ordered sidereal solar-ingress stream together.
+- A zero-ingress lunation is an Adhika detection, but its month label must be resolved from the selected convention's surrounding sequence and reference calendar.
+- A multi-ingress lunation is a Kshaya candidate, not a complete skipped-month assignment. Resolve the missing solar-month name and adjacent Adhika/regular labels from the full sequence and a reviewed regional profile.
+- Keep Purnimanta's full-moon-to-full-moon presentation boundaries separate from the corresponding Amanta month classification and name mapping.
+- Do not infer festivals, vrata, or muhurta observance dates from month classification alone.
+
+## Release gate
+
+The lunar-month feature remains `research_only` until fixtures cover ordinary, Adhika, and Kshaya sequences; all fixture metadata above is present; at least one independent IMD calendar regression is reproduced for the selected region/profile; and a domain reviewer signs off the regional convention mapping. No fixture timestamp may be reverse-engineered from a civil-date label or fabricated to make a test pass.
+
+
+6. IMD PAC July 2026 star chart records Jyaishtha Krishna Amavasya ending at 15:14 on 14 July, followed by Ashadha Sukla Pratipad on 15 July; it records Nirayana Karkata ingress at 23:39 on 16 July. Combined with the June chart's Mithuna ingress at 12:53 on 15 June, this supports a minute-resolution **Jyaishtha Nija** calendar regression: the [15 June new moon, 14 July new moon) lunation contains exactly one ingress (Mithuna). The July chart is the primary source for the 14 July boundary (09:44 UTC) and 16 July ingress; third-party calendar listings are corroborative only. This remains a calendar regression, not a sub-minute ephemeris certification. Source: https://packolkata.imd.gov.in/panchang/bn/ashadha

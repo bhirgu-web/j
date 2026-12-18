@@ -65,7 +65,9 @@ export function calculatePanchangAtLocalSunrise(
       nakshatraAtSunrise: null,
       limitations: [
         "No local sunrise occurs on the requested civil date at this location.",
-        "Research preview only; not enabled for customer-facing Panchang.",
+        "Lunar month (Amanta/Purnimanta), Adhika Masa, regional month conventions and festival/vrata calendars are not implemented.",
+      "Sunrise-based five-limb output is a research calculation; muhurta, choghadiya, regional observance rules and practitioner-approved festival decisions are not implemented.",
+      "Research preview only; not enabled for customer-facing Panchang.",
       ],
     };
   }
