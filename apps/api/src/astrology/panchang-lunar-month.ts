@@ -1,4 +1,4 @@
-export const PANCHANG_LUNAR_MONTH_ALGORITHM = "new-moon-solar-ingress-classifier-v1";
+export const PANCHANG_LUNAR_MONTH_ALGORITHM = "new-moon-solar-ingress-classifier-v2";
 
 export type LunarMonthConvention = "amanta" | "purnimanta";
 export type LunarMonthKind = "regular" | "adhika" | "kshaya";
