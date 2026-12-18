@@ -166,3 +166,27 @@ test("matches the IMD 2026 Rajasthan/NW India Jyaishtha Nija lunation at minute 
   assert.equal(result.monthNameRashiIndex, 1);
   assert.equal(result.releaseStatus, "research_only");
 });
+
+
+test("keeps the IMD Jyaishtha Adhika and Nija pair on the same month-name sign", () => {
+  const adhika = classifyLunarMonth({
+    newMoonStartUtc: "2026-05-16T20:01:00.000Z",
+    nextNewMoonUtc: "2026-06-15T02:54:00.000Z",
+    solarRashiAtNewMoon: 1,
+    solarIngresses: [],
+  }, "amanta");
+  const nija = classifyLunarMonth({
+    newMoonStartUtc: "2026-06-15T02:54:00.000Z",
+    nextNewMoonUtc: "2026-07-14T09:44:00.000Z",
+    solarRashiAtNewMoon: 1,
+    solarIngresses: [
+      { utcInstant: "2026-06-15T07:23:00.000Z", rashiIndex: 2 },
+    ],
+  }, "amanta");
+
+  assert.equal(adhika.kind, "adhika");
+  assert.equal(nija.kind, "regular");
+  assert.equal(adhika.monthNameRashiIndex, 1);
+  assert.equal(nija.monthNameRashiIndex, 1);
+  assert.equal(adhika.nextNewMoonUtc, nija.newMoonStartUtc);
+});
