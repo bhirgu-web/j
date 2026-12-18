@@ -68,3 +68,34 @@ test("rejects invalid rashi indices and duplicate ingress events", () => {
     ],
   }, "amanta"), /unique/);
 });
+
+
+test("Purnimanta uses the corresponding Amanta classification and explicit full-moon span", () => {
+  const amanta = classifyLunarMonth({
+    newMoonStartUtc: start,
+    nextNewMoonUtc: end,
+    solarIngresses: [{ utcInstant: "2026-02-13T10:00:00.000Z", rashiIndex: 10 }],
+  }, "amanta");
+  const purnimanta = classifyLunarMonth({
+    newMoonStartUtc: start,
+    nextNewMoonUtc: end,
+    solarIngresses: [{ utcInstant: "2026-02-13T10:00:00.000Z", rashiIndex: 10 }],
+    purnimaStartUtc: "2026-01-03T10:00:00.000Z",
+    nextPurnimaUtc: "2026-02-02T10:00:00.000Z",
+  }, "purnimanta");
+  assert.equal(purnimanta.kind, amanta.kind);
+  assert.equal(purnimanta.nominalRashiIndex, amanta.nominalRashiIndex);
+  assert.equal(purnimanta.convention, "purnimanta");
+  assert.ok(purnimanta.purnimantaInterval);
+});
+
+test("rejects solar ingresses that skip or reverse zodiac order", () => {
+  assert.throws(() => classifyLunarMonth({
+    newMoonStartUtc: start,
+    nextNewMoonUtc: end,
+    solarIngresses: [
+      { utcInstant: "2026-01-25T00:00:00.000Z", rashiIndex: 10 },
+      { utcInstant: "2026-02-14T00:00:00.000Z", rashiIndex: 0 },
+    ],
+  }, "amanta"), /consecutive rashis/);
+});
