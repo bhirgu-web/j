@@ -134,6 +134,10 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
                 </ol> : <p className="astrology-timeline-empty">इस अवधि में कोई परिवर्तन दर्ज नहीं है।</p>}
               </article>)}
             </section>}
+            {data.limitations?.length ? <section className="astrology-panchang-limitations" aria-label="पंचांग गणना की सीमाएँ">
+              <h3>गणना की सीमाएँ और अधूरे भाग</h3>
+              <ul>{data.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul>
+            </section> : null}
           </div>;
         })() : (() => {
           const data = result as {
