@@ -1069,7 +1069,7 @@ test("integrated sidereal grahas and Lagna preserve independent Swiss tropical r
 test("research Kundli positions cross-check independent Swiss standard true-Lahiri sidereal fixtures", () => {
   // Swiss Ephemeris 2.10.03, Moshier, standard SIDM_LAHIRI:
   // calc_ut(..., FLG_MOSEPH | FLG_SIDEREAL) and houses_ex(..., FLG_SIDEREAL).
-  // This is an independent broad cross-model envelope, not a production
+  // This is a 20-arcsecond cross-model regression envelope, not a production
   // precision claim: the current preview still uses its declared linear mean
   // Lahiri scalar, so true-vs-mean nutation differences are expected.
   const fixtures = [
@@ -1132,7 +1132,8 @@ test("research Kundli positions cross-check independent Swiss standard true-Lahi
 
     const lagnaError = angularDifference(result.ascendant.longitudeDegrees, fixture.expected.lagna);
     const fixtureErrors: Record<string, number> = { lagna: lagnaError };
-    assert.ok(lagnaError <= 0.01, `Swiss true-Lahiri Lagna envelope exceeded at ${fixture.utc}: ${lagnaError}°`);
+    const maxErrorDegrees = 20 / 3600;
+    assert.ok(lagnaError <= maxErrorDegrees, `Swiss true-Lahiri Lagna envelope exceeded at ${fixture.utc}: ${lagnaError * 3600} arcsec`);
     const expectedLagnaClass = classifySiderealCoordinate(fixture.expected.lagna);
     assert.equal(result.ascendant.sign.code, expectedLagnaClass.sign.code);
     assert.equal(result.ascendant.nakshatra, expectedLagnaClass.nakshatra);
@@ -1144,7 +1145,7 @@ test("research Kundli positions cross-check independent Swiss standard true-Lahi
       const expectedLongitude = fixture.expected[body];
       const error = angularDifference(placement.longitudeDegrees, expectedLongitude);
       fixtureErrors[body] = error;
-      const tolerance = body === "moon" ? 0.03 : 0.01;
+      const tolerance = maxErrorDegrees;
       assert.ok(
         error <= tolerance,
         `Swiss true-Lahiri ${body} envelope exceeded at ${fixture.utc}: ${error}° (limit ${tolerance}°)`,
