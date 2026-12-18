@@ -9,15 +9,16 @@ test("classifies a lunation with one solar ingress as regular", () => {
   const result = classifyLunarMonth({
     newMoonStartUtc: start,
     nextNewMoonUtc: end,
+    solarRashiAtNewMoon: 9,
     solarIngresses: [{ utcInstant: "2026-02-13T10:00:00.000Z", rashiIndex: 10 }],
   }, "amanta");
   assert.equal(result.kind, "regular");
-  assert.equal(result.nominalRashiIndex, 10);
+  assert.equal(result.monthNameRashiIndex, 9);
   assert.equal(result.releaseStatus, "research_only");
 });
 
 test("classifies no solar ingress as Adhika for both month conventions", () => {
-  const input = { newMoonStartUtc: start, nextNewMoonUtc: end, solarIngresses: [] };
+  const input = { newMoonStartUtc: start, nextNewMoonUtc: end, solarRashiAtNewMoon: 9, solarIngresses: [] };
   assert.equal(classifyLunarMonth(input, "amanta").kind, "adhika");
   const purnimanta = classifyLunarMonth({
     ...input,
@@ -32,26 +33,28 @@ test("classifies multiple ingresses as Kshaya without guessing the skipped month
   const result = classifyLunarMonth({
     newMoonStartUtc: start,
     nextNewMoonUtc: end,
+    solarRashiAtNewMoon: 9,
     solarIngresses: [
       { utcInstant: "2026-01-25T00:00:00.000Z", rashiIndex: 10 },
       { utcInstant: "2026-02-14T00:00:00.000Z", rashiIndex: 11 },
     ],
   }, "amanta");
   assert.equal(result.kind, "kshaya");
-  assert.equal(result.nominalRashiIndex, null);
+  assert.equal(result.monthNameRashiIndex, 9);
 });
 
 test("rejects ingress outside the half-open lunation interval", () => {
   assert.throws(() => classifyLunarMonth({
     newMoonStartUtc: start,
     nextNewMoonUtc: end,
+    solarRashiAtNewMoon: 9,
     solarIngresses: [{ utcInstant: end, rashiIndex: 0 }],
   }, "amanta"), /half-open/);
 });
 
 test("requires explicit full-moon boundaries for Purnimanta", () => {
   assert.throws(() => classifyLunarMonth({
-    newMoonStartUtc: start, nextNewMoonUtc: end, solarIngresses: [],
+    newMoonStartUtc: start, nextNewMoonUtc: end, solarRashiAtNewMoon: 9, solarIngresses: [],
   }, "purnimanta"), /full-moon/);
 });
 
@@ -74,17 +77,19 @@ test("Purnimanta uses the corresponding Amanta classification and explicit full-
   const amanta = classifyLunarMonth({
     newMoonStartUtc: start,
     nextNewMoonUtc: end,
+    solarRashiAtNewMoon: 9,
     solarIngresses: [{ utcInstant: "2026-02-13T10:00:00.000Z", rashiIndex: 10 }],
   }, "amanta");
   const purnimanta = classifyLunarMonth({
     newMoonStartUtc: start,
     nextNewMoonUtc: end,
+    solarRashiAtNewMoon: 9,
     solarIngresses: [{ utcInstant: "2026-02-13T10:00:00.000Z", rashiIndex: 10 }],
     purnimaStartUtc: "2026-01-03T10:00:00.000Z",
     nextPurnimaUtc: "2026-02-02T10:00:00.000Z",
   }, "purnimanta");
   assert.equal(purnimanta.kind, amanta.kind);
-  assert.equal(purnimanta.nominalRashiIndex, amanta.nominalRashiIndex);
+  assert.equal(purnimanta.monthNameRashiIndex, amanta.monthNameRashiIndex);
   assert.equal(purnimanta.convention, "purnimanta");
   assert.ok(purnimanta.purnimantaInterval);
 });
@@ -93,6 +98,7 @@ test("rejects solar ingresses that skip or reverse zodiac order", () => {
   assert.throws(() => classifyLunarMonth({
     newMoonStartUtc: start,
     nextNewMoonUtc: end,
+    solarRashiAtNewMoon: 9,
     solarIngresses: [
       { utcInstant: "2026-01-25T00:00:00.000Z", rashiIndex: 10 },
       { utcInstant: "2026-02-14T00:00:00.000Z", rashiIndex: 0 },
@@ -115,11 +121,12 @@ test("matches the IMD 2026 Rajasthan/NW India Jyaishtha Adhika lunation at minut
   const result = classifyLunarMonth({
     newMoonStartUtc: "2026-05-16T20:01:00.000Z",
     nextNewMoonUtc: "2026-06-15T02:54:00.000Z",
+    solarRashiAtNewMoon: 1, // Nirayana Vrisha at the initial new moon.
     solarIngresses: [],
   }, "amanta");
   assert.equal(result.kind, "adhika");
   assert.equal(result.solarIngressCount, 0);
-  assert.equal(result.nominalRashiIndex, null);
+  assert.equal(result.monthNameRashiIndex, 1);
   assert.equal(result.releaseStatus, "research_only");
 });
 
@@ -139,12 +146,13 @@ test("matches the IMD 2026 Rajasthan/NW India Jyaishtha Nija lunation at minute 
   const result = classifyLunarMonth({
     newMoonStartUtc: "2026-06-15T02:54:00.000Z",
     nextNewMoonUtc: "2026-07-14T09:44:00.000Z",
+    solarRashiAtNewMoon: 1, // Still Nirayana Vrisha at the new-moon instant.
     solarIngresses: [
       { utcInstant: "2026-06-15T07:23:00.000Z", rashiIndex: 2 },
     ],
   }, "amanta");
   assert.equal(result.kind, "regular");
   assert.equal(result.solarIngressCount, 1);
-  assert.equal(result.nominalRashiIndex, 2);
+  assert.equal(result.monthNameRashiIndex, 1);
   assert.equal(result.releaseStatus, "research_only");
 });
