@@ -47,7 +47,7 @@ export function validateLunarMonthSequence(
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) {
       throw new TypeError(field + " must be a canonical UTC ISO timestamp ending in Z.");
     }
-    const parts = value.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/);
+    const parts = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/);
     const ms = Date.parse(value);
     if (!parts || !Number.isFinite(ms)) {
       throw new TypeError(field + " must be a valid UTC instant.");
