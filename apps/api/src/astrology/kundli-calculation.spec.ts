@@ -1148,7 +1148,7 @@ test("research Kundli positions cross-check independent Swiss standard true-Lahi
       const tolerance = maxErrorDegrees;
       assert.ok(
         error <= tolerance,
-        `Swiss true-Lahiri ${body} envelope exceeded at ${fixture.utc}: ${error}° (limit ${tolerance}°)`,
+        `Swiss true-Lahiri ${body} envelope exceeded at ${fixture.utc}: ${(error * 3600).toFixed(4)} arcsec (limit 20 arcsec)`,
       );
 
       const expectedClass = classifySiderealCoordinate(expectedLongitude);
