@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "feat/phase-1a-astrology-foundation"]
+    branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "feat/phase-1a-astrology-foundation", "feat/kundli-chart-integrity-hardening"]
   pull_request:
     branches: [main, "feature/theme-cms-foundation", "feat/kundli-calculation-core", "feat/phase-1a-astrology-foundation"]
 
@@ -64,8 +64,26 @@ jobs:
       - name: Test Admin and Super Admin request security
         run: pnpm --filter @karma-phal/api exec tsx --test ../admin-web/src/request-security.spec.ts
 
+      - name: Test Kundli chart layout validation
+        run: pnpm --filter @karma-phal/api exec tsx --test ../web/src/app/kundli/kundli-chart-visual.spec.ts
+
       - name: Build web
         run: pnpm build:web
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @karma-phal/web exec playwright install --with-deps chromium
+
+      - name: Test Kundli mobile browser layouts
+        run: pnpm --filter @karma-phal/web test:e2e
+
+      - name: Upload Kundli mobile visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kundli-mobile-visual-evidence
+          path: apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Build API
         run: pnpm build:api

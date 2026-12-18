@@ -40,12 +40,31 @@ export function buildKundliChartLayout(
     throw new RangeError("Ascendant sign index must be an integer from 0 to 11.");
   }
   if (!Array.isArray(placements)) throw new TypeError("Chart placements must be an array.");
+
+  // A chart placement ID represents one body/point. Duplicate IDs can silently
+  // render the same graha twice and conceal a missing placement, so reject them
+  // case-insensitively after trimming surrounding whitespace.
+  const seenPlacementIds = new Set<string>();
   for (const placement of placements) {
-    if (!placement || typeof placement.id !== "string" || placement.id.trim().length === 0) throw new TypeError("Every placement requires a non-empty id.");
-    if (!Number.isInteger(placement.signIndex) || placement.signIndex < 0 || placement.signIndex > 11) throw new RangeError("Placement sign index must be an integer from 0 to 11.");
-    if (!Number.isFinite(placement.longitudeDegrees) || placement.longitudeDegrees < 0 || placement.longitudeDegrees >= 360) throw new RangeError("Placement longitude must be in [0, 360).");
-    if (Math.floor(placement.longitudeDegrees / 30) !== placement.signIndex) throw new RangeError("Placement sign index must match its longitude.");
+    if (!placement || typeof placement.id !== "string" || placement.id.trim().length === 0) {
+      throw new TypeError("Every placement requires a non-empty id.");
+    }
+    const normalizedId = placement.id.trim().toLocaleLowerCase("en-US");
+    if (seenPlacementIds.has(normalizedId)) {
+      throw new TypeError("Chart placement IDs must be unique (case-insensitive).");
+    }
+    seenPlacementIds.add(normalizedId);
+    if (!Number.isInteger(placement.signIndex) || placement.signIndex < 0 || placement.signIndex > 11) {
+      throw new RangeError("Placement sign index must be an integer from 0 to 11.");
+    }
+    if (!Number.isFinite(placement.longitudeDegrees) || placement.longitudeDegrees < 0 || placement.longitudeDegrees >= 360) {
+      throw new RangeError("Placement longitude must be in [0, 360).");
+    }
+    if (Math.floor(placement.longitudeDegrees / 30) !== placement.signIndex) {
+      throw new RangeError("Placement sign index must match its longitude.");
+    }
   }
+
   const cells: KundliChartCell[] = Array.from({ length: style === "north_indian" ? 12 : 16 }, (_, cellIndex) => ({
     cellIndex,
     houseNumber: 0,
