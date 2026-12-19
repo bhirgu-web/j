@@ -99,10 +99,22 @@ export function refineHorizonsSampleRoot(input: HorizonsCaptureInput): RefinedSa
   }
   const target = input.targetAngleDegrees;
   const candidates: Array<{ left: typeof points[number]; right: typeof points[number] }> = [];
+  const exactHits = points
+    .map((point, index) => ({ point, index }))
+    .filter(({ point }) => point.angle === target);
+
+  // An exact sample is one root, not two crossings in the intervals on either side.
+  for (const { index } of exactHits) {
+    const leftIndex = index > 0 ? index - 1 : index;
+    const rightIndex = index > 0 ? index : index + 1;
+    candidates.push({ left: points[leftIndex], right: points[rightIndex] });
+  }
+
+  // Only strict sign changes are added here; endpoint hits were handled above.
   for (let i = 0; i < points.length - 1; i++) {
     const leftValue = points[i].angle - target;
     const rightValue = points[i + 1].angle - target;
-    if (leftValue === 0 || rightValue === 0 || leftValue * rightValue < 0) {
+    if (leftValue * rightValue < 0) {
       candidates.push({ left: points[i], right: points[i + 1] });
     }
   }
