@@ -63,6 +63,9 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0002_auth_sessions.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0003_otp_account_binding.sql
 
+      - name: Run OTP PostgreSQL concurrency tests
+        run: pnpm --filter @karma-phal/api test:auth-otp-postgres
+
       - name: Typecheck workspaces
         run: pnpm typecheck
 
