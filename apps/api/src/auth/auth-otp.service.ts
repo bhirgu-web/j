@@ -46,6 +46,12 @@ export interface OtpChallengeInput {
   purpose: OtpPurpose;
 }
 
+export interface OtpVerificationContext {
+  destination: string;
+  channel: OtpChannel;
+  purpose: OtpPurpose;
+}
+
 @Injectable()
 export class AuthOtpService {
   constructor(
@@ -59,7 +65,6 @@ export class AuthOtpService {
     if (!value || value.length > 254) return null;
 
     if (channel === "sms") {
-      // Require an explicit country code; do not guess the user's country.
       return /^\+[1-9][0-9]{7,14}$/.test(value) ? value : null;
     }
 
@@ -108,15 +113,7 @@ export class AuthOtpService {
     try {
       result = await this.database.query(
         SEND_WINDOW_SQL,
-        [
-          destination,
-          input.channel,
-          input.purpose,
-          codeDigest,
-          MAX_ATTEMPTS,
-          expiresAt,
-          MAX_CHALLENGES_PER_WINDOW,
-        ],
+        [destination, input.channel, input.purpose, codeDigest, MAX_ATTEMPTS, expiresAt, MAX_CHALLENGES_PER_WINDOW],
       );
     } catch {
       throw new ServiceUnavailableException("Authentication storage unavailable");
@@ -129,7 +126,6 @@ export class AuthOtpService {
     try {
       await this.delivery.send({ destination, channel: input.channel, code, purpose: input.purpose });
     } catch {
-      // A failed delivery must not leave a usable code behind.
       try {
         await this.database.query(
           "UPDATE auth_otp_challenges SET consumed_at = now() WHERE id = $1 AND consumed_at IS NULL",
@@ -144,13 +140,28 @@ export class AuthOtpService {
     return { challengeId: row.id, expiresAt: new Date(row.expires_at) };
   }
 
-  async verifyChallenge(challengeId: string, code: string): Promise<void> {
+  async verifyChallenge(
+    challengeId: string,
+    code: string,
+    context: OtpVerificationContext,
+  ): Promise<void> {
     if (!this.database.configured) {
       throw new ServiceUnavailableException("Authentication storage unavailable");
     }
-    if (!/^[0-9]{6}$/.test(code) || !/^[0-9a-f-]{36}$/i.test(challengeId)) {
+    if (
+      !/^[0-9]{6}$/.test(code) ||
+      !/^[0-9a-f-]{36}$/i.test(challengeId) ||
+      !context ||
+      !["sms", "email"].includes(context.channel) ||
+      !["login", "registration", "phone_verification", "email_verification"].includes(context.purpose) ||
+      (context.purpose === "phone_verification" && context.channel !== "sms") ||
+      (context.purpose === "email_verification" && context.channel !== "email")
+    ) {
       throw new UnauthorizedException("Invalid or expired OTP");
     }
+    const destination = this.normalizeDestination(context.destination, context.channel);
+    if (!destination) throw new UnauthorizedException("Invalid or expired OTP");
+
     const codeDigest = this.digest(code);
     let result;
     try {
@@ -159,11 +170,14 @@ export class AuthOtpService {
             SET attempts = CASE WHEN code_digest = $2 THEN attempts ELSE attempts + 1 END,
                 consumed_at = CASE WHEN code_digest = $2 THEN now() ELSE consumed_at END
           WHERE id = $1
+            AND destination = $3
+            AND channel = $4
+            AND purpose = $5
             AND consumed_at IS NULL
             AND expires_at > now()
             AND attempts < max_attempts
         RETURNING (code_digest = $2) AS matched`,
-        [challengeId, codeDigest],
+        [challengeId, codeDigest, destination, context.channel, context.purpose],
       );
     } catch {
       throw new ServiceUnavailableException("Authentication storage unavailable");
