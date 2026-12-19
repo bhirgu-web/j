@@ -93,7 +93,7 @@ The Rajasthan rollout is intentionally multi-source. Source identifiers are prov
 The source-record adapter accepts UTF-8 JSONL, one source-native record per line. Coordinates are optional and must be represented as both `latitude` and `longitude`, or both omitted/null. Example:
 
 ```json
-{"sourceProvider":"lgd","sourceDataset":"LGD_Rajasthan_District_Subdistrict_Village_Hierarchy","sourceVersion":"2026-12-17","sourceRecordId":"80125","entityLevel":"village","parentSourceRecordId":"607","name":"Watika","stateCode":"08","districtCode":"86","subdistrictCode":"607","villageCode":"80125","rawRecord":{"village_status":"Inhabitant","village_name_local":"वाटिका"}}
+{"sourceProvider":"lgd","sourceDataset":"LGD_Rajasthan_District_Subdistrict_Village_Hierarchy","sourceVersion":"2026-12-17","sourceRecordId":"village:80125","entityLevel":"village","parentSourceRecordId":"subdistrict:607","name":"Watika","stateCode":"08","districtCode":"86","subdistrictCode":"607","villageCode":"80125","rawRecord":{"source_native_record_id":"80125","village_status":"Inhabitant","village_name_local":"वाटिका"}}
 ```
 
 Run validation only (no database connection or write):
