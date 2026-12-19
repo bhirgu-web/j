@@ -18,7 +18,7 @@ test("all ten historical reference roots are uniquely identified and remain rese
   assert.equal(new Set(SWISS_MOSEPH_1982_1983_REFERENCE_ROOTS.map(root => root.eventId)).size, 10);
   for (const root of SWISS_MOSEPH_1982_1983_REFERENCE_ROOTS) {
     assert.equal(root.researchOnly, true);
-    assert.match(root.referenceUt1LabelledUtc, /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/);
+    assert.match(root.referenceUt1LabelledUtc, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     assert.ok(Number.isFinite(root.deltaSecondsFromPublishedCandidate));
     assert.ok(root.convention.length > 0);
   }
