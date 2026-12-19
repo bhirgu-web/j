@@ -38,6 +38,10 @@ Run `pnpm --filter @karma-phal/api db:migrate` only after confirming the target 
 
 Do not run migrations against production until a staging migration, backup, restore test, rollback/recovery procedure and release approval are complete. The runner does not automatically reverse a committed migration; recovery may require a reviewed forward-fix migration or a verified restore.
 
+## Backup and recovery
+
+Follow `docs/DATABASE-RECOVERY.md` for the provider-neutral backup, restore-drill and incident-recovery procedure. Backup/PITR configuration and a successful restore drill are prerequisites for production readiness; none is currently verified.
+
 ## Important operational rules
 
 - Never seed real customer or pandit personal data.
