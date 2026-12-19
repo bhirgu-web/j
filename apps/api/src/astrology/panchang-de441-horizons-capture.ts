@@ -83,19 +83,18 @@ export function refineHorizonsSampleRoot(input: HorizonsCaptureInput): RefinedSa
   if (input.samples.length < 2) throw new Error("At least two ordered angle samples are required.");
   if (!Number.isFinite(input.targetAngleDegrees)) throw new Error("Target angle must be finite.");
 
-  const points = input.samples.map((sample, index) => {
+  const points: Array<{ time: number; angle: number }> = [];
+  for (const sample of input.samples) {
     if (!Number.isFinite(sample.angleDegrees)) throw new Error("Sample angle must be finite.");
     const time = tdbMilliseconds(sample.tdb);
-    if (index && time <= tdbMilliseconds(input.samples[index - 1].tdb)) {
+    if (points.length && time <= points[points.length - 1].time) {
       throw new Error("TDB samples must be strictly increasing.");
     }
-    const unwrapped = index === 0 ? sample.angleDegrees : unwrapNear(
-      // Reconstruct the previous unwrapped angle from the accumulated array below.
-      pointsPlaceholder[index - 1].angle,
-      sample.angleDegrees,
-    );
-    return { time, angle: unwrapped };
-  });
+    const angle = points.length
+      ? unwrapNear(points[points.length - 1].angle, sample.angleDegrees)
+      : sample.angleDegrees;
+    points.push({ time, angle });
+  }
   const target = input.targetAngleDegrees;
   const candidates: Array<{ left: typeof points[number]; right: typeof points[number] }> = [];
   for (let i = 0; i < points.length - 1; i++) {
@@ -136,7 +135,6 @@ export function refineHorizonsSampleRoot(input: HorizonsCaptureInput): RefinedSa
   };
 }
 
-const pointsPlaceholder: Array<{ angle: number }> = [];
 
 export async function readHorizonsCaptureFile(path: string): Promise<HorizonsCaptureInput> {
   return JSON.parse(await readFile(path, "utf8")) as HorizonsCaptureInput;
