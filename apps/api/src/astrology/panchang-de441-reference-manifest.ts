@@ -162,7 +162,7 @@ export function validateDe441Capture(
     errors.push("root residual must be a finite non-negative number");
   }
   const parseTdbTimestamp = (value: string): number | null => {
-    const pattern = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?$/;
+    const pattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/;
     const parts = value.match(pattern);
     if (!parts) return null;
     const milliseconds = Date.parse(value + "Z");
