@@ -32,6 +32,9 @@ jobs:
       - name: Typecheck workspaces
         run: pnpm typecheck
 
+      - name: Test PostgreSQL pool configuration
+        run: pnpm --filter @karma-phal/api test:database-pool
+
       - name: Build web
         run: pnpm build:web
 
