@@ -48,3 +48,26 @@ No numeric distance or Jyotish-output tolerance is implied by this policy. Such 
 8. Verify inserted counts, source uniqueness and pending status in staging. Independently review candidates in the admin workflow before marking any as verified.
 
 Never use a production database URL for this command. The script is idempotent by GeoNames ID and does not overwrite an existing source record.
+
+## Multi-source Rajasthan location rollout
+
+The Rajasthan rollout is intentionally multi-source. Source identifiers are provenance labels, not a ranking and not proof that a coordinate is suitable for Jyotish calculations.
+
+| Source provider | Intended role | Important limitation |
+| --- | --- | --- |
+| `lgd` | District / sub-district / village administrative codes and hierarchy cross-reference | LGD identity does not itself provide a verified settlement coordinate. |
+| `survey_of_india` | Village boundary and administrative-code cross-check where a matching official dataset is available | Polygon identity does not establish that its centroid is a village habitation point. Duplicate or ambiguous codes must remain unresolved. |
+| `geonames` | Locality-name and coordinate candidates | Candidate coordinates remain pending until locality identity and point meaning are reviewed. |
+| `government_registry` | Other explicitly identified government datasets | Store the actual dataset name, version and source record ID in evidence; this generic provider label is not sufficient provenance by itself. |
+| `openstreetmap` / `google_maps` | Optional secondary discovery or comparison only | Never silently override a government administrative identity or a reviewed calculation coordinate. |
+
+### Import and publication rules
+
+1. Preserve each source's native record ID and original name. Keep crosswalk codes in their own namespace; GeoNames ADM codes, LGD codes and SOI *_LGD attributes are not interchangeable.
+2. Keep administrative identity, coordinate provenance and calculation approval as separate fields/states. A successful name/code match does not verify latitude/longitude.
+3. Do not calculate a village coordinate by taking an arbitrary polygon centroid, khasra/parcel point, map POI or nearby settlement point.
+4. Retain source coordinates unchanged with source version/date, coordinate reference system (CRS), point-feature meaning and evidence URL/document where available.
+5. Duplicate codes, one-to-many matches, missing hierarchy and uncertain point semantics must be imported to a review queue or excluded from the calculation-ready dataset; never resolve them by choosing the first row.
+6. All new or changed coordinates remain pending until the authorized review process approves both locality identity and coordinate suitability. Existing verification workflow remains the only publication path.
+7. The current GeoNames importer is only the first bounded candidate importer. LGD and SOI source labels are now accepted by the domain model and database constraint; dedicated source adapters and validated input contracts still need to be implemented before those datasets can be imported automatically.
+8. Production imports and deployments are separate release actions. This branch change does not authorize a staging/production database write, migration run, PR merge or deployment.
