@@ -49,11 +49,18 @@ function localMidnightUtc(localDate: string, timeZone: string): Date {
   const year = Number(yearText);
   const month = Number(monthText);
   const day = Number(dayText);
-  const target = Date.UTC(year, month - 1, day);
-  const check = new Date(target);
+  if (year < 1) {
+    throw new TypeError("localDate is not a valid calendar date.");
+  }
+  // Date.UTC treats years 0–99 as 1900–1999. Use setUTCFullYear so
+  // proleptic Gregorian dates in the supported four-digit range stay exact.
+  const check = new Date(0);
+  check.setUTCFullYear(year, month - 1, day);
+  check.setUTCHours(0, 0, 0, 0);
   if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
     throw new TypeError("localDate is not a valid calendar date.");
   }
+  const target = check.getTime();
 
   // Discover offsets around the target wall date, then resolve every UTC instant
   // that maps back to local 00:00. This distinguishes unique, missing and repeated
