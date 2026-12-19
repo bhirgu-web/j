@@ -50,9 +50,10 @@ describe("OtpChallengeService", () => {
     assert.match(created.challengeId, /^[0-9a-f-]{36}$/i);
     assert.equal(fake.messages.length, 1);
     assert.match(fake.messages[0].code, /^[0-9]{6}$/);
-    assert.ok(Buffer.isBuffer(fake.calls[0].values[4]));
-    assert.equal((fake.calls[0].values[4] as Buffer).length, 32);
-    assert.equal(JSON.stringify(fake.calls[0].values).includes(fake.messages[0].code), false);
+    assert.ok(Buffer.isBuffer(fake.calls[0].values[0]));
+    assert.ok(Buffer.isBuffer(fake.calls[1].values[4]));
+    assert.equal((fake.calls[1].values[4] as Buffer).length, 32);
+    assert.equal(JSON.stringify(fake.calls[1].values).includes(fake.messages[0].code), false);
     assert.equal(created.expiresAt.getTime() - Date.now() <= 5 * 60 * 1000, true);
   });
 
