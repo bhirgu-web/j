@@ -35,5 +35,8 @@ jobs:
       - name: Build web
         run: pnpm build:web
 
+      - name: Test migration runner
+        run: pnpm --filter @karma-phal/api test:migrations
+
       - name: Build API
         run: pnpm build:api
