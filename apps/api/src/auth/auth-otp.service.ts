@@ -105,7 +105,12 @@ export class AuthOtpService {
       throw new UnauthorizedException("Invalid OTP challenge request");
     }
     const destination = this.normalizeDestination(input.destination, input.channel);
-    if (!destination) {
+    const userId = input.userId ?? null;
+    if (
+      !destination ||
+      (input.purpose !== "registration" && (typeof userId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))) ||
+      (userId !== null && (typeof userId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)))
+    ) {
       throw new UnauthorizedException("Invalid OTP challenge request");
     }
 
@@ -117,7 +122,7 @@ export class AuthOtpService {
     try {
       result = await this.database.query(
         SEND_WINDOW_SQL,
-        [input.userId ?? null, destination, input.channel, input.purpose, codeDigest, MAX_ATTEMPTS, expiresAt, MAX_CHALLENGES_PER_WINDOW],
+        [userId, destination, input.channel, input.purpose, codeDigest, MAX_ATTEMPTS, expiresAt, MAX_CHALLENGES_PER_WINDOW],
       );
     } catch {
       throw new ServiceUnavailableException("Authentication storage unavailable");
