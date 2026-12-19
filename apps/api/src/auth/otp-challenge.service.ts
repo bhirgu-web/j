@@ -1,4 +1,4 @@
-import { Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { Injectable, ServiceUnavailableException, TooManyRequestsException } from "@nestjs/common";
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
 
@@ -181,10 +181,10 @@ export class OtpChallengeService {
         [destinationDigest],
       );
       if (result.rows[0]?.allowed !== true) {
-        throw new ServiceUnavailableException("OTP request limit reached; try again later");
+        throw new TooManyRequestsException("OTP request limit reached; try again later");
       }
     } catch (error) {
-      if (error instanceof ServiceUnavailableException) throw error;
+      if (error instanceof TooManyRequestsException) throw error;
       throw new ServiceUnavailableException("OTP rate-limit storage unavailable");
     }
   }
