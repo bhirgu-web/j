@@ -1,0 +1,103 @@
+/**
+ * JPL DE441 capture manifest for the historical 1982–83 event set.
+ *
+ * Intentionally contains no ephemeris roots. Populate only from a preserved
+ * Horizons request/response and independently reviewed root refinement.
+ * Swiss Moshier screening records remain a separate dataset.
+ */
+export type De441ReferenceEventKind = "new_moon" | "solar_ingress";
+
+export interface De441CaptureRecord {
+  status: "pending_capture" | "captured_pending_review" | "reviewed";
+  tdbRoot: string | null;
+  ttRoot: string | null;
+  ut1Root: string | null;
+  utcRoot: string | null;
+  rootBracketStartTdb: string | null;
+  rootBracketEndTdb: string | null;
+  rootResidualArcseconds: number | null;
+  solverAndTolerance: string | null;
+  horizonsRequest: string | null;
+  responseArtifactSha256: string | null;
+  ephemerisId: "DE441" | null;
+  targetId: string | null;
+  centerId: "500@399" | null;
+  referencePlaneAndFrame: string | null;
+  correctionModel: string | null;
+  timeScaleConversionSource: string | null;
+  deltaTAndEopVersion: string | null;
+  leapSecondTableVersion: string | null;
+  lahiriDefinitionVersion: string | null;
+  reviewer: string | null;
+  reviewedAtUtc: string | null;
+}
+
+export interface De441ReferenceEvent {
+  eventId: string;
+  kind: De441ReferenceEventKind;
+  eventDefinition: string;
+  targetRashiBoundary: string | null;
+  capture: De441CaptureRecord;
+}
+
+const pendingCapture: De441CaptureRecord = {
+  status: "pending_capture",
+  tdbRoot: null,
+  ttRoot: null,
+  ut1Root: null,
+  utcRoot: null,
+  rootBracketStartTdb: null,
+  rootBracketEndTdb: null,
+  rootResidualArcseconds: null,
+  solverAndTolerance: null,
+  horizonsRequest: null,
+  responseArtifactSha256: null,
+  ephemerisId: null,
+  targetId: null,
+  centerId: null,
+  referencePlaneAndFrame: null,
+  correctionModel: null,
+  timeScaleConversionSource: null,
+  deltaTAndEopVersion: null,
+  leapSecondTableVersion: null,
+  lahiriDefinitionVersion: null,
+  reviewer: null,
+  reviewedAtUtc: null,
+};
+
+const eventDefinitions: readonly Omit<De441ReferenceEvent, "capture">[] = [
+  { eventId: "new-moon-1982-12-15", kind: "new_moon", eventDefinition: "Geocentric apparent ecliptic longitude difference Moon minus Sun crosses 0 degrees.", targetRashiBoundary: null },
+  { eventId: "solar-ingress-dhanu-1982-12-15", kind: "solar_ingress", eventDefinition: "Geocentric apparent Sun Lahiri sidereal longitude crosses the Dhanu boundary.", targetRashiBoundary: "Dhanu (240 degrees)" },
+  { eventId: "new-moon-1983-01-14", kind: "new_moon", eventDefinition: "Geocentric apparent ecliptic longitude difference Moon minus Sun crosses 0 degrees.", targetRashiBoundary: null },
+  { eventId: "solar-ingress-makara-1983-01-14", kind: "solar_ingress", eventDefinition: "Geocentric apparent Sun Lahiri sidereal longitude crosses the Makara boundary.", targetRashiBoundary: "Makara (270 degrees)" },
+  { eventId: "solar-ingress-kumbha-1983-02-12", kind: "solar_ingress", eventDefinition: "Geocentric apparent Sun Lahiri sidereal longitude crosses the Kumbha boundary.", targetRashiBoundary: "Kumbha (300 degrees)" },
+  { eventId: "new-moon-1983-02-13", kind: "new_moon", eventDefinition: "Geocentric apparent ecliptic longitude difference Moon minus Sun crosses 0 degrees.", targetRashiBoundary: null },
+  { eventId: "new-moon-1983-03-14", kind: "new_moon", eventDefinition: "Geocentric apparent ecliptic longitude difference Moon minus Sun crosses 0 degrees.", targetRashiBoundary: null },
+  { eventId: "solar-ingress-meena-1983-03-14", kind: "solar_ingress", eventDefinition: "Geocentric apparent Sun Lahiri sidereal longitude crosses the Meena boundary.", targetRashiBoundary: "Meena (330 degrees)" },
+  { eventId: "new-moon-1983-04-13", kind: "new_moon", eventDefinition: "Geocentric apparent ecliptic longitude difference Moon minus Sun crosses 0 degrees.", targetRashiBoundary: null },
+  { eventId: "solar-ingress-mesha-1983-04-14", kind: "solar_ingress", eventDefinition: "Geocentric apparent Sun Lahiri sidereal longitude crosses the Mesha boundary.", targetRashiBoundary: "Mesha (0 degrees)" },
+];
+
+export const JPL_DE441_HORIZONS_CAPTURE_PROTOCOL = {
+  service: "JPL Horizons API",
+  ephemeris: "DE441",
+  center: "Earth geocenter (500@399)",
+  canonicalTimeScale: "TDB",
+  eventRootMethod: "Bracket and refine continuous event function; never use daily output row as the root.",
+  requiredPreservation: [
+    "Exact request URL/parameters and retrieval timestamp",
+    "Unmodified response bytes and SHA-256 checksum",
+    "Horizons response header and ephemeris identification",
+    "Center, target, reference plane, frame/equinox and apparent/geometric correction settings",
+    "Root bracket, solver, tolerance and residual",
+    "Separate TDB, TT, UT1 and UTC values with conversion provenance",
+    "Pinned Delta-T/EOP and leap-second data versions",
+    "Versioned Lahiri/Chitrapaksha definition for solar ingress",
+  ],
+  queryTemplate: "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND='<target>'&CENTER='500@399'&MAKE_EPHEM='YES'&EPHEM_TYPE='VECTORS'&TIME_TYPE='TDB'&START_TIME='<start>'&STOP_TIME='<stop>'&STEP_SIZE='<step>'&REF_PLANE='<explicitly-reviewed-plane>'&VEC_CORR='<explicitly-reviewed-correction>'",
+  queryTemplateWarning: "Template only: target, reference plane, correction model and output fields must be reviewed and fixed before capture. Vector samples alone do not constitute event roots.",
+  researchOnly: true,
+} as const;
+
+export const JPL_DE441_1982_1983_REFERENCE_MANIFEST: readonly De441ReferenceEvent[] =
+  eventDefinitions.map(event => ({ ...event, capture: { ...pendingCapture } }));
