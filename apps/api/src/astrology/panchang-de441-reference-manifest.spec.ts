@@ -251,5 +251,5 @@ test("UT1 and UTC roots must use their own valid timestamp representations", () 
   assert.ok(validateDe441Capture({
     ...captured,
     capture: { ...captured.capture, utcRoot: "1982-02-30T09:18:00.100Z" },
-  }).some(error => /UTC root must be a valid/.test(error)));
+  }).some(error => /UTC root must contain a valid calendar date and time/.test(error)));
 });
