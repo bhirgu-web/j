@@ -54,6 +54,7 @@ export class OtpChallengeService {
     }
 
     const pepper = this.getPepper();
+    await this.consumeSendAllowance(pepper, normalizedDestination, channel);
     const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
     const challengeId = randomUUID();
     const expiresAt = new Date(Date.now() + OTP_TTL_MS);
@@ -142,6 +143,49 @@ export class OtpChallengeService {
       return result.rows[0]?.verified === true;
     } catch {
       throw new ServiceUnavailableException("OTP verification unavailable");
+    }
+  }
+
+
+  private async consumeSendAllowance(
+    pepper: string,
+    destination: string,
+    channel: OtpChannel,
+  ): Promise<void> {
+    const destinationDigest = createHmac("sha256", pepper)
+      .update(["otp-send-limit", channel, destination].join(":"), "utf8")
+      .digest();
+    try {
+      const result = await this.database.query(
+        `INSERT INTO auth_otp_request_limits
+          (destination_digest, window_started_at, request_count, updated_at)
+         VALUES ($1, now(), 1, now())
+         ON CONFLICT (destination_digest) DO UPDATE
+           SET request_count = CASE
+                 WHEN auth_otp_request_limits.window_started_at <= now() - interval '15 minutes' THEN 1
+                 ELSE auth_otp_request_limits.request_count + 1
+               END,
+               window_started_at = CASE
+                 WHEN auth_otp_request_limits.window_started_at <= now() - interval '15 minutes' THEN now()
+                 ELSE auth_otp_request_limits.window_started_at
+               END,
+               blocked_until = CASE
+                 WHEN auth_otp_request_limits.window_started_at <= now() - interval '15 minutes' THEN NULL
+                 WHEN auth_otp_request_limits.request_count + 1 >= 6
+                   THEN auth_otp_request_limits.window_started_at + interval '15 minutes'
+                 ELSE auth_otp_request_limits.blocked_until
+               END,
+               updated_at = now()
+         RETURNING request_count <= 5
+           AND (blocked_until IS NULL OR blocked_until <= now()) AS allowed`,
+        [destinationDigest],
+      );
+      if (result.rows[0]?.allowed !== true) {
+        throw new ServiceUnavailableException("OTP request limit reached; try again later");
+      }
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) throw error;
+      throw new ServiceUnavailableException("OTP rate-limit storage unavailable");
     }
   }
 
