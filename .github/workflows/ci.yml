@@ -12,6 +12,22 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: karma
+          POSTGRES_PASSWORD: karma_test_password
+          POSTGRES_DB: karma_phal_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U karma -d karma_phal_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://karma:karma_test_password@localhost:5432/karma_phal_test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,6 +50,12 @@ jobs:
 
       - name: Build web
         run: pnpm build:web
+
+      - name: Test migration runner
+        run: pnpm --filter @karma-phal/api test:migrations
+
+      - name: Test migration runner against PostgreSQL
+        run: pnpm --filter @karma-phal/api test:migrations:postgres
 
       - name: Build API
         run: pnpm build:api
