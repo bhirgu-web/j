@@ -32,6 +32,9 @@ jobs:
       - name: Typecheck workspaces
         run: pnpm typecheck
 
+      - name: Test CORS origin configuration
+        run: pnpm --filter @karma-phal/api test:cors-config
+
       - name: Build web
         run: pnpm build:web
 
