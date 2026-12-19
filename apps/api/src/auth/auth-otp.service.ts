@@ -1,8 +1,9 @@
 import {
   Injectable,
   ServiceUnavailableException,
-  TooManyRequestsException,
   UnauthorizedException,
+  HttpException,
+  HttpStatus,
 } from "@nestjs/common";
 import { createHmac, randomInt } from "node:crypto";
 import { DatabaseService } from "../database/database.service";
@@ -97,7 +98,7 @@ export class AuthOtpService {
     }
     const row = result.rows[0];
     if (!row) {
-      throw new TooManyRequestsException("OTP request limit reached; try again later");
+      throw new HttpException("OTP request limit reached; try again later", HttpStatus.TOO_MANY_REQUESTS);
     }
 
     try {
