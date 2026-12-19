@@ -115,7 +115,7 @@ export function classifyLunarMonth(
       if (ingresses[i].rashiIndex !== expectedFirstRashi) {
         throw new RangeError("The first solar ingress must follow the initial new-moon solar rashi in zodiac order.");
       }
-    } else if (ingresses[i].ms === ingresses[i - 1].ms || ingresses[i].rashiIndex !== (ingresses[i - 1].rashiIndex + 1) % 12) {
+    } else if (ingresses[i].ms <= ingresses[i - 1].ms || ingresses[i].rashiIndex !== (ingresses[i - 1].rashiIndex + 1) % 12) {
       throw new RangeError("Solar ingress events must be unique and enter consecutive rashis in zodiac order.");
     }
   }
