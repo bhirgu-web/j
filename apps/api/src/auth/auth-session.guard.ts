@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { createHash } from "node:crypto";
+import { QueryResultRow } from "pg";
 import { DatabaseService } from "../database/database.service";
 import { PlatformRole } from "./roles";
 
@@ -17,7 +18,7 @@ interface SessionRequest {
   user?: { userId: string; roles: PlatformRole[] };
 }
 
-interface SessionRow {
+interface SessionRow extends QueryResultRow {
   user_id: string;
   roles: string[];
 }
