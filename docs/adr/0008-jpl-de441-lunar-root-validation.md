@@ -77,3 +77,34 @@ The historical sequence remains research-only until all ten events have a reprod
 - JPL Horizons API documentation (time type, center, reference plane, vector corrections and query parameters): https://ssd-api.jpl.nasa.gov/doc/horizons.html
 - JPL Horizons manual (DE441 coverage and supported bodies): https://ssd.jpl.nasa.gov/horizons/manual.html
 - JPL ephemeris export information (SPICE kernels and time argument conventions): https://ssd.jpl.nasa.gov/planets/eph_export.html
+
+## Machine-readable capture gate
+
+The pending event registry is implemented in
+`apps/api/src/astrology/panchang-de441-reference-manifest.ts`. It contains
+the ten existing event identities and the event definitions, but deliberately
+contains no DE441 timestamps or measured residuals. Each record starts as
+`pending_capture`; all root, response-checksum, frame/correction, time-scale,
+Delta-T/EOP, leap-second and reviewer fields remain null until a real capture
+is preserved and reviewed. Solar-ingress records additionally require a
+versioned Lahiri definition.
+
+The manifest's Horizons URL is a **request template**, not an approved
+production query. Its target, reference plane, correction model, output
+fields, and root-refinement procedure must be fixed and reviewed before
+retrieval. A vector sample table is only input to a separately documented
+root-refinement calculation; it is not itself an event root. Preserve the
+raw response bytes and SHA-256 checksum outside source control, then record
+the checksum and exact request in the manifest.
+
+Run the manifest tests with:
+
+```sh
+pnpm --filter @karma-phal/api test
+```
+
+The test suite asserts that the ten event identities match the separate
+Swiss Moshier screening registry, that no Moshier timestamp is copied into
+the DE441 manifest, and that every capture remains pending while required
+provenance is absent. This is a guard against accidental relabelling, not
+proof that a DE441 capture has been performed.
