@@ -175,6 +175,11 @@ export function validateDe441Capture(
       capture.rootBracketStartTdb >= capture.rootBracketEndTdb) {
     errors.push("TDB root bracket must be strictly ordered");
   }
+  if (capture.tdbRoot && capture.rootBracketStartTdb && capture.rootBracketEndTdb &&
+      (capture.tdbRoot < capture.rootBracketStartTdb ||
+       capture.tdbRoot > capture.rootBracketEndTdb)) {
+    errors.push("TDB root must lie inside its recorded bracket");
+  }
   if (capture.ttRoot === null) errors.push("capture requires a TT root derived from TDB");
   if (capture.ut1Root !== null && capture.deltaTAndEopVersion === null) {
     errors.push("UT1 root requires pinned Delta-T/EOP provenance");
