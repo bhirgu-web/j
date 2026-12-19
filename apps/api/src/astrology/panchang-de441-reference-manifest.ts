@@ -161,7 +161,7 @@ export function validateDe441Capture(
       (!Number.isFinite(capture.rootResidualArcseconds) || capture.rootResidualArcseconds < 0)) {
     errors.push("root residual must be a finite non-negative number");
   }
-  const tdbTimestampPattern = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?$/;
+  const tdbTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
   for (const [field, value] of [
     ["tdbRoot", capture.tdbRoot],
     ["rootBracketStartTdb", capture.rootBracketStartTdb],
