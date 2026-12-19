@@ -100,3 +100,13 @@ test("requires time-scale labels and capture provenance", () => {
     { tdb: "1982-12-15T00:10:00.000", angleDegrees: 1 },
   ] })), /timezone-free ISO calendar text/);
 });
+
+
+test("rejects coarse brackets that could disguise a daily sample as an event root", () => {
+  assert.throws(() => refineHorizonsSampleRoot(fixture({
+    samples: [
+      { tdb: "1982-12-15T00:00:00", angleDegrees: 359 },
+      { tdb: "1982-12-15T02:00:00", angleDegrees: 1 },
+    ],
+  })), /no wider than one hour/);
+});
