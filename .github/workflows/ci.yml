@@ -32,6 +32,9 @@ jobs:
       - name: Typecheck workspaces
         run: pnpm typecheck
 
+      - name: Test API health endpoints
+        run: pnpm --filter @karma-phal/api test:health
+
       - name: Build web
         run: pnpm build:web
 
