@@ -80,7 +80,7 @@ export class AuthOtpService {
 
     let result;
     try {
-      result = await this.database.query<{ id: string; expires_at: Date }>(
+      result = await this.database.query(
         SEND_WINDOW_SQL,
         [
           destination,
@@ -128,7 +128,7 @@ export class AuthOtpService {
     const codeDigest = this.digest(code);
     let result;
     try {
-      result = await this.database.query<{ matched: boolean }>(
+      result = await this.database.query(
         `UPDATE auth_otp_challenges
             SET attempts = CASE WHEN code_digest = $2 THEN attempts ELSE attempts + 1 END,
                 consumed_at = CASE WHEN code_digest = $2 THEN now() ELSE consumed_at END
