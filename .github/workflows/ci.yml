@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, security/authorization-primitives, security/auth-session-schema]
+    branches: [main, security/authorization-primitives, security/auth-session-schema, security/auth-session-validation]
   pull_request:
     branches: [main]
 
@@ -47,6 +47,9 @@ jobs:
 
       - name: Run authorization unit tests
         run: pnpm --filter @karma-phal/api test:authorization
+
+      - name: Run authentication session guard tests
+        run: pnpm --filter @karma-phal/api test:auth-session
 
       - name: Apply core and authentication migrations to ephemeral PostgreSQL
         run: |
