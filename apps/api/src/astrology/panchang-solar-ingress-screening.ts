@@ -16,10 +16,8 @@ function siderealSun(instant: Date): number {
 export function findNextSiderealSolarIngress(anchor: Date): { utcInstant: string; enteredRashiIndex: number } {
   if (!(anchor instanceof Date) || !Number.isFinite(anchor.getTime())) throw new TypeError("Valid anchor instant required.");
   const initial = siderealSun(anchor);
-  const currentRashi = Math.floor(initial / 30);
-  const enteredRashiIndex = (currentRashi + 1) % 12;
-  const target = enteredRashiIndex * 30;
-  const targetOffset = signedDifference(target, initial);
+  const enteredRashiIndex = (Math.floor(initial / 30) + 1) % 12;
+  const targetOffset = signedDifference(enteredRashiIndex * 30, initial);
   if (!(targetOffset > 0)) throw new Error("Next solar ingress target must be ahead of anchor.");
   const value = (date: Date) => signedDifference(siderealSun(date), initial) - targetOffset;
   let left = new Date(anchor);
@@ -62,6 +60,7 @@ export function screenHistoricalSolarIngresses() {
             convention: "Geocentric true ecliptic Sun longitude minus linearized mean Lahiri ayanamsha (TT); 1-second bisection",
           },
         }),
+        calculatedUtc: calculated.utcInstant,
         calculatedEnteredRashiIndex: calculated.enteredRashiIndex,
       };
     });
