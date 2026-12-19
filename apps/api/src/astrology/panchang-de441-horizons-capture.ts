@@ -97,7 +97,11 @@ export function refineHorizonsSampleRoot(input: HorizonsCaptureInput): RefinedSa
       : sample.angleDegrees;
     points.push({ time, angle });
   }
-  const target = input.targetAngleDegrees;
+  // Put the requested angle on the same unwrapped 360-degree branch as the samples.
+  // This is essential for a 0-degree ingress sampled across the 359 -> 0 wrap.
+  const target = input.targetAngleDegrees + 360 * Math.round(
+    (points[0].angle - input.targetAngleDegrees) / 360,
+  );
   const candidates: Array<{ left: typeof points[number]; right: typeof points[number] }> = [];
   const exactHits = points
     .map((point, index) => ({ point, index }))
