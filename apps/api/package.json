@@ -8,7 +8,8 @@
     "build": "nest build",
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx src/database/migrate.ts",
-    "test:authorization": "tsx --test src/auth/authorization.spec.ts"
+    "test:authorization": "tsx --test src/auth/authorization.spec.ts",
+    "test:auth-session": "tsx --test src/auth/auth-session.guard.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
