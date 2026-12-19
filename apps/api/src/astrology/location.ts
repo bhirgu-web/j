@@ -1,5 +1,5 @@
 export type BirthLocalityType = "village" | "town" | "city" | "other";
-export type LocationSourceProvider = "google_maps" | "openstreetmap" | "government_registry" | "geonames" | "manual_verified";
+export type LocationSourceProvider = "google_maps" | "openstreetmap" | "government_registry" | "lgd" | "survey_of_india" | "geonames" | "manual_verified";
 
 export interface ResolvedBirthLocationInput {
   localityName?: unknown;
@@ -80,7 +80,7 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
   } catch {
     throw new TypeError("A valid IANA timezone is required for the selected location.");
   }
-  const providers: LocationSourceProvider[] = ["google_maps", "openstreetmap", "government_registry", "geonames", "manual_verified"];
+  const providers: LocationSourceProvider[] = ["google_maps", "openstreetmap", "government_registry", "lgd", "survey_of_india", "geonames", "manual_verified"];
   if (typeof input.sourceProvider !== "string" || !providers.includes(input.sourceProvider as LocationSourceProvider)) {
     throw new TypeError("A supported location source provider is required.");
   }
