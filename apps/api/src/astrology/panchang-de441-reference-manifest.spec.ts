@@ -61,7 +61,7 @@ test("capture promotion requires DE441 identity, provenance, ordered bracket and
       ...event.capture,
       status: "captured_pending_review" as const,
       tdbRoot: "1982-12-15T09:18:00.000",
-      ttRoot: "TT-ROOT-TEST",
+      ttRoot: "1982-12-15T09:18:00.000",
       rootBracketStartTdb: "1982-12-15T09:17:00.000",
       rootBracketEndTdb: "1982-12-15T09:19:00.000",
       rootResidualArcseconds: 0.0001,
@@ -96,6 +96,54 @@ test("capture promotion requires DE441 identity, provenance, ordered bracket and
   assert.ok(errors.some(error => /strictly ordered/.test(error)));
 });
 
+test("rejects invalid TDB calendars, sub-millisecond precision, and equal instants with different formatting", () => {
+  const event = JPL_DE441_1982_1983_REFERENCE_MANIFEST[0];
+  const captured = {
+    ...event,
+    capture: {
+      ...event.capture,
+      status: "captured_pending_review" as const,
+      tdbRoot: "1982-12-15T09:18:00.100",
+      ttRoot: "1982-12-15T09:18:00.100",
+      rootBracketStartTdb: "1982-12-15T09:17:00.000",
+      rootBracketEndTdb: "1982-12-15T09:19:00.000",
+      rootResidualArcseconds: 0.0001,
+      solverAndTolerance: "Brent; test tolerance",
+      horizonsRequest: "https://example.invalid/test-request",
+      responseArtifactSha256: "c".repeat(64),
+      ephemerisId: "DE441" as const,
+      targetId: "301",
+      centerId: "500@399" as const,
+      referencePlaneAndFrame: "Test frame",
+      correctionModel: "Test correction",
+      timeScaleConversionSource: "Test-only conversion provenance",
+    },
+  };
+  assert.deepEqual(validateDe441Capture(captured), []);
+
+  const invalidCalendar = {
+    ...captured,
+    capture: { ...captured.capture, tdbRoot: "1982-02-30T09:18:00.100" },
+  };
+  assert.ok(validateDe441Capture(invalidCalendar).some(error => /valid timezone-free TDB timestamp/.test(error)));
+
+  const excessivePrecision = {
+    ...captured,
+    capture: { ...captured.capture, tdbRoot: "1982-12-15T09:18:00.100123" },
+  };
+  assert.ok(validateDe441Capture(excessivePrecision).some(error => /at most millisecond precision/.test(error)));
+
+  const sameInstant = {
+    ...captured,
+    capture: {
+      ...captured.capture,
+      rootBracketStartTdb: "1982-12-15T09:17:00.1",
+      rootBracketEndTdb: "1982-12-15T09:17:00.100",
+    },
+  };
+  assert.ok(validateDe441Capture(sameInstant).some(error => /strictly ordered/.test(error)));
+});
+
 test("solar-ingress capture cannot be reviewed without Lahiri convention and reviewer provenance", () => {
   const event = JPL_DE441_1982_1983_REFERENCE_MANIFEST.find(item => item.kind === "solar_ingress");
   assert.ok(event);
@@ -105,7 +153,7 @@ test("solar-ingress capture cannot be reviewed without Lahiri convention and rev
       ...event.capture,
       status: "reviewed" as const,
       tdbRoot: "1982-12-15T09:18:00.000",
-      ttRoot: "TT-ROOT-TEST",
+      ttRoot: "1982-12-15T09:18:00.000",
       rootBracketStartTdb: "1982-12-15T09:17:00.000",
       rootBracketEndTdb: "1982-12-15T09:19:00.000",
       rootResidualArcseconds: 0.0001,
