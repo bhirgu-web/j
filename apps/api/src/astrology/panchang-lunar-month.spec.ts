@@ -215,3 +215,25 @@ test("accepts a solar ingress exactly at new moon when its entered sign matches 
   assert.equal(result.kind, "regular");
   assert.equal(result.monthNameRashiIndex, 10);
 });
+
+test("rejects impossible calendar dates instead of accepting JavaScript date normalization", () => {
+  assert.throws(() => classifyLunarMonth({
+    newMoonStartUtc: "2026-02-30T00:00:00.000Z",
+    nextNewMoonUtc: "2026-03-31T00:00:00.000Z",
+    solarRashiAtNewMoon: 0,
+    solarIngresses: [],
+  }, "amanta"), /valid UTC instant/);
+});
+
+test("rejects unordered solar ingress input instead of silently sorting it", () => {
+  assert.throws(() => classifyLunarMonth({
+    newMoonStartUtc: start,
+    nextNewMoonUtc: end,
+    solarRashiAtNewMoon: 9,
+    solarIngresses: [
+      { utcInstant: "2026-02-10T00:00:00.000Z", rashiIndex: 11 },
+      { utcInstant: "2026-01-25T00:00:00.000Z", rashiIndex: 10 },
+    ],
+  }, "amanta"), /unique and enter consecutive rashis/);
+});
+
