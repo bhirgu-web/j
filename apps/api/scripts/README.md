@@ -71,3 +71,21 @@ The Rajasthan rollout is intentionally multi-source. Source identifiers are prov
 6. All new or changed coordinates remain pending until the authorized review process approves both locality identity and coordinate suitability. Existing verification workflow remains the only publication path.
 7. The current GeoNames importer is only the first bounded candidate importer. LGD and SOI source labels are now accepted by the domain model and database constraint; dedicated source adapters and validated input contracts still need to be implemented before those datasets can be imported automatically.
 8. Production imports and deployments are separate release actions. This branch change does not authorize a staging/production database write, migration run, PR merge or deployment.
+ 
+### Normalized LGD / SOI source-record import
+
+The source-record adapter accepts UTF-8 JSONL, one source-native record per line. Coordinates are optional and must be represented as both `latitude` and `longitude`, or both omitted/null. Example:
+
+```json
+{"sourceProvider":"lgd","sourceDataset":"LGD_Rajasthan_District_Subdistrict_Village_Hierarchy","sourceVersion":"2026-12-17","sourceRecordId":"80125","entityLevel":"village","parentSourceRecordId":"607","name":"Watika","stateCode":"08","districtCode":"86","subdistrictCode":"607","villageCode":"80125","rawRecord":{"village_status":"Inhabitant","village_name_local":"वाटिका"}}
+```
+
+Run validation only (no database connection or write):
+
+```sh
+pnpm --filter @karma-phal/api locations:import:source-records -- --input=/absolute/path/normalized.jsonl
+```
+
+The command is dry-run by default. It validates every non-empty line, prints the source-file SHA-256, accepted/rejected counts and a bounded error list. It stores source-native administrative identity and raw attributes in `birth_place_source_records`, not in the calculation-ready birth-place table. Records remain `pending`; no coordinates are invented and no public search result is created.
+
+A staging apply requires the exact staging URL allowlist, `KARMA_PHAL_ENV=staging`, `--apply --confirm-staging`, and the hard-pinned staging database identity. Do not run it until the dry-run report has been reviewed and staging import has been explicitly approved. Production is not supported.
