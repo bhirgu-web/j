@@ -64,7 +64,7 @@ describe("AuthOtpService", () => {
     const fake = fakeDatabase();
     const delivery = fakeDelivery();
     const service = new AuthOtpService(fake.database as never, delivery.delivery);
-    await service.createChallenge({ destination: context.destination, channel: "email", purpose: "login" });
+    await service.createChallenge({ destination: context.destination, channel: "email", purpose: "login", userId: testUserId });
     assert.equal(fake.calls[0].values[1], "user@example.com");
     assert.equal(delivery.sent[0].destination, "user@example.com");
   });
