@@ -125,3 +125,34 @@ test("rejects impossible calendar dates instead of accepting JavaScript date nor
     ],
   }), /valid UTC instant/);
 });
+
+test("keeps half-open lunation intervals disjoint at an ingress/new-moon coincidence", () => {
+  const result = validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "2026-01-01T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-01-31T00:00:00.000Z", solarRashiIndex: 1 },
+      { utcInstant: "2026-03-02T00:00:00.000Z", solarRashiIndex: 2 },
+    ],
+    solarIngresses: [
+      { utcInstant: "2026-01-31T00:00:00.000Z", rashiIndex: 1 },
+      { utcInstant: "2026-02-15T00:00:00.000Z", rashiIndex: 2 },
+    ],
+  });
+
+  assert.deepEqual(result.map((interval) => interval.solarIngressCount), [0, 2]);
+  assert.deepEqual(result.map((interval) => interval.kind), ["regular", "kshaya_candidate"]);
+  assert.equal(result[0].endUtc, result[1].startUtc);
+});
+
+test("rejects duplicate ingress instants even when their rashi indices differ", () => {
+  assert.throws(() => validateLunarMonthSequence({
+    newMoons: [
+      { utcInstant: "2026-01-01T00:00:00.000Z", solarRashiIndex: 0 },
+      { utcInstant: "2026-01-31T00:00:00.000Z", solarRashiIndex: 2 },
+    ],
+    solarIngresses: [
+      { utcInstant: "2026-01-10T00:00:00.000Z", rashiIndex: 1 },
+      { utcInstant: "2026-01-10T00:00:00.000Z", rashiIndex: 2 },
+    ],
+  }), /strictly ordered/);
+});
