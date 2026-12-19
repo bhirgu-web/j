@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, security/authorization-primitives]
   pull_request:
     branches: [main]
 
