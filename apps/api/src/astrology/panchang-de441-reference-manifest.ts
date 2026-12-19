@@ -161,26 +161,56 @@ export function validateDe441Capture(
       (!Number.isFinite(capture.rootResidualArcseconds) || capture.rootResidualArcseconds < 0)) {
     errors.push("root residual must be a finite non-negative number");
   }
-  const tdbTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
-  for (const [field, value] of [
+  const parseTdbTimestamp = (value: string): number | null => {
+    const pattern = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?$/;
+    const parts = value.match(pattern);
+    if (!parts) return null;
+    const milliseconds = Date.parse(value + "Z");
+    if (!Number.isFinite(milliseconds)) return null;
+    const date = new Date(milliseconds);
+    const expected = [
+      Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]),
+      Number(parts[4]), Number(parts[5]), Number(parts[6]),
+      Number((parts[7] ?? "").padEnd(3, "0") || "0"),
+    ];
+    const actual = [
+      date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(),
+      date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds(),
+      date.getUTCMilliseconds(),
+    ];
+    return actual.every((part, index) => part === expected[index]) ? milliseconds : null;
+  };
+  const tdbValues = [
     ["tdbRoot", capture.tdbRoot],
     ["rootBracketStartTdb", capture.rootBracketStartTdb],
     ["rootBracketEndTdb", capture.rootBracketEndTdb],
-  ] as const) {
-    if (value !== null && !tdbTimestampPattern.test(value)) {
-      errors.push(`${field} must be a timezone-free ISO timestamp explicitly interpreted as TDB`);
+  ] as const;
+  const parsedTdb = new Map<string, number>();
+  for (const [field, value] of tdbValues) {
+    if (value !== null) {
+      const parsed = parseTdbTimestamp(value);
+      if (parsed === null) {
+        errors.push(`${field} must be a valid timezone-free TDB timestamp with at most millisecond precision`);
+      } else {
+        parsedTdb.set(field, parsed);
+      }
     }
   }
-  if (capture.rootBracketStartTdb && capture.rootBracketEndTdb &&
-      capture.rootBracketStartTdb >= capture.rootBracketEndTdb) {
+  const bracketStart = parsedTdb.get("rootBracketStartTdb");
+  const bracketEnd = parsedTdb.get("rootBracketEndTdb");
+  const root = parsedTdb.get("tdbRoot");
+  if (bracketStart !== undefined && bracketEnd !== undefined && bracketStart >= bracketEnd) {
     errors.push("TDB root bracket must be strictly ordered");
   }
-  if (capture.tdbRoot && capture.rootBracketStartTdb && capture.rootBracketEndTdb &&
-      (capture.tdbRoot < capture.rootBracketStartTdb ||
-       capture.tdbRoot > capture.rootBracketEndTdb)) {
+  if (root !== undefined && bracketStart !== undefined && bracketEnd !== undefined &&
+      (root < bracketStart || root > bracketEnd)) {
     errors.push("TDB root must lie inside its recorded bracket");
   }
-  if (capture.ttRoot === null) errors.push("capture requires a TT root derived from TDB");
+  if (capture.ttRoot === null) {
+    errors.push("capture requires a TT root derived from TDB");
+  } else if (parseTdbTimestamp(capture.ttRoot) === null) {
+    errors.push("TT root must be a valid timezone-free timestamp with at most millisecond precision");
+  }
   if (capture.ut1Root !== null && capture.deltaTAndEopVersion === null) {
     errors.push("UT1 root requires pinned Delta-T/EOP provenance");
   }
