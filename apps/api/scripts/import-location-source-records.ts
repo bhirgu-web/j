@@ -117,4 +117,4 @@ async function main() {
     if(stats.invalid>0) process.exitCode=1;
   } finally { await pool?.end(); }
 }
-main().catch(e=>{process.stderr.write((e instanceof Error?e.message:String(e))+"\n");process.exitCode=1;});
+if (process.argv[1]?.endsWith("import-location-source-records.ts")) {\n  main().catch(e=>{process.stderr.write((e instanceof Error?e.message:String(e))+"\\n");process.exitCode=1;});\n}
