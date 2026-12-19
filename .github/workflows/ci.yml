@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, security/authorization-primitives, security/auth-session-schema, security/auth-session-validation, security/otp-challenge-service-v2]
+    branches: [main, security/authorization-primitives, security/auth-session-schema, security/auth-session-validation, security/otp-challenge-service-v2, security/otp-destination-validation]
   pull_request:
-    branches: [main]
+    branches: [main, security/otp-challenge-service-v2]
 
 permissions:
   contents: read
