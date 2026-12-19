@@ -4,7 +4,8 @@ import { AuthOtpService } from "./auth-otp.service";
 
 const originalPepper = process.env.OTP_PEPPER;
 const validId = "123e4567-e89b-12d3-a456-426614174000";
-const context = { destination: " USER@Example.COM ", channel: "email" as const, purpose: "login" as const };
+const testUserId = "123e4567-e89b-12d3-a456-426614174111";
+const context = { destination: " USER@Example.COM ", channel: "email" as const, purpose: "login" as const, userId: testUserId };
 
 function fakeDatabase(options: { insertRows?: Array<{ id: string; expires_at: Date }>; verifyRows?: Array<{ matched: boolean }>; fail?: boolean } = {}) {
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
@@ -48,12 +49,13 @@ describe("AuthOtpService", () => {
     const fake = fakeDatabase();
     const delivery = fakeDelivery();
     const service = new AuthOtpService(fake.database as never, delivery.delivery);
-    const result = await service.createChallenge({ destination: "+919876543210", channel: "sms", purpose: "login" });
+    const result = await service.createChallenge({ destination: "+919876543210", channel: "sms", purpose: "login", userId: testUserId });
     assert.equal(result.challengeId, validId);
     assert.match(delivery.sent[0].code, /^[0-9]{6}$/);
     assert.equal(fake.calls[0].values.includes(delivery.sent[0].code), false);
-    assert.equal(Buffer.isBuffer(fake.calls[0].values[3]), true);
-    assert.equal((fake.calls[0].values[3] as Buffer).length, 32);
+    assert.equal(fake.calls[0].values[1], "+919876543210");
+    assert.equal(Buffer.isBuffer(fake.calls[0].values[4]), true);
+    assert.equal((fake.calls[0].values[4] as Buffer).length, 32);
     assert.match(fake.calls[0].sql, /pg_advisory_xact_lock/);
   });
 
@@ -62,8 +64,8 @@ describe("AuthOtpService", () => {
     const fake = fakeDatabase();
     const delivery = fakeDelivery();
     const service = new AuthOtpService(fake.database as never, delivery.delivery);
-    await service.createChallenge({ destination: context.destination, channel: "email", purpose: "login" });
-    assert.equal(fake.calls[0].values[0], "user@example.com");
+    await service.createChallenge({ destination: context.destination, channel: "email", purpose: "login", userId: testUserId });
+    assert.equal(fake.calls[0].values[1], "user@example.com");
     assert.equal(delivery.sent[0].destination, "user@example.com");
   });
 
@@ -133,4 +135,41 @@ describe("AuthOtpService", () => {
     await assert.rejects(() => service.verifyChallenge(validId, "123", context));
     assert.equal(fake.calls.length, 0);
   });
+
+  it("binds existing-account challenges to the server-resolved user ID", async () => {
+    process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
+    const fake = fakeDatabase();
+    const delivery = fakeDelivery();
+    const service = new AuthOtpService(fake.database as never, delivery.delivery);
+    const userId = testUserId;
+    await service.createChallenge({
+      destination: "+919876543210",
+      channel: "sms",
+      purpose: "login",
+      userId,
+    });
+    assert.equal(fake.calls[0].values[0], userId);
+    await service.verifyChallenge(validId, "123456", {
+      destination: "+919876543210",
+      channel: "sms",
+      purpose: "login",
+      userId,
+    });
+    assert.match(fake.calls[1].sql, /user_id IS NOT DISTINCT FROM \$6::uuid/);
+    assert.equal(fake.calls[1].values[5], userId);
+  });
+
+  it("rejects malformed server-resolved account IDs before verification query", async () => {
+    process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
+    const fake = fakeDatabase();
+    const service = new AuthOtpService(fake.database as never, fakeDelivery().delivery);
+    await assert.rejects(() => service.verifyChallenge(validId, "123456", {
+      destination: "user@example.com",
+      channel: "email",
+      purpose: "login",
+      userId: "not-a-uuid",
+    }));
+    assert.equal(fake.calls.length, 0);
+  });
+
 });

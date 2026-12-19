@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, security/authorization-primitives, security/auth-session-schema, security/auth-session-validation, security/otp-challenge-service-v2, security/otp-destination-validation]
+    branches: [main, security/authorization-primitives, security/auth-session-schema, security/auth-session-validation, security/otp-challenge-service-v2, security/otp-destination-validation, security/otp-account-binding]
   pull_request:
-    branches: [main, security/otp-challenge-service-v2]
+    branches: [main, security/otp-challenge-service-v2, security/otp-destination-validation]
 
 permissions:
   contents: read
@@ -61,6 +61,7 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0001_core.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0002_auth_sessions.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0003_otp_account_binding.sql
 
       - name: Typecheck workspaces
         run: pnpm typecheck

@@ -12,18 +12,18 @@ const OTP_TTL_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const MAX_CHALLENGES_PER_WINDOW = 3;
 const SEND_WINDOW_SQL = `WITH destination_lock AS MATERIALIZED (
-  SELECT pg_advisory_xact_lock(hashtextextended($1, 0))
+  SELECT pg_advisory_xact_lock(hashtextextended($2, 0))
 ), recent AS MATERIALIZED (
   SELECT count(*)::int AS total
     FROM auth_otp_challenges, destination_lock
-   WHERE destination = $1
+   WHERE destination = $2
      AND created_at > now() - interval '10 minutes'
 ), inserted AS (
   INSERT INTO auth_otp_challenges
-    (destination, channel, purpose, code_digest, max_attempts, expires_at)
-  SELECT $1, $2, $3, $4, $5, $6
+    (user_id, destination, channel, purpose, code_digest, max_attempts, expires_at)
+  SELECT $1, $2, $3, $4, $5, $6, $7
     FROM recent
-   WHERE total < $7
+   WHERE total < $8
   RETURNING id, expires_at
 )
 SELECT id, expires_at FROM inserted`;
@@ -44,12 +44,16 @@ export interface OtpChallengeInput {
   destination: string;
   channel: OtpChannel;
   purpose: OtpPurpose;
+  /** Server-resolved user ID for existing-account flows; null for pre-account registration. */
+  userId?: string | null;
 }
 
 export interface OtpVerificationContext {
   destination: string;
   channel: OtpChannel;
   purpose: OtpPurpose;
+  /** Must be resolved by trusted server code, never accepted directly from a client. */
+  userId?: string | null;
 }
 
 @Injectable()
@@ -101,7 +105,12 @@ export class AuthOtpService {
       throw new UnauthorizedException("Invalid OTP challenge request");
     }
     const destination = this.normalizeDestination(input.destination, input.channel);
-    if (!destination) {
+    const userId = input.userId ?? null;
+    if (
+      !destination ||
+      (input.purpose !== "registration" && (typeof userId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))) ||
+      (userId !== null && (typeof userId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)))
+    ) {
       throw new UnauthorizedException("Invalid OTP challenge request");
     }
 
@@ -113,7 +122,7 @@ export class AuthOtpService {
     try {
       result = await this.database.query(
         SEND_WINDOW_SQL,
-        [destination, input.channel, input.purpose, codeDigest, MAX_ATTEMPTS, expiresAt, MAX_CHALLENGES_PER_WINDOW],
+        [userId, destination, input.channel, input.purpose, codeDigest, MAX_ATTEMPTS, expiresAt, MAX_CHALLENGES_PER_WINDOW],
       );
     } catch {
       throw new ServiceUnavailableException("Authentication storage unavailable");
@@ -161,6 +170,10 @@ export class AuthOtpService {
     }
     const destination = this.normalizeDestination(context.destination, context.channel);
     if (!destination) throw new UnauthorizedException("Invalid or expired OTP");
+    const userId = context.userId ?? null;
+    if (userId !== null && !/^[0-9a-f-]{36}$/i.test(userId)) {
+      throw new UnauthorizedException("Invalid or expired OTP");
+    }
 
     const codeDigest = this.digest(code);
     let result;
@@ -173,11 +186,12 @@ export class AuthOtpService {
             AND destination = $3
             AND channel = $4
             AND purpose = $5
+            AND user_id IS NOT DISTINCT FROM $6::uuid
             AND consumed_at IS NULL
             AND expires_at > now()
             AND attempts < max_attempts
         RETURNING (code_digest = $2) AS matched`,
-        [challengeId, codeDigest, destination, context.channel, context.purpose],
+        [challengeId, codeDigest, destination, context.channel, context.purpose, userId],
       );
     } catch {
       throw new ServiceUnavailableException("Authentication storage unavailable");
