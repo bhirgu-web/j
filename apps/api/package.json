@@ -21,7 +21,8 @@
     "catalogue:preflight-geonames-india": "tsx scripts/preflight-geonames-india.ts",
     "catalogue:preflight-geonames-india:test": "tsx --test scripts/preflight-geonames-india.spec.ts",
     "catalogue:geonames-suggestions": "tsx scripts/build-rajasthan-geonames-suggestions.ts",
-    "catalogue:geonames-suggestions:test": "tsx --test scripts/build-rajasthan-geonames-suggestions.spec.ts"
+    "catalogue:geonames-suggestions:test": "tsx --test scripts/build-rajasthan-geonames-suggestions.spec.ts",
+    "horizons:sample-root": "tsx src/astrology/panchang-de441-horizons-capture.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
