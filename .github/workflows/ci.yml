@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, security/authorization-primitives]
+    branches: [main, security/authorization-primitives, security/auth-session-schema]
   pull_request:
     branches: [main]
 
@@ -12,6 +12,22 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: karma_phal_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d karma_phal_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/karma_phal_test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,6 +47,11 @@ jobs:
 
       - name: Run authorization unit tests
         run: pnpm --filter @karma-phal/api test:authorization
+
+      - name: Apply core and authentication migrations to ephemeral PostgreSQL
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0001_core.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0002_auth_sessions.sql
 
       - name: Typecheck workspaces
         run: pnpm typecheck
