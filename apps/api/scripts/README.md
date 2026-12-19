@@ -35,7 +35,7 @@ The bootstrap script performs a database write. Do not run this procedure until 
 
 This importer consumes the GeoNames `IN.txt` tab-separated dump. Its `--geonames-admin1-code` filter uses GeoNames ADM1 identifiers, not Local Government Directory (LGD) state codes; these code systems must never be mixed. It resolves India locality rows against ADM1 (state), ADM2 (district), and ADM3 (subdistrict/tehsil) rows in the same file. It skips any locality without all three matching administrative records, valid coordinates, or an IANA timezone.
 
-The importer is intentionally **dry-run by default**. It does not update existing rows. With `--apply`, it inserts candidates using `source_provider='geonames'` and `verification_status='pending'`; the normal birth-location review workflow remains the only path to public visibility. It does not mark any imported row verified. Each inserted batch is wrapped in a transaction and recorded in `audit_logs`.
+The importer is intentionally **dry-run by default**. It does not update existing rows. With `--apply`, it inserts candidates using `source_provider='geonames'` and `verification_status='pending'`; the normal birth-location review workflow remains the only path to public visibility. It does not mark any imported row verified. The current implementation performs row-level inserts with `ON CONFLICT DO NOTHING`; it does **not** currently wrap the full file in an explicit transaction or write an `audit_logs` entry. A failed apply can therefore leave a partial set of pending source rows. Do not use `--apply` until transactional batch handling and import-run audit logging are implemented and tested.
 
 
 ## Practical locality matching and Jyotish coordinate policy
