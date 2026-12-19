@@ -46,7 +46,7 @@ export async function runMigrations(
     `);
 
     const migrations = readdirSync(directory)
-      .filter((name) => /^\\d+_[a-z0-9_]+\\.sql$/.test(name))
+      .filter((name) => /^\d+_[a-z0-9_]+\.sql$/.test(name))
       .sort();
 
     for (const name of migrations) {
