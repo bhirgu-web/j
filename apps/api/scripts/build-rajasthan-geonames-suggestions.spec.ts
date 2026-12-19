@@ -51,3 +51,12 @@ test("rejects malformed rows and duplicate GeoNames IDs", () => {
   const row = geoRow("12345", "Rampura", "Rampura");
   assert.throws(() => buildRajasthanGeoNamesSuggestions([lgd()], row + "\n" + row), /duplicate ID/);
 });
+
+test("quotes CSV fields containing commas and preserves their full value", () => {
+  const result = buildRajasthanGeoNamesSuggestions(
+    [lgd({ village_name: "Rampura, East" })],
+    geoRow("12345", "Rampura, East", "Rampura East"),
+  );
+  assert.match(result.csv, /"Rampura, East"/);
+  assert.doesNotMatch(result.csv, /\\$\\{value\\.replace/);
+});
