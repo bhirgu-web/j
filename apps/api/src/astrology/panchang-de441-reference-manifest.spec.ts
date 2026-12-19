@@ -173,3 +173,43 @@ test("solar-ingress capture cannot be reviewed without Lahiri convention and rev
   assert.ok(errors.some(error => /requires reviewer/.test(error)));
   assert.ok(errors.some(error => /review timestamp/.test(error)));
 });
+
+test("reviewed DE441 captures require a real UTC review timestamp and nonblank reviewer", () => {
+  const event = JPL_DE441_1982_1983_REFERENCE_MANIFEST.find(item => item.kind === "solar_ingress");
+  assert.ok(event);
+  const reviewed = {
+    ...event,
+    capture: {
+      ...event.capture,
+      status: "reviewed" as const,
+      tdbRoot: "1982-12-15T09:18:00.000",
+      ttRoot: "1982-12-15T09:18:00.000",
+      rootBracketStartTdb: "1982-12-15T09:17:00.000",
+      rootBracketEndTdb: "1982-12-15T09:19:00.000",
+      rootResidualArcseconds: 0.0001,
+      solverAndTolerance: "Brent; test tolerance",
+      horizonsRequest: "https://example.invalid/test-request",
+      responseArtifactSha256: "d".repeat(64),
+      ephemerisId: "DE441" as const,
+      targetId: "10",
+      centerId: "500@399" as const,
+      referencePlaneAndFrame: "Test frame",
+      correctionModel: "Test correction",
+      timeScaleConversionSource: "Test-only conversion provenance",
+      lahiriDefinitionVersion: "test-lahiri-v1",
+      reviewer: "Independent reviewer",
+      reviewedAtUtc: "2026-12-19T12:30:00.000Z",
+    },
+  };
+  assert.deepEqual(validateDe441Capture(reviewed), []);
+
+  assert.ok(validateDe441Capture({
+    ...reviewed,
+    capture: { ...reviewed.capture, reviewedAtUtc: "2026-02-30T12:30:00.000Z" },
+  }).some(error => /valid calendar date and time/.test(error)));
+
+  assert.ok(validateDe441Capture({
+    ...reviewed,
+    capture: { ...reviewed.capture, reviewer: "   " },
+  }).some(error => /requires reviewer/.test(error)));
+});
