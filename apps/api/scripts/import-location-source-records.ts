@@ -75,7 +75,9 @@ async function sha256(path: string): Promise<string> {
   return hash.digest("hex");
 }
 
-export async function withImportTransaction<T>(client: Pick<PoolClient, "query">, work: () => Promise<T>): Promise<T> {
+type TransactionClient = { query(sql: string): Promise<unknown> };
+
+export async function withImportTransaction<T>(client: TransactionClient, work: () => Promise<T>): Promise<T> {
   await client.query("BEGIN");
   try {
     const result = await work();
