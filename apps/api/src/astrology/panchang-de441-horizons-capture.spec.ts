@@ -95,4 +95,8 @@ test("requires time-scale labels and capture provenance", () => {
     { tdb: "1982-12-15T00:10:00", angleDegrees: 1 },
   ] })), /timezone-free/);
   assert.throws(() => refineHorizonsSampleRoot(fixture({ requestUrl: "" })), /requestUrl is required/);
+  assert.throws(() => refineHorizonsSampleRoot(fixture({ samples: [
+    { tdb: "1982-12-15T00:00:00.123456", angleDegrees: 359 },
+    { tdb: "1982-12-15T00:10:00.000", angleDegrees: 1 },
+  ] })), /timezone-free ISO calendar text/);
 });
