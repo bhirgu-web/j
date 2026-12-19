@@ -51,13 +51,13 @@ export function screenHistoricalSolarIngresses() {
         ...compareLunarMonthRoot({
           eventId: event.id,
           publishedUtc: event.utcInstant,
-          independentUtc: calculated.utcInstant,
+          calculatedUtc: calculated.utcInstant,
           publishedPrecision: "one_minute",
           reference: {
-            ephemeris: "Astronomy Engine application provider",
+            ephemeris: "Astronomy Engine application provider; not an independent reference",
             version: "2.1.19",
             timeScale: "UTC",
-            convention: "Geocentric true ecliptic Sun longitude minus linearized mean Lahiri ayanamsha (TT); 1-second bisection",
+            convention: "Geocentric true ecliptic Sun longitude minus linearized mean Lahiri ayanamsha (TT); same application provider and 1-second bisection",
           },
         }),
         calculatedUtc: calculated.utcInstant,
