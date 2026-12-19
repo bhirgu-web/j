@@ -253,3 +253,45 @@ test("UT1 and UTC roots must use their own valid timestamp representations", () 
     capture: { ...captured.capture, utcRoot: "1982-02-30T09:18:00.100Z" },
   }).some(error => /UTC root must contain a valid calendar date and time/.test(error)));
 });
+
+test("capture rejects whitespace-only required and conditional provenance", () => {
+  const event = JPL_DE441_1982_1983_REFERENCE_MANIFEST.find(item => item.kind === "solar_ingress");
+  assert.ok(event);
+  const capture = {
+    ...event.capture,
+    status: "captured_pending_review" as const,
+    tdbRoot: "1982-12-15T09:18:00.000",
+    ttRoot: "1982-12-15T09:18:00.000",
+    ut1Root: "1982-12-15T09:18:00.000",
+    utcRoot: "1982-12-15T09:18:00.000Z",
+    rootBracketStartTdb: "1982-12-15T09:17:00.000",
+    rootBracketEndTdb: "1982-12-15T09:19:00.000",
+    rootResidualArcseconds: 0,
+    solverAndTolerance: "test solver",
+    horizonsRequest: "test request",
+    responseArtifactSha256: "a".repeat(64),
+    ephemerisId: "DE441" as const,
+    targetId: "10",
+    centerId: "500@399" as const,
+    referencePlaneAndFrame: "test frame",
+    correctionModel: "test correction",
+    timeScaleConversionSource: "test conversion",
+    deltaTAndEopVersion: "test EOP",
+    leapSecondTableVersion: "test leaps",
+    lahiriDefinitionVersion: "test Lahiri",
+  };
+  assert.deepEqual(validateDe441Capture({ ...event, capture }), []);
+  for (const field of ["solverAndTolerance", "horizonsRequest", "targetId",
+    "referencePlaneAndFrame", "correctionModel", "timeScaleConversionSource"] as const) {
+    assert.ok(validateDe441Capture({ ...event, capture: { ...capture, [field]: " \\t " } })
+      .some(error => error === `capture requires ${field}`));
+  }
+  for (const [field, message] of [
+    ["deltaTAndEopVersion", "UT1 root requires pinned Delta-T/EOP provenance"],
+    ["leapSecondTableVersion", "UTC root requires pinned leap-second provenance"],
+    ["lahiriDefinitionVersion", "solar ingress requires a versioned Lahiri definition"],
+  ] as const) {
+    assert.ok(validateDe441Capture({ ...event, capture: { ...capture, [field]: "   " } })
+      .includes(message));
+  }
+});
