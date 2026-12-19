@@ -1,6 +1,6 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ServiceUnavailableException } from "@nestjs/common";
+import { ServiceUnavailableException, TooManyRequestsException } from "@nestjs/common";
 import { OtpChallengeService, OtpDeliveryPort, OtpDeliveryMessage } from "./otp-challenge.service";
 
 const originalPepper = process.env.OTP_PEPPER;
@@ -17,6 +17,7 @@ function setup(options: {
   sendFailure?: boolean;
   queryFailure?: boolean;
   verify?: boolean;
+  rateLimited?: boolean;
 } = {}) {
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
   const messages: OtpDeliveryMessage[] = [];
@@ -25,6 +26,7 @@ function setup(options: {
     query: async (sql: string, values: readonly unknown[] = []) => {
       calls.push({ sql, values });
       if (options.queryFailure) throw new Error("database failure");
+      if (sql.includes("auth_otp_request_limits")) return { rows: [{ allowed: !options.rateLimited }] };
       if (sql.includes("RETURNING (candidate.code_digest")) {
         return { rows: options.verify ? [{ verified: true }] : [] };
       }
@@ -52,6 +54,20 @@ describe("OtpChallengeService", () => {
     assert.equal((fake.calls[0].values[4] as Buffer).length, 32);
     assert.equal(JSON.stringify(fake.calls[0].values).includes(fake.messages[0].code), false);
     assert.equal(created.expiresAt.getTime() - Date.now() <= 5 * 60 * 1000, true);
+  });
+
+
+  it("throttles after five OTP sends in a rolling fifteen-minute window", async () => {
+    process.env.OTP_PEPPER = pepper;
+    const fake = setup({ rateLimited: true });
+    await assert.rejects(
+      () => fake.service.createChallenge("+919876543210", "sms", "login"),
+      TooManyRequestsException,
+    );
+    assert.equal(fake.calls.length, 1);
+    assert.match(fake.calls[0].sql, /ON CONFLICT/);
+    assert.match(fake.calls[0].sql, /interval '15 minutes'/);
+    assert.equal(fake.calls[0].values[0] instanceof Buffer, true);
   });
 
   it("fails closed without a sufficiently long server pepper", async () => {
