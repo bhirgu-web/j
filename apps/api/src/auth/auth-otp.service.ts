@@ -12,11 +12,11 @@ const OTP_TTL_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const MAX_CHALLENGES_PER_WINDOW = 3;
 const SEND_WINDOW_SQL = `WITH destination_lock AS MATERIALIZED (
-  SELECT pg_advisory_xact_lock(hashtextextended($1, 0))
+  SELECT pg_advisory_xact_lock(hashtextextended($2, 0))
 ), recent AS MATERIALIZED (
   SELECT count(*)::int AS total
     FROM auth_otp_challenges, destination_lock
-   WHERE destination = $1
+   WHERE destination = $2
      AND created_at > now() - interval '10 minutes'
 ), inserted AS (
   INSERT INTO auth_otp_challenges
