@@ -211,6 +211,32 @@ export function validateDe441Capture(
   } else if (parseTdbTimestamp(capture.ttRoot) === null) {
     errors.push("TT root must be a valid timezone-free timestamp with at most millisecond precision");
   }
+  if (capture.ut1Root !== null && parseTdbTimestamp(capture.ut1Root) === null) {
+    errors.push("UT1 root must be a valid timezone-free timestamp with at most millisecond precision");
+  }
+  if (capture.utcRoot !== null) {
+    const utcPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/;
+    const parts = capture.utcRoot.match(utcPattern);
+    const parsed = Date.parse(capture.utcRoot);
+    if (!parts || !Number.isFinite(parsed)) {
+      errors.push("UTC root must be a valid UTC ISO timestamp with at most millisecond precision");
+    } else {
+      const date = new Date(parsed);
+      const expected = [
+        Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]),
+        Number(parts[4]), Number(parts[5]), Number(parts[6]),
+        Number((parts[7] ?? "").padEnd(3, "0") || "0"),
+      ];
+      const actual = [
+        date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(),
+        date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds(),
+        date.getUTCMilliseconds(),
+      ];
+      if (!actual.every((part, index) => part === expected[index])) {
+        errors.push("UTC root must contain a valid calendar date and time");
+      }
+    }
+  }
   if (capture.ut1Root !== null && capture.deltaTAndEopVersion === null) {
     errors.push("UT1 root requires pinned Delta-T/EOP provenance");
   }
