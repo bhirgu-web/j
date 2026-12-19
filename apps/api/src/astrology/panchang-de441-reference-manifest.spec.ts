@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   JPL_DE441_1982_1983_REFERENCE_MANIFEST,
   JPL_DE441_HORIZONS_CAPTURE_PROTOCOL,
+  validateDe441Capture,
 } from "./panchang-de441-reference-manifest";
 import { SWISS_MOSEPH_1982_1983_REFERENCE_ROOTS } from "./panchang-independent-root-reference";
 
@@ -43,4 +44,84 @@ test("DE441 protocol pins geocenter and TDB but labels the request template as u
   assert.equal(JPL_DE441_HORIZONS_CAPTURE_PROTOCOL.canonicalTimeScale, "TDB");
   assert.match(JPL_DE441_HORIZONS_CAPTURE_PROTOCOL.queryTemplateWarning, /must be reviewed/);
   assert.equal(JPL_DE441_HORIZONS_CAPTURE_PROTOCOL.researchOnly, true);
+});
+
+
+test("pending DE441 manifest entries pass only as explicitly empty captures", () => {
+  for (const event of JPL_DE441_1982_1983_REFERENCE_MANIFEST) {
+    assert.deepEqual(validateDe441Capture(event), []);
+  }
+});
+
+test("capture promotion requires DE441 identity, provenance, ordered bracket and checksum", () => {
+  const event = JPL_DE441_1982_1983_REFERENCE_MANIFEST[0];
+  const captured = {
+    ...event,
+    capture: {
+      ...event.capture,
+      status: "captured_pending_review" as const,
+      tdbRoot: "TDB-ROOT-TEST",
+      ttRoot: "TT-ROOT-TEST",
+      rootBracketStartTdb: "TDB-BRACKET-START",
+      rootBracketEndTdb: "TDB-BRACKET-END",
+      rootResidualArcseconds: 0.0001,
+      solverAndTolerance: "Brent; test tolerance",
+      horizonsRequest: "https://example.invalid/test-request",
+      responseArtifactSha256: "a".repeat(64),
+      ephemerisId: "DE441" as const,
+      targetId: "301",
+      centerId: "500@399" as const,
+      referencePlaneAndFrame: "Test frame; replace with reviewed Horizons settings",
+      correctionModel: "Test correction; replace with reviewed Horizons settings",
+      timeScaleConversionSource: "Test-only TDB-to-TT conversion provenance",
+    },
+  };
+  assert.deepEqual(validateDe441Capture(captured), []);
+
+  const invalid = {
+    ...captured,
+    capture: {
+      ...captured.capture,
+      ephemerisId: null,
+      centerId: null,
+      rootBracketStartTdb: "Z",
+      rootBracketEndTdb: "A",
+      responseArtifactSha256: "not-a-checksum",
+    },
+  };
+  const errors = validateDe441Capture(invalid);
+  assert.ok(errors.some(error => /ephemeris must be DE441/.test(error)));
+  assert.ok(errors.some(error => /center must be Earth geocenter/.test(error)));
+  assert.ok(errors.some(error => /checksum/.test(error)));
+  assert.ok(errors.some(error => /strictly ordered/.test(error)));
+});
+
+test("solar-ingress capture cannot be reviewed without Lahiri convention and reviewer provenance", () => {
+  const event = JPL_DE441_1982_1983_REFERENCE_MANIFEST.find(item => item.kind === "solar_ingress");
+  assert.ok(event);
+  const reviewed = {
+    ...event,
+    capture: {
+      ...event.capture,
+      status: "reviewed" as const,
+      tdbRoot: "TDB-ROOT-TEST",
+      ttRoot: "TT-ROOT-TEST",
+      rootBracketStartTdb: "TDB-BRACKET-START",
+      rootBracketEndTdb: "TDB-BRACKET-END",
+      rootResidualArcseconds: 0.0001,
+      solverAndTolerance: "Brent; test tolerance",
+      horizonsRequest: "https://example.invalid/test-request",
+      responseArtifactSha256: "b".repeat(64),
+      ephemerisId: "DE441" as const,
+      targetId: "10",
+      centerId: "500@399" as const,
+      referencePlaneAndFrame: "Test frame",
+      correctionModel: "Test correction",
+      timeScaleConversionSource: "Test-only conversion provenance",
+    },
+  };
+  const errors = validateDe441Capture(reviewed);
+  assert.ok(errors.some(error => /Lahiri definition/.test(error)));
+  assert.ok(errors.some(error => /requires reviewer/.test(error)));
+  assert.ok(errors.some(error => /review timestamp/.test(error)));
 });
