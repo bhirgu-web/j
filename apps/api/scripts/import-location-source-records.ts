@@ -156,13 +156,16 @@ async function main() {
   } catch (error) {
     if (apply && pool) {
       try {
-        await pool.query(
+        // Reuse the checked-out client after rollback; pool.max is 1, so pool.query
+        // here would wait forever while this client is still checked out.
+        const auditClient = client ?? pool;
+        await auditClient.query(
           `INSERT INTO audit_logs (action, entity_type, entity_id, metadata)
            VALUES ($1,$2,$3,$4::jsonb)`,
           ["birth_place_source_records.import_failed", "birth_place_source_import", fileHash,
            JSON.stringify({status:"failed",sourceFileSha256:fileHash,error:error instanceof Error?error.message:String(error),rows:stats.rows,valid:stats.valid,invalid:stats.invalid})],
         );
-      } catch { /* audit failure must not mask the original import failure */ }
+      } catch { /* audit failure must not mask the original import error */ }
     }
     throw error;
   } finally {
