@@ -53,6 +53,27 @@ export class AuthOtpService {
     private readonly delivery: OtpDeliveryPort,
   ) {}
 
+  private normalizeDestination(destination: unknown, channel: OtpChannel): string | null {
+    if (typeof destination !== "string") return null;
+    const value = destination.trim();
+    if (!value || value.length > 254) return null;
+
+    if (channel === "sms") {
+      // Require an explicit country code; do not guess the user's country.
+      return /^\+[1-9][0-9]{7,14}$/.test(value) ? value : null;
+    }
+
+    if (channel === "email") {
+      const normalized = value.toLowerCase();
+      if (normalized.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+        return null;
+      }
+      return normalized;
+    }
+
+    return null;
+  }
+
   private digest(code: string): Buffer {
     const pepper = process.env.OTP_PEPPER;
     if (!pepper || Buffer.byteLength(pepper, "utf8") < 32) {
@@ -65,13 +86,17 @@ export class AuthOtpService {
     if (!this.database.configured) {
       throw new ServiceUnavailableException("Authentication storage unavailable");
     }
-    const destination = input.destination.trim();
     if (
-      !destination ||
-      destination.length > 254 ||
+      !input ||
       !["sms", "email"].includes(input.channel) ||
-      !["login", "registration", "phone_verification", "email_verification"].includes(input.purpose)
+      !["login", "registration", "phone_verification", "email_verification"].includes(input.purpose) ||
+      (input.purpose === "phone_verification" && input.channel !== "sms") ||
+      (input.purpose === "email_verification" && input.channel !== "email")
     ) {
+      throw new UnauthorizedException("Invalid OTP challenge request");
+    }
+    const destination = this.normalizeDestination(input.destination, input.channel);
+    if (!destination) {
       throw new UnauthorizedException("Invalid OTP challenge request");
     }
 
