@@ -52,8 +52,9 @@ describe("AuthOtpService", () => {
     assert.equal(result.challengeId, validId);
     assert.match(delivery.sent[0].code, /^[0-9]{6}$/);
     assert.equal(fake.calls[0].values.includes(delivery.sent[0].code), false);
-    assert.equal(Buffer.isBuffer(fake.calls[0].values[3]), true);
-    assert.equal((fake.calls[0].values[3] as Buffer).length, 32);
+    assert.equal(fake.calls[0].values[1], "+919876543210");
+    assert.equal(Buffer.isBuffer(fake.calls[0].values[4]), true);
+    assert.equal((fake.calls[0].values[4] as Buffer).length, 32);
     assert.match(fake.calls[0].sql, /pg_advisory_xact_lock/);
   });
 
@@ -63,7 +64,7 @@ describe("AuthOtpService", () => {
     const delivery = fakeDelivery();
     const service = new AuthOtpService(fake.database as never, delivery.delivery);
     await service.createChallenge({ destination: context.destination, channel: "email", purpose: "login" });
-    assert.equal(fake.calls[0].values[0], "user@example.com");
+    assert.equal(fake.calls[0].values[1], "user@example.com");
     assert.equal(delivery.sent[0].destination, "user@example.com");
   });
 
