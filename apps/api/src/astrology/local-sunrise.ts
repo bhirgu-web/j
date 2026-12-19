@@ -103,15 +103,12 @@ function formatLocalTime(instant: Date, timeZone: string): string {
   return [parts.hour, parts.minute, parts.second].map((value) => String(value).padStart(2, "0")).join(":");
 }
 
-/**
- * Finds the first apparent sunrise on a local civil date.
- * Astronomy Engine accounts for the Sun's apparent radius and standard refraction.
- * A null result is returned when no sunrise occurs on that local date.
- * `elevationMeters` is height above sea level; `heightAboveGroundMeters`
- * separately models horizon dip for an observer above the local ground.
- */
-export function calculateLocalSunrise(input: LocalSunriseInput): LocalSunriseResult | null {
-  if (!input || typeof input !== "object") throw new TypeError("Sunrise input is required.");
+/** Shared validation for both apparent solar-event calculations. */
+function validateLocalSolarEventInput(input: LocalSunriseInput): {
+  elevationMeters: number;
+  heightAboveGroundMeters: number;
+} {
+  if (!input || typeof input !== "object") throw new TypeError("Solar event input is required.");
   if (!Number.isFinite(input.latitude) || input.latitude < -90 || input.latitude > 90) {
     throw new TypeError("Latitude must be between -90 and 90 degrees.");
   }
@@ -129,7 +126,18 @@ export function calculateLocalSunrise(input: LocalSunriseInput): LocalSunriseRes
   if (elevationMeters - heightAboveGroundMeters < -500) {
     throw new TypeError("Observer height above ground cannot place the local ground below -500 metres mean sea level.");
   }
+  return { elevationMeters, heightAboveGroundMeters };
+}
 
+/**
+ * Finds the first apparent sunrise on a local civil date.
+ * Astronomy Engine accounts for the Sun's apparent radius and standard refraction.
+ * A null result is returned when no sunrise occurs on that local date.
+ * `elevationMeters` is height above sea level; `heightAboveGroundMeters`
+ * separately models horizon dip for an observer above the local ground.
+ */
+export function calculateLocalSunrise(input: LocalSunriseInput): LocalSunriseResult | null {
+  const { elevationMeters, heightAboveGroundMeters } = validateLocalSolarEventInput(input);
   const start = localMidnightUtc(input.localDate, input.timeZone);
   const observer = new Astronomy.Observer(input.latitude, input.longitude, elevationMeters);
   // The JavaScript/TypeScript API uses +1 for rise and -1 for set.
@@ -175,20 +183,16 @@ export interface LocalSunsetResult extends LocalSunriseResult {
  */
 export function calculateLocalSunset(input: LocalSunriseInput): LocalSunsetResult | null {
   if (!input || typeof input !== "object") throw new TypeError("Sunset input is required.");
-  // Reuse the sunrise validator so both solar events enforce identical
-  // coordinate, elevation, date and timezone constraints. A null sunrise is
-  // valid at high latitudes and does not prevent a sunset search.
-  calculateLocalSunrise(input);
-
+  const { elevationMeters, heightAboveGroundMeters } = validateLocalSolarEventInput(input);
   const start = localMidnightUtc(input.localDate, input.timeZone);
-  const observer = new Astronomy.Observer(input.latitude, input.longitude, input.elevationMeters ?? 0);
+  const observer = new Astronomy.Observer(input.latitude, input.longitude, elevationMeters);
   const sunset = Astronomy.SearchRiseSet(
     Astronomy.Body.Sun,
     observer,
     -1,
     start,
     1.1,
-    input.heightAboveGroundMeters ?? 0,
+    heightAboveGroundMeters,
   );
   if (!sunset) return null;
 
