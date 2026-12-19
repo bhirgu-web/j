@@ -48,3 +48,26 @@ test("accepts entity-level namespaced LGD source IDs while preserving native vil
   assert.equal(record.villageCode,"80125");
   assert.equal(record.rawRecord?.source_native_record_id,"80125");
 });
+
+
+test("wraps the full source import in one transaction and commits on success", async () => {
+  const statements:string[]=[];
+  const client={query:async(sql:string)=>{statements.push(sql);return {rows:[]};}};
+  const result=await (async()=>{
+    const {withImportTransaction}=await import("./import-location-source-records");
+    return withImportTransaction(client,async()=>{statements.push("IMPORT_ROWS");return 53072;});
+  })();
+  assert.equal(result,53072);
+  assert.deepEqual(statements,["BEGIN","IMPORT_ROWS","COMMIT"]);
+});
+
+test("rolls back all source rows when any import operation fails", async () => {
+  const statements:string[]=[];
+  const client={query:async(sql:string)=>{statements.push(sql);return {rows:[]};}};
+  const {withImportTransaction}=await import("./import-location-source-records");
+  await assert.rejects(
+    withImportTransaction(client,async()=>{statements.push("INSERT_ROW_1","INSERT_ROW_2");throw new Error("simulated insert failure");}),
+    /simulated insert failure/,
+  );
+  assert.deepEqual(statements,["BEGIN","INSERT_ROW_1","INSERT_ROW_2","ROLLBACK"]);
+});
