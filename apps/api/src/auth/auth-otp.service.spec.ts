@@ -133,4 +133,41 @@ describe("AuthOtpService", () => {
     await assert.rejects(() => service.verifyChallenge(validId, "123", context));
     assert.equal(fake.calls.length, 0);
   });
+
+  it("binds existing-account challenges to the server-resolved user ID", async () => {
+    process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
+    const fake = fakeDatabase();
+    const delivery = fakeDelivery();
+    const service = new AuthOtpService(fake.database as never, delivery.delivery);
+    const userId = "123e4567-e89b-12d3-a456-426614174111";
+    await service.createChallenge({
+      destination: "+919876543210",
+      channel: "sms",
+      purpose: "login",
+      userId,
+    });
+    assert.equal(fake.calls[0].values[0], userId);
+    await service.verifyChallenge(validId, "123456", {
+      destination: "+919876543210",
+      channel: "sms",
+      purpose: "login",
+      userId,
+    });
+    assert.match(fake.calls[1].sql, /user_id IS NOT DISTINCT FROM \$6::uuid/);
+    assert.equal(fake.calls[1].values[5], userId);
+  });
+
+  it("rejects malformed server-resolved account IDs before verification query", async () => {
+    process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
+    const fake = fakeDatabase();
+    const service = new AuthOtpService(fake.database as never, fakeDelivery().delivery);
+    await assert.rejects(() => service.verifyChallenge(validId, "123456", {
+      destination: "user@example.com",
+      channel: "email",
+      purpose: "login",
+      userId: "not-a-uuid",
+    }));
+    assert.equal(fake.calls.length, 0);
+  });
+
 });
