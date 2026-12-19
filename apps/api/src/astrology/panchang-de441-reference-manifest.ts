@@ -227,7 +227,7 @@ export function validateDe441Capture(
     if (capture.reviewedAtUtc === null) {
       errors.push("reviewed capture requires review timestamp");
     } else {
-      const reviewTimestampPattern = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/;
+      const reviewTimestampPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/;
       const parts = capture.reviewedAtUtc.match(reviewTimestampPattern);
       const parsed = Date.parse(capture.reviewedAtUtc);
       if (!parts || !Number.isFinite(parsed)) {
