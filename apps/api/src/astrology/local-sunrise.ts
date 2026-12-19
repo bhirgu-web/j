@@ -69,9 +69,12 @@ function localMidnightUtc(localDate: string, timeZone: string): Date {
   for (let delta = -36; delta <= 36; delta += 3) {
     const sample = target + delta * 60 * 60 * 1000;
     const parts = zonedParts(new Date(sample), timeZone);
-    const representedAsUtc = Date.UTC(
-      parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second,
-    );
+    // Keep the same proleptic-Gregorian year semantics here too:
+    // Date.UTC remaps years 0–99 to 1900–1999, corrupting historical offsets.
+    const represented = new Date(0);
+    represented.setUTCFullYear(parts.year, parts.month - 1, parts.day);
+    represented.setUTCHours(parts.hour, parts.minute, parts.second, 0);
+    const representedAsUtc = represented.getTime();
     offsets.add(representedAsUtc - sample);
   }
 
