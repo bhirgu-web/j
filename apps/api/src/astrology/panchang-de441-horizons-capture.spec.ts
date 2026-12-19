@@ -38,6 +38,19 @@ test("unwraps a 360-degree discontinuity and interpolates the sample crossing", 
   assert.ok(result.limitations.length >= 5);
 });
 
+test("counts an exact interior sample as one root, not two adjacent crossings", () => {
+  const result = refineHorizonsSampleRoot(fixture({
+    samples: [
+      { tdb: "1982-12-15T00:00:00", angleDegrees: 359 },
+      { tdb: "1982-12-15T00:05:00", angleDegrees: 0 },
+      { tdb: "1982-12-15T00:10:00", angleDegrees: 1 },
+    ],
+  }));
+  assert.equal(result.tdbRoot, "1982-12-15T00:05:00.000");
+  assert.equal(result.bracketWidthSeconds, 300);
+  assert.equal(result.interpolationFraction, 1);
+});
+
 test("rejects a response whose preserved-byte checksum does not match", () => {
   assert.throws(() => refineHorizonsSampleRoot(fixture({ responseSha256: "0".repeat(64) })), /checksum mismatch/);
 });
