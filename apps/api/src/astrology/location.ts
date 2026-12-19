@@ -106,7 +106,7 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
     importReviewReference = reviewUrl.toString();
     crosswalkReviewerId = requiredText(input.crosswalkReviewerId, "Crosswalk reviewer ID", 120);
     if (typeof input.crosswalkReviewedAt !== "string" ||
-        !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(input.crosswalkReviewedAt) ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(input.crosswalkReviewedAt) ||
         !Number.isFinite(Date.parse(input.crosswalkReviewedAt))) {
       throw new TypeError("Crosswalk review timestamp must be a valid ISO-8601 timestamp with timezone.");
     }
