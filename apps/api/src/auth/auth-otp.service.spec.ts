@@ -64,6 +64,29 @@ describe("AuthOtpService", () => {
     assert.equal(fake.calls[0].values[6], 3);
   });
 
+  it("normalizes email addresses before persistence and delivery", async () => {
+    process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
+    const fake = fakeDatabase();
+    const delivery = fakeDelivery();
+    const service = new AuthOtpService(fake.database as never, delivery.delivery);
+    await service.createChallenge({ destination: "  USER@Example.COM  ", channel: "email", purpose: "email_verification" });
+    assert.equal(fake.calls[0].values[0], "user@example.com");
+    assert.equal(delivery.sent[0].destination, "user@example.com");
+  });
+
+  it("rejects malformed destinations and mismatched verification channels before database access", async () => {
+    process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
+    const fake = fakeDatabase();
+    const delivery = fakeDelivery();
+    const service = new AuthOtpService(fake.database as never, delivery.delivery);
+    await assert.rejects(() => service.createChallenge({ destination: "9876543210", channel: "sms", purpose: "login" }));
+    await assert.rejects(() => service.createChallenge({ destination: "not-an-email", channel: "email", purpose: "login" }));
+    await assert.rejects(() => service.createChallenge({ destination: "user@example.com", channel: "email", purpose: "phone_verification" }));
+    await assert.rejects(() => service.createChallenge({ destination: "+919876543210", channel: "sms", purpose: "email_verification" }));
+    assert.equal(fake.calls.length, 0);
+    assert.equal(delivery.sent.length, 0);
+  });
+
   it("fails closed when the server-side pepper is missing or too short", async () => {
     delete process.env.OTP_PEPPER;
     const service = new AuthOtpService(fakeDatabase().database as never, fakeDelivery().delivery);
