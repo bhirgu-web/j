@@ -3772,8 +3772,3 @@ snapshots:
   yargs-parser@21.1.1: {}
 
   yoctocolors-cjs@2.1.3: {}
-##[group]Run pnpm install --no-frozen-lockfile
-[36;1mpnpm install --no-frozen-lockfile[0m
-shell: /usr/bin/bash -e {0}
-env:
-  PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
