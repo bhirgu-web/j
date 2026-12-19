@@ -283,7 +283,7 @@ test("capture rejects whitespace-only required and conditional provenance", () =
   assert.deepEqual(validateDe441Capture({ ...event, capture }), []);
   for (const field of ["solverAndTolerance", "horizonsRequest", "targetId",
     "referencePlaneAndFrame", "correctionModel", "timeScaleConversionSource"] as const) {
-    assert.ok(validateDe441Capture({ ...event, capture: { ...capture, [field]: " \\t " } })
+    assert.ok(validateDe441Capture({ ...event, capture: { ...capture, [field]: " \t " } })
       .some(error => error === `capture requires ${field}`));
   }
   for (const [field, message] of [
