@@ -231,8 +231,8 @@ test("rejects unordered solar ingress input instead of silently sorting it", () 
     nextNewMoonUtc: end,
     solarRashiAtNewMoon: 9,
     solarIngresses: [
-      { utcInstant: "2026-02-10T00:00:00.000Z", rashiIndex: 11 },
-      { utcInstant: "2026-01-25T00:00:00.000Z", rashiIndex: 10 },
+      { utcInstant: "2026-02-10T00:00:00.000Z", rashiIndex: 10 },
+      { utcInstant: "2026-01-25T00:00:00.000Z", rashiIndex: 11 },
     ],
   }, "amanta"), /unique and enter consecutive rashis/);
 });
