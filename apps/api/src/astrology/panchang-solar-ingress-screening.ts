@@ -28,12 +28,13 @@ export function findNextSiderealSolarIngress(anchor: Date): { utcInstant: string
     left = candidate;
   }
   if (!right) throw new RangeError("Could not bracket next sidereal solar ingress within 45 days.");
-  while (right.getTime() - left.getTime() > 1000) {
-    const middle = new Date(Math.floor((left.getTime() + right.getTime()) / 2));
+  let upper: Date = right;
+  while (upper.getTime() - left.getTime() > 1000) {
+    const middle: Date = new Date(Math.floor((left.getTime() + upper.getTime()) / 2));
     if (value(middle) < 0) left = middle;
-    else right = middle;
+    else upper = middle;
   }
-  return { utcInstant: new Date(Math.round((left.getTime() + right.getTime()) / 2)).toISOString(), enteredRashiIndex };
+  return { utcInstant: new Date(Math.round((left.getTime() + upper.getTime()) / 2)).toISOString(), enteredRashiIndex };
 }
 
 /** Compares app-computed ingress roots to historical published candidate times. */
