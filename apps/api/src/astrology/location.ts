@@ -1,5 +1,5 @@
 export type BirthLocalityType = "village" | "town" | "city" | "other";
-export type LocationSourceProvider = "google_maps" | "openstreetmap" | "government_registry" | "manual_verified";
+export type LocationSourceProvider = "google_maps" | "openstreetmap" | "government_registry" | "manual_verified" | "geonames";
 
 export interface ResolvedBirthLocationInput {
   localityName?: unknown;
@@ -16,6 +16,9 @@ export interface ResolvedBirthLocationInput {
   sourceProvider?: unknown;
   sourcePlaceId?: unknown;
   administrativeHierarchy?: unknown;
+  importReviewReference?: unknown;
+  crosswalkReviewerId?: unknown;
+  crosswalkReviewedAt?: unknown;
 }
 
 export interface ResolvedBirthLocation {
@@ -34,6 +37,9 @@ export interface ResolvedBirthLocation {
   sourcePlaceId: string;
   administrativeHierarchy: Array<{ level: string; name: string; code?: string }>;
   displayLabel: string;
+  importReviewReference?: string;
+  crosswalkReviewerId?: string;
+  crosswalkReviewedAt?: string;
 }
 
 function requiredText(value: unknown, field: string, max = 120): string {
@@ -70,7 +76,7 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
   if (typeof input.longitude !== "number" || !Number.isFinite(input.longitude) || input.longitude < -180 || input.longitude > 180) {
     throw new TypeError("Longitude must be between -180 and 180 degrees.");
   }
-  const elevationMeters = input.elevationMeters === undefined ? 0 : input.elevationMeters;
+  const elevationMeters = input.elevationMeters;
   if (typeof elevationMeters !== "number" || !Number.isFinite(elevationMeters) || elevationMeters < -500 || elevationMeters > 9000) {
     throw new TypeError("Elevation must be between -500 and 9000 metres.");
   }
@@ -80,12 +86,33 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
   } catch {
     throw new TypeError("A valid IANA timezone is required for the selected location.");
   }
-  const providers: LocationSourceProvider[] = ["google_maps", "openstreetmap", "government_registry", "manual_verified"];
+  const providers: LocationSourceProvider[] = ["google_maps", "openstreetmap", "government_registry", "manual_verified", "geonames"];
   if (typeof input.sourceProvider !== "string" || !providers.includes(input.sourceProvider as LocationSourceProvider)) {
     throw new TypeError("A supported location source provider is required.");
   }
   if (input.sourceProvider === "manual_verified") {
     throw new TypeError("Manual coordinates require a separate explicitly labelled workflow and cannot be submitted as a named, provider-resolved locality.");
+  }
+  let importReviewReference: string | undefined;
+  let crosswalkReviewerId: string | undefined;
+  let crosswalkReviewedAt: string | undefined;
+  if (input.sourceProvider === "geonames") {
+    if (typeof input.importReviewReference !== "string" || input.importReviewReference.length > 500) {
+      throw new TypeError("GeoNames candidates require an HTTPS LGD crosswalk review reference.");
+    }
+    let reviewUrl: URL;
+    try { reviewUrl = new URL(input.importReviewReference); } catch { throw new TypeError("Crosswalk review reference must be a valid HTTPS URL."); }
+    if (reviewUrl.protocol !== "https:") throw new TypeError("Crosswalk review reference must use HTTPS.");
+    importReviewReference = reviewUrl.toString();
+    crosswalkReviewerId = requiredText(input.crosswalkReviewerId, "Crosswalk reviewer ID", 120);
+    if (typeof input.crosswalkReviewedAt !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(input.crosswalkReviewedAt) ||
+        !Number.isFinite(Date.parse(input.crosswalkReviewedAt))) {
+      throw new TypeError("Crosswalk review timestamp must be a valid ISO-8601 timestamp with timezone.");
+    }
+    crosswalkReviewedAt = new Date(input.crosswalkReviewedAt).toISOString();
+  } else if (input.importReviewReference !== undefined || input.crosswalkReviewerId !== undefined || input.crosswalkReviewedAt !== undefined) {
+    throw new TypeError("LGD crosswalk review provenance is only accepted for GeoNames candidates.");
   }
   const sourcePlaceId = requiredText(input.sourcePlaceId, "Source place ID", 300);
   if (!Array.isArray(input.administrativeHierarchy) || input.administrativeHierarchy.length < 4 || input.administrativeHierarchy.length > 12) {
@@ -140,6 +167,7 @@ export function validateResolvedBirthLocation(input: ResolvedBirthLocationInput)
     subdistrictName, districtName, stateProvinceName, countryName, countryCode,
     latitude: input.latitude, longitude: input.longitude, elevationMeters,
     timeZone, sourceProvider: input.sourceProvider as LocationSourceProvider,
-    sourcePlaceId, administrativeHierarchy, displayLabel
+    sourcePlaceId, administrativeHierarchy, displayLabel,
+    ...(importReviewReference ? { importReviewReference, crosswalkReviewerId, crosswalkReviewedAt } : {}),
   };
 }

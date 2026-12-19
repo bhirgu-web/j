@@ -5,6 +5,7 @@ type Mode = "kundli" | "panchang";
 type Place = { id: string; displayLabel: string; timeZone: string; countryCode: string };
 export function AstrologyPreview({ mode }: { mode: Mode }) {
   const [query, setQuery] = useState("");
+  const [jatakName, setJatakName] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
   const [place, setPlace] = useState<Place | null>(null);
   const [date, setDate] = useState(() => { const today = new Date(); return `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`; });
@@ -13,6 +14,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<unknown>(null);
+  const [chartStyle, setChartStyle] = useState<"northIndian" | "southIndian">("northIndian");
 
   async function searchPlaces() {
     setLoadingPlaces(true); setError(""); setPlaces([]); setPlace(null);
@@ -31,7 +33,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
     try {
       if (!place) throw new Error("पहले सूची से सत्यापित जन्म स्थान चुनें।");
       const response = mode === "kundli"
-        ? await fetch("/api/customer/kundli/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ birthPlaceId: place.id, localDate: date, localTime: time }) })
+        ? await fetch("/api/customer/kundli/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ birthPlaceId: place.id, jatakName: jatakName.trim(), localDate: date, localTime: time }) })
         : await fetch(`/api/panchang/preview?birthPlaceId=${encodeURIComponent(place.id)}&localDate=${encodeURIComponent(date)}`, { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "गणना preview उपलब्ध नहीं है।");
@@ -56,6 +58,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
           {places.map(item=><button type="button" key={item.id} className={place?.id===item.id?"selected":""} onClick={()=>{setPlace(item);setPlaces([]);setQuery(item.displayLabel);}}>{item.displayLabel}<small>{item.timeZone}</small></button>)}
         </div>}
         {place && <p className="astrology-selected">चुना गया स्थान: {place.displayLabel} · {place.timeZone}</p>}
+        {mode === "kundli" && <div><label htmlFor="kundli-jatak-name">जातक का नाम</label><input id="kundli-jatak-name" value={jatakName} onChange={e=>setJatakName(e.target.value)} maxLength={100} autoComplete="name" required /></div>}
         <div className="astrology-fields">
           <div><label htmlFor={`${mode}-date`}>{mode==="kundli"?"जन्म तिथि":"पंचांग दिनांक"}</label><input id={`${mode}-date`} type="date" value={date} onChange={e=>setDate(e.target.value)} required /></div>
           {mode==="kundli" && <div><label htmlFor="kundli-time">जन्म का स्थानीय समय</label><input id="kundli-time" type="time" value={time} onChange={e=>setTime(e.target.value)} required /></div>}
@@ -131,6 +134,10 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
                 </ol> : <p className="astrology-timeline-empty">इस अवधि में कोई परिवर्तन दर्ज नहीं है।</p>}
               </article>)}
             </section>}
+            {data.limitations?.length ? <section className="astrology-panchang-limitations" aria-label="पंचांग गणना की सीमाएँ">
+              <h3>गणना की सीमाएँ और अधूरे भाग</h3>
+              <ul>{data.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul>
+            </section> : null}
           </div>;
         })() : (() => {
           const data = result as {
@@ -139,6 +146,10 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
               ascendant?: { sign?: { nameHi?: string; nameEn?: string }; degreesInSign?: number; nakshatra?: string; pada?: number };
               planets?: Array<{ body?: string; sign?: { nameHi?: string; nameEn?: string }; degreesInSign?: number; nakshatra?: string; pada?: number; wholeSignHouse?: number; motion?: string }>;
               tithi?: { paksha?: string; name?: string; number?: number };
+              chartLayouts?: {
+                northIndian?: { version?: string; cells?: Array<{ cellIndex: number; houseNumber: number; signIndex: number; placements: Array<{ id: string; signIndex: number; longitudeDegrees: number }> }> };
+                southIndian?: { version?: string; cells?: Array<{ cellIndex: number; houseNumber: number; signIndex: number; placements: Array<{ id: string; signIndex: number; longitudeDegrees: number }> }> };
+              };
               settings?: { ayanamsha?: string; houseSystem?: string };
               divisionalCharts?: { navamsa?: { algorithm?: string; ascendantSignIndex?: number; planets?: Array<{ body?: string; signIndex?: number; part?: number; degreesInSign?: number }> } };
             };
@@ -146,6 +157,7 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
           const k = data.kundli;
           const rashiNames = ["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुंभ","मीन"];
           const d9 = k?.divisionalCharts?.navamsa;
+          const chartLayout = k?.chartLayouts?.[chartStyle];
           return <div className="astrology-kundli-results">
             <p className="astrology-selected">{data.birth?.localDate} · {data.birth?.localTime} · {data.birth?.place?.displayLabel} ({data.birth?.timeZone})</p>
             <article className="astrology-result-tile astrology-lagna"><span>लग्न</span><strong>{k?.ascendant?.sign?.nameHi || "—"}</strong><small>{k?.ascendant?.nakshatra || "—"} · पद {k?.ascendant?.pada ?? "—"}</small></article>
@@ -157,6 +169,21 @@ export function AstrologyPreview({ mode }: { mode: Mode }) {
                 <span>{planet.body}</span><span>{planet.sign?.nameHi || "—"}</span><span>{typeof planet.degreesInSign==="number"?planet.degreesInSign.toFixed(2)+"°":"—"}</span><span>{planet.wholeSignHouse ?? "—"}</span>
               </div>)}
             </div>
+            <section className="astrology-chart-section" aria-label="राशि कुंडली">
+              <div className="astrology-chart-heading">
+                <h3>राशि कुंडली · D1</h3>
+                <div className="astrology-chart-switch" role="group" aria-label="कुंडली शैली">
+                  <button type="button" aria-pressed={chartStyle === "northIndian"} onClick={() => setChartStyle("northIndian")}>उत्तर भारतीय</button>
+                  <button type="button" aria-pressed={chartStyle === "southIndian"} onClick={() => setChartStyle("southIndian")}>दक्षिण भारतीय</button>
+                </div>
+              </div>
+              {chartLayout?.cells?.length ? <div className={`astrology-chart-grid ${chartStyle === "northIndian" ? "north" : "south"}`}>
+                {chartLayout.cells.map(cell => <article className={`astrology-chart-cell ${cell.houseNumber === 0 ? "empty" : ""}`} key={cell.cellIndex}>
+                  {cell.houseNumber > 0 && <><span className="astrology-chart-sign">{rashiNames[cell.signIndex] || "—"}</span><small>भाव {cell.houseNumber}</small>
+                    <div className="astrology-chart-placements">{cell.placements.map(item => <span key={item.id}>{item.id.toLowerCase() === "lagna" ? "लग्न" : ({ sun: "सूर्य", moon: "चंद्र", mercury: "बुध", venus: "शुक्र", mars: "मंगल", jupiter: "गुरु", saturn: "शनि", rahu: "राहु", ketu: "केतु" } as Record<string, string>)[item.id.toLowerCase()] || item.id}</span>)}</div></>}
+                </article>)}
+              </div> : <p className="astrology-selected">इस API version में राशि चार्ट layout उपलब्ध नहीं है।</p>}
+            </section>
             <h3>नवांश कुंडली · D9</h3>
             <p className="astrology-selected">लग्न: {typeof d9?.ascendantSignIndex === "number" ? rashiNames[d9.ascendantSignIndex] || "—" : "—"} · गणना पद्धति: {d9?.algorithm || "—"}</p>
             <div className="astrology-planet-table astrology-d9-table">

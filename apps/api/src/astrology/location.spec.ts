@@ -33,6 +33,10 @@ test("rejects invalid coordinates, country codes and timezones", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, timeZone: "Jaipur\/Local" }), /IANA timezone/);
 });
 
+test("requires explicit source-backed elevation instead of silently defaulting to zero", () => {
+  assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, elevationMeters: undefined }), /Elevation must be between -500 and 9000 metres/);
+});
+
 test("requires a provider ID and explicit administrative hierarchy", () => {
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, sourcePlaceId: "" }), /Source place ID/);
   assert.throws(() => validateResolvedBirthLocation({ ...jaipurVillage, administrativeHierarchy: [] }), /selected location must include locality/);

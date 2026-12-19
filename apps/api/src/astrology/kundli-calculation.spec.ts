@@ -769,3 +769,30 @@ test("integrated D9 signs match independent references at Greenwich and Sydney f
     }
   }
 });
+
+
+test("integrates complete Lagna and graha placements into both deterministic chart layouts", () => {
+  const result = calculateKundliResearchPreview({
+    utcInstant: instant,
+    latitude: 26.9124,
+    longitude: 75.7873,
+  });
+  const expectedIds = ["Lagna", ...result.planets.map((planet) => planet.body)].sort();
+  for (const layout of [result.chartLayouts.northIndian, result.chartLayouts.southIndian]) {
+    const actual = layout.cells.flatMap((cell) => cell.placements.map((placement) => placement.id)).sort();
+    assert.deepEqual(actual, expectedIds);
+    assert.equal(new Set(actual).size, expectedIds.length);
+    assert.equal(layout.ascendantSignIndex, Math.floor(result.ascendant.longitudeDegrees / 30));
+  }
+  assert.equal(result.chartLayouts.northIndian.cells.length, 12);
+  assert.equal(result.chartLayouts.southIndian.cells.length, 16);
+  assert.deepEqual(
+    result.chartLayouts.northIndian.cells.map((cell) => cell.houseNumber),
+    Array.from({ length: 12 }, (_, index) => index + 1),
+  );
+  assert.equal(
+    new Set(result.chartLayouts.southIndian.cells.filter((cell) => cell.houseNumber > 0).map((cell) => cell.signIndex)).size,
+    12,
+  );
+  assert.equal(result.releaseStatus, "research_only");
+});

@@ -45,6 +45,30 @@ test("customer Panchang preview validates required query values and calendar dat
   }
 });
 
+test("customer Panchang preview rejects missing or invalid source-backed elevation before consuming quota", async () => {
+  const previous = process.env.PANCHANG_RESEARCH_PREVIEW_ENABLED;
+  process.env.PANCHANG_RESEARCH_PREVIEW_ENABLED = "true";
+  let quotaCalls = 0;
+  const controller = new CustomerPanchangController(
+    { getVerifiedById: async () => ({ timeZone: "Asia/Kolkata", latitude: 26.9124, longitude: 75.7873, elevationMeters: null }) } as never,
+    { query: async () => { quotaCalls++; return { rows: [{ request_count: 1 }] }; } } as never,
+  );
+  try {
+    await assert.rejects(
+      () => controller.preview(
+        { customerUser: { id: "authenticated-customer" } },
+        "00000000-0000-4000-8000-000000000001",
+        "2026-12-11",
+      ),
+      (error: unknown) => error instanceof BadRequestException && /elevation/i.test(error.message),
+    );
+    assert.equal(quotaCalls, 0);
+  } finally {
+    if (previous === undefined) delete process.env.PANCHANG_RESEARCH_PREVIEW_ENABLED;
+    else process.env.PANCHANG_RESEARCH_PREVIEW_ENABLED = previous;
+  }
+});
+
 test("customer Panchang preview accepts a valid request, uses authenticated customer ID, and enforces shared quota", async () => {
   const previous = process.env.PANCHANG_RESEARCH_PREVIEW_ENABLED;
   process.env.PANCHANG_RESEARCH_PREVIEW_ENABLED = "true";

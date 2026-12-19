@@ -426,3 +426,31 @@ test("matches official IMD PAC 13 December 2026 central-station Panchang transit
     tolerance,
   );
 });
+
+test("uses half-open sunrise-day intervals: a boundary at start is initial state and at end is excluded", () => {
+  const anchor = new Date("2025-01-15T06:30:00.000Z");
+  for (const limb of ["karana", "yoga", "nakshatra"] as const) {
+    const adjacent = calculatePanchangLimbBoundaries(limb, anchor, "Asia/Kolkata");
+    const boundary = new Date(adjacent.next.utcInstant);
+
+    const endingAtBoundary = calculatePanchangLimbTransitionsBetween(
+      limb, anchor, boundary, "Asia/Kolkata",
+    );
+    assert.ok(
+      endingAtBoundary.transitions.every((item) => Date.parse(item.utcInstant) < boundary.getTime()),
+      `${limb}: transition exactly at interval end must be excluded`,
+    );
+
+    const startingAtBoundary = calculatePanchangLimbTransitionsBetween(
+      limb,
+      boundary,
+      new Date(boundary.getTime() + 24 * 60 * MINUTE),
+      "Asia/Kolkata",
+    );
+    assert.ok(
+      startingAtBoundary.transitions.every((item) => Date.parse(item.utcInstant) > boundary.getTime()),
+      `${limb}: transition exactly at interval start must be represented only by initial state`,
+    );
+  }
+});
+

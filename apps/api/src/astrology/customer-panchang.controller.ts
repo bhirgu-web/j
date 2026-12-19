@@ -48,8 +48,16 @@ export class CustomerPanchangController {
       throw new BadRequestException("localDate must be a valid calendar date.");
     }
     const place = await this.locations.getVerifiedById(birthPlaceId) as unknown as VerifiedPanchangPlace;
-    if (!place.timeZone || !Number.isFinite(Number(place.latitude)) || !Number.isFinite(Number(place.longitude))) {
-      throw new BadRequestException("The selected verified location has incomplete astronomical coordinates.");
+    const elevationMeters = place.elevationMeters == null ? Number.NaN : Number(place.elevationMeters);
+    if (
+      !place.timeZone ||
+      !Number.isFinite(Number(place.latitude)) ||
+      !Number.isFinite(Number(place.longitude)) ||
+      !Number.isFinite(elevationMeters) ||
+      elevationMeters < -500 ||
+      elevationMeters > 10000
+    ) {
+      throw new BadRequestException("The selected verified location has incomplete or invalid astronomical coordinates/elevation.");
     }
 
     // Atomic per-customer quota. Reuses the existing Kundli preview quota table,
@@ -72,7 +80,7 @@ export class CustomerPanchangController {
       timeZone: place.timeZone,
       latitude: Number(place.latitude),
       longitude: Number(place.longitude),
-      elevationMeters: place.elevationMeters == null ? 0 : Number(place.elevationMeters),
+      elevationMeters,
     };
     const preview = calculatePanchangAtLocalSunrise(sunriseInput);
     if (!preview.sunrise) {

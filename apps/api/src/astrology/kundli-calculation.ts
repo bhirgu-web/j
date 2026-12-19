@@ -5,6 +5,7 @@ import {
 } from "./astronomy-engine.provider";
 import { calculateApparentMotion } from "./apparent-motion";
 import { calculateNavamsaCoordinate, NAVAMSA_ALGORITHM, type NavamsaCoordinate } from "./navamsa";
+import { buildKundliChartLayout, type KundliChartLayout } from "./kundli-chart-layout";
 
 export const KUNDLI_ENGINE_VERSION = "0.1.0-research";
 export const AYANAMSHA_ALGORITHM = "lahiri-linearized-mean-j2000-tt-v2";
@@ -83,6 +84,7 @@ export interface KundliResearchPreview {
   ascendant: SiderealCoordinate & { wholeSignHouse: 1; navamsa: NavamsaCoordinate };
   divisionalCharts: { navamsa: { algorithm: typeof NAVAMSA_ALGORITHM; ascendantSignIndex: number; planets: Array<{ body: EphemerisBody | "rahu" | "ketu"; signIndex: number; part: number; degreesInSign: number }> } };
   planets: KundliPlanet[];
+  chartLayouts: { northIndian: KundliChartLayout; southIndian: KundliChartLayout };
   tithi: {
     paksha: "Shukla" | "Krishna";
     number: number;
@@ -282,6 +284,19 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
   const tithi = classifyTithi(moon.longitudeDegrees - sun.longitudeDegrees);
   const { elongationDegrees } = tithi;
 
+  const chartPlacements = [
+    { id: "Lagna", signIndex: ascendantSignIndex, longitudeDegrees: ascendant.longitudeDegrees },
+    ...planets.map((planet) => ({
+      id: planet.body,
+      signIndex: Math.floor(planet.longitudeDegrees / 30),
+      longitudeDegrees: planet.longitudeDegrees,
+    })),
+  ];
+  const chartLayouts = {
+    northIndian: buildKundliChartLayout("north_indian", ascendantSignIndex, chartPlacements),
+    southIndian: buildKundliChartLayout("south_indian", ascendantSignIndex, chartPlacements),
+  };
+
   return {
     releaseStatus: "research_only",
     engineVersion: KUNDLI_ENGINE_VERSION,
@@ -304,6 +319,7 @@ export function calculateKundliResearchPreview(input: KundliResearchInput): Kund
     ayanamshaDegrees,
     ascendant: { ...ascendant, wholeSignHouse: 1, navamsa: calculateNavamsaCoordinate(ascendant.longitudeDegrees) },
     planets,
+    chartLayouts,
     divisionalCharts: {
       navamsa: {
         algorithm: NAVAMSA_ALGORITHM,
