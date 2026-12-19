@@ -15,7 +15,7 @@ function positiveInteger(
 ): number {
   const raw = env[name];
   if (raw === undefined || raw.trim() === "") return fallback;
-  if (!/^\\d+$/.test(raw)) {
+  if (!/^\d+$/.test(raw)) {
     throw new Error(`${name} must be an integer between ${minimum} and ${maximum}.`);
   }
 
