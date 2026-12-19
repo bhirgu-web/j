@@ -38,6 +38,18 @@ test("unwraps a 360-degree discontinuity and interpolates the sample crossing", 
   assert.ok(result.limitations.length >= 5);
 });
 
+test("normalizes a zero-degree target across the 360-degree wrap", () => {
+  const result = refineHorizonsSampleRoot(fixture({
+    targetAngleDegrees: 0,
+    samples: [
+      { tdb: "1982-12-15T00:00:00", angleDegrees: 359.5 },
+      { tdb: "1982-12-15T00:10:00", angleDegrees: 0.5 },
+    ],
+  }));
+  assert.equal(result.tdbRoot, "1982-12-15T00:05:00.000");
+  assert.equal(result.bracketWidthSeconds, 600);
+});
+
 test("counts an exact interior sample as one root, not two adjacent crossings", () => {
   const result = refineHorizonsSampleRoot(fixture({
     samples: [
