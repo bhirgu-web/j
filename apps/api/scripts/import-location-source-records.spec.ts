@@ -33,3 +33,18 @@ test("rejects unsupported providers and missing native source identity",()=>{
   assert.throws(()=>validateSourceRecord({...base,sourceProvider:"osm"}),/must be lgd or survey_of_india/);
   assert.throws(()=>validateSourceRecord({...base,sourceRecordId:""}),/sourceRecordId/);
 });
+
+
+test("accepts entity-level namespaced LGD source IDs while preserving native village code",()=>{
+  const record=validateSourceRecord({
+    ...base,
+    sourceRecordId:"village:80125",
+    parentSourceRecordId:"subdistrict:607",
+    villageCode:"80125",
+    rawRecord:{source_native_record_id:"80125"},
+  });
+  assert.equal(record.sourceRecordId,"village:80125");
+  assert.equal(record.parentSourceRecordId,"subdistrict:607");
+  assert.equal(record.villageCode,"80125");
+  assert.equal(record.rawRecord?.source_native_record_id,"80125");
+});
