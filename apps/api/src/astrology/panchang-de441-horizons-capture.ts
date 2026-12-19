@@ -43,6 +43,10 @@ export interface RefinedSampleRoot {
 
 const TDB_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$/;
 
+// Linear interpolation is only a coarse inspection aid. Reject wide brackets
+// so daily (or similarly coarse) Horizons rows cannot masquerade as event roots.
+const MAX_LINEAR_ROOT_BRACKET_SECONDS = 60 * 60;
+
 function tdbMilliseconds(value: string): number {
   if (!TDB_PATTERN.test(value)) throw new Error("TDB sample must be timezone-free ISO calendar text.");
   const milliseconds = Date.parse(value + "Z");
@@ -129,6 +133,9 @@ export function refineHorizonsSampleRoot(input: HorizonsCaptureInput): RefinedSa
   const fraction = (target - left.angle) / (right.angle - left.angle);
   const rootMs = left.time + fraction * (right.time - left.time);
   const widthSeconds = (right.time - left.time) / 1000;
+  if (widthSeconds > MAX_LINEAR_ROOT_BRACKET_SECONDS) {
+    throw new Error("Linear sample-root inspection requires a bracket no wider than one hour; use finer samples and an iterative ephemeris solver.");
+  }
   const rootIso = new Date(rootMs).toISOString().replace(/Z$/, "");
   const startIso = new Date(left.time).toISOString().replace(/Z$/, "");
   const endIso = new Date(right.time).toISOString().replace(/Z$/, "");
