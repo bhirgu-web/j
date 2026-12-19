@@ -4,7 +4,8 @@ import { AuthOtpService } from "./auth-otp.service";
 
 const originalPepper = process.env.OTP_PEPPER;
 const validId = "123e4567-e89b-12d3-a456-426614174000";
-const context = { destination: " USER@Example.COM ", channel: "email" as const, purpose: "login" as const };
+const testUserId = "123e4567-e89b-12d3-a456-426614174111";
+const context = { destination: " USER@Example.COM ", channel: "email" as const, purpose: "login" as const, userId: testUserId };
 
 function fakeDatabase(options: { insertRows?: Array<{ id: string; expires_at: Date }>; verifyRows?: Array<{ matched: boolean }>; fail?: boolean } = {}) {
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
@@ -48,7 +49,7 @@ describe("AuthOtpService", () => {
     const fake = fakeDatabase();
     const delivery = fakeDelivery();
     const service = new AuthOtpService(fake.database as never, delivery.delivery);
-    const result = await service.createChallenge({ destination: "+919876543210", channel: "sms", purpose: "login" });
+    const result = await service.createChallenge({ destination: "+919876543210", channel: "sms", purpose: "login", userId: testUserId });
     assert.equal(result.challengeId, validId);
     assert.match(delivery.sent[0].code, /^[0-9]{6}$/);
     assert.equal(fake.calls[0].values.includes(delivery.sent[0].code), false);
@@ -140,7 +141,7 @@ describe("AuthOtpService", () => {
     const fake = fakeDatabase();
     const delivery = fakeDelivery();
     const service = new AuthOtpService(fake.database as never, delivery.delivery);
-    const userId = "123e4567-e89b-12d3-a456-426614174111";
+    const userId = testUserId;
     await service.createChallenge({
       destination: "+919876543210",
       channel: "sms",
