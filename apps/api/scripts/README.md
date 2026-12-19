@@ -1,3 +1,19 @@
+# Rajasthan birth-location source decision (approved)
+
+The Rajasthan birth-location implementation does **not** use or depend on e-Dharti. e-Dharti is out of scope and must not be added as a required source, provider, adapter, API dependency, or fallback.
+
+- **LGD is the primary administrative identity source** for Rajasthan district, subdistrict/tehsil and village names, native codes, and parent hierarchy. Preserve LGD source-native identifiers and dataset version.
+- **Survey of India (SOI) is secondary QA evidence** for village boundary and administrative cross-checks. SOI polygon IDs/codes remain in their own namespace and are never assumed to be LGD identifiers.
+- **GeoNames is a candidate discovery source** for additional locality names and coordinate leads. It is not the administrative master and never auto-approves a coordinate.
+- **Bhunaksha may provide supporting boundary/point evidence** when the source layer, CRS and feature semantics are documented. Do not assume every point layer feature is a settlement centre.
+- **Google Maps and OpenStreetMap are optional secondary references only**, not canonical village identity sources and not automatic fallbacks.
+
+Administrative identity approval and coordinate approval are separate. A matching LGD village code does not establish a settlement coordinate. Never substitute a polygon centroid, parcel/khasra point, nearby POI, or arbitrary map pin for a verified settlement centre. Preserve source coordinates, CRS, feature/point role, source version and evidence; unverified coordinates remain pending and are excluded from calculation-ready records.
+
+The existing source-record importer supports LGD and SOI source-native JSONL records for staging evidence only. It does not publish records to birth-place search or Jyotish calculations. GeoNames candidates remain in their separate pending review workflow. No source import, database write, deployment or merge is authorized by this policy note.
+
+---
+
 # Manual Super Admin bootstrap
 
 `pnpm --filter @karma-phal/api admin:bootstrap` runs `scripts/bootstrap-admin.ts` as a one-off CLI task. It is not part of API startup and must never be exposed as an HTTP endpoint.
