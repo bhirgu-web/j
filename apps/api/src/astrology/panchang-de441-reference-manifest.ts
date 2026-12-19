@@ -148,7 +148,7 @@ export function validateDe441Capture(
   }
 
   for (const field of requiredForCapture) {
-    if (capture[field] === null || capture[field] === "") {
+    if (capture[field] === null || (typeof capture[field] === "string" && capture[field].trim() === "")) {
       errors.push(`capture requires ${field}`);
     }
   }
@@ -237,13 +237,13 @@ export function validateDe441Capture(
       }
     }
   }
-  if (capture.ut1Root !== null && capture.deltaTAndEopVersion === null) {
+  if (capture.ut1Root !== null && !capture.deltaTAndEopVersion?.trim()) {
     errors.push("UT1 root requires pinned Delta-T/EOP provenance");
   }
-  if (capture.utcRoot !== null && capture.leapSecondTableVersion === null) {
+  if (capture.utcRoot !== null && !capture.leapSecondTableVersion?.trim()) {
     errors.push("UTC root requires pinned leap-second provenance");
   }
-  if (event.kind === "solar_ingress" && capture.lahiriDefinitionVersion === null) {
+  if (event.kind === "solar_ingress" && !capture.lahiriDefinitionVersion?.trim()) {
     errors.push("solar ingress requires a versioned Lahiri definition");
   }
   if (capture.status === "reviewed") {
