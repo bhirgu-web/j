@@ -6,7 +6,7 @@
 export interface RootComparisonInput {
   eventId: string;
   publishedUtc: string;
-  independentUtc: string;
+  calculatedUtc: string;
   publishedPrecision: "one_second" | "one_minute";
   reference: {
     ephemeris: string;
@@ -36,7 +36,7 @@ export function compareLunarMonthRoot(input: RootComparisonInput) {
     }
     return ms;
   };
-  const deltaSeconds = (parse(input.independentUtc) - parse(input.publishedUtc)) / 1000;
+  const deltaSeconds = (parse(input.calculatedUtc) - parse(input.publishedUtc)) / 1000;
   // Allow a full published unit because rounding vs truncation may be unknown.
   // This is a screening threshold, not an estimate of absolute accuracy.
   const screeningToleranceSeconds = input.publishedPrecision === "one_second" ? 1 : 60;
