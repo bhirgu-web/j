@@ -41,7 +41,7 @@ export interface RefinedSampleRoot {
   limitations: string[];
 }
 
-const TDB_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
+const TDB_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$/;
 
 function tdbMilliseconds(value: string): number {
   if (!TDB_PATTERN.test(value)) throw new Error("TDB sample must be timezone-free ISO calendar text.");
