@@ -161,6 +161,16 @@ export function validateDe441Capture(
       (!Number.isFinite(capture.rootResidualArcseconds) || capture.rootResidualArcseconds < 0)) {
     errors.push("root residual must be a finite non-negative number");
   }
+  const tdbTimestampPattern = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?$/;
+  for (const [field, value] of [
+    ["tdbRoot", capture.tdbRoot],
+    ["rootBracketStartTdb", capture.rootBracketStartTdb],
+    ["rootBracketEndTdb", capture.rootBracketEndTdb],
+  ] as const) {
+    if (value !== null && !tdbTimestampPattern.test(value)) {
+      errors.push(`${field} must be a timezone-free ISO timestamp explicitly interpreted as TDB`);
+    }
+  }
   if (capture.rootBracketStartTdb && capture.rootBracketEndTdb &&
       capture.rootBracketStartTdb >= capture.rootBracketEndTdb) {
     errors.push("TDB root bracket must be strictly ordered");
