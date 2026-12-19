@@ -213,3 +213,43 @@ test("reviewed DE441 captures require a real UTC review timestamp and nonblank r
     capture: { ...reviewed.capture, reviewer: "   " },
   }).some(error => /requires reviewer/.test(error)));
 });
+
+test("UT1 and UTC roots must use their own valid timestamp representations", () => {
+  const event = JPL_DE441_1982_1983_REFERENCE_MANIFEST[0];
+  const captured = {
+    ...event,
+    capture: {
+      ...event.capture,
+      status: "captured_pending_review" as const,
+      tdbRoot: "1982-12-15T09:18:00.100",
+      ttRoot: "1982-12-15T09:18:00.100",
+      ut1Root: "1982-12-15T09:18:00.100",
+      utcRoot: "1982-12-15T09:18:00.100Z",
+      rootBracketStartTdb: "1982-12-15T09:17:00.000",
+      rootBracketEndTdb: "1982-12-15T09:19:00.000",
+      rootResidualArcseconds: 0.0001,
+      solverAndTolerance: "Brent; test tolerance",
+      horizonsRequest: "https://example.invalid/test-request",
+      responseArtifactSha256: "e".repeat(64),
+      ephemerisId: "DE441" as const,
+      targetId: "301",
+      centerId: "500@399" as const,
+      referencePlaneAndFrame: "Test frame",
+      correctionModel: "Test correction",
+      timeScaleConversionSource: "Test-only conversion provenance",
+      deltaTAndEopVersion: "test-eop-v1",
+      leapSecondTableVersion: "test-leaps-v1",
+    },
+  };
+  assert.deepEqual(validateDe441Capture(captured), []);
+
+  assert.ok(validateDe441Capture({
+    ...captured,
+    capture: { ...captured.capture, ut1Root: "1982-02-30T09:18:00.100" },
+  }).some(error => /UT1 root must be a valid/.test(error)));
+
+  assert.ok(validateDe441Capture({
+    ...captured,
+    capture: { ...captured.capture, utcRoot: "1982-02-30T09:18:00.100Z" },
+  }).some(error => /UTC root must be a valid/.test(error)));
+});
