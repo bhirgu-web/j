@@ -221,8 +221,34 @@ export function validateDe441Capture(
     errors.push("solar ingress requires a versioned Lahiri definition");
   }
   if (capture.status === "reviewed") {
-    if (capture.reviewer === null) errors.push("reviewed capture requires reviewer");
-    if (capture.reviewedAtUtc === null) errors.push("reviewed capture requires review timestamp");
+    if (capture.reviewer === null || !capture.reviewer.trim()) {
+      errors.push("reviewed capture requires reviewer");
+    }
+    if (capture.reviewedAtUtc === null) {
+      errors.push("reviewed capture requires review timestamp");
+    } else {
+      const reviewTimestampPattern = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/;
+      const parts = capture.reviewedAtUtc.match(reviewTimestampPattern);
+      const parsed = Date.parse(capture.reviewedAtUtc);
+      if (!parts || !Number.isFinite(parsed)) {
+        errors.push("reviewedAtUtc must be a valid UTC ISO timestamp with at most millisecond precision");
+      } else {
+        const date = new Date(parsed);
+        const expected = [
+          Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]),
+          Number(parts[4]), Number(parts[5]), Number(parts[6]),
+          Number((parts[7] ?? "").padEnd(3, "0") || "0"),
+        ];
+        const actual = [
+          date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(),
+          date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds(),
+          date.getUTCMilliseconds(),
+        ];
+        if (!actual.every((part, index) => part === expected[index])) {
+          errors.push("reviewedAtUtc must contain a valid calendar date and time");
+        }
+      }
+    }
   }
   return errors;
 }
