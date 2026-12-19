@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, security/authorization-primitives, security/auth-session-schema, security/auth-session-validation]
+    branches: [main, security/authorization-primitives, security/auth-session-schema, security/auth-session-validation, security/otp-challenge-service]
   pull_request:
     branches: [main]
 
@@ -54,10 +54,17 @@ jobs:
       - name: Run authentication session service tests
         run: pnpm --filter @karma-phal/api test:auth-session-service
 
+      - name: Run OTP challenge service tests
+        run: pnpm --filter @karma-phal/api test:otp-challenge
+
       - name: Apply core and authentication migrations to ephemeral PostgreSQL
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0001_core.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0002_auth_sessions.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0003_otp_request_limits.sql
+
+      - name: Run OTP PostgreSQL integration tests
+        run: pnpm --filter @karma-phal/api test:otp-challenge:postgres
 
       - name: Typecheck workspaces
         run: pnpm typecheck
