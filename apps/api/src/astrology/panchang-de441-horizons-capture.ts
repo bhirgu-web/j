@@ -10,7 +10,7 @@ export interface HorizonsAngleSample {
 
 export interface HorizonsCaptureInput {
   captureMode: "offline-preserved-response";
-  reviewedConfiguration: true;
+  reviewedConfiguration: boolean;
   eventId: string;
   eventKind: "new_moon" | "solar_ingress";
   ephemerisId: "DE441";
