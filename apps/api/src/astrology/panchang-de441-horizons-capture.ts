@@ -41,7 +41,7 @@ export interface RefinedSampleRoot {
   limitations: string[];
 }
 
-const TDB_PATTERN = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?$/;
+const TDB_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
 
 function tdbMilliseconds(value: string): number {
   if (!TDB_PATTERN.test(value)) throw new Error("TDB sample must be timezone-free ISO calendar text.");
@@ -73,7 +73,7 @@ export function refineHorizonsSampleRoot(input: HorizonsCaptureInput): RefinedSa
   })) {
     if (!value.trim()) throw new Error(name + " is required.");
   }
-  if (!Number.isFinite(Date.parse(input.retrievedAtUtc)) || !/(Z|[+-]\\d{2}:\\d{2})$/.test(input.retrievedAtUtc)) {
+  if (!Number.isFinite(Date.parse(input.retrievedAtUtc)) || !/(Z|[+-]\d{2}:\d{2})$/.test(input.retrievedAtUtc)) {
     throw new Error("retrievedAtUtc must be an offset-aware timestamp.");
   }
   const responseBytes = Buffer.from(input.rawResponseBase64, "base64");
@@ -146,12 +146,12 @@ async function main() {
   const path = process.argv[2];
   if (!path) throw new Error("Usage: pnpm --filter @karma-phal/api horizons:sample-root <capture.json>");
   const result = refineHorizonsSampleRoot(await readHorizonsCaptureFile(path));
-  process.stdout.write(JSON.stringify(result, null, 2) + "\\n");
+  process.stdout.write(JSON.stringify(result, null, 2) + "\n");
 }
 
 if (process.argv[1]?.endsWith("panchang-de441-horizons-capture.ts")) {
   main().catch(error => {
-    process.stderr.write((error instanceof Error ? error.message : String(error)) + "\\n");
+    process.stderr.write((error instanceof Error ? error.message : String(error)) + "\n");
     process.exitCode = 1;
   });
 }
