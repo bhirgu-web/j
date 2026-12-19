@@ -11,7 +11,8 @@
     "test:authorization": "tsx --test src/auth/authorization.spec.ts",
     "test:auth-session": "tsx --test src/auth/auth-session.guard.spec.ts",
     "test:auth-session-service": "tsx --test src/auth/auth-session.service.spec.ts",
-    "test:otp-challenge": "tsx --test src/auth/otp-challenge.service.spec.ts"
+    "test:otp-challenge": "tsx --test src/auth/otp-challenge.service.spec.ts",
+    "test:otp-challenge:postgres": "tsx --test src/auth/otp-challenge.postgres.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
