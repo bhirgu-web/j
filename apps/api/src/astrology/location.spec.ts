@@ -120,3 +120,15 @@ test("accepts GeoNames as a traceable source for independently verified birth lo
   assert.equal(place.sourceProvider, "geonames");
   assert.equal(place.sourcePlaceId, "10437645");
 });
+
+
+test("accepts LGD and Survey of India as traceable source providers", () => {
+  for (const sourceProvider of ["lgd", "survey_of_india"] as const) {
+    const place = validateResolvedBirthLocation({
+      ...jaipurVillage,
+      sourceProvider,
+      sourcePlaceId: sourceProvider === "lgd" ? "village:80125" : "Vill_LGD:80125",
+    });
+    assert.equal(place.sourceProvider, sourceProvider);
+  }
+});
