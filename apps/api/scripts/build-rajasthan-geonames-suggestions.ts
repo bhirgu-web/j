@@ -32,10 +32,10 @@ function parseGeoNames(text: string): GeoPlace[] {
   for (const [index, line] of text.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
     const f = line.split("\t");
-    if (f.length !== 19) throw new Error(`GeoNames row \${index + 1} has \${f.length} columns; expected 19.`);
+    if (f.length !== 19) throw new Error(`GeoNames row ${index + 1} has ${f.length} columns; expected 19.`);
     const id = f[0].trim();
-    if (!/^\d+$/.test(id)) throw new Error(`GeoNames row \${index + 1} has an invalid numeric ID.`);
-    if (seen.has(id)) throw new Error(`GeoNames extract contains duplicate ID "\${id}".`);
+    if (!/^\d+$/.test(id)) throw new Error(`GeoNames row ${index + 1} has an invalid numeric ID.`);
+    if (seen.has(id)) throw new Error(`GeoNames extract contains duplicate ID "${id}".`);
     seen.add(id);
     if (f[8] !== "IN" || f[6] !== "P" || !["PPL", "PPLL"].includes(f[7])) continue;
     places.push({
@@ -49,7 +49,7 @@ function parseGeoNames(text: string): GeoPlace[] {
 }
 
 function csvCell(value: string): string {
-  return /[",\r\n]/.test(value) ? `"\${value.replace(/"/g, '""')}"` : value;
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
 export function buildRajasthanGeoNamesSuggestions(lgdRows: LgdVillage[], geoText: string): {
@@ -123,7 +123,7 @@ export function buildRajasthanGeoNamesSuggestions(lgdRows: LgdVillage[], geoText
 
 function arg(name: string): string {
   const index = process.argv.indexOf(name);
-  if (index < 0 || !process.argv[index + 1]) throw new Error(`Missing required argument \${name}`);
+  if (index < 0 || !process.argv[index + 1]) throw new Error(`Missing required argument ${name}`);
   return process.argv[index + 1];
 }
 
