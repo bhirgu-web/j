@@ -3,12 +3,12 @@ import { calculateLinearizedLahiriAyanamsha } from "./kundli-calculation";
 import { screenHistoricalNewMoons } from "./panchang-lunar-phase-screening";
 import { screenHistoricalSolarIngresses } from "./panchang-solar-ingress-screening";
 import { validateLunarMonthSequence } from "./panchang-lunar-month-sequence";
-import { LUNAR_MONTH_1982_1983_RESEARCH_EVENTS } from "./panchang-lunar-month-research-fixtures";
 
-function normalize(value: number): number { return ((value % 360) + 360) % 360; }
+/** Returns the sidereal solar sign at a calculated new-moon instant. */
 function solarRashiAt(instant: Date): number {
   const tropical = calculateGeocentricTropicalLongitude("sun", instant).longitudeDegrees;
-  return Math.floor(normalize(tropical - calculateLinearizedLahiriAyanamsha(instant)) / 30);
+  const sidereal = ((tropical - calculateLinearizedLahiriAyanamsha(instant)) % 360 + 360) % 360;
+  return Math.floor(sidereal / 30);
 }
 
 /**
@@ -19,21 +19,13 @@ function solarRashiAt(instant: Date): number {
 export function screenHistoricalLunarMonthSequence() {
   const newMoonRoots = screenHistoricalNewMoons();
   const ingressRoots = screenHistoricalSolarIngresses();
-  const moonEvents = LUNAR_MONTH_1982_1983_RESEARCH_EVENTS.filter(event => event.kind === "new_moon");
-  const ingressEvents = LUNAR_MONTH_1982_1983_RESEARCH_EVENTS.filter(event => event.kind === "solar_ingress");
-  const newMoons = newMoonRoots.map(root => {
-    const event = moonEvents.find(candidate => candidate.id === root.eventId);
-    if (!event) throw new Error("Missing published new moon metadata: " + root.eventId);
-    const instant = new Date(root.eventId ? root.independentUtc ?? event.utcInstant : event.utcInstant);
-    return { utcInstant: instant.toISOString(), solarRashiIndex: solarRashiAt(instant) };
-  });
+  const newMoons = newMoonRoots.map(root => ({
+    utcInstant: root.calculatedUtc,
+    solarRashiIndex: solarRashiAt(new Date(root.calculatedUtc)),
+  }));
   const lastMoonMs = Date.parse(newMoons[newMoons.length - 1].utcInstant);
   const solarIngresses = ingressRoots
-    .map(root => {
-      const event = ingressEvents.find(candidate => candidate.id === root.eventId);
-      if (!event) throw new Error("Missing published ingress metadata: " + root.eventId);
-      return { utcInstant: root.independentUtc, rashiIndex: root.calculatedEnteredRashiIndex };
-    })
+    .map(root => ({ utcInstant: root.calculatedUtc, rashiIndex: root.calculatedEnteredRashiIndex }))
     .filter(event => Date.parse(event.utcInstant) <= lastMoonMs);
 
   const intervals = validateLunarMonthSequence({ newMoons, solarIngresses });
