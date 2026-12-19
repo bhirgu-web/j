@@ -60,8 +60,9 @@ export class AuthorizationGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<RequestWithPrincipal>();
-    if (!isPrincipal(request.user)) return false;
+    const principal = request.user;
+    if (!isPrincipal(principal)) return false;
 
-    return requiredRoles.some((role) => request.user!.roles.includes(role));
+    return requiredRoles.some((role) => principal.roles.includes(role));
   }
 }
