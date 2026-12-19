@@ -44,9 +44,10 @@ describe("OtpChallengeService PostgreSQL integration", () => {
     const created = await service.createChallenge(destination, "email", "login");
     const sent = delivery.messages.at(-1);
     assert.ok(sent);
+    const wrongCode = sent.code === "000000" ? "000001" : "000000";
     for (let i = 0; i < 5; i += 1) {
       assert.equal(
-        await service.verifyChallenge(created.challengeId, destination, "email", "login", "000000"),
+        await service.verifyChallenge(created.challengeId, destination, "email", "login", wrongCode),
         false,
       );
     }
