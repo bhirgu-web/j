@@ -47,6 +47,23 @@ test("returns null when the Sun does not rise on the requested polar-day date", 
   assert.equal(result, null);
 });
 
+test("does not remap four-digit years 0001–0099 into the twentieth century", () => {
+  // Date.UTC(year, ...) applies a legacy 1900 offset for years 0–99.
+  // The sunrise resolver must preserve the supplied proleptic Gregorian date.
+  assert.doesNotThrow(() => calculateLocalSunrise({
+    localDate: "0099-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  }));
+  assert.throws(() => calculateLocalSunrise({
+    localDate: "0000-04-08",
+    timeZone: "Asia/Kolkata",
+    latitude: 26.9124,
+    longitude: 75.7873,
+  }), /calendar date/);
+});
+
 test("rejects invalid dates, coordinates, elevations and IANA timezones", () => {
   assert.throws(() => calculateLocalSunrise({
     localDate: "2024-02-30", timeZone: "Asia/Kolkata", latitude: 26.9, longitude: 75.7,
