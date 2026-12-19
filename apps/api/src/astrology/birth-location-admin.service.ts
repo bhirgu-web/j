@@ -41,6 +41,9 @@ export class BirthLocationAdminService {
               country_code AS "countryCode", latitude, longitude, elevation_meters AS "elevationMeters",
               time_zone AS "timeZone", source_provider AS "sourceProvider", source_place_id AS "sourcePlaceId",
               administrative_hierarchy AS "administrativeHierarchy", source_evidence_url AS "sourceEvidenceUrl",
+              crosswalk_review_reference AS "importReviewReference",
+              crosswalk_reviewer_id AS "crosswalkReviewerId",
+              crosswalk_reviewed_at AS "crosswalkReviewedAt",
               submitted_by_user_id AS "submittedByUserId", created_at AS "createdAt"
          FROM birth_place_references
         WHERE verification_status IN ('pending','needs_review')
@@ -69,18 +72,21 @@ export class BirthLocationAdminService {
         `INSERT INTO birth_place_references
           (locality_name, locality_type, subdistrict_name, district_name, state_province_name,
            country_name, country_code, administrative_hierarchy, latitude, longitude, elevation_meters,
-           time_zone, source_provider, source_place_id, source_evidence_url, submitted_by_user_id, verification_status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,'pending')
+           time_zone, source_provider, source_place_id, source_evidence_url,
+           crosswalk_review_reference, crosswalk_reviewer_id, crosswalk_reviewed_at,
+           submitted_by_user_id, verification_status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'pending')
          RETURNING id`,
         [place.localityName, place.localityType, place.subdistrictName, place.districtName,
          place.stateProvinceName, place.countryName, place.countryCode,
          JSON.stringify(place.administrativeHierarchy), place.latitude, place.longitude,
-         place.elevationMeters, place.timeZone, place.sourceProvider, place.sourcePlaceId, sourceEvidenceUrl, actorId],
+         place.elevationMeters, place.timeZone, place.sourceProvider, place.sourcePlaceId, sourceEvidenceUrl,
+         place.importReviewReference ?? null, place.crosswalkReviewerId ?? null, place.crosswalkReviewedAt ?? null, actorId],
       );
       const id = inserted.rows[0].id as string;
       await client.query(
         "INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,metadata) VALUES ($1,'location.birth_reference_submitted','birth_place_reference',$2,$3)",
-        [actorId, id, JSON.stringify({ sourceProvider: place.sourceProvider, sourcePlaceId: place.sourcePlaceId })],
+        [actorId, id, JSON.stringify({ sourceProvider: place.sourceProvider, sourcePlaceId: place.sourcePlaceId, crosswalkReviewerId: place.crosswalkReviewerId ?? null })],
       );
       await client.query("COMMIT");
       return { id, verificationStatus: "pending", displayLabel: place.displayLabel };
