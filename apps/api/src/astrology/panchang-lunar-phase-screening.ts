@@ -16,13 +16,13 @@ export function screenHistoricalNewMoons() {
         ...compareLunarMonthRoot({
           eventId: event.id,
           publishedUtc: event.utcInstant,
-          independentUtc: calculatedUtc,
+          calculatedUtc: calculatedUtc,
           publishedPrecision: event.source.publishedPrecision === "one_second" ? "one_second" : "one_minute",
           reference: {
-            ephemeris: "Astronomy Engine application provider",
+            ephemeris: "Astronomy Engine application provider; not an independent reference",
             version: "2.1.19",
             timeScale: "UTC",
-            convention: "Geocentric tropical Moon minus Sun; application tithi boundary bisection (1 second bracket)",
+            convention: "Geocentric tropical Moon minus Sun; same application provider and tithi-boundary bisection (1 second bracket)",
           },
         }),
         calculatedUtc,
