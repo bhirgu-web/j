@@ -46,7 +46,9 @@ const TDB_PATTERN = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?$/;
 function tdbMilliseconds(value: string): number {
   if (!TDB_PATTERN.test(value)) throw new Error("TDB sample must be timezone-free ISO calendar text.");
   const milliseconds = Date.parse(value + "Z");
-  if (!Number.isFinite(milliseconds)) throw new Error("Invalid TDB sample calendar value.");
+  if (!Number.isFinite(milliseconds) || new Date(milliseconds).toISOString().slice(0, 19) !== value.slice(0, 19)) {
+    throw new Error("Invalid TDB sample calendar value.");
+  }
   return milliseconds;
 }
 
