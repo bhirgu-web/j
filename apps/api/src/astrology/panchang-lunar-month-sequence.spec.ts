@@ -140,7 +140,7 @@ test("keeps half-open lunation intervals disjoint at an ingress/new-moon coincid
   });
 
   assert.deepEqual(result.map((interval) => interval.solarIngressCount), [0, 2]);
-  assert.deepEqual(result.map((interval) => interval.kind), ["regular", "kshaya_candidate"]);
+  assert.deepEqual(result.map((interval) => interval.kind), ["adhika", "kshaya_candidate"]);
   assert.equal(result[0].endUtc, result[1].startUtc);
 });
 
