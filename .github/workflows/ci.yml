@@ -51,6 +51,9 @@ jobs:
       - name: Run authentication session guard tests
         run: pnpm --filter @karma-phal/api test:auth-session
 
+      - name: Run authentication session service tests
+        run: pnpm --filter @karma-phal/api test:auth-session-service
+
       - name: Apply core and authentication migrations to ephemeral PostgreSQL
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/database/migrations/0001_core.sql
