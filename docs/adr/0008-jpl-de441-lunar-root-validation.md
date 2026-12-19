@@ -108,3 +108,37 @@ Swiss Moshier screening registry, that no Moshier timestamp is copied into
 the DE441 manifest, and that every capture remains pending while required
 provenance is absent. This is a guard against accidental relabelling, not
 proof that a DE441 capture has been performed.
+
+
+## Offline capture inspection utility
+
+A research-only offline utility is available at
+`apps/api/src/astrology/panchang-de441-horizons-capture.ts`. It accepts a
+JSON envelope containing the unmodified response bytes (base64), their
+SHA-256, exact request URL, retrieval timestamp, response header, reviewed
+frame/correction declarations, and ordered TDB angle samples. It refuses
+unreviewed settings, wrong ephemeris/center identifiers, invalid or unordered
+TDB sample times, checksum mismatches, and ambiguous target crossings.
+
+Run it with:
+
+```sh
+pnpm --filter @karma-phal/api horizons:sample-root ./capture.json
+```
+
+The utility does **not** call Horizons, construct an approved query, parse
+arbitrary Horizons output, perform an ephemeris evaluation, or convert TDB to
+TT/UT1/UTC. The supplied angle samples must already have been extracted from
+a preserved response using a reviewed convention. It unwraps adjacent angles
+and computes a linear interpolation between the two samples bracketing the
+requested target. This is a reproducibility aid for inspecting a preserved
+capture, not iterative numerical root refinement and not a DE441 accuracy
+claim. The reported zero angular residual is an algebraic property of the
+linear interpolation, not an independent error bound. Coarse samples can
+produce materially inaccurate event times.
+
+The included tests use explicitly synthetic response bytes and synthetic
+angles only; they are not JPL data and must never be promoted into the
+reference manifest. A future reviewed implementation may add an ephemeris
+evaluator and bracketed iterative solver once the exact Horizons vector
+semantics, time argument handling, frame and correction settings are fixed.
