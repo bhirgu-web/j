@@ -101,3 +101,83 @@ export const JPL_DE441_HORIZONS_CAPTURE_PROTOCOL = {
 
 export const JPL_DE441_1982_1983_REFERENCE_MANIFEST: readonly De441ReferenceEvent[] =
   eventDefinitions.map(event => ({ ...event, capture: { ...pendingCapture } }));
+
+
+/**
+ * Validates a capture state before a manifest record is promoted.
+ * Null UT1/UTC is allowed when the corresponding conversion cannot be
+ * supported; the missing scale must remain explicitly unavailable.
+ */
+export function validateDe441Capture(
+  event: De441ReferenceEvent,
+): string[] {
+  const capture = event.capture;
+  const errors: string[] = [];
+  const requiredForCapture: (keyof De441CaptureRecord)[] = [
+    "tdbRoot",
+    "rootBracketStartTdb",
+    "rootBracketEndTdb",
+    "rootResidualArcseconds",
+    "solverAndTolerance",
+    "horizonsRequest",
+    "responseArtifactSha256",
+    "ephemerisId",
+    "targetId",
+    "centerId",
+    "referencePlaneAndFrame",
+    "correctionModel",
+    "timeScaleConversionSource",
+  ];
+  const allDataFields: (keyof De441CaptureRecord)[] = [
+    ...requiredForCapture,
+    "ttRoot",
+    "ut1Root",
+    "utcRoot",
+    "deltaTAndEopVersion",
+    "leapSecondTableVersion",
+    "lahiriDefinitionVersion",
+    "reviewer",
+    "reviewedAtUtc",
+  ];
+
+  if (capture.status === "pending_capture") {
+    for (const field of allDataFields) {
+      if (capture[field] !== null) errors.push(`pending capture must not contain ${field}`);
+    }
+    return errors;
+  }
+
+  for (const field of requiredForCapture) {
+    if (capture[field] === null || capture[field] === "") {
+      errors.push(`capture requires ${field}`);
+    }
+  }
+  if (capture.ephemerisId !== "DE441") errors.push("capture ephemeris must be DE441");
+  if (capture.centerId !== "500@399") errors.push("capture center must be Earth geocenter 500@399");
+  if (!/^[a-f0-9]{64}$/i.test(capture.responseArtifactSha256 ?? "")) {
+    errors.push("capture requires a SHA-256 response checksum");
+  }
+  if (capture.rootResidualArcseconds !== null &&
+      (!Number.isFinite(capture.rootResidualArcseconds) || capture.rootResidualArcseconds < 0)) {
+    errors.push("root residual must be a finite non-negative number");
+  }
+  if (capture.rootBracketStartTdb && capture.rootBracketEndTdb &&
+      capture.rootBracketStartTdb >= capture.rootBracketEndTdb) {
+    errors.push("TDB root bracket must be strictly ordered");
+  }
+  if (capture.ttRoot === null) errors.push("capture requires a TT root derived from TDB");
+  if (capture.ut1Root !== null && capture.deltaTAndEopVersion === null) {
+    errors.push("UT1 root requires pinned Delta-T/EOP provenance");
+  }
+  if (capture.utcRoot !== null && capture.leapSecondTableVersion === null) {
+    errors.push("UTC root requires pinned leap-second provenance");
+  }
+  if (event.kind === "solar_ingress" && capture.lahiriDefinitionVersion === null) {
+    errors.push("solar ingress requires a versioned Lahiri definition");
+  }
+  if (capture.status === "reviewed") {
+    if (capture.reviewer === null) errors.push("reviewed capture requires reviewer");
+    if (capture.reviewedAtUtc === null) errors.push("reviewed capture requires review timestamp");
+  }
+  return errors;
+}
