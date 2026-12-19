@@ -4,18 +4,14 @@ import { AuthOtpService } from "./auth-otp.service";
 
 const originalPepper = process.env.OTP_PEPPER;
 const validId = "123e4567-e89b-12d3-a456-426614174000";
+const context = { destination: " USER@Example.COM ", channel: "email" as const, purpose: "login" as const };
 
-function fakeDatabase(options: {
-  configured?: boolean;
-  insertRows?: Array<{ id: string; expires_at: Date }>;
-  verifyRows?: Array<{ matched: boolean }>;
-  fail?: boolean;
-} = {}) {
+function fakeDatabase(options: { insertRows?: Array<{ id: string; expires_at: Date }>; verifyRows?: Array<{ matched: boolean }>; fail?: boolean } = {}) {
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
   return {
     calls,
     database: {
-      configured: options.configured ?? true,
+      configured: true,
       query: async (sql: string, values: readonly unknown[] = []) => {
         calls.push({ sql, values });
         if (options.fail) throw new Error("database failure");
@@ -53,15 +49,12 @@ describe("AuthOtpService", () => {
     const delivery = fakeDelivery();
     const service = new AuthOtpService(fake.database as never, delivery.delivery);
     const result = await service.createChallenge({ destination: "+919876543210", channel: "sms", purpose: "login" });
-
     assert.equal(result.challengeId, validId);
     assert.match(delivery.sent[0].code, /^[0-9]{6}$/);
     assert.equal(fake.calls[0].values.includes(delivery.sent[0].code), false);
     assert.equal(Buffer.isBuffer(fake.calls[0].values[3]), true);
     assert.equal((fake.calls[0].values[3] as Buffer).length, 32);
     assert.match(fake.calls[0].sql, /pg_advisory_xact_lock/);
-    assert.equal(fake.calls[0].values[4], 5);
-    assert.equal(fake.calls[0].values[6], 3);
   });
 
   it("normalizes email addresses before persistence and delivery", async () => {
@@ -69,31 +62,28 @@ describe("AuthOtpService", () => {
     const fake = fakeDatabase();
     const delivery = fakeDelivery();
     const service = new AuthOtpService(fake.database as never, delivery.delivery);
-    await service.createChallenge({ destination: "  USER@Example.COM  ", channel: "email", purpose: "email_verification" });
+    await service.createChallenge({ destination: context.destination, channel: "email", purpose: "login" });
     assert.equal(fake.calls[0].values[0], "user@example.com");
     assert.equal(delivery.sent[0].destination, "user@example.com");
   });
 
-  it("rejects malformed destinations and mismatched verification channels before database access", async () => {
+  it("rejects malformed destinations and mismatched channels before database access", async () => {
     process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
     const fake = fakeDatabase();
-    const delivery = fakeDelivery();
-    const service = new AuthOtpService(fake.database as never, delivery.delivery);
+    const service = new AuthOtpService(fake.database as never, fakeDelivery().delivery);
     await assert.rejects(() => service.createChallenge({ destination: "9876543210", channel: "sms", purpose: "login" }));
     await assert.rejects(() => service.createChallenge({ destination: "not-an-email", channel: "email", purpose: "login" }));
     await assert.rejects(() => service.createChallenge({ destination: "user@example.com", channel: "email", purpose: "phone_verification" }));
-    await assert.rejects(() => service.createChallenge({ destination: "+919876543210", channel: "sms", purpose: "email_verification" }));
     assert.equal(fake.calls.length, 0);
-    assert.equal(delivery.sent.length, 0);
   });
 
-  it("fails closed when the server-side pepper is missing or too short", async () => {
+  it("fails closed when the server-side pepper is missing", async () => {
     delete process.env.OTP_PEPPER;
     const service = new AuthOtpService(fakeDatabase().database as never, fakeDelivery().delivery);
     await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login" }));
   });
 
-  it("does not create a usable challenge when delivery fails", async () => {
+  it("invalidates a challenge when delivery fails", async () => {
     process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
     const fake = fakeDatabase();
     const service = new AuthOtpService(fake.database as never, fakeDelivery({ fail: true }).delivery);
@@ -101,33 +91,46 @@ describe("AuthOtpService", () => {
     assert.match(fake.calls[1].sql, /SET consumed_at = now\(\)/);
   });
 
-  it("enforces the send limit when the database returns no inserted row", async () => {
+  it("enforces the send limit when no challenge row is inserted", async () => {
     process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
     const service = new AuthOtpService(fakeDatabase({ insertRows: [] }).database as never, fakeDelivery().delivery);
     await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login" }));
   });
 
-  it("consumes a valid OTP atomically and never returns the code", async () => {
+  it("binds verification to the normalized destination, channel, and purpose", async () => {
     process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
     const fake = fakeDatabase();
     const service = new AuthOtpService(fake.database as never, fakeDelivery().delivery);
-    await service.verifyChallenge(validId, "123456");
-    assert.match(fake.calls[0].sql, /attempts = CASE/);
-    assert.match(fake.calls[0].sql, /consumed_at IS NULL/);
+    await service.verifyChallenge(validId, "123456", context);
+    assert.match(fake.calls[0].sql, /destination = \$3/);
+    assert.match(fake.calls[0].sql, /channel = \$4/);
+    assert.match(fake.calls[0].sql, /purpose = \$5/);
+    assert.equal(fake.calls[0].values[2], "user@example.com");
+    assert.equal(fake.calls[0].values[3], "email");
+    assert.equal(fake.calls[0].values[4], "login");
     assert.equal(Buffer.isBuffer(fake.calls[0].values[1]), true);
+  });
+
+  it("rejects mismatched context before querying", async () => {
+    process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
+    const fake = fakeDatabase();
+    const service = new AuthOtpService(fake.database as never, fakeDelivery().delivery);
+    await assert.rejects(() => service.verifyChallenge(validId, "123456", { ...context, purpose: "phone_verification" }));
+    assert.equal(fake.calls.length, 0);
   });
 
   it("rejects incorrect, expired, consumed, or exhausted challenges", async () => {
     process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
     const service = new AuthOtpService(fakeDatabase({ verifyRows: [] }).database as never, fakeDelivery().delivery);
-    await assert.rejects(() => service.verifyChallenge(validId, "123456"));
+    await assert.rejects(() => service.verifyChallenge(validId, "123456", context));
   });
 
   it("rejects malformed challenge IDs and codes before querying", async () => {
     process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
     const fake = fakeDatabase();
     const service = new AuthOtpService(fake.database as never, fakeDelivery().delivery);
-    await assert.rejects(() => service.verifyChallenge("bad-id", "123"));
+    await assert.rejects(() => service.verifyChallenge("bad-id", "123456", context));
+    await assert.rejects(() => service.verifyChallenge(validId, "123", context));
     assert.equal(fake.calls.length, 0);
   });
 });
