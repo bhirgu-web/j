@@ -42,3 +42,9 @@
 - [ ] Backup and restore test
 - [ ] Error/log review for personal-data leakage
 - [ ] Production smoke test and rollback plan
+
+## Authorization implementation boundary
+
+The API contains an opt-in `@Roles(...)` decorator and `AuthorizationGuard` primitive. The guard fails closed for role-protected routes when the request has no valid principal or the principal lacks an explicitly required role. It does not grant implicit privileges to `super_admin`; each protected route must declare its intended roles.
+
+**This is not a complete authentication system.** The current API does not yet validate a session or JWT and does not establish a trusted `request.user`. Do not register this guard globally or treat a caller-supplied request object as authenticated. Before applying it to real routes, implement and test trusted credential verification (signature/issuer/audience/expiry or server-side session lookup), principal construction from server-controlled identity/role records, session revocation, and authentication rate limits. Role assignment must remain server-controlled. Add object-level ownership checks separately; role membership alone must not grant access to another customer's records.
