@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 
 async function migrate() {
   const connectionString = process.env.DATABASE_URL;
@@ -10,10 +10,13 @@ async function migrate() {
   }
 
   const pool = new Pool({ connectionString, max: 1 });
-  const client = await pool.connect();
+  let client: PoolClient | undefined;
+  let lockAcquired = false;
 
   try {
+    client = await pool.connect();
     await client.query("SELECT pg_advisory_lock(742019261)");
+    lockAcquired = true;
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         name text PRIMARY KEY,
@@ -47,17 +50,26 @@ async function migrate() {
         await client.query("COMMIT");
         console.log(`Applied migration: ${name}`);
       } catch (error) {
-        await client.query("ROLLBACK");
+        try {
+          await client.query("ROLLBACK");
+        } catch {
+          console.error("Migration rollback failed; the connection will be discarded.");
+        }
         throw error;
       }
     }
   } finally {
-    try {
-      await client.query("SELECT pg_advisory_unlock(742019261)");
-    } finally {
+    if (client) {
+      if (lockAcquired) {
+        try {
+          await client.query("SELECT pg_advisory_unlock(742019261)");
+        } catch {
+          console.error("Could not release the migration advisory lock; closing the pool.");
+        }
+      }
       client.release();
-      await pool.end();
     }
+    await pool.end();
   }
 }
 
