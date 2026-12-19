@@ -102,6 +102,8 @@ Run validation only (no database connection or write):
 pnpm --filter @karma-phal/api locations:import:source-records -- --input=/absolute/path/normalized.jsonl
 ```
 
-The command is dry-run by default. It validates every non-empty line, prints the source-file SHA-256, accepted/rejected counts and a bounded error list. It stores source-native administrative identity and raw attributes in `birth_place_source_records`, not in the calculation-ready birth-place table. Records remain `pending`; no coordinates are invented and no public search result is created.
+The command is dry-run by default. It validates every non-empty line, prints the source-file SHA-256, accepted/rejected counts and a bounded error list.
+
+For LGD hierarchy imports, namespace `sourceRecordId` by entity level (for example `district:629`, `subdistrict:629`, `village:80125`) because numeric native codes may overlap across administrative levels. Namespace `parentSourceRecordId` with the parent level as well (for example `district:86` for a subdistrict, `subdistrict:607` for a village). Preserve the unmodified native code in the source-specific code field and `rawRecord`; do not rewrite or conflate the native LGD code. It stores source-native administrative identity and raw attributes in `birth_place_source_records`, not in the calculation-ready birth-place table. Records remain `pending`; no coordinates are invented and no public search result is created.
 
 A staging apply requires the exact staging URL allowlist, `KARMA_PHAL_ENV=staging`, `--apply --confirm-staging`, and the hard-pinned staging database identity. Do not run it until the dry-run report has been reviewed and staging import has been explicitly approved. Production is not supported.
