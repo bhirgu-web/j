@@ -1,5 +1,5 @@
 /**
- * Research-only comparison of published event times with independently computed
+ * Research-only comparison of published event times with application-calculated
  * ephemeris roots. A passing comparison is not astronomical certification.
  * The caller must establish reference provenance and matching conventions.
  */
@@ -20,7 +20,7 @@ export function compareLunarMonthRoot(input: RootComparisonInput) {
   if (!input || !input.eventId?.trim() || !input.reference ||
       !input.reference.ephemeris?.trim() || !input.reference.version?.trim() ||
       !input.reference.convention?.trim() || input.reference.timeScale !== "UTC") {
-    throw new TypeError("Explicit event identity and pinned UTC reference provenance are required.");
+    throw new TypeError("Explicit event identity and explicit UTC provider provenance are required.");
   }
   if (input.publishedPrecision !== "one_second" && input.publishedPrecision !== "one_minute") {
     throw new TypeError("Unsupported published precision.");
