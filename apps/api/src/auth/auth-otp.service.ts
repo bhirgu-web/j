@@ -11,11 +11,9 @@ import { DatabaseService } from "../database/database.service";
 const OTP_TTL_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const MAX_CHALLENGES_PER_WINDOW = 3;
-const SEND_WINDOW_SQL = `WITH destination_lock AS MATERIALIZED (
-  SELECT pg_advisory_xact_lock(hashtextextended($2, 0))
-), recent AS MATERIALIZED (
+const SEND_WINDOW_SQL = `WITH recent AS MATERIALIZED (
   SELECT count(*)::int AS total
-    FROM auth_otp_challenges, destination_lock
+    FROM auth_otp_challenges
    WHERE destination = $2
      AND created_at > now() - interval '10 minutes'
 ), inserted AS (
@@ -120,10 +118,15 @@ export class AuthOtpService {
 
     let result;
     try {
-      result = await this.database.query(
-        SEND_WINDOW_SQL,
-        [userId, destination, input.channel, input.purpose, codeDigest, MAX_ATTEMPTS, expiresAt, MAX_CHALLENGES_PER_WINDOW],
-      );
+      result = await this.database.transaction(async (client) => {
+        // A separate statement is essential: after waiting for the lock, the
+        // next READ COMMITTED statement must see previously committed inserts.
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [destination]);
+        return client.query(
+          SEND_WINDOW_SQL,
+          [userId, destination, input.channel, input.purpose, codeDigest, MAX_ATTEMPTS, expiresAt, MAX_CHALLENGES_PER_WINDOW],
+        );
+      });
     } catch {
       throw new ServiceUnavailableException("Authentication storage unavailable");
     }
