@@ -9,18 +9,24 @@ const context = { destination: " USER@Example.COM ", channel: "email" as const, 
 
 function fakeDatabase(options: { insertRows?: Array<{ id: string; expires_at: Date }>; verifyRows?: Array<{ matched: boolean }>; fail?: boolean } = {}) {
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
+  const databaseQuery = async (sql: string, values: readonly unknown[] = []) => {
+    calls.push({ sql, values });
+    if (options.fail) throw new Error("database failure");
+    if (sql.startsWith("WITH recent")) {
+      return { rowCount: options.insertRows?.length ?? 1, rows: options.insertRows ?? [{ id: validId, expires_at: new Date(Date.now() + 300_000) }] };
+    }
+    return { rowCount: 1, rows: options.verifyRows ?? [{ matched: true }] };
+  };
   return {
     calls,
     database: {
       configured: true,
-      query: async (sql: string, values: readonly unknown[] = []) => {
-        calls.push({ sql, values });
-        if (options.fail) throw new Error("database failure");
-        if (sql.startsWith("WITH destination_lock")) {
-          return { rowCount: options.insertRows?.length ?? 1, rows: options.insertRows ?? [{ id: validId, expires_at: new Date(Date.now() + 300_000) }] };
-        }
-        return { rowCount: 1, rows: options.verifyRows ?? [{ matched: true }] };
-      },
+      transaction: async (work: (client: { query: (sql: string, values?: readonly unknown[]) => Promise<unknown> }) => Promise<unknown>) =>
+        work({ query: async (sql, values) => {
+          if (sql.startsWith("SELECT pg_advisory_xact_lock")) return { rows: [] };
+          return databaseQuery(sql, values);
+        } }),
+      query: databaseQuery,
     },
   };
 }
@@ -56,7 +62,7 @@ describe("AuthOtpService", () => {
     assert.equal(fake.calls[0].values[1], "+919876543210");
     assert.equal(Buffer.isBuffer(fake.calls[0].values[4]), true);
     assert.equal((fake.calls[0].values[4] as Buffer).length, 32);
-    assert.match(fake.calls[0].sql, /pg_advisory_xact_lock/);
+    assert.match(fake.calls[0].sql, /auth_otp_challenges/);
   });
 
   it("normalizes email addresses before persistence and delivery", async () => {
