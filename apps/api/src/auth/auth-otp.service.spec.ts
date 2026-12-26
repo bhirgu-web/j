@@ -82,21 +82,21 @@ describe("AuthOtpService", () => {
   it("fails closed when the server-side pepper is missing", async () => {
     delete process.env.OTP_PEPPER;
     const service = new AuthOtpService(fakeDatabase().database as never, fakeDelivery().delivery);
-    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login" }));
+    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login", userId: testUserId }));
   });
 
   it("invalidates a challenge when delivery fails", async () => {
     process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
     const fake = fakeDatabase();
     const service = new AuthOtpService(fake.database as never, fakeDelivery({ fail: true }).delivery);
-    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login" }));
+    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login", userId: testUserId }));
     assert.match(fake.calls[1].sql, /SET consumed_at = now\(\)/);
   });
 
   it("enforces the send limit when no challenge row is inserted", async () => {
     process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
     const service = new AuthOtpService(fakeDatabase({ insertRows: [] }).database as never, fakeDelivery().delivery);
-    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login" }));
+    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login", userId: testUserId }));
   });
 
   it("binds verification to the normalized destination, channel, and purpose", async () => {
