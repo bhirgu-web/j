@@ -9,18 +9,24 @@ const context = { destination: " USER@Example.COM ", channel: "email" as const, 
 
 function fakeDatabase(options: { insertRows?: Array<{ id: string; expires_at: Date }>; verifyRows?: Array<{ matched: boolean }>; fail?: boolean } = {}) {
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
+  const databaseQuery = async (sql: string, values: readonly unknown[] = []) => {
+    calls.push({ sql, values });
+    if (options.fail) throw new Error("database failure");
+    if (sql.startsWith("WITH recent")) {
+      return { rowCount: options.insertRows?.length ?? 1, rows: options.insertRows ?? [{ id: validId, expires_at: new Date(Date.now() + 300_000) }] };
+    }
+    return { rowCount: 1, rows: options.verifyRows ?? [{ matched: true }] };
+  };
   return {
     calls,
     database: {
       configured: true,
-      query: async (sql: string, values: readonly unknown[] = []) => {
-        calls.push({ sql, values });
-        if (options.fail) throw new Error("database failure");
-        if (sql.startsWith("WITH destination_lock")) {
-          return { rowCount: options.insertRows?.length ?? 1, rows: options.insertRows ?? [{ id: validId, expires_at: new Date(Date.now() + 300_000) }] };
-        }
-        return { rowCount: 1, rows: options.verifyRows ?? [{ matched: true }] };
-      },
+      transaction: async (work: (client: { query: (sql: string, values?: readonly unknown[]) => Promise<unknown> }) => Promise<unknown>) =>
+        work({ query: async (sql, values) => {
+          if (sql.startsWith("SELECT pg_advisory_xact_lock")) return { rows: [] };
+          return databaseQuery(sql, values);
+        } }),
+      query: databaseQuery,
     },
   };
 }
@@ -56,7 +62,7 @@ describe("AuthOtpService", () => {
     assert.equal(fake.calls[0].values[1], "+919876543210");
     assert.equal(Buffer.isBuffer(fake.calls[0].values[4]), true);
     assert.equal((fake.calls[0].values[4] as Buffer).length, 32);
-    assert.match(fake.calls[0].sql, /pg_advisory_xact_lock/);
+    assert.match(fake.calls[0].sql, /auth_otp_challenges/);
   });
 
   it("normalizes email addresses before persistence and delivery", async () => {
@@ -82,21 +88,21 @@ describe("AuthOtpService", () => {
   it("fails closed when the server-side pepper is missing", async () => {
     delete process.env.OTP_PEPPER;
     const service = new AuthOtpService(fakeDatabase().database as never, fakeDelivery().delivery);
-    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login" }));
+    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login", userId: testUserId }));
   });
 
   it("invalidates a challenge when delivery fails", async () => {
     process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
     const fake = fakeDatabase();
     const service = new AuthOtpService(fake.database as never, fakeDelivery({ fail: true }).delivery);
-    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login" }));
+    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login", userId: testUserId }));
     assert.match(fake.calls[1].sql, /SET consumed_at = now\(\)/);
   });
 
   it("enforces the send limit when no challenge row is inserted", async () => {
     process.env.OTP_PEPPER = "test-only-pepper-with-at-least-32-bytes";
     const service = new AuthOtpService(fakeDatabase({ insertRows: [] }).database as never, fakeDelivery().delivery);
-    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login" }));
+    await assert.rejects(() => service.createChallenge({ destination: "a@example.com", channel: "email", purpose: "login", userId: testUserId }));
   });
 
   it("binds verification to the normalized destination, channel, and purpose", async () => {

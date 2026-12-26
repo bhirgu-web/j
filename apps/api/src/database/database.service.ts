@@ -30,6 +30,23 @@ export class DatabaseService implements OnModuleDestroy {
     return this.pool.query<T>(text, [...values]);
   }
 
+  /** Run a transaction on one connection; READ COMMITTED gives each statement a fresh snapshot. */
+  async transaction<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
+    if (!this.pool) throw new Error("Database is not configured");
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+      const result = await work(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch { /* preserve original failure */ }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async checkConnection(): Promise<boolean> {
     if (!this.pool) return false;
     try {
