@@ -58,13 +58,17 @@ describe("AuthOtpService PostgreSQL concurrency", { skip: !enabled }, () => {
 
   it("caps concurrent invalid verification attempts at max_attempts", async () => {
     const { userId, destination } = await createAccount();
-    const { challengeId } = await service.createChallenge({
+    let deliveredCode = "";
+    const deliveryService = new AuthOtpService(database, {
+      send: async ({ code }) => { deliveredCode = code; },
+    });
+    const { challengeId } = await deliveryService.createChallenge({
       destination, channel: "email", purpose: "login", userId,
     });
 
     const outcomes = await Promise.allSettled(
       Array.from({ length: 9 }, () =>
-        service.verifyChallenge(challengeId, "000000", {
+        service.verifyChallenge(challengeId, deliveredCode === "100000" ? "100001" : "100000", {
           destination, channel: "email", purpose: "login", userId,
         }),
       ),
